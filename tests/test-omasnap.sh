@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # haseen:covers bin/haseen-capture-screenshot bin/haseen-seed-user share/haseen/lib/omasnap.sh
-# haseen:covers share/haseen/default/hypr/{binds,windowrules}.lua share/haseen/layers/desktop/packages.txt
+# haseen:covers share/haseen/default/hypr/{binds,windowrules}.lua share/haseen/layers/desktop/{layer.sh,packages.txt}
 # haseen:covers share/haseen/migrations/1792634179-omasnap.sh share/haseen/seeds/80-capture.sh
 # haseen:covers share/haseen/omarchy/bin/omarchy-{capture-screenshot,clipboard-open}
 # haseen:covers tests/fixtures/desk-cachyos-amd/** tests/fixtures/seeds-plain/**
@@ -13,18 +13,58 @@
 # Omasnap; Omarchy's screenshot and clipboard commands answer as 4.5's do; the
 # desktop layer and a migration install it from [omarchy] only, and nothing
 # removes Tensaku. Omasnap itself is a recording stub: no test opens a window.
+# Plan 202: laqta, the owner's fork of Omasnap, is used instead wherever it is
+# installed (owner, 2026-11-29), and the desktop layer and the migration do
+# not install Omasnap next to it.
 
 OMA="$HASEEN_PATH/omarchy/bin"
 
+# snap_stub NAME — NAME (omasnap or laqta) as a recorder. Omasnap 1.21.0 as
+# far as haseen relies on it (src/main.cpp, src/capture.cpp, src/editor.cpp at
+# v1.21.0), and laqta, the same program under its own names
+# (LAQTA_SCREENSHOT_DIR, LAQTA_OCR_LANGS): it records the folder and OCR
+# languages it was given and its arguments. Editing a --file, it announces
+# through omarchy-notification-send with its own arguments
+# (src/capture.cpp:2501-2525): EDITOR_KEY=enter saves the edit under a name of
+# its own in its screenshot folder and announces the save
+# (src/editor.cpp:4013-4019); ocr announces copied text (:873) and copy a
+# copy, saving nothing; fail cannot load the file (src/main.cpp:344-347:
+# stderr and exit 1, no notice); escape (or a pin) saves nothing.
+snap_stub() {
+    local var
+    var=$(tr '[:lower:]' '[:upper:]' <<<"$1")
+    stub "$1" "$(sed -e "s/@NAME@/$1/g" -e "s/@VAR@/$var/g" <<'EOF'
+echo "@NAME@ [${@VAR@_SCREENSHOT_DIR-unset}] [${@VAR@_OCR_LANGS-unset}] $*" >>"$CALLS"
+in=""; prev=""
+for a in "$@"; do [ "$prev" = --file ] && in=$a; prev=$a; done
+[ -n "$in" ] || exit 0
+printf "@NAME@-input: %s\n" "$(cat "$in")" >>"$CALLS"
+case ${EDITOR_KEY:-escape} in
+enter)
+  mkdir -p "$@VAR@_SCREENSHOT_DIR"
+  saved="$@VAR@_SCREENSHOT_DIR/screenshot-2026-10-21_10-00-00-firefox.png"
+  printf ANNOTATED >"$saved"
+  omarchy-notification-send -g "" --app-name @NAME@ -t 4500 "Screenshot saved and copied" "Click to edit" --image "$saved" --exec @NAME@ "file://$saved" ;;
+ocr) omarchy-notification-send -g "" --app-name @NAME@ -t 4500 "Copied text from screenshot" ;;
+copy) omarchy-notification-send -g "" --app-name @NAME@ -t 4500 "Screenshot copied to clipboard" ;;
+fail) echo "Could not load image: $in" >&2; exit 1 ;;
+esac
+exit 0
+EOF
+)"
+}
+
 # snap_sandbox NAME — a sandbox where omasnap, grim, slurp and the clipboard
-# are recorders, and haseen's own picker answers one rectangle.
+# are recorders, and haseen's own picker answers one rectangle. Omasnap is
+# asked for by name: auto prefers laqta, which this host may have installed;
+# the laqta sections below stub it and leave the choice to auto.
 snap_sandbox() {
     sandbox "$1"
     CALLS="$SANDBOX/calls"
     : >"$CALLS"
-    export CALLS EDITOR_KEY=escape
-    unset HASEEN_SCREENSHOT_TOOL HASEEN_SCREENSHOT_DIR HASEEN_OCR_LANGS OMASNAP_SCREENSHOT_DIR \
-        OMASNAP_OCR_LANGS OMARCHY_SCREENSHOT_DIR OMARCHY_OCR_LANGS DRY_RUN
+    export CALLS EDITOR_KEY=escape HASEEN_SCREENSHOT_TOOL=omasnap
+    unset HASEEN_SCREENSHOT_DIR HASEEN_OCR_LANGS OMASNAP_SCREENSHOT_DIR OMASNAP_OCR_LANGS \
+        LAQTA_SCREENSHOT_DIR LAQTA_OCR_LANGS OMARCHY_SCREENSHOT_DIR OMARCHY_OCR_LANGS DRY_RUN
     stub xdg-user-dir 'echo "$HOME/$1"'
     stub notify-send 'echo "notify-send $*" >>"$CALLS"'
     stub wl-copy 'printf "wl-copy %s: " "$*" >>"$CALLS"; cat >>"$CALLS"; echo >>"$CALLS"'
@@ -46,31 +86,7 @@ done
 cat >/dev/null
 printf "%s" "https://files.catbox.moe/zz.png"'
     export HASEEN_UPLOAD_CONFIG="$SANDBOX/upload.toml"
-    # Omasnap 1.21.0 as far as haseen relies on it (src/main.cpp,
-    # src/capture.cpp, src/editor.cpp at v1.21.0): it records the folder and
-    # OCR languages it was given and its arguments. Editing a --file, it
-    # announces through omarchy-notification-send with its own arguments
-    # (src/capture.cpp:2501-2525): EDITOR_KEY=enter saves the edit under a name
-    # of its own in $OMASNAP_SCREENSHOT_DIR and announces the save
-    # (src/editor.cpp:4013-4019); ocr announces copied text (:873) and copy a
-    # copy, saving nothing; fail cannot load the file (src/main.cpp:344-347:
-    # stderr and exit 1, no notice); escape (or a pin) saves nothing.
-    stub omasnap 'echo "omasnap [${OMASNAP_SCREENSHOT_DIR-unset}] [${OMASNAP_OCR_LANGS-unset}] $*" >>"$CALLS"
-in=""; prev=""
-for a in "$@"; do [ "$prev" = --file ] && in=$a; prev=$a; done
-[ -n "$in" ] || exit 0
-printf "omasnap-input: %s\n" "$(cat "$in")" >>"$CALLS"
-case ${EDITOR_KEY:-escape} in
-enter)
-  mkdir -p "$OMASNAP_SCREENSHOT_DIR"
-  saved="$OMASNAP_SCREENSHOT_DIR/screenshot-2026-10-21_10-00-00-firefox.png"
-  printf ANNOTATED >"$saved"
-  omarchy-notification-send -g "" --app-name omasnap -t 4500 "Screenshot saved and copied" "Click to edit" --image "$saved" --exec omasnap "file://$saved" ;;
-ocr) omarchy-notification-send -g "" --app-name omasnap -t 4500 "Copied text from screenshot" ;;
-copy) omarchy-notification-send -g "" --app-name omasnap -t 4500 "Screenshot copied to clipboard" ;;
-fail) echo "Could not load image: $in" >&2; exit 1 ;;
-esac
-exit 0'
+    snap_stub omasnap
     # The answer Omasnap's notification would reach on PATH.
     stub omarchy-notification-send 'echo "omarchy-notification-send $*" >>"$CALLS"'
     PICS="$HOME/PICTURES"
@@ -83,7 +99,8 @@ snap_sandbox p107-help
 capture haseen capture screenshot --help
 assert_status "--help exits 0" 0 "$STATUS"
 assert_contains "help names the Omasnap modes" "$OUTPUT" "scroll   a region taller or wider than the screen"
-assert_contains "help names the switch back" "$OUTPUT" "HASEEN_SCREENSHOT_TOOL=grim never starts Omasnap"
+assert_contains "help names laqta first" "$OUTPUT" "The snap tool is laqta when it is installed, else Omasnap"
+assert_contains "help names the switches" "$OUTPUT" "HASEEN_SCREENSHOT_TOOL=laqta or omasnap picks one; HASEEN_SCREENSHOT_TOOL=grim"
 assert_contains "help names the OCR default" "$OUTPUT" "(default ara+eng)"
 capture haseen commands capture
 assert_contains "haseen commands lists the modes" "$OUTPUT" "[smart|region|scroll|window|output|screen]"
@@ -152,7 +169,7 @@ capture haseen capture screenshot --stdout
 assert_eq "--stdout writes the picture" PNG "$OUTPUT"
 capture haseen capture screenshot scroll --upload
 assert_status "a scrolling capture takes none of haseen's own options" 1 "$STATUS"
-assert_contains "and says why" "$OUTPUT" "a scrolling screenshot is Omasnap's"
+assert_contains "and says why" "$OUTPUT" "a scrolling screenshot is the snap tool's"
 
 # --- HASEEN_SCREENSHOT_TOOL ----------------------------------------------------------
 snap_sandbox p107-tool
@@ -171,18 +188,44 @@ assert_status "grim: scroll fails" 1 "$STATUS"
 assert_contains "grim: and says how to get it" "$OUTPUT" "HASEEN_SCREENSHOT_TOOL other than grim"
 HASEEN_SCREENSHOT_TOOL=bogus capture haseen capture screenshot --dry-run
 assert_status "an unknown tool fails" 1 "$STATUS"
-assert_contains "and names the values" "$OUTPUT" "HASEEN_SCREENSHOT_TOOL wants auto, omasnap or grim"
+assert_contains "and names the values" "$OUTPUT" "HASEEN_SCREENSHOT_TOOL wants auto, laqta, omasnap or grim"
 unset HASEEN_SCREENSHOT_TOOL
-if [[ ! -e /usr/bin/omasnap && ! -e /bin/omasnap ]]; then
+if [[ ! -e /usr/bin/omasnap && ! -e /bin/omasnap && ! -e /usr/bin/laqta && ! -e /bin/laqta ]]; then
     rm "$SANDBOX/stubs/omasnap"
     capture haseen capture screenshot --dry-run
-    assert_contains "auto without Omasnap: slurp's rectangle" "$OUTPUT" "DRYRUN: grim -g <slurp selection>"
-    HASEEN_SCREENSHOT_TOOL=omasnap capture haseen capture screenshot --dry-run
-    assert_status "omasnap without Omasnap fails" 1 "$STATUS"
-    assert_contains "and says how to install it" "$OUTPUT" "haseen layer apply omarchy-repo desktop installs it"
+    assert_contains "auto without a snap tool: slurp's rectangle" "$OUTPUT" "DRYRUN: grim -g <slurp selection>"
 else
-    echo "  skip: omasnap is installed on this host; its absence was not exercised" >&2
+    echo "  skip: omasnap or laqta is installed on this host; auto without either is the pick table's below" >&2
 fi
+
+# The choice itself, whatever this host has installed: snap_use with `have`
+# answering only for the INSTALLED commands.
+snap_pick() { # INSTALLED [TOOL]
+    capture env INSTALLED="$1" HASEEN_SCREENSHOT_TOOL="${2:-}" bash -c '
+        source "$HASEEN_PATH/lib/common.sh"
+        source "$HASEEN_PATH/lib/omasnap.sh"
+        have() { [[ " $INSTALLED " == *" $1 "* ]]; }
+        if snap_use; then echo "$SNAP_TOOL $SNAP_NAME $SNAP_VAR"; else echo none; fi'
+}
+snap_pick "laqta omasnap"
+assert_eq "auto with both: laqta, under its own names" "0 laqta Laqta LAQTA" "$STATUS $OUTPUT"
+snap_pick "laqta"
+assert_eq "auto with laqta alone: laqta" "0 laqta Laqta LAQTA" "$STATUS $OUTPUT"
+snap_pick "omasnap"
+assert_eq "auto without laqta: Omasnap" "0 omasnap Omasnap OMASNAP" "$STATUS $OUTPUT"
+snap_pick ""
+assert_eq "auto without either: haseen's own capture" "0 none" "$STATUS $OUTPUT"
+snap_pick "laqta omasnap" omasnap
+assert_eq "omasnap by name: Omasnap, even with laqta installed" "0 omasnap Omasnap OMASNAP" "$STATUS $OUTPUT"
+snap_pick "laqta omasnap" grim
+assert_eq "grim: neither" "0 none" "$STATUS $OUTPUT"
+snap_pick "omasnap" laqta
+assert_status "laqta by name without laqta fails" 1 "$STATUS"
+assert_contains "and says where laqta comes from" "$OUTPUT" \
+    "HASEEN_SCREENSHOT_TOOL=laqta, but laqta is not installed (it has no package yet: build it from https://github.com/t1nk333r/laqta with packaging/PKGBUILD)"
+snap_pick "laqta" omasnap
+assert_status "omasnap by name without Omasnap fails" 1 "$STATUS"
+assert_contains "and says how to install it" "$OUTPUT" "haseen layer apply omarchy-repo desktop installs it"
 
 # --- Omasnap as haseen's editor --------------------------------------------------------
 snap_sandbox p107-edit-plan
@@ -334,7 +377,7 @@ capture "$OMA/omarchy-capture-screenshot" fullscreen --editor=overlay --dry-run
 assert_contains "without Omasnap: --editor annotates first" "$OUTPUT" "original.png"
 capture "$OMA/omarchy-capture-screenshot" scroll
 assert_status "without Omasnap: scroll fails" 1 "$STATUS"
-assert_contains "and says why" "$OUTPUT" "scroll is Omasnap's mode"
+assert_contains "and says why" "$OUTPUT" "scroll is the snap tool's mode"
 unset HASEEN_SCREENSHOT_TOOL
 
 # --- an image from the clipboard history opens in Omasnap ---------------------------
@@ -353,6 +396,101 @@ assert_status "the image opens" 0 "$STATUS"
 assert_contains "in Omasnap" "$(calls)" "omasnap [$PICS] [ara+eng] $XDG_RUNTIME_DIR/haseen/clipboard-open."
 HASEEN_SCREENSHOT_TOOL=grim capture "$OMA/omarchy-clipboard-open" --history-index 0 --dry-run
 assert_contains "without Omasnap: tensaku-edit, as before" "$OUTPUT" "DRYRUN: tensaku-edit"
+
+# --- laqta, where it is installed (plan 202) ---------------------------------------
+# Both tools stubbed and no HASEEN_SCREENSHOT_TOOL: auto takes laqta, under its
+# own names (laqta src/capture.cpp: LAQTA_SCREENSHOT_DIR, LAQTA_OCR_LANGS, then
+# OMARCHY_OCR_LANGS; src/output-config.cpp: ~/.config/laqta/laqta.conf).
+laqta_sandbox() { # NAME
+    snap_sandbox "$1"
+    snap_stub laqta
+    unset HASEEN_SCREENSHOT_TOOL
+}
+laqta_sandbox p202-route
+check_snap "auto prefers laqta, with haseen's folder and languages" "laqta [$PICS] [ara+eng] smart"
+check_snap "laqta: --no-save copies only" "laqta [$PICS] [ara+eng] region --copy" region --no-save
+check_snap "laqta: scroll" "laqta [$PICS] [ara+eng] scroll" scroll
+mkdir -p "$HOME/.config/omasnap" "$HOME/.config/laqta"
+printf '[editor]\nmode = window\n[output]\ndirectory = ~/Pictures/Captures\n' >"$HOME/.config/omasnap/omasnap.conf"
+check_snap "laqta: omasnap.conf is not laqta's" "laqta [$PICS] [ara+eng] smart --editor overlay" --edit
+printf '[editor]\nmode = window\n' >"$HOME/.config/laqta/laqta.conf"
+check_snap "laqta: --edit keeps laqta.conf's windowed editor" "laqta [$PICS] [ara+eng] smart --editor window" --edit
+printf '[output]\ndirectory = ~/Pictures/Captures\n' >"$HOME/.config/laqta/laqta.conf"
+check_snap "laqta: laqta.conf's own folder is left to laqta" "laqta [unset] [ara+eng] smart"
+rm -r "$HOME/.config/omasnap" "$HOME/.config/laqta"
+LAQTA_SCREENSHOT_DIR="$SANDBOX/native" check_snap "LAQTA_SCREENSHOT_DIR is the user's" \
+    "laqta [$SANDBOX/native] [ara+eng] smart"
+OMASNAP_SCREENSHOT_DIR="$SANDBOX/native" check_snap "OMASNAP_SCREENSHOT_DIR is not laqta's" \
+    "laqta [$PICS] [ara+eng] smart"
+LAQTA_OCR_LANGS=deu check_snap "LAQTA_OCR_LANGS is the user's" "laqta [$PICS] [deu] smart"
+OMARCHY_OCR_LANGS=tha+eng check_snap "OMARCHY_OCR_LANGS is left for laqta to read" "laqta [$PICS] [unset] smart"
+HASEEN_SCREENSHOT_TOOL=omasnap check_snap "omasnap by name still runs Omasnap next to laqta" \
+    "omasnap [$PICS] [ara+eng] smart"
+HASEEN_SCREENSHOT_TOOL=laqta check_snap "laqta by name runs laqta" "laqta [$PICS] [ara+eng] smart"
+: >"$CALLS"
+capture haseen capture screenshot region --no-save --dry-run
+assert_eq "the laqta plan" "DRYRUN: env LAQTA_SCREENSHOT_DIR=$PICS LAQTA_OCR_LANGS=ara+eng laqta region --copy" "$OUTPUT"
+assert_dry_pure "laqta plan" "$OUTPUT"
+assert_eq "a laqta plan starts nothing" "" "$(calls)"
+
+laqta_sandbox p202-edit-plan
+capture haseen capture screenshot window --edit --upload --dry-run
+assert_status "the laqta edit plan exits 0" 0 "$STATUS"
+assert_dry_pure "laqta edit plan" "$OUTPUT"
+assert_contains "laqta edits the grabbed file in a private folder" "$OUTPUT" \
+    "DRYRUN: env PATH=<private temp dir>/quiet:\$PATH LAQTA_SCREENSHOT_DIR=<private runtime dir> LAQTA_OCR_LANGS=ara+eng laqta --file <private temp dir>/original.png"
+assert_contains "laqta's save notices are dropped" "$OUTPUT" "quiet/omarchy-notification-send (drops Laqta's \"Screenshot saved\" notices"
+assert_contains "what laqta saved is kept" "$OUTPUT" "DRYRUN: mv <the PNG Laqta saved in <private runtime dir>> $PICS/screenshot-"
+assert_not_contains "the laqta edit plan has no Omasnap" "$OUTPUT" "omasnap"
+
+laqta_sandbox p202-edit-enter
+tmp="$SANDBOX/tmp"
+mkdir -p "$tmp"
+export EDITOR_KEY=enter
+TMPDIR=$tmp capture haseen capture screenshot window --edit --upload
+assert_status "laqta: edit then upload succeeds" 0 "$STATUS"
+assert_eq "laqta edits the grabbed picture" "laqta-input: PNG" "$(grep '^laqta-input:' "$CALLS")"
+assert_contains "laqta: in a private runtime folder, with haseen's OCR languages" "$(calls)" \
+    "laqta [$XDG_RUNTIME_DIR/haseen-screenshot."
+assert_not_contains "laqta: Omasnap never runs" "$(calls)" "omasnap"
+assert_eq "laqta: what it saved is kept" ANNOTATED "$(cat "$(shots)")"
+assert_eq "laqta: the upload sends it" "curl-file: ANNOTATED" "$(grep '^curl-file:' "$CALLS")"
+assert_not_contains "laqta's own toast about the private file is not shown" "$(calls)" "omarchy-notification-send"
+assert_eq "laqta: no private folder is left" "" "$(find "$tmp" "$XDG_RUNTIME_DIR" -mindepth 1)"
+
+laqta_sandbox p202-edit-fail
+tmp="$SANDBOX/tmp"
+mkdir -p "$tmp"
+export EDITOR_KEY=fail
+TMPDIR=$tmp capture haseen capture screenshot window --edit
+assert_status "a failed laqta fails the capture with its status" 1 "$STATUS"
+assert_contains "and says so by laqta's name" "$OUTPUT" "laqta failed (exit 1): nothing was saved, copied or uploaded"
+assert_eq "and the notification names Laqta" \
+    "notify-send -a haseen -u critical Screenshot not edited Laqta failed (exit 1): nothing was saved, copied or uploaded" \
+    "$(grep '^notify-send' "$CALLS")"
+
+laqta_sandbox p202-omarchy
+check_oma "Omarchy's command opens laqta" "laqta [$PICS] [ara+eng] "
+OMARCHY_SCREENSHOT_DIR="$SANDBOX/legacy" check_oma "the legacy folder becomes LAQTA_SCREENSHOT_DIR" \
+    "laqta [$SANDBOX/legacy] [ara+eng] windows --copy" windows copy
+OMARCHY_SCREENSHOT_DIR="$SANDBOX/legacy" LAQTA_SCREENSHOT_DIR="$SANDBOX/native" check_oma \
+    "laqta's own folder wins" "laqta [$SANDBOX/native] [ara+eng] fullscreen --save" fullscreen save
+capture "$OMA/omarchy-capture-screenshot" windows copy --dry-run
+assert_eq "the laqta plan of Omarchy's command" \
+    "DRYRUN: env LAQTA_SCREENSHOT_DIR=$PICS LAQTA_OCR_LANGS=ara+eng laqta windows --copy" "$OUTPUT"
+
+laqta_sandbox p202-clipboard
+stub cliphist 'case $1 in
+list) printf "0\t[[ binary data 12 KiB png 10x10 ]]\n" ;;
+decode) printf PNGDATA ;;
+esac'
+capture "$OMA/omarchy-clipboard-open" --history-index 0 --dry-run
+assert_contains "a clipboard image is planned for laqta" "$OUTPUT" \
+    "DRYRUN: env LAQTA_SCREENSHOT_DIR=$PICS LAQTA_OCR_LANGS=ara+eng laqta $XDG_RUNTIME_DIR/haseen/clipboard-open.XXXXXX.png"
+: >"$CALLS"
+capture "$OMA/omarchy-clipboard-open" --history-index 0
+assert_status "the clipboard image opens" 0 "$STATUS"
+assert_contains "in laqta" "$(calls)" "laqta [$PICS] [ara+eng] $XDG_RUNTIME_DIR/haseen/clipboard-open."
 
 # --- the desktop layer and the migration ----------------------------------------------
 manifest="$HASEEN_PATH/layers/desktop/packages.txt"
@@ -387,6 +525,11 @@ assert_eq "with [omarchy]: Omasnap is installed from it, and nothing else" \
 mkdir -p "$MROOT/var/lib/pacman/local/omasnap-1.21.0-2"
 migrate_plan
 assert_eq "installed already: nothing to do" "0 " "$STATUS $OUTPUT"
+rm -r "$MROOT/var/lib/pacman/local/omasnap-1.21.0-2"
+mkdir -p "$MROOT/var/lib/pacman/local/laqta-0.1.0-1"
+migrate_plan
+assert_eq "laqta installed: Omasnap is not installed next to it, and the run says so" \
+    "0 [*] skipping omasnap: laqta is installed, and haseen's screenshots use it instead (plan 202)" "$STATUS $OUTPUT"
 migrate_root norepo
 migrate_plan
 assert_status "without [omarchy]: the migration still succeeds" 0 "$STATUS"
@@ -400,12 +543,40 @@ printf 'omasnap\n' >"$MROOT/var/lib/pacman/sync/omarchy.pkgs"
 migrate_plan
 assert_eq "without the desktop layer: nothing to do" "0 " "$STATUS $OUTPUT"
 
+# The desktop layer leaves Omasnap out where laqta is installed (plan 202): a
+# fixture's package database answers, not this host's PATH.
+snap_sandbox p202-desktop
+fx="$SANDBOX/fx"
+mkdir -p "$fx"
+cp -a "$FIXTURES/desk-cachyos-amd/." "$fx/"
+mkdir -p "$fx/var/lib/pacman/sync"
+printf '[omarchy]\nSigLevel = Required DatabaseOptional\nServer = x\n' >>"$fx/etc/pacman.conf"
+printf 'omarchy-keyring\nherdr\nxdg-terminal-exec\nomasnap\nttfx\n' >"$fx/var/lib/pacman/sync/omarchy.pkgs"
+snap_stub laqta
+capture env HASEEN_SYSROOT="$fx" haseen layer apply desktop --dry-run
+assert_status "desktop without laqta: exits 0" 0 "$STATUS"
+assert_dry_pure "desktop without laqta" "$OUTPUT"
+assert_contains "desktop without laqta: Omasnap from [omarchy], whatever this host's PATH has" "$OUTPUT" \
+    "DRYRUN: sudo pacman -S --needed omarchy/xdg-terminal-exec omarchy/herdr omarchy/omasnap"
+assert_not_contains "desktop without laqta: no skip" "$OUTPUT" "skipping omasnap"
+mkdir -p "$fx/var/lib/pacman/local/laqta-0.1.0-1"
+capture env HASEEN_SYSROOT="$fx" haseen layer apply desktop --dry-run
+assert_status "desktop with laqta: exits 0" 0 "$STATUS"
+assert_dry_pure "desktop with laqta" "$OUTPUT"
+assert_contains "desktop with laqta: says it skips Omasnap" "$OUTPUT" \
+    "[*] skipping omasnap: laqta is installed, and haseen's screenshots use it instead (plan 202)"
+assert_contains "desktop with laqta: the other [omarchy] entries still install" "$OUTPUT" \
+    "DRYRUN: sudo pacman -S --needed omarchy/xdg-terminal-exec omarchy/herdr"$'\n'
+assert_not_contains "desktop with laqta: Omasnap from nowhere" "$OUTPUT" "omarchy/omasnap"
+assert_not_contains "desktop with laqta: nothing is removed" "$OUTPUT" "pacman -R"
+assert_contains "desktop with laqta: the layer completes" "$OUTPUT" "layer desktop applied"
+
 # --- binds, the overlay rule and the seed ---------------------------------------------
 binds="$(cat "$HASEEN_PATH/default/hypr/binds.lua")"
 assert_contains "PRINT is Omasnap's pick while the capture toolbar is off" "$binds" 'b("PRINT", "Capture toolbar or screenshot", "haseen capture toolbar")'
 assert_contains "SHIFT + PRINT stays the focused window at once" "$binds" '"haseen capture screenshot window"'
 rules="$(sed -n '/name = "haseen_omasnap_overlay"/,/})/p' "$HASEEN_PATH/default/hypr/windowrules.lua")"
-assert_contains "Omasnap's overlay opens without the layer fade" "$rules" 'match = { namespace = "^omasnap$" }'
+assert_contains "Omasnap's and laqta's overlays open without the layer fade" "$rules" 'match = { namespace = "^(omasnap|laqta)$" }'
 assert_contains "and with no animation" "$rules" 'animation = "none"'
 assert_not_contains "and stays in screen captures, which scrolling capture stitches" "$rules" "no_screen_share"
 

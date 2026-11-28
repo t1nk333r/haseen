@@ -5,9 +5,9 @@ import Quickshell
 import Quickshell.Hyprland
 import "Capture.js" as C
 
-// Whether a screenshot tool is on screen (plan 184). Omasnap, slurp and
-// hyprpicker cover the screen with a layer of their own that takes the
-// keyboard and the pointer, which ended every panel's focus grab and the
+// Whether a screenshot tool is on screen (plan 184). Omasnap (or laqta),
+// slurp and hyprpicker cover the screen with a layer of their own that takes
+// the keyboard and the pointer, which ended every panel's focus grab and the
 // stage's hover: PRINT closed the menu, a tray menu or the stage it was
 // meant to capture. Hyprland's openlayer and closelayer events name the
 // layer, so this counts the capture tools' layers however they were started

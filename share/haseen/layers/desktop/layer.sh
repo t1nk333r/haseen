@@ -23,6 +23,8 @@ source "$(dirname "${BASH_SOURCE[0]}")/../base/lib.sh"
 DESKTOP_MARKER="# Written by haseen layers/desktop"
 # shellcheck source=../../lib/greeter.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/greeter.sh" # GREETD_CONFIG, greetd_config
+# shellcheck source=../../lib/omasnap.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/omasnap.sh" # laqta_replaces_omasnap
 NVIDIA_MODESET_CONF=/etc/modprobe.d/haseen-nvidia.conf
 
 desktop_config_home() { printf '%s\n' "${XDG_CONFIG_HOME:-$HOME/.config}"; }
@@ -280,6 +282,11 @@ desktop_login() {
 }
 
 # --- layer contract ----------------------------------------------------------------
+
+# layer_skip_package NAME — the runner's hook (lib/layers.sh): Omasnap is not
+# installed next to laqta, the owner's fork of it, which haseen's screenshots
+# then use (owner, 2026-11-29, plan 202). Nothing removes an installed Omasnap.
+layer_skip_package() { [[ $1 == omasnap ]] && laqta_replaces_omasnap; }
 
 layer_status() {
     local rc=0 missing=() p out cfg

@@ -1,11 +1,12 @@
 .pragma library
 
 // The capture tools' layer surfaces (plan 184), by the namespace each one
-// gives its layer: Omasnap's overlay (`hyprctl layers` on luna, 2026-11-22),
-// slurp's `selection`, hyprpicker's freeze and wayfreeze. Omasnap's preview
-// after a capture is a window (`omasnap-pin`), not a layer, so it does not
-// count: a capture ends when its overlay goes.
-var namespaces = ["omasnap", "selection", "hyprpicker", "wayfreeze"];
+// gives its layer: Omasnap's overlay (`hyprctl layers` on luna, 2026-11-22)
+// and laqta's, its fork's (laqta src/main.cpp setScope, plan 202), slurp's
+// `selection`, hyprpicker's freeze and wayfreeze. Omasnap's preview after a
+// capture is a window (`omasnap-pin`, laqta's `laqta-pin`), not a layer, so
+// it does not count: a capture ends when its overlay goes.
+var namespaces = ["omasnap", "laqta", "selection", "hyprpicker", "wayfreeze"];
 
 function isCaptureLayer(ns) {
     return namespaces.indexOf(String(ns)) >= 0;

@@ -126,9 +126,10 @@ stub qs 'case "$*" in
 *" ipc call shell plugins") cat "$QS_ANSWER"; exit "$(cat "$QS_STATUS")" ;;
 *) echo "qs $*" >>"$CALLS" ;;
 esac'
-# Present, so the fallback plans Omasnap's pick whether or not the host has
-# it, and fatal if run.
+# Both present, so the fallback plans laqta's pick (it comes before Omasnap,
+# plan 202) whether or not the host has either, and fatal if run.
 stub omasnap 'echo "STUB-CALLED: omasnap $*" >&2; exit 97'
+stub laqta 'echo "STUB-CALLED: laqta $*" >&2; exit 97'
 shell_answers() { # TEXT [STATUS]
     printf '%s\n' "$1" >"$QS_ANSWER"
     echo "${2:-0}" >"$QS_STATUS"
@@ -151,7 +152,7 @@ fallback_case() { # LABEL ANSWER [STATUS]
     capture haseen capture toolbar --dry-run
     assert_status "$1: dry run exits 0" 0 "$STATUS"
     assert_not_contains "$1: no toolbar" "$OUTPUT" "panel toggle"
-    assert_contains "$1: PRINT takes the screenshot, Omasnap's pick" "$OUTPUT" " omasnap smart"
+    assert_contains "$1: PRINT takes the screenshot, laqta's pick" "$OUTPUT" " laqta smart"
     assert_dry_pure "$1" "$OUTPUT"
     assert_eq "$1: nothing else reaches the shell" "" "$(<"$CALLS")"
 }

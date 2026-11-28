@@ -20,6 +20,12 @@
 #                    layer_precheck optional; read-only refusals that must
 #                                   happen before packages are installed
 #                                   (receives the same arguments)
+#                    layer_skip_package NAME
+#                                   optional; read-only; returns 0, after
+#                                   saying why, for a packages.txt entry this
+#                                   machine does not need, which the runner
+#                                   then leaves out (desktop: omasnap where
+#                                   laqta is installed, plan 202)
 #                    layer_remove   optional; undoes what is safely reversible
 #                    layer_usage    optional; prints the layer's own flags
 #   packages.txt   optional manifest (lib/packages.sh), installed by the runner

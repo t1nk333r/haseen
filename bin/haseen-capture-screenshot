@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# haseen:summary Take a screenshot: Omasnap's picker, or a region, window or output to the clipboard and ~/Pictures
+# haseen:summary Take a screenshot: laqta's or Omasnap's picker, or a region, window or output to the clipboard and ~/Pictures
 # haseen:args [smart|region|scroll|window|output|screen] [--geometry "X,Y WxH"] [--output NAME] [--file PATH] [--format png|jpg|ppm] [--quality N] [--cursor] [--edit] [--upload] [--upload-to BACKEND] [--stdout] [--no-save] [--no-copy] [--no-notify] [--dry-run]
 #
 # Adapted from Omarchy bin/omarchy-capture-screenshot and omarchy-capture-region
@@ -7,7 +7,9 @@
 # window geometry from Hyprland, copy and save in one pass, optional editor.
 # The picks hand over to Omasnap when it is installed, as Omarchy 4.5's
 # omarchy-capture-screenshot does (`exec omasnap`, Omarchy ee8ebf615, #9446),
-# and Omasnap is the editor (owner, 2026-10-21, plan 107).
+# and Omasnap is the editor (owner, 2026-10-21, plan 107). laqta, the owner's
+# fork of Omasnap, takes its place wherever it is installed (owner,
+# 2026-11-29, plan 202): lib/omasnap.sh's snap tool.
 set -Eeuo pipefail
 
 # shellcheck source=../share/haseen/lib/common.sh
@@ -23,15 +25,16 @@ Usage: haseen capture screenshot [smart|region|scroll|window|output|screen] [opt
 
 Modes (default smart):
   smart    drag a region, click a window, or click open space for the whole
-           monitor (Omasnap; without it, pick a rectangle with slurp)
-  region   pick a rectangle (Omasnap's region mode, or slurp)
+           monitor (the snap tool; without it, pick a rectangle with slurp)
+  region   pick a rectangle (the snap tool's region mode, or slurp)
   scroll   a region taller or wider than the screen, stitched while it
-           scrolls (Omasnap only)
+           scrolls (the snap tool only)
   window   the focused window, at once
   output   the focused monitor (or --output NAME), at once
   screen   every monitor, at once
 
-With Omasnap installed, smart, region and scroll open it over the frozen
+The snap tool is laqta when it is installed, else Omasnap. With either one
+installed, smart, region and scroll open it over the frozen
 screen: it saves, copies and shows a preview to pin, edit, copy or drag, and
 the same key pressed again dismisses it. --no-save copies only, --no-copy
 saves only, --edit opens its editor before anything is kept. Any other option
@@ -44,8 +47,8 @@ Options:
   --format FMT          png (default), jpg or ppm
   --quality N           JPEG quality 1-100 (default 90)
   --cursor              include the pointer
-  --edit                annotate before anything is kept: in Omasnap (else
-                        Tensaku, else swappy)
+  --edit                annotate before anything is kept: in the snap tool
+                        (else Tensaku, else swappy)
   --upload              upload the result and copy the link (haseen upload)
   --upload-to BACKEND   upload with this backend (implies --upload)
   --stdout              write the image to stdout; nothing is saved, copied or announced
@@ -55,18 +58,20 @@ Options:
   --dry-run             print the plan
 
 With --edit in haseen's own capture, what the editor saves is what is kept,
-copied and uploaded. In Omasnap, Enter saves and copies (so --no-copy still
-copies), Ctrl+S saves without copying, Ctrl+C only copies and keeps nothing,
-and Escape cancels the capture: nothing is saved, copied or uploaded. If
-Omasnap fails, haseen says so. Tensaku is the same with Enter; swappy saves
+copied and uploaded. In the snap tool, Enter saves and copies (so --no-copy
+still copies), Ctrl+S saves without copying, Ctrl+C only copies and keeps
+nothing, and Escape cancels the capture: nothing is saved, copied or
+uploaded. If it fails, haseen says so. Tensaku is the same with Enter; swappy saves
 whenever it closes.
 --edit keeps PNG only, so it takes no other --format. --edit --upload ends
 with the link on the clipboard.
 
-Files go to \$HASEEN_SCREENSHOT_DIR or \$(xdg-user-dir PICTURES), Omasnap's too
-unless \$OMASNAP_SCREENSHOT_DIR or its own [output] directory (omasnap.conf)
-names another folder. Omasnap reads text in \$HASEEN_OCR_LANGS
-(default $HASEEN_OCR_DEFAULT). HASEEN_SCREENSHOT_TOOL=grim never starts Omasnap.
+Files go to \$HASEEN_SCREENSHOT_DIR or \$(xdg-user-dir PICTURES), the snap
+tool's too unless \$LAQTA_SCREENSHOT_DIR (\$OMASNAP_SCREENSHOT_DIR) or its own
+[output] directory (laqta.conf, omasnap.conf) names another folder. It reads
+text in \$HASEEN_OCR_LANGS (default $HASEEN_OCR_DEFAULT).
+HASEEN_SCREENSHOT_TOOL=laqta or omasnap picks one; HASEEN_SCREENSHOT_TOOL=grim
+never starts either.
 EOF
 }
 
@@ -77,7 +82,7 @@ set -- "${REST[@]}"
 mode=smart geometry="" output="" file="" format=png quality=90
 cursor=false edit=false stdout=false save=true copy=true announce=true
 upload=false upload_backend=""
-# own: an option only haseen's own capture has, so the pick is not Omasnap's.
+# own: an option only haseen's own capture has, so the pick is not the snap tool's.
 own=false
 set_option() {
     own=true
@@ -151,22 +156,22 @@ if [[ -n $geometry && ! $geometry =~ ^-?[0-9]+,-?[0-9]+\ [0-9]+x[0-9]+$ ]]; then
     exit 2
 fi
 
-# A pick goes to Omasnap, which owns the rest: where the file goes (haseen's
-# folder, lib/omasnap.sh), the clipboard, its preview and its notification.
-# It has one switch for the output (--copy, --save or both by default) and
-# --editor to annotate first; the editor then decides the output, so --edit
-# with --no-save or --no-copy stays with haseen's capture.
+# A pick goes to the snap tool (laqta or Omasnap), which owns the rest: where
+# the file goes (haseen's folder, lib/omasnap.sh), the clipboard, its preview
+# and its notification. It has one switch for the output (--copy, --save or
+# both by default) and --editor to annotate first; the editor then decides the
+# output, so --edit with --no-save or --no-copy stays with haseen's capture.
 if [[ $mode == smart || $mode == region || $mode == scroll ]] && ! $own &&
-    { ! $edit || { $save && $copy; }; } && omasnap_use; then
-    omasnap_args=("$mode")
-    $save || omasnap_args+=(--copy)
-    $copy || omasnap_args+=(--save)
-    if $edit; then omasnap_args+=(--editor "$(omasnap_editor_mode)"); fi
-    omasnap_exec "${omasnap_args[@]}"
+    { ! $edit || { $save && $copy; }; } && snap_use; then
+    snap_args=("$mode")
+    $save || snap_args+=(--copy)
+    $copy || snap_args+=(--save)
+    if $edit; then snap_args+=(--editor "$(snap_editor_mode)"); fi
+    snap_exec "${snap_args[@]}"
 fi
 [[ $mode != scroll ]] ||
-    die "a scrolling screenshot is Omasnap's: it needs Omasnap installed (haseen layer apply omarchy-repo desktop) and HASEEN_SCREENSHOT_TOOL other than grim, and takes only --no-save, --no-copy or --edit"
-# Without Omasnap, smart is a rectangle picked with slurp, as region always was.
+    die "a scrolling screenshot is the snap tool's: it needs laqta or Omasnap installed (haseen layer apply omarchy-repo desktop installs Omasnap) and HASEEN_SCREENSHOT_TOOL other than grim, and takes only --no-save, --no-copy or --edit"
+# Without a snap tool, smart is a rectangle picked with slurp, as region always was.
 [[ $mode != smart ]] || mode=region
 
 grim_args=()
@@ -221,14 +226,14 @@ fi
 
 editor=""
 if $edit; then
-    if omasnap_use; then
-        editor=omasnap
+    if snap_use; then
+        editor=snap
     elif have tensaku; then
         editor=tensaku
     elif have swappy; then
         editor=swappy
     else
-        warn "none of omasnap, tensaku or swappy is installed; saving without editing"
+        warn "none of laqta, omasnap, tensaku or swappy is installed; saving without editing"
     fi
 fi
 
@@ -262,8 +267,8 @@ if $save; then shot=$file; fi
 # Tensaku's default keeps the window open on Escape, and a user's config may
 # not set it. --early-exit closes the window after the save.
 #
-# Omasnap saves into its screenshot folder under a name of its own
-# (src/capture.cpp@v1.21.0 screenshotTargetPath), so it is given a private
+# The snap tool saves into its screenshot folder under a name of its own
+# (src/capture.cpp@v1.21.0 screenshotTargetPath; laqta's is the same code), so it is given a private
 # folder and what appears there is what it saved; the editor closes after any
 # output (Enter, Ctrl+S, Ctrl+C, P pins) or Escape. It announces through
 # omarchy-notification-send, by PATH (src/capture.cpp sendCaptureNotification),
@@ -273,27 +278,30 @@ if $save; then shot=$file; fi
 # to the real command: haseen announces the kept file. The folder lives in the
 # private runtime directory: a pin made in the editor inherits it and saves
 # there later (its link button, src/pin.cpp@v1.21.0:1190-1201), after this run
-# removed it and Omasnap made it again, so that copy lasts until logout.
+# removed it and the tool made it again, so that copy lasts until logout.
+# laqta announces the same way, under the same English words (laqta
+# src/capture.cpp sendCaptureNotification: it translates only the toasts of
+# --notify, LAQTA_NOTIFY=1, which haseen never asks for).
 edit_cmd=()
 edit_show=()
 case $editor in
-omasnap)
+snap)
     quiet="$work/quiet"
     if $DRY_RUN; then
         edit_dir='<private runtime dir>'
     elif [[ -n ${XDG_RUNTIME_DIR:-} && -d $XDG_RUNTIME_DIR && -O $XDG_RUNTIME_DIR ]]; then
         edit_dir="$(mktemp -d -p "$XDG_RUNTIME_DIR" haseen-screenshot.XXXXXX)"
     else
-        edit_dir="$work/omasnap"
+        edit_dir="$work/snap"
         mkdir -m 700 -- "$edit_dir"
     fi
-    omasnap_env
-    edit_env=("OMASNAP_SCREENSHOT_DIR=$edit_dir")
-    for word in "${OMASNAP_ENV[@]}"; do
-        [[ $word == OMASNAP_SCREENSHOT_DIR=* ]] || edit_env+=("$word")
+    snap_env
+    edit_env=("${SNAP_VAR}_SCREENSHOT_DIR=$edit_dir")
+    for word in "${SNAP_ENV[@]}"; do
+        [[ $word == "${SNAP_VAR}"_SCREENSHOT_DIR=* ]] || edit_env+=("$word")
     done
-    edit_cmd=(env "PATH=$quiet:$PATH" "${edit_env[@]}" omasnap --file "$original")
-    edit_show=(env "PATH=$quiet:\$PATH" "${edit_env[@]}" omasnap --file "$original")
+    edit_cmd=(env "PATH=$quiet:$PATH" "${edit_env[@]}" "$SNAP_TOOL" --file "$original")
+    edit_show=(env "PATH=$quiet:\$PATH" "${edit_env[@]}" "$SNAP_TOOL" --file "$original")
     ;;
 tensaku) edit_cmd=(tensaku --filename "$original" --output-filename "$edited" --actions-on-enter save-to-file --actions-on-escape exit --early-exit --copy-command wl-copy) ;;
 swappy) edit_cmd=(swappy -f "$original" -o "$edited") ;;
@@ -306,10 +314,10 @@ upload_cmd=(haseen-upload "$shot" --quiet)
 if $DRY_RUN; then
     if [[ -n $editor ]]; then
         echo "DRYRUN: grim ${grim_args[*]} $original"
-        [[ $editor != omasnap ]] || echo "DRYRUN: write $quiet/omarchy-notification-send (drops Omasnap's \"Screenshot saved\" notices, which name the private file; passes every other one on)"
+        [[ $editor != snap ]] || echo "DRYRUN: write $quiet/omarchy-notification-send (drops $SNAP_NAME's \"Screenshot saved\" notices, which name the private file; passes every other one on)"
         echo "DRYRUN: ${edit_show[*]}"
-        if [[ $editor == omasnap ]]; then
-            echo "DRYRUN: mv <the PNG Omasnap saved in $edit_dir> $shot (if the editor saved; otherwise stop: nothing is saved, copied or uploaded)"
+        if [[ $editor == snap ]]; then
+            echo "DRYRUN: mv <the PNG $SNAP_NAME saved in $edit_dir> $shot (if the editor saved; otherwise stop: nothing is saved, copied or uploaded)"
         else
             echo "DRYRUN: mv $edited $shot (if the editor saved; otherwise stop: nothing is saved, copied or uploaded)"
         fi
@@ -326,12 +334,13 @@ fi
 mkdir -p -- "$(dirname -- "$shot")"
 if [[ -n $editor ]]; then
     grim "${grim_args[@]}" "$original"
-    if [[ $editor == omasnap ]]; then
+    if [[ $editor == snap ]]; then
         mkdir -p -- "$quiet"
         cat >"$quiet/omarchy-notification-send" <<'STUB'
 #!/bin/sh
-# haseen capture screenshot --edit (plan 107): Omasnap's save notices name
-# the private file haseen moves at once, and haseen announces the kept one.
+# haseen capture screenshot --edit (plans 107 and 202): the snap tool's save
+# notices name the private file haseen moves at once, and haseen announces
+# the kept one.
 # Every other notice goes to the real command, found on PATH without this
 # directory (a pin started now keeps that PATH after the directory is gone).
 for a in "$@"; do
@@ -350,20 +359,21 @@ exec "$real" "$@"
 STUB
         chmod 700 -- "$quiet/omarchy-notification-send"
     fi
-    # Omasnap exits 0 on Escape too, and 1 when it cannot open or save the
-    # image (README.md@v1.21.0 "Exit codes"; src/main.cpp:344-347 only prints
-    # a file it cannot load), which nobody would see from a key bind.
+    # The snap tool exits 0 on Escape too, and 1 when it cannot open or save
+    # the image (Omasnap README.md@v1.21.0 "Exit codes", laqta's README the
+    # same; src/main.cpp:344-347 only prints a file it cannot load), which
+    # nobody would see from a key bind.
     status=0
     "${edit_cmd[@]}" || status=$?
     if ((status != 0)); then
-        [[ $editor == omasnap ]] || exit "$status"
+        [[ $editor == snap ]] || exit "$status"
         if $announce; then
-            notify -u critical "$(i18n "Screenshot not edited")" "$(i18n "Omasnap failed (exit %1): nothing was saved, copied or uploaded" "$status")"
+            notify -u critical "$(i18n "Screenshot not edited")" "$(i18n "%1 failed (exit %2): nothing was saved, copied or uploaded" "$SNAP_NAME" "$status")"
         fi
-        warn "omasnap failed (exit $status): nothing was saved, copied or uploaded"
+        warn "$SNAP_TOOL failed (exit $status): nothing was saved, copied or uploaded"
         exit "$status"
     fi
-    if [[ $editor == omasnap ]]; then
+    if [[ $editor == snap ]]; then
         saved=""
         for f in "$edit_dir"/*.png; do
             [[ -f $f ]] || continue

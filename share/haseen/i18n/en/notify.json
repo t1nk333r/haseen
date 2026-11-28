@@ -37,7 +37,7 @@
   "No text found": "No text found",
   "No-gaps mode off": "No-gaps mode off",
   "No-gaps mode on": "No-gaps mode on",
-  "Omasnap failed (exit %1): nothing was saved, copied or uploaded": "Omasnap failed (exit %1): nothing was saved, copied or uploaded",
+  "%1 failed (exit %2): nothing was saved, copied or uploaded": "%1 failed (exit %2): nothing was saved, copied or uploaded",
   "Paste it into %1": "Paste it into %1",
   "Pending haseen migrations": "Pending haseen migrations",
   "Per-monitor workspaces off": "Per-monitor workspaces off",

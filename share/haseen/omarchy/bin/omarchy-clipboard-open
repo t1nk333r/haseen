@@ -9,8 +9,10 @@
 # Omarchy's; text opens from ~/.local/state/haseen/clipboard-open, an image
 # is decoded into $XDG_RUNTIME_DIR/haseen first (plan 093). An image opens in
 # Omasnap as in Omarchy 4.5 (bin/omarchy-clipboard-open@v4.5.0-rc1), with
-# haseen's screenshot folder and OCR languages; without Omasnap (or with
-# HASEEN_SCREENSHOT_TOOL=grim) in tensaku-edit, 4.0.6's editor (plan 107).
+# haseen's screenshot folder and OCR languages, or in laqta, the owner's fork
+# of Omasnap, where it is installed (lib/omasnap.sh's snap tool, plan 202);
+# without either (or with HASEEN_SCREENSHOT_TOOL=grim) in tensaku-edit,
+# 4.0.6's editor (plan 107).
 set -Eeuo pipefail
 # shellcheck source=../lib.sh
 source "$(dirname "$(readlink -f "$0")")/../lib.sh"
@@ -22,9 +24,9 @@ usage() {
 Usage: omarchy-clipboard-open --history-index <index> [--dry-run]
 
 Opens entry INDEX of the clipboard history (cliphist list, 0 = newest):
-images in Omasnap's editor (tensaku-edit without Omasnap), text containing a
-link in the browser, other text in the editor (haseen config edit). Exits 1
-when there is no such entry.
+images in laqta's or Omasnap's editor (tensaku-edit without either), text
+containing a link in the browser, other text in the editor (haseen config
+edit). Exits 1 when there is no such entry.
 EOF
 }
 parse_common_flags "$@"
@@ -49,17 +51,17 @@ line="$(cliphist list 2>/dev/null | sed -n "$((10#$history_index + 1))p" || true
 
 open_image() { # EXT
     local dir="${XDG_RUNTIME_DIR:-/tmp}/haseen" file editor=tensaku-edit
-    omasnap_use && editor=omasnap
+    snap_use && editor=snap
     if $DRY_RUN; then
         echo "DRYRUN: cliphist decode > $dir/clipboard-open.XXXXXX.$1"
-        [[ $editor == omasnap ]] && omasnap_exec "$dir/clipboard-open.XXXXXX.$1"
+        [[ $editor == snap ]] && snap_exec "$dir/clipboard-open.XXXXXX.$1"
         echo "DRYRUN: tensaku-edit $dir/clipboard-open.XXXXXX.$1"
         exit 0
     fi
     mkdir -p "$dir"
     file="$(mktemp --tmpdir="$dir" "clipboard-open.XXXXXX.$1")"
     printf '%s\n' "$line" | cliphist decode >"$file" || exit 1
-    [[ $editor == omasnap ]] && omasnap_exec "$file"
+    [[ $editor == snap ]] && snap_exec "$file"
     exec tensaku-edit "$file"
 }
 

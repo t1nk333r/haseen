@@ -75,7 +75,10 @@ between parts. The engineering record is `plans/`, indexed by
     confirmed 2026-10-13, plan 037), and the capture tools `omasnap` (from
     `[omarchy]` only) and `tesseract-data-ara` (owner, 2026-10-08, plan 041;
     Omasnap replaced Tensaku, owner 2026-10-21, plan 107; Tensaku had
-    replaced `satty`, owner 2026-10-14).
+    replaced `satty`, owner 2026-10-14). Where the owner's fork `laqta` is
+    installed, haseen's screenshots use it instead and the desktop layer
+    does not install `omasnap` (owner, 2026-11-29, plan 202); haseen never
+    installs laqta (no package source yet) and never removes Omasnap.
   - Default packages (owner, 2026-10-08; confirmed 2026-10-13): `zoxide`,
     `eza`, `bat` (plan 038) and `tmux` (plan 044) with the base layer, and the
     `herdr` multiplexer with the desktop layer (plan 044). Without the
@@ -90,8 +93,8 @@ between parts. The engineering record is `plans/`, indexed by
     desktop, SUPER + CTRL + ALT + C screenshot, SUPER + SHIFT + CTRL + arrows
     window to monitor. Per-monitor workspaces on SUPER + 1..0 are off until
     `haseen toggle monitor-workspaces on` (plan 105). PRINT opens
-    haseen.capture's toolbar while that plugin is on, and is Omasnap's
-    screenshot otherwise (owner, 2026-11-02, "bind the printscreen button",
+    haseen.capture's toolbar while that plugin is on, and is Omasnap's (or
+    laqta's, plan 202) screenshot otherwise (owner, 2026-11-02, "bind the printscreen button",
     plan 154). SUPER + SHIFT + D opens the Your computer panel (owner,
     2026-11-12, plan 162).
   - haseen.clipboard's preview pane is on by default (owner, 2026-10-08,

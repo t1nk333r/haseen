@@ -74,7 +74,7 @@ The owner's other repos:
 | Shell rc layer: aliases, functions, tool init | `share/haseen/default/shell/`, `share/haseen/seeds/60-shell.sh` | 038 |
 | Phones (Android and iOS) | `share/haseen/layers/mobile/`, `bin/haseen-mobile-*` | 040 |
 | Upload, Arabic OCR, circle to search | `bin/haseen-upload`, `bin/haseen-search-screen`, `bin/haseen-capture-text` | 041 |
-| Screenshots with Omasnap (pick, preview, editor, OCR) and haseen's own grim capture for scripts; Omarchy's screenshot and clipboard answers; the migration that installs Omasnap | `bin/haseen-capture-screenshot`, `share/haseen/lib/omasnap.sh`, `share/haseen/omarchy/bin/omarchy-capture-screenshot`, `share/haseen/migrations/1792634179-omasnap.sh`, `tests/test-omasnap.sh` | 041 107 |
+| Screenshots with Omasnap (pick, preview, editor, OCR), or laqta, the owner's fork, where it is installed (the desktop layer and the migration then skip Omasnap), and haseen's own grim capture for scripts; Omarchy's screenshot and clipboard answers; the migration that installs Omasnap | `bin/haseen-capture-screenshot`, `share/haseen/lib/omasnap.sh`, `share/haseen/omarchy/bin/omarchy-capture-screenshot`, `share/haseen/migrations/1792634179-omasnap.sh`, `share/haseen/layers/desktop/layer.sh`, `tests/test-omasnap.sh` | 041 107 202 |
 | Multiplexer, yazi, the VM rig | `share/haseen/default/{herdr,tmux,yazi}/`, `share/haseen/themed/yazi.toml.tpl`, `tools/lab.sh` | 044 |
 | Settings index | `share/haseen/lib/settings.sh`, `bin/haseen-settings-*` | 045 |
 | Login: splash, greeter, autologin | `share/haseen/lib/{greeter,plymouth,boot}.sh`, `bin/haseen-{greeter,setup-greeter,plymouth-set,plymouth-status}`, `share/haseen/shell/greeter/` | 036 174 |

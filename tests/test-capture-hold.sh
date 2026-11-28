@@ -75,8 +75,8 @@ QtObject {
     }
 
     Component.onCompleted: {
-        eq("the capture tools' layers", [true, true, true, true], ["omasnap", "selection", "hyprpicker", "wayfreeze"].map(C.isCaptureLayer));
-        eq("not the shell's, nor Omasnap's pin window", [false, false, false, false], ["haseen-overlay", "haseen-panel", "omasnap-pin", ""].map(C.isCaptureLayer));
+        eq("the capture tools' layers", [true, true, true, true, true], ["omasnap", "laqta", "selection", "hyprpicker", "wayfreeze"].map(C.isCaptureLayer));
+        eq("not the shell's, nor Omasnap's or laqta's pin window", [false, false, false, false, false], ["haseen-overlay", "haseen-panel", "omasnap-pin", "laqta-pin", ""].map(C.isCaptureLayer));
         eq("an open counts", 1, C.nextCount(0, "openlayer", "omasnap"));
         eq("one per monitor", 2, C.nextCount(1, "openlayer", "omasnap"));
         eq("a close uncounts", 1, C.nextCount(2, "closelayer", "omasnap"));

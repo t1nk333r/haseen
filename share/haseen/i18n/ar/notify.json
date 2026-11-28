@@ -49,7 +49,7 @@
   "No text found": "لم يُعثر على نص",
   "No-gaps mode off": "وضع إلغاء الفجوات متوقف",
   "No-gaps mode on": "وضع إلغاء الفجوات مُشغّل",
-  "Omasnap failed (exit %1): nothing was saved, copied or uploaded": "فشل Omasnap (رمز الخروج %1): لم يُحفظ أو يُنسخ أو يُرفع شيء",
+  "%1 failed (exit %2): nothing was saved, copied or uploaded": "فشل %1 (رمز الخروج %2): لم يُحفظ أو يُنسخ أو يُرفع شيء",
   "Paste it into %1": "الصقها في %1",
   "Pending haseen migrations": "ترحيلات haseen معلّقة",
   "Per-monitor workspaces off": "مساحات العمل لكل شاشة متوقفة",

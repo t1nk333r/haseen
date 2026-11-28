@@ -5,8 +5,8 @@
 #
 # haseen:seed $CONFIG/haseen/upload.toml|upload backends and their credentials
 #
-# The screenshot tool is Omasnap since plan 107 (owner, 2026-10-21), and it
-# runs with no config file. Tensaku's config.toml and the overrides.css link to
+# The screenshot tool is Omasnap since plan 107 (owner, 2026-10-21), or laqta
+# where it is installed (plan 202), and both run with no config file. Tensaku's config.toml and the overrides.css link to
 # the theme render were seeded here until then; a machine that has them keeps
 # them (they are the user's), and the link dangles once the theme render has
 # no tensaku.css, which Tensaku 0.29.0 treats as "no overrides".

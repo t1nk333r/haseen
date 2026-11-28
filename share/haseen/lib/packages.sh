@@ -452,9 +452,22 @@ pkg_install_omarchy() {
     run_root pacman -S "${flags[@]}" "${from_repo[@]}"
 }
 
+# _manifest_drop_skipped ARRAY — remove from the caller's ARRAY each entry the
+# layer's layer_skip_package hook skips.
+_manifest_drop_skipped() {
+    local -n _entries=$1
+    local p kept=()
+    for p in "${_entries[@]}"; do
+        layer_skip_package "$p" || kept+=("$p")
+    done
+    _entries=("${kept[@]}")
+}
+
 # pkg_install_manifest FILE — install every entry of a manifest. Entries are
 # read through command substitution (not process substitution) so a manifest
-# error aborts the caller instead of dying in a subshell.
+# error aborts the caller instead of dying in a subshell. A layer may define
+# layer_skip_package NAME (lib/layers.sh): an entry it returns 0 for, having
+# said why, is not installed.
 pkg_install_manifest() {
     local file="$1" out repo=() aur=() omarchy=()
     out="$(manifest_entries "$file" repo)" || return 1
@@ -463,6 +476,11 @@ pkg_install_manifest() {
     [[ -z $out ]] || mapfile -t aur <<<"$out"
     out="$(manifest_entries "$file" omarchy)" || return 1
     [[ -z $out ]] || mapfile -t omarchy <<<"$out"
+    if declare -F layer_skip_package >/dev/null; then
+        _manifest_drop_skipped repo
+        _manifest_drop_skipped aur
+        _manifest_drop_skipped omarchy
+    fi
     ((${#repo[@]} == 0)) || pkg_install "${repo[@]}"
     ((${#aur[@]} == 0)) || pkg_install_aur "${aur[@]}"
     ((${#omarchy[@]} == 0)) || pkg_install_omarchy "${omarchy[@]}"
