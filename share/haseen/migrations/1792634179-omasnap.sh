@@ -11,7 +11,9 @@
 # the user's call (plans/107-omasnap.md, Owner steps). Safe to re-run: an
 # installed Omasnap, or a machine without the desktop layer, is left alone.
 # So is a machine with laqta, the owner's fork of Omasnap, which haseen's
-# screenshots use instead (owner, 2026-11-29, plan 202).
+# screenshots use instead (owner, 2026-11-29, plan 202). The migration still
+# counts as done there: if laqta is removed later, `haseen layer apply desktop`
+# installs Omasnap, not this.
 
 # shellcheck source=../lib/layers.sh
 source "$HASEEN_PATH/lib/layers.sh"

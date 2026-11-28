@@ -151,6 +151,33 @@ no change.
   and apply the desktop layer again.
 - After merging, `haseen update` (or reload the Hyprland config) so the
   overlay rule takes the `laqta` namespace.
+- A session that exports `OMASNAP_SCREENSHOT_DIR` or `OMASNAP_OCR_LANGS`
+  loses them once laqta is the tool: laqta reads `LAQTA_SCREENSHOT_DIR` and
+  `LAQTA_OCR_LANGS` (haseen's own `HASEEN_SCREENSHOT_DIR` and
+  `HASEEN_OCR_LANGS` work for both).
+
+## Review
+
+Sonnet reviewed PR #160 at `6518fc5e`: nothing blocking; it ran
+`test-omasnap`, `test-capture-hold`, `test-trigger` (518/518) and
+`test-i18n`, `test-desktop`, `test-migrate`, `test-notice`,
+`test-omarchy-commands` (600/600), and confirmed the three affected failures
+on unchanged `main`. Fixed in the same PR:
+
+- `HASEEN_SCREENSHOT_TOOL=omasnap` without Omasnap pointed at
+  `haseen layer apply omarchy-repo desktop`, which skips Omasnap while laqta
+  is installed; with laqta present the message now names
+  `sudo pacman -S omarchy/omasnap`.
+- The live-machine branch of the skip (laqta on PATH, no package) had no
+  test; `tests/test-omasnap.sh` now runs it without `HASEEN_SYSROOT` (it
+  fails when the branch is removed).
+- The migration's header says it counts as done where laqta made it skip,
+  and the owner steps name the `OMASNAP_*` variables laqta does not read.
+
+Left as they are: a live run with a narrow PATH may miss an unpackaged
+laqta (commented at `laqta_installed`); reflowed comment lines over the
+usual width; one laqta line cite that moved by a line in laqta's later
+`main`.
 
 ## Evidence
 
@@ -162,7 +189,7 @@ no change.
   same `--copy`, `--save`, `--file`, `--editor` and modes; README "Exit
   codes" 0, 1, 2 as Omasnap's; `packaging/PKGBUILD` `license=('MIT'
   'OFL-1.1' 'ISC')`, no `conflicts`.
-- `tests/test-omasnap.sh` 250/250: the pick table (auto prefers laqta, falls
+- `tests/test-omasnap.sh` 254/254 (250 before the review): the pick table (auto prefers laqta, falls
   back to Omasnap, then grim; `=omasnap` with laqta installed; `=laqta`
   without it fails and says where laqta comes from), laqta's folder,
   languages and conf file, its editor plan and run, its failure notice,

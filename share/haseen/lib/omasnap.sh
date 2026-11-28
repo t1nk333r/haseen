@@ -64,7 +64,11 @@ snap_use() {
         ;;
     omasnap)
         have omasnap ||
-            die "HASEEN_SCREENSHOT_TOOL=omasnap, but omasnap is not installed (haseen layer apply omarchy-repo desktop installs it)"
+            if have laqta; then
+                die "HASEEN_SCREENSHOT_TOOL=omasnap, but omasnap is not installed, and haseen does not install it while laqta is (plan 202): sudo pacman -S omarchy/omasnap"
+            else
+                die "HASEEN_SCREENSHOT_TOOL=omasnap, but omasnap is not installed (haseen layer apply omarchy-repo desktop installs it)"
+            fi
         SNAP_TOOL=omasnap
         ;;
     grim) return 1 ;;
@@ -157,7 +161,13 @@ snap_exec() {
 # laqta is a pacman package built from its own PKGBUILD, so the package
 # database answers (a fixture tree's under HASEEN_SYSROOT); on the live
 # machine a laqta on PATH without a package counts too.
+# A live run with a narrow PATH (a systemd unit) may miss an unpackaged
+# ~/.local/bin/laqta; the package database still answers for a packaged one.
+laqta_installed() {
+    pkg_installed laqta || { ! in_sysroot && have laqta; }
+}
+
 laqta_replaces_omasnap() {
-    pkg_installed laqta || { ! in_sysroot && have laqta; } || return 1
+    laqta_installed || return 1
     info "skipping omasnap: laqta is installed, and haseen's screenshots use it instead (plan 202)"
 }

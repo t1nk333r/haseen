@@ -223,9 +223,13 @@ snap_pick "omasnap" laqta
 assert_status "laqta by name without laqta fails" 1 "$STATUS"
 assert_contains "and says where laqta comes from" "$OUTPUT" \
     "HASEEN_SCREENSHOT_TOOL=laqta, but laqta is not installed (it has no package yet: build it from https://github.com/t1nk333r/laqta with packaging/PKGBUILD)"
-snap_pick "laqta" omasnap
+snap_pick "" omasnap
 assert_status "omasnap by name without Omasnap fails" 1 "$STATUS"
 assert_contains "and says how to install it" "$OUTPUT" "haseen layer apply omarchy-repo desktop installs it"
+snap_pick "laqta" omasnap
+assert_status "omasnap by name with only laqta fails" 1 "$STATUS"
+assert_contains "and says the desktop layer will not install it next to laqta" "$OUTPUT" \
+    "haseen does not install it while laqta is (plan 202): sudo pacman -S omarchy/omasnap"
 
 # --- Omasnap as haseen's editor --------------------------------------------------------
 snap_sandbox p107-edit-plan
@@ -570,6 +574,25 @@ assert_contains "desktop with laqta: the other [omarchy] entries still install" 
 assert_not_contains "desktop with laqta: Omasnap from nowhere" "$OUTPUT" "omarchy/omasnap"
 assert_not_contains "desktop with laqta: nothing is removed" "$OUTPUT" "pacman -R"
 assert_contains "desktop with laqta: the layer completes" "$OUTPUT" "layer desktop applied"
+
+# On the live machine (no HASEEN_SYSROOT) a laqta on PATH counts even without a
+# package; the database answers no here, and `have` stands in for this host.
+snap_sandbox p202-live
+stub pacman 'exit 1'
+snap_stub laqta
+live_skip() {
+    capture env -u HASEEN_SYSROOT HAVE_LAQTA="$1" bash -c '
+        source "$HASEEN_PATH/lib/common.sh"
+        source "$HASEEN_PATH/lib/packages.sh"
+        source "$HASEEN_PATH/lib/omasnap.sh"
+        [[ $HAVE_LAQTA == yes ]] || have() { [[ $1 != laqta ]] && command -v "$1" >/dev/null; }
+        if laqta_replaces_omasnap; then echo skip; else echo install; fi'
+}
+live_skip yes
+assert_eq "live, laqta on PATH without a package: Omasnap is skipped, and the run says so" \
+    "0 [*] skipping omasnap: laqta is installed, and haseen's screenshots use it instead (plan 202)"$'\n'"skip" "$STATUS $OUTPUT"
+live_skip no
+assert_eq "live, no laqta anywhere: Omasnap installs" "0 install" "$STATUS $OUTPUT"
 
 # --- binds, the overlay rule and the seed ---------------------------------------------
 binds="$(cat "$HASEEN_PATH/default/hypr/binds.lua")"
