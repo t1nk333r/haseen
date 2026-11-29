@@ -174,6 +174,16 @@ on unchanged `main`. Fixed in the same PR:
 - The migration's header says it counts as done where laqta made it skip,
   and the owner steps name the `OMASNAP_*` variables laqta does not read.
 
+CI's `lint` then failed on both heads, from outside this change: the
+container's `qt6-declarative` moved to 6.12.1 (`main`'s last green run,
+2026-11-24, had an older one), whose `qmllint` prints a finding for
+`share/haseen/shell/Compat/Dms/Common/Theme.qml:53` and quotes the line,
+`readonly property color onError: …`. `tools/lint.sh` failed on any line
+containing `Error:`, so the quoted property name counted as an error. It now
+matches qmllint's `Error: ` prefix at the start of a line and prints the two
+lines after it. `qmllint` is not installed on the owner's machine (no
+`qmllint` in its `qt6-declarative` 6.12.0-2), so CI is where this runs.
+
 Left as they are: a live run with a narrow PATH may miss an unpackaged
 laqta (commented at `laqta_installed`); reflowed comment lines over the
 usual width; one laqta line cite that moved by a line in laqta's later
