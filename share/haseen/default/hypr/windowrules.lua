@@ -241,13 +241,14 @@ hl.layer_rule({
 })
 
 -- Omasnap's overlay (plan 107) opens and closes at once, as its README and
--- Omarchy 4.5 (default/hypr/apps/screenshot-selection.lua) set it. Not
--- no_screen_share as Omarchy has it: Hyprland then blacks out the whole
--- overlay in output capture, its transparent live region included, and a
--- scrolling capture stitches nothing (Omasnap 282b338, issue #128).
+-- Omarchy 4.5 (default/hypr/apps/screenshot-selection.lua) set it, and so
+-- does laqta's, the owner's fork of Omasnap, whose layer namespace is laqta
+-- (plan 202). Not no_screen_share as Omarchy has it: Hyprland then blacks out
+-- the whole overlay in output capture, its transparent live region included,
+-- and a scrolling capture stitches nothing (Omasnap 282b338, issue #128).
 hl.layer_rule({
   name = "haseen_omasnap_overlay",
-  match = { namespace = "^omasnap$" },
+  match = { namespace = "^(omasnap|laqta)$" },
   no_anim = true,
   animation = "none",
 })

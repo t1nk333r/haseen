@@ -108,7 +108,8 @@ Rules every layer follows:
   4. the AUR, only as the last resort, with a warning.
 
   Every `aur:` manifest entry, catalogue `"source": "aur"` app and `haseen install aur` goes through `pkg_install_aur`, which applies this order.
-  An `omarchy:` manifest entry (desktop's herdr and xdg-terminal-exec, owner 2026-10-08), and the catalogue's `"source": "omarchy"` herdr, comes from `[omarchy]` alone; `pkg_install_omarchy` skips it with a warning when that repo is not enabled or does not list it, and never builds it (plan 024 amendment).
+  An `omarchy:` manifest entry (desktop's herdr and xdg-terminal-exec, owner 2026-10-08, and omasnap, plan 107), and the catalogue's `"source": "omarchy"` herdr, comes from `[omarchy]` alone; `pkg_install_omarchy` skips it with a warning when that repo is not enabled or does not list it, and never builds it (plan 024 amendment).
+  A layer may define `layer_skip_package NAME` (`share/haseen/lib/layers.sh`) to leave a manifest entry out after saying why. The desktop layer's leaves out omasnap where laqta, the owner's fork of Omasnap that haseen's screenshots then use, is installed (owner 2026-11-29, plan 202); laqta has no package source yet, so haseen never installs it, and nothing removes Omasnap.
   `PKG_DENY` (`omarchy`, `omarchy-settings`) is refused as a target, and `pkg_guard_closure` asks before any install whose `pacman -Sp` closure brings either in; `--yes` accepts that only for the catalogue's `flea` (plan 037). Before an AUR build, `pkg_guard_aur_closure` does the same with the dependencies the helper would install, read from the AUR, and `--yes` refuses a build whose dependencies cannot be read (plan 185).
   VAPT keeps its own order as an explicit exception (owner decision,
   2026-10-13): explicit repository pins, BlackArch, pinned native adapters,

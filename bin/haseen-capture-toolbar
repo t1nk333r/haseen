@@ -4,7 +4,7 @@
 #
 # PRINT runs this (owner, 2026-11-02, plan 154). The toolbar is a plugin that
 # ships off, so the key asks the running shell first and falls back to what
-# PRINT did before: `haseen capture screenshot`, Omasnap's picker.
+# PRINT did before: `haseen capture screenshot`, laqta's or Omasnap's picker.
 set -Eeuo pipefail
 
 # shellcheck source=../share/haseen/lib/common.sh

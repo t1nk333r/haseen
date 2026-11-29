@@ -10,11 +10,18 @@
 # Tensaku stays installed: it is a package the user has, and removing it is
 # the user's call (plans/107-omasnap.md, Owner steps). Safe to re-run: an
 # installed Omasnap, or a machine without the desktop layer, is left alone.
+# So is a machine with laqta, the owner's fork of Omasnap, which haseen's
+# screenshots use instead (owner, 2026-11-29, plan 202). The migration still
+# counts as done there: if laqta is removed later, `haseen layer apply desktop`
+# installs Omasnap, not this.
 
 # shellcheck source=../lib/layers.sh
 source "$HASEEN_PATH/lib/layers.sh"
+# shellcheck source=../lib/omasnap.sh
+source "$HASEEN_PATH/lib/omasnap.sh"
 
 layer_is_applied desktop || exit 0
+laqta_replaces_omasnap && exit 0
 # The skip warning names the layer to apply again.
 LAYER_NAME=desktop
 pkg_install_omarchy omasnap

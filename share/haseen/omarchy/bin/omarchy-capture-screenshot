@@ -1,19 +1,21 @@
 #!/usr/bin/env bash
 # omarchy-capture-screenshot — Omarchy 4.5's screenshot command: Omasnap with
-# Omarchy's arguments. copy and save become --copy and --save wherever they
-# stand, slurp (4.0.6's default) is dropped, and everything else (the modes
-# smart, region, windows, fullscreen and scroll, --editor=overlay|window) goes
-# to omasnap as it is; OMARCHY_SCREENSHOT_DIR becomes OMASNAP_SCREENSHOT_DIR.
+# Omarchy's arguments, or laqta, the owner's fork of Omasnap, where it is
+# installed (lib/omasnap.sh's snap tool, plan 202). copy and save become
+# --copy and --save wherever they stand, slurp (4.0.6's default) is dropped,
+# and everything else (the modes smart, region, windows, fullscreen and
+# scroll, --editor=overlay|window) goes to the tool as it is;
+# OMARCHY_SCREENSHOT_DIR becomes OMASNAP_SCREENSHOT_DIR (LAQTA_SCREENSHOT_DIR).
 # Adapted from Omarchy bin/omarchy-capture-screenshot@v4.5.0-rc1 (MIT,
 # Copyright (c) David Heinemeier Hansson); haseen adds the screenshot folder
 # and OCR languages of haseen capture screenshot (lib/omasnap.sh) and
-# --dry-run (plan 107). Without Omasnap (or with HASEEN_SCREENSHOT_TOOL=grim)
+# --dry-run (plan 107). Without either (or with HASEEN_SCREENSHOT_TOOL=grim)
 # it is plan 093's answer on haseen capture screenshot: smart, region and
 # windows pick with haseen's omarchy-capture-region over a frozen screen,
 # fullscreen takes the focused monitor; slurp (the default) saves, copies and
 # announces, copy only copies, save only saves; --editor=X annotates first; a
 # second press while a pick is open cancels it; OMARCHY_SCREENSHOT_DIR becomes
-# HASEEN_SCREENSHOT_DIR. scroll needs Omasnap.
+# HASEEN_SCREENSHOT_DIR. scroll needs laqta or Omasnap.
 set -Eeuo pipefail
 # shellcheck source=../lib.sh
 source "$(dirname "$(readlink -f "$0")")/../lib.sh"
@@ -24,33 +26,35 @@ usage() {
     cat <<EOF
 Usage: omarchy-capture-screenshot [smart|region|windows|fullscreen|scroll] [copy|save] [--editor=overlay|window] [--dry-run]
 
-haseen's answer to Omarchy's command: Omasnap, as in Omarchy 4.5.
+haseen's answer to Omarchy's command: Omasnap, as in Omarchy 4.5, or laqta
+when it is installed.
   smart (default)   drag a region, click a window or open space
   region, windows   start in that mode; fullscreen selects the focused monitor
   scroll            a scrolling region, stitched
   copy, save        skip the preview: clipboard only, or file only
   --editor=MODE     annotate before anything is kept
-Without Omasnap, haseen capture screenshot (slurp and grim); scroll needs
-Omasnap.
+Without either, haseen capture screenshot (slurp and grim); scroll needs
+laqta or Omasnap.
 EOF
 }
 parse_common_flags "$@"
 export DRY_RUN
 
-if omasnap_use; then
-    if [[ -n ${OMARCHY_SCREENSHOT_DIR:-} && -z ${OMASNAP_SCREENSHOT_DIR:-} ]]; then
-        export OMASNAP_SCREENSHOT_DIR="$OMARCHY_SCREENSHOT_DIR"
+if snap_use; then
+    dir_var="${SNAP_VAR}_SCREENSHOT_DIR"
+    if [[ -n ${OMARCHY_SCREENSHOT_DIR:-} && -z ${!dir_var:-} ]]; then
+        export "$dir_var=$OMARCHY_SCREENSHOT_DIR"
     fi
-    omasnap_args=()
+    snap_args=()
     for arg in "${REST[@]}"; do
         case $arg in
-        copy) omasnap_args+=(--copy) ;;
-        save) omasnap_args+=(--save) ;;
+        copy) snap_args+=(--copy) ;;
+        save) snap_args+=(--save) ;;
         slurp) ;;
-        *) omasnap_args+=("$arg") ;;
+        *) snap_args+=("$arg") ;;
         esac
     done
-    omasnap_exec "${omasnap_args[@]}"
+    snap_exec "${snap_args[@]}"
 fi
 
 mode=smart processing=slurp edit=false
@@ -66,7 +70,7 @@ for arg in "${REST[@]}"; do
     esac
 done
 [[ $mode != scroll ]] ||
-    die "scroll is Omasnap's mode: it needs Omasnap installed (haseen layer apply omarchy-repo desktop) and HASEEN_SCREENSHOT_TOOL other than grim"
+    die "scroll is the snap tool's mode: it needs laqta or Omasnap installed (haseen layer apply omarchy-repo desktop installs Omasnap) and HASEEN_SCREENSHOT_TOOL other than grim"
 [[ -z ${OMARCHY_SCREENSHOT_DIR:-} || -n ${HASEEN_SCREENSHOT_DIR:-} ]] ||
     export HASEEN_SCREENSHOT_DIR="$OMARCHY_SCREENSHOT_DIR"
 

@@ -81,8 +81,11 @@ if [[ -x $QMLLINT && -d share/haseen/shell ]]; then
         # module index; syntax errors still fail, unresolved imports do not.
         out="$("$QMLLINT" --import warning --unqualified disable --missing-property disable \
             --unresolved-type disable "${qml_files[@]}" 2>&1)" || true
-        if grep -q 'Error:' <<<"$out"; then
-            grep 'Error:' <<<"$out" >&2
+        # qmllint starts each finding with its severity and quotes the source
+        # line under it, so match the prefix: a quoted line such as
+        # `property color onError: …` (Compat/Dms/Common/Theme.qml) is not one.
+        if grep -q '^Error: ' <<<"$out"; then
+            grep -A2 '^Error: ' <<<"$out" >&2
             fail=1
         fi
         echo "qml: ${#qml_files[@]} files"

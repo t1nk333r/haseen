@@ -46,7 +46,7 @@
     "edit": {
       "type": "boolean",
       "default": false,
-      "description": "Screenshots open in the editor (Omasnap) after the capture; Ctrl+Space does it for one capture"
+      "description": "Screenshots open in the editor (laqta or Omasnap) after the capture; Ctrl+Space does it for one capture"
     },
     "pill": {
       "type": "boolean",
