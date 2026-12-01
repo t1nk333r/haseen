@@ -98,10 +98,10 @@ base_bluetooth() {
 # omarchy-settings is installed or upgraded, so it goes on every machine: an
 # Omarchy package that arrives later (flea pulls it in, plan 037) is guarded
 # from its first transaction. So are Omarchy 4.6's boot image rebuilds (plan
-# 203): its rebuild hook is disabled and its splash kept out of HOOKS before
-# either package can arrive. Those two are copied into /etc by this sudo
-# run, not run from the tree later, so a tree root does not own still writes
-# them.
+# 203): its rebuild hook is disabled, a PreTransaction hook keeps it so, and
+# its splash is kept out of HOOKS before either package can arrive. Those
+# three are copied into /etc by this sudo run, and none runs the tree later,
+# so a tree root does not own still writes them.
 base_omarchy_guard() {
     local why
     omarchy_guard_boot_apply || warn "Omarchy package guard: haseen layer status base says what is left"
@@ -204,6 +204,19 @@ layer_status() {
     *)
         if pkg_installed omarchy || pkg_installed omarchy-settings; then
             echo "missing: haseen's splash kept over omarchy-splash $OMARCHY_SPLASH_DROPIN (haseen layer apply base)"
+            rc=1
+        fi
+        ;;
+    esac
+    case "$(omarchy_pre_hook_state)" in
+    ok) echo "ok: Omarchy's initcpio rebuild hook kept disabled before each Omarchy transaction ($OMARCHY_PRE_HOOK)" ;;
+    stale)
+        echo "warn: $OMARCHY_PRE_HOOK differs from the shipped one (haseen layer apply base)"
+        ((rc == 0)) && rc=2
+        ;;
+    *)
+        if pkg_installed omarchy || pkg_installed omarchy-settings; then
+            echo "missing: Omarchy's initcpio rebuild hook kept disabled $OMARCHY_PRE_HOOK (haseen layer apply base)"
             rc=1
         fi
         ;;

@@ -1,0 +1,28 @@
+# haseen: keep Omarchy 4.6's initcpio rebuild hook disabled (plan 203).
+# Installed by `haseen layer apply base`, `haseen update` and migration
+# 1796155431 next to the /dev/null link it keeps in place.
+#
+# The omarchy package's 91-omarchy-initcpio-rebuild.hook rebuilds the boot
+# images after an omarchy-settings install or upgrade, behind haseen's Secure
+# Boot step; a /dev/null link of the same name here disables it
+# (alpm-hooks(5), "OVERRIDING HOOKS"). pacman reads its hook directories
+# afresh for each phase (libalpm's _alpm_hook_run, called once before and
+# once after the transaction), so a link made here, before Omarchy's packages
+# are unpacked, already disables that hook after them. haseen's
+# PostTransaction guard (50-haseen-omarchy.hook) comes too late for it.
+#
+# This puts the link back when it is missing, and leaves alone whatever else
+# holds the name. It runs no haseen file, only coreutils: it needs no trusted
+# haseen tree, and works when pacman is run directly.
+
+[Trigger]
+Type = Package
+Operation = Install
+Operation = Upgrade
+Target = omarchy
+Target = omarchy-settings
+
+[Action]
+Description = haseen: keeping Omarchy's initcpio rebuild hook disabled...
+When = PreTransaction
+Exec = /usr/bin/sh -c 'h=/etc/pacman.d/hooks/91-omarchy-initcpio-rebuild.hook; [ -e "$h" ] || [ -L "$h" ] || /usr/bin/ln -s /dev/null "$h"'

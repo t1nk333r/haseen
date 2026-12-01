@@ -20,6 +20,8 @@ source "$HASEEN_PATH/lib/branding.sh"
 source "$HASEEN_PATH/lib/install-stamp.sh"
 # shellcheck source=../share/haseen/lib/self-update.sh
 source "$HASEEN_PATH/lib/self-update.sh"
+# shellcheck source=../share/haseen/lib/omarchy-guard.sh
+source "$HASEEN_PATH/lib/omarchy-guard.sh"
 
 FWUPD_EFI=/usr/lib/fwupd/efi/fwupdx64.efi
 
@@ -76,6 +78,13 @@ update_pacman() {
     local yes=()
     $ASSUME_YES && yes=(--noconfirm)
     info "official repositories"
+    # On a machine with Omarchy's packages, this upgrade may bring Omarchy 4.6,
+    # whose own pacman hook would rebuild the boot images behind haseen's
+    # Secure Boot step. pacman reads its hooks before the transaction, and the
+    # migration that guards it runs after this, so the guards go in first
+    # (plan 203); without them pacman is not run.
+    omarchy_guard_before_upgrade ||
+        die "Omarchy's initcpio rebuild hook could not be disabled, so pacman was not run: haseen layer apply base, then haseen update again"
     # On a machine that still has the omarchy package, its pre-transaction hook
     # (00-omarchy-update-guard.hook) aborts every `pacman -Syu` that does not
     # come from `omarchy update`. haseen update is the update path here, so it

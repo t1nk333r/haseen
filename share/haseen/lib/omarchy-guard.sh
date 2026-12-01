@@ -30,7 +30,13 @@
 #     the first time included; none of haseen's Secure Boot hook's triggers
 #     match such a transaction, so Limine's enrolled config would no longer
 #     match. A /dev/null link of the same name in /etc/pacman.d/hooks
-#     disables it (alpm-hooks(5), "OVERRIDING HOOKS");
+#     disables it (alpm-hooks(5), "OVERRIDING HOOKS"). It must exist before
+#     the transaction: pacman reads its hook directories once per phase
+#     (libalpm's _alpm_hook_run), so the PostTransaction guard is too late
+#     for the transaction it runs in. haseen update writes it before its
+#     pacman step, and default/omarchy-guard/50-haseen-omarchy-pre.hook, a
+#     PreTransaction hook, puts it back when it is missing, also when pacman
+#     is run directly;
 #   - omarchy-settings' HOOKS baseline names omarchy-splash in plymouth's
 #     place, so the next initramfs would draw Omarchy's splash and disk
 #     prompt; default/omarchy-guard/zz-haseen-splash.conf puts plymouth back.
@@ -55,6 +61,9 @@ OMARCHY_NOTIFY_UNIT='omarchy-migrate-notify.service'
 # and haseen's override of it (plan 203).
 OMARCHY_INITCPIO_HOOK=/usr/share/libalpm/hooks/91-omarchy-initcpio-rebuild.hook
 OMARCHY_INITCPIO_OVERRIDE=/etc/pacman.d/hooks/91-omarchy-initcpio-rebuild.hook
+# The PreTransaction hook that keeps that override in place. It runs only
+# coreutils, never haseen's tree, so it needs no trust check.
+OMARCHY_PRE_HOOK=/etc/pacman.d/hooks/50-haseen-omarchy-pre.hook
 # haseen's mkinitcpio drop-in that keeps plymouth over omarchy-splash, and the
 # initcpio hook omarchy-settings 4.6 installs for omarchy-splash.
 OMARCHY_SPLASH_DROPIN=/etc/mkinitcpio.conf.d/zz-haseen-splash.conf
@@ -199,10 +208,24 @@ omarchy_splash_dropin_state() {
     fi
 }
 
-# _omarchy_guard_root CMD... — a privileged step: as root (the pacman hook,
+# omarchy_pre_hook_state — haseen's PreTransaction hook: "ok" (the shipped
+# one), "stale" or "missing".
+omarchy_pre_hook_state() {
+    local p
+    p="$(sysroot_path "$OMARCHY_PRE_HOOK")"
+    if cmp -s "$OMARCHY_GUARD_SRC/50-haseen-omarchy-pre.hook" "$p"; then
+        echo ok
+    elif [[ -e $p || -L $p ]]; then
+        echo stale
+    else
+        echo missing
+    fi
+}
+
+# omarchy_guard_root CMD... — a privileged step: as root (the pacman hook,
 # which must work without sudo(8)) it runs directly, otherwise through sudo;
 # both honour --dry-run.
-_omarchy_guard_root() {
+omarchy_guard_root() {
     if ((EUID == 0)); then
         run "$@"
     else
@@ -210,15 +233,18 @@ _omarchy_guard_root() {
     fi
 }
 
-# omarchy_guard_boot_apply [--if-omarchy46] — put both guards in place: the
-# /dev/null override and the splash drop-in (an older copy of the drop-in is
-# replaced; it is haseen's file by name). An override that is something else
-# is left alone and reported. With --if-omarchy46 (the pacman hook), each is
-# written only once Omarchy's file it answers is on disk: the drop-in still
-# reaches an initramfs built later in the same transaction (mkinitcpio reads
-# drop-ins when it builds), the override only the next transaction (pacman
-# reads its hooks when the transaction's hooks start), which is why the base
-# layer writes both up front. Returns 1 when one is not in place.
+# omarchy_guard_boot_apply [--if-omarchy46] — put the guards in place: the
+# /dev/null override, the splash drop-in and the PreTransaction hook (an
+# older copy of either of the last two is replaced; they are haseen's files
+# by name). An override that is something else is left alone and reported.
+# With --if-omarchy46 (the PostTransaction pacman hook), the override and the
+# drop-in are written only once Omarchy's file each answers is on disk, and
+# the PreTransaction hook not at all, since that run copies from the tree as
+# root: the drop-in still reaches an initramfs built later in the same
+# transaction (mkinitcpio reads drop-ins when it builds), the override only
+# the next transaction (pacman reads its hooks once per phase), which is why
+# the base layer and haseen update write them up front. Returns 1 when one
+# is not in place.
 omarchy_guard_boot_apply() {
     local only46=false status=0 dir
     [[ ${1:-} == --if-omarchy46 ]] && only46=true
@@ -233,20 +259,48 @@ omarchy_guard_boot_apply() {
             info "Omarchy package guard: disabling Omarchy's initcpio rebuild hook ($OMARCHY_INITCPIO_OVERRIDE -> /dev/null)"
             dir="${OMARCHY_INITCPIO_OVERRIDE%/*}"
             if [[ ! -d $(sysroot_path "$dir") ]]; then
-                _omarchy_guard_root install -d -m 0755 "$dir" || status=1
+                omarchy_guard_root install -d -m 0755 "$dir" || status=1
             fi
-            _omarchy_guard_root ln -sfT /dev/null "$OMARCHY_INITCPIO_OVERRIDE" || status=1
+            omarchy_guard_root ln -sfT /dev/null "$OMARCHY_INITCPIO_OVERRIDE" || status=1
         fi
         ;;
     esac
     if [[ $(omarchy_splash_dropin_state) != ok ]]; then
         if ! $only46 || [[ -e $(sysroot_path "$OMARCHY_SPLASH_INITCPIO") ]]; then
             info "Omarchy package guard: keeping haseen's Plymouth splash in the initramfs ($OMARCHY_SPLASH_DROPIN)"
-            _omarchy_guard_root install -Dm0644 "$OMARCHY_GUARD_SRC/zz-haseen-splash.conf" "$OMARCHY_SPLASH_DROPIN" ||
+            omarchy_guard_root install -Dm0644 "$OMARCHY_GUARD_SRC/zz-haseen-splash.conf" "$OMARCHY_SPLASH_DROPIN" ||
                 status=1
         fi
     fi
+    if ! $only46 && [[ $(omarchy_pre_hook_state) != ok ]]; then
+        info "Omarchy package guard: keeping that hook disabled before every Omarchy transaction ($OMARCHY_PRE_HOOK)"
+        omarchy_guard_root install -Dm0644 "$OMARCHY_GUARD_SRC/50-haseen-omarchy-pre.hook" "$OMARCHY_PRE_HOOK" ||
+            status=1
+    fi
     return "$status"
+}
+
+# omarchy_guard_boot_ready — the guards are in place, or the override's name
+# is held by someone else's file (theirs to decide; reported, never
+# replaced). False while one of haseen's is missing or stale.
+omarchy_guard_boot_ready() {
+    [[ $(omarchy_initcpio_override_state) != missing &&
+        $(omarchy_splash_dropin_state) == ok && $(omarchy_pre_hook_state) == ok ]]
+}
+
+# omarchy_guard_before_upgrade — haseen update's step before pacman -Syu
+# (plan 203): where Omarchy's packages are installed, the next upgrade may
+# bring 4.6 and its rebuild hook, and the base layer or the migration may not
+# have run yet on this machine (the migration runs after pacman). So the
+# guards are written first. Returns 1 when they could not be, so that pacman
+# is not run without them; a dry run only plans them.
+omarchy_guard_before_upgrade() {
+    # shellcheck source=packages.sh
+    source "$HASEEN_PATH/lib/packages.sh"
+    pkg_installed omarchy || pkg_installed omarchy-settings || return 0
+    omarchy_guard_boot_ready && return 0
+    omarchy_guard_boot_apply || true
+    $DRY_RUN || omarchy_guard_boot_ready
 }
 
 # omarchy_splash_in_hooks — omarchy-splash is in the HOOKS mkinitcpio would
@@ -287,6 +341,17 @@ omarchy_guard_boot_report() {
         ;;
     missing)
         echo "omarchy boot splash=not kept out yet: Omarchy 4.6 would put omarchy-splash in plymouth's place; haseen layer apply base"
+        ok=1
+        ;;
+    esac
+    case "$(omarchy_pre_hook_state)" in
+    ok) echo "omarchy pre-transaction hook=installed ($OMARCHY_PRE_HOOK): puts the override back before an Omarchy transaction" ;;
+    stale)
+        echo "omarchy pre-transaction hook=$OMARCHY_PRE_HOOK differs from this tree's: haseen layer apply base"
+        ok=1
+        ;;
+    missing)
+        echo "omarchy pre-transaction hook=missing: a removed override would not come back before Omarchy's next transaction; haseen layer apply base"
         ok=1
         ;;
     esac

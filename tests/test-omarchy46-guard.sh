@@ -2,7 +2,7 @@
 # haseen:covers share/haseen/lib/omarchy-guard.sh share/haseen/default/omarchy-guard/**
 # haseen:covers bin/haseen-omarchy-guard bin/haseen-migrate-omarchy bin/haseen-doctor
 # haseen:covers share/haseen/layers/base/** share/haseen/lib/{boot,omarchy-import,packages,plymouth}.sh
-# haseen:covers share/haseen/migrations/1796155431-omarchy46-boot-guard.sh
+# haseen:covers share/haseen/migrations/1796155431-omarchy46-boot-guard.sh bin/haseen-update
 # haseen:covers tests/fixtures/omarchy-4.6/** tests/fixtures/desk-cachyos-amd/**
 # Run through tests/run.sh: it sources tests/lib.sh, whose sandbox moves HOME
 # off the live machine. Run directly, the fixtures land in the real ~/.config.
@@ -10,14 +10,16 @@
 # Plan 203: Omarchy 4.6's packages on a haseen machine. Its 394 migrations
 # stay sealed; its 91-omarchy-initcpio-rebuild.hook, which would rebuild the
 # boot images behind haseen's Secure Boot hook, is disabled by a /dev/null
-# override; its HOOKS baseline's omarchy-splash gives way to haseen's
-# Plymouth splash, which also stops 90-omarchy-boot-splash.hook; the doctor,
-# the base layer, the pacman hook's guard and a migration say and do so; and
-# its new shell.json still imports. The fixtures in tests/fixtures/omarchy-4.6
+# override, which a PreTransaction hook and haseen update put in place before
+# a transaction can bring it; its HOOKS baseline's omarchy-splash gives way to
+# haseen's Plymouth splash, which also stops 90-omarchy-boot-splash.hook; the
+# doctor, the base layer, the pacman hook's guard and a migration say and do
+# so; and its new shell.json still imports. The fixtures in tests/fixtures/omarchy-4.6
 # are v4.6.0-rc2's files (MIT, NOTICE.md).
 
 O46="$FIXTURES/omarchy-4.6"
 DROPIN_SRC="$REPO/share/haseen/default/omarchy-guard/zz-haseen-splash.conf"
+PRE_SRC="$REPO/share/haseen/default/omarchy-guard/50-haseen-omarchy-pre.hook"
 MIGRATION="$REPO/share/haseen/migrations/1796155431-omarchy46-boot-guard.sh"
 
 # make_root46 NAME — an Omarchy 4.6 machine: both packages, 4.6's two pacman
@@ -52,6 +54,7 @@ splash_programs() {
 
 put_dropin() { install -Dm0644 "$DROPIN_SRC" "$ROOT/etc/mkinitcpio.conf.d/zz-haseen-splash.conf"; }
 put_override() { mkdir -p "$ROOT/etc/pacman.d/hooks" && ln -sfT /dev/null "$ROOT/etc/pacman.d/hooks/91-omarchy-initcpio-rebuild.hook"; }
+put_prehook() { install -Dm0644 "$PRE_SRC" "$ROOT/etc/pacman.d/hooks/50-haseen-omarchy-pre.hook"; }
 
 # --- the seal covers 4.6's migrations ---------------------------------------------
 sandbox omarchy46-seal
@@ -118,19 +121,25 @@ assert_contains "even without Omarchy's packages, the base layer disables the ho
 assert_contains "making the hook directory first" "$OUTPUT" "DRYRUN: sudo install -d -m 0755 /etc/pacman.d/hooks"
 assert_contains "and installs the splash drop-in" "$OUTPUT" \
     "DRYRUN: sudo install -Dm0644 $DROPIN_SRC /etc/mkinitcpio.conf.d/zz-haseen-splash.conf"
+assert_contains "and the PreTransaction hook" "$OUTPUT" \
+    "DRYRUN: sudo install -Dm0644 $PRE_SRC /etc/pacman.d/hooks/50-haseen-omarchy-pre.hook"
 assert_contains "from a tree root does not own too" "$OUTPUT" "pacman hook not written"
 assert_eq "the override has Omarchy's hook's name" "91-omarchy-initcpio-rebuild.hook" \
     "$(HASEEN_PATH="$REPO/share/haseen" bash -c 'source "$HASEEN_PATH/lib/omarchy-guard.sh"; basename "$OMARCHY_INITCPIO_OVERRIDE"; [[ ${OMARCHY_INITCPIO_OVERRIDE%/*} == /etc/pacman.d/hooks ]]')"
 ROOT="$fx"
 put_override
 put_dropin
+put_prehook
 capture env HASEEN_SYSROOT="$fx" haseen layer apply base --dry-run
-assert_not_contains "both in place: the override is not planned again" "$OUTPUT" "ln -sfT"
+assert_not_contains "all in place: the override is not planned again" "$OUTPUT" "ln -sfT"
 assert_not_contains "nor the drop-in" "$OUTPUT" "zz-haseen-splash.conf"
+assert_not_contains "nor the PreTransaction hook" "$OUTPUT" "50-haseen-omarchy-pre.hook"
 capture env HASEEN_SYSROOT="$fx" haseen layer status base
 assert_contains "the status reports the override" "$OUTPUT" \
     "ok: Omarchy's initcpio rebuild hook disabled (/etc/pacman.d/hooks/91-omarchy-initcpio-rebuild.hook)"
 assert_contains "and the drop-in" "$OUTPUT" "ok: haseen's splash kept over omarchy-splash (/etc/mkinitcpio.conf.d/zz-haseen-splash.conf)"
+assert_contains "and the PreTransaction hook" "$OUTPUT" \
+    "ok: Omarchy's initcpio rebuild hook kept disabled before each Omarchy transaction (/etc/pacman.d/hooks/50-haseen-omarchy-pre.hook)"
 printf '# kept stale\n' >"$fx/etc/mkinitcpio.conf.d/zz-haseen-splash.conf"
 capture env HASEEN_SYSROOT="$fx" haseen layer apply base --dry-run
 assert_contains "an older drop-in is replaced" "$OUTPUT" \
@@ -145,6 +154,10 @@ assert_contains "someone else's override is left alone" "$OUTPUT" "is not haseen
 assert_not_contains "and not replaced" "$OUTPUT" "ln -sfT"
 capture env HASEEN_SYSROOT="$fx" haseen layer status base
 assert_contains "and reported" "$OUTPUT" "warn: /etc/pacman.d/hooks/91-omarchy-initcpio-rebuild.hook is not haseen's /dev/null link"
+printf '# kept stale\n' >"$fx/etc/pacman.d/hooks/50-haseen-omarchy-pre.hook"
+capture env HASEEN_SYSROOT="$fx" haseen layer status base
+assert_contains "an older PreTransaction hook is reported" "$OUTPUT" "warn: /etc/pacman.d/hooks/50-haseen-omarchy-pre.hook differs from the shipped one"
+put_prehook
 rm -r "$fx/etc/pacman.d/hooks" "$fx/etc/mkinitcpio.conf.d/zz-haseen-splash.conf"
 capture env HASEEN_SYSROOT="$fx" haseen layer status base
 assert_not_contains "without Omarchy's packages a missing guard is no fault" "$OUTPUT" "91-omarchy-initcpio-rebuild"
@@ -154,6 +167,39 @@ assert_contains "with them it is" "$OUTPUT" \
     "missing: Omarchy's initcpio rebuild hook disabled /etc/pacman.d/hooks/91-omarchy-initcpio-rebuild.hook (haseen layer apply base)"
 assert_contains "and so is the drop-in" "$OUTPUT" \
     "missing: haseen's splash kept over omarchy-splash /etc/mkinitcpio.conf.d/zz-haseen-splash.conf (haseen layer apply base)"
+assert_contains "and the PreTransaction hook" "$OUTPUT" \
+    "missing: Omarchy's initcpio rebuild hook kept disabled /etc/pacman.d/hooks/50-haseen-omarchy-pre.hook (haseen layer apply base)"
+
+# --- the PreTransaction hook --------------------------------------------------------
+# pacman reads its hook directories once per phase (libalpm's _alpm_hook_run,
+# called before and after the transaction), so a link the PreTransaction hook
+# makes disables Omarchy's hook after that same transaction, even one that
+# installs it. Its fields, then its command run against a fixture root.
+pre="$(cat "$PRE_SRC")"
+assert_eq "it fires before every install or upgrade of either Omarchy package" \
+    $'Install\nUpgrade\nomarchy\nomarchy-settings\nPreTransaction' \
+    "$(sed -n 's/^\(Operation\|Target\|When\) = //p' <<<"$pre")"
+assert_not_contains "it runs no haseen file, so it needs no trusted tree" "$(grep '^Exec' <<<"$pre")" "haseen"
+assert_not_contains "and never stops a transaction" "$pre" "AbortOnFail"
+script="$(sed -n "s/^Exec = \/usr\/bin\/sh -c '\(.*\)'\$/\1/p" <<<"$pre")"
+assert_contains "its command is one sh -c script" "$script" "/usr/bin/ln -s /dev/null"
+prehook_run() { capture sh -c "${script//\/etc\/pacman.d\/hooks\//$ROOT/etc/pacman.d/hooks/}"; }
+ROOT="$SANDBOX/prehook"
+mkdir -p "$ROOT/etc/pacman.d/hooks"
+prehook_run
+assert_status "with no override it" 0 "$STATUS"
+assert_eq "makes haseen's link" "/dev/null" "$(readlink "$ROOT/etc/pacman.d/hooks/91-omarchy-initcpio-rebuild.hook")"
+prehook_run
+assert_status "with the link there it" 0 "$STATUS"
+assert_eq "leaves it" "/dev/null" "$(readlink "$ROOT/etc/pacman.d/hooks/91-omarchy-initcpio-rebuild.hook")"
+rm "$ROOT/etc/pacman.d/hooks/91-omarchy-initcpio-rebuild.hook"
+printf '# mine\n' >"$ROOT/etc/pacman.d/hooks/91-omarchy-initcpio-rebuild.hook"
+prehook_run
+assert_eq "someone else's file of that name stays as it is" "# mine" "$(cat "$ROOT/etc/pacman.d/hooks/91-omarchy-initcpio-rebuild.hook")"
+rm "$ROOT/etc/pacman.d/hooks/91-omarchy-initcpio-rebuild.hook"
+ln -s /nowhere "$ROOT/etc/pacman.d/hooks/91-omarchy-initcpio-rebuild.hook"
+prehook_run
+assert_eq "so does a dangling link" "/nowhere" "$(readlink "$ROOT/etc/pacman.d/hooks/91-omarchy-initcpio-rebuild.hook")"
 
 # --- omarchy-splash and haseen's splash -------------------------------------------
 sandbox omarchy46-splash
@@ -227,6 +273,7 @@ assert_contains "with 4.6's hook on disk, the guard disables it" "$OUTPUT" \
     "DRYRUN: sudo ln -sfT /dev/null /etc/pacman.d/hooks/91-omarchy-initcpio-rebuild.hook"
 assert_contains "and with omarchy-splash's initcpio hook there, installs the drop-in" "$OUTPUT" \
     "DRYRUN: sudo install -Dm0644 $DROPIN_SRC /etc/mkinitcpio.conf.d/zz-haseen-splash.conf"
+assert_not_contains "the PostTransaction guard copies no PreTransaction hook from the tree" "$OUTPUT" "50-haseen-omarchy-pre.hook"
 rm "$ROOT/usr/share/libalpm/hooks/91-omarchy-initcpio-rebuild.hook" "$ROOT/etc/initcpio/install/omarchy-splash"
 capture haseen omarchy guard --dry-run
 assert_not_contains "on Omarchy 4.5 the guard adds neither" "$OUTPUT" "ln -sfT"
@@ -246,10 +293,12 @@ mkdir -p "$ROOT/etc/pacman.d/hooks"
 migrate46
 assert_contains "a machine with plan 101's hook gets the override" "$OUTPUT" "DRYRUN: sudo ln -sfT /dev/null /etc/pacman.d/hooks/91-omarchy-initcpio-rebuild.hook"
 assert_contains "and the drop-in" "$OUTPUT" "/etc/mkinitcpio.conf.d/zz-haseen-splash.conf"
+assert_contains "and the PreTransaction hook" "$OUTPUT" "/etc/pacman.d/hooks/50-haseen-omarchy-pre.hook"
 make_root46 migrate
 migrate46
 assert_contains "so does a machine with Omarchy's packages" "$OUTPUT" "DRYRUN: sudo ln -sfT /dev/null"
 put_dropin
+put_prehook
 mkdir -p "$ROOT/etc/pacman.d/hooks"
 printf '[Trigger]\n' >"$ROOT/etc/pacman.d/hooks/91-omarchy-initcpio-rebuild.hook"
 migrate46
@@ -257,6 +306,62 @@ assert_status "an override that is not haseen's does not fail the migration" 0 "
 assert_contains "it is named" "$OUTPUT" "is not haseen's /dev/null link"
 grep -qx '# haseen:seal run' "$MIGRATION" && sealrun=yes || sealrun=no
 assert_eq "a first install runs it rather than sealing it" "yes" "$sealrun"
+
+# --- haseen update guards before its pacman step ----------------------------------
+# haseen update runs pacman -Syu before haseen migrate, so on a machine where
+# neither the base layer nor the migration has run since plan 203, the
+# upgrade that brings 4.6 must not be the one that meets its hook unguarded.
+sandbox omarchy46-update
+make_root46 update
+export HASEEN_SYSROOT="$ROOT"
+capture haseen update system --dry-run
+assert_status "a dry run of the system update" 0 "$STATUS"
+assert_dry_pure "update with Omarchy's packages" "$OUTPUT"
+line_of() { { grep -nF -- "$1" <<<"$OUTPUT" || true; } | head -n1 | cut -d: -f1; }
+o="$(line_of "DRYRUN: sudo ln -sfT /dev/null /etc/pacman.d/hooks/91-omarchy-initcpio-rebuild.hook")"
+d="$(line_of "/etc/mkinitcpio.conf.d/zz-haseen-splash.conf")"
+h="$(line_of "DRYRUN: sudo install -Dm0644 $PRE_SRC /etc/pacman.d/hooks/50-haseen-omarchy-pre.hook")"
+p="$(line_of "pacman -Syu")"
+assert_eq "plans the override, the drop-in and the PreTransaction hook, all before pacman -Syu" "yes" \
+    "$([[ -n $o && -n $d && -n $h && -n $p ]] && ((o < p && d < p && h < p)) && echo yes || echo "no: $o $d $h $p")"
+# For real, with a sudo that writes into the fixture root and records what it
+# was asked; pacman is only recorded. haseen omarchy guard's library is what
+# haseen update calls, so its function is run the same way here.
+export LOG="$SANDBOX/sudo.log" ROOT
+: >"$LOG"
+stub sudo 'echo "sudo $*" >>"$LOG"
+case "$1" in ln | install) ;; *) exit "${SUDO_STATUS:-0}" ;; esac
+[ -z "${SUDO_FAIL:-}" ] || exit 1
+c=$1; shift
+for a; do shift; case $a in /etc/*) set -- "$@" "$ROOT$a" ;; *) set -- "$@" "$a" ;; esac; done
+exec "$c" "$@"'
+before() { capture bash -c 'source "$HASEEN_PATH/lib/omarchy-guard.sh"; omarchy_guard_before_upgrade'; }
+before
+assert_status "before the upgrade the guards go in" 0 "$STATUS"
+assert_eq "the override is haseen's link" "/dev/null" "$(readlink "$ROOT/etc/pacman.d/hooks/91-omarchy-initcpio-rebuild.hook")"
+assert_eq "the drop-in is the shipped one" "same" "$(cmp -s "$DROPIN_SRC" "$ROOT/etc/mkinitcpio.conf.d/zz-haseen-splash.conf" && echo same)"
+assert_eq "so is the PreTransaction hook" "same" "$(cmp -s "$PRE_SRC" "$ROOT/etc/pacman.d/hooks/50-haseen-omarchy-pre.hook" && echo same)"
+: >"$LOG"
+before
+assert_status "in place, the step" 0 "$STATUS"
+assert_eq "writes nothing again" "" "$(cat "$LOG")"
+rm "$ROOT/etc/pacman.d/hooks/91-omarchy-initcpio-rebuild.hook"
+printf '# mine\n' >"$ROOT/etc/pacman.d/hooks/91-omarchy-initcpio-rebuild.hook"
+before
+assert_status "someone else's override does not stop the update" 0 "$STATUS"
+assert_eq "and is not replaced" "# mine" "$(cat "$ROOT/etc/pacman.d/hooks/91-omarchy-initcpio-rebuild.hook")"
+rm "$ROOT/etc/pacman.d/hooks/91-omarchy-initcpio-rebuild.hook"
+: >"$LOG"
+capture env SUDO_FAIL=1 HASEEN_INLINE=1 haseen update system
+assert_status "when the override cannot be written, the update stops" 1 "$STATUS"
+assert_contains "and says pacman was not run" "$OUTPUT" "so pacman was not run"
+assert_not_contains "pacman was not run" "$(cat "$LOG")" "pacman -Syu"
+desk="$SANDBOX/desk"
+cp -a "$FIXTURES/desk-cachyos-amd" "$desk"
+capture env HASEEN_SYSROOT="$desk" haseen update system --dry-run
+assert_not_contains "without Omarchy's packages the update plans no guard" "$OUTPUT" "91-omarchy-initcpio-rebuild"
+assert_contains "and goes straight to pacman" "$OUTPUT" "pacman -Syu"
+unset HASEEN_SYSROOT LOG
 
 # --- haseen doctor ----------------------------------------------------------------
 sandbox omarchy46-doctor
@@ -273,10 +378,15 @@ assert_contains "and omarchy-splash in HOOKS" "$OUTPUT" "initramfs HOOKS=omarchy
 put_override
 put_dropin
 report
+assert_status "without the PreTransaction hook it still fails" 1 "$STATUS"
+assert_contains "and says so" "$OUTPUT" "omarchy pre-transaction hook=missing"
+put_prehook
+report
 assert_status "guarded, it passes" 0 "$STATUS"
 assert_contains "the override is reported" "$OUTPUT" \
     "omarchy initcpio hook=disabled (/etc/pacman.d/hooks/91-omarchy-initcpio-rebuild.hook -> /dev/null)"
 assert_contains "and the drop-in" "$OUTPUT" "omarchy boot splash=kept out (/etc/mkinitcpio.conf.d/zz-haseen-splash.conf): plymouth stays in HOOKS"
+assert_contains "and the PreTransaction hook" "$OUTPUT" "omarchy pre-transaction hook=installed (/etc/pacman.d/hooks/50-haseen-omarchy-pre.hook)"
 assert_not_contains "HOOKS has no omarchy-splash" "$OUTPUT" "initramfs HOOKS"
 capture bash -c 'source "$HASEEN_PATH/lib/omarchy-guard.sh"; omarchy_guard_doctor'
 assert_contains "haseen doctor's Omarchy check carries the same lines" "$OUTPUT" "omarchy initcpio hook=disabled"

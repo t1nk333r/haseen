@@ -38,6 +38,11 @@ mk notify-send 'printf "%s" "${NOTIFY_ANSWER:-}"'
 mk busctl '[ -z "${BUSCTL_FAIL:-}" ]'
 printf '#!/bin/sh\n[ -n "${CHECKUPDATES_OUT:-}" ] || exit 2\nprintf "%%s\\n" "$CHECKUPDATES_OUT"\n' >"$tools/checkupdates"
 chmod 755 "$tools/checkupdates"
+# No sysroot here, so pkg_installed asks pacman: the machine running the test
+# must not decide whether Omarchy's packages are installed, which makes
+# haseen update guard them before pacman (plan 203, tests/test-omarchy46-guard.sh).
+printf '#!/bin/sh\ncase "$1 $2" in "-Qq omarchy" | "-Qq omarchy-settings") exit 1 ;; esac\nexec /usr/bin/pacman "$@"\n' >"$tools/pacman"
+chmod 755 "$tools/pacman"
 REAL_PATH="$tools:$REPO/bin:/usr/bin:/bin"
 g() { env PATH="$REAL_PATH" git "$@"; }
 calls() { cat "$LOG"; }
@@ -83,8 +88,12 @@ push() {
 push "weather: a smoother curve"
 two="$(g -C "$origin" rev-parse --short main)"
 
-# Every migration as done, so `haseen migrate` in the update finds none.
-env PATH="$REAL_PATH" haseen migrate --seal >/dev/null
+# Every migration as done, so `haseen migrate` in the update finds none. The
+# `# haseen:seal run` ones run instead, and read the system: an empty root,
+# so the machine running the test has no say (plan 203's boot guard checks
+# /etc/pacman.d/hooks and the installed packages).
+mkdir -p "$SANDBOX/seal-root/var/lib/pacman/local"
+env PATH="$REAL_PATH" HASEEN_SYSROOT="$SANDBOX/seal-root" haseen migrate --seal >/dev/null
 
 # hu ARGS... — `haseen update` as the notification or a terminal starts it.
 hu() {
