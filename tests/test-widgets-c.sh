@@ -141,21 +141,33 @@ ag="$(cat "$PLUGINS/haseen.agents/Panel.qml")"
 assert_contains "agents runs its own scanner" "$ag" "command: [root.script].concat(root.commands)"
 assert_eq "agents starts, stops and signals nothing" "" \
     "$(grep -nE 'execDetached|Hyprland\.dispatch|kill|pkill|systemctl' "$PLUGINS/haseen.agents"/*.qml || true)"
-# Plan 108: the scan, the account list and the changes it may make (which
-# account new sessions use; plan 146: an account's name), each through
-# haseen's CLI with a fixed argv. Adding runs the CLI's own add in the
-# floating terminal, as the launcher's add row does (plan 132).
+# Plans 108 and 205: the scan, the agents list, the picker's list and the
+# changes the panel may make (the star, the order, which account new
+# sessions use, an account's name), each through haseen's CLI with a fixed
+# argv. Starting an agent, making something, the instructions and adding an
+# agent open a window of their own, in their own scope.
 assert_eq "four Processes in the agents panel" "4" "$(grep -c 'Process {' <<<"$ag")"
-assert_contains "the accounts come from haseen's list" "$ag" 'command: [root.cli, "agent", "account", "list", "--json"]'
-assert_contains "a click switches through haseen's use" "$ag" '[root.cli, "agent", "account", "use", row.provider, row.id]'
-assert_contains "a rename runs the argv Agents.js builds" "$ag" "const argv = Agents.renameCommand(root.cli, row, name);"
-assert_contains "an add row runs the CLI's add in its own scope" "$ag" "Apps.launch(Agents.addCommand(root.cli, provider));"
+assert_contains "the agents come from haseen's list" "$ag" \
+    'command: [root.cli, "agent", "list", "--json"].concat(root.showAccounts ? ["--accounts"] : [])'
+assert_contains "the picker lists what haseen can add" "$ag" 'command: [root.cli, "agent", "add", "--list", "--json"]'
+assert_contains "the star runs haseen agent default" "$ag" "root.change(Agents.starCommand(root.cli, row));"
+assert_contains "a reorder saves the order" "$ag" "root.change(Agents.orderCommand(root.cli, keys));"
+assert_contains "a click on an account switches through haseen's use" "$ag" "root.change(Agents.useCommand(root.cli, agentRow.modelData))"
+assert_contains "a rename runs the argv Agents.js builds" "$ag" "root.change(Agents.renameCommand(root.cli, row, name));"
+assert_contains "the terminal button starts that agent" "$ag" "root.launch(Agents.startCommand(root.cli, row));"
+assert_contains "a picker entry runs haseen agent add" "$ag" "root.launch(Agents.pickCommand(root.cli, tile.modelData.id))"
+assert_contains "Make something cool runs haseen agent make" "$ag" "root.launch(Agents.makeCommand(root.cli, modelData.id))"
+assert_contains "the instructions button runs haseen agent instructions" "$ag" "root.launch(Agents.instructionsCommand(root.cli))"
+assert_contains "what opens a window runs in its own scope" "$ag" "Apps.launch(argv);"
 assert_contains "Escape in the name field cancels the rename, not the panel" "$ag" \
     "Keys.onShortcutOverride: event => event.accepted = event.key === Qt.Key_Escape"
-assert_contains "the account rows include the add rows" "$ag" "Agents.section(root.accounts)"
+assert_contains "Escape steps back out of the picker" "$ag" \
+    "Keys.onShortcutOverride: event => event.accepted = root.picking && event.key === Qt.Key_Escape"
+assert_eq "no provider logo is drawn: no image in the panel" "" \
+    "$(grep -nE 'Image \{|IconImage|\.svg' "$PLUGINS/haseen.agents"/*.qml || true)"
 assert_eq "both sections are off by default" "false false" \
     "$(jq -r '[.settings.accounts.default, .settings.usage.default] | map(tostring) | join(" ")' "$PLUGINS/haseen.agents/manifest.json")"
-assert_contains "the account list runs only when its section is on" "$ag" "if (showAccounts)"
+assert_contains "account lines are asked for only when their section is on" "$ag" 'root.showAccounts ? ["--accounts"] : []'
 assert_contains "usage records are read as files, in haseen's state" "$ag" 'Paths.userState + "/agents/usage/"'
 # Every collector haseen ships writes a record the panel draws (plan 198:
 # plan 124's cpa.json was written but never read).
@@ -200,8 +212,9 @@ if [[ -x $QML_BIN ]]; then
     printf 'var tsv = %s;\n' \
         "$(printf '1000\tclaude\t10000\t/srv/people/Projects/haseen\n1001\tcodex\t100\t/srv/people/Projects/site\n9\t\t5\t/x\nnot a line\n1006\taider\t5000\t/srv/work\n' | jq -Rs .)" \
         >"$harness/data.js"
-    printf 'var accounts = %s;\nvar usage = %s;\nvar usageEmpty = %s;\nvar usageBoth = %s;\nvar usageMany = %s;\n' \
-        "$(jq -Rs . <<<'[{"provider":"claude","name":"Claude","accounts":[{"id":"main","label":"Main","active":false,"signedIn":true},{"id":"work","label":"Work","plan":"Max 20x","active":true,"signedIn":true}]},{"provider":"codex","name":"Codex","accounts":[{"id":"main","label":"Main","active":true,"signedIn":false}]}]')" \
+    printf 'var list = %s;\nvar offers = %s;\nvar usage = %s;\nvar usageEmpty = %s;\nvar usageBoth = %s;\nvar usageMany = %s;\n' \
+        "$(jq -Rs . <<<'[{"key":"claude:main","id":"claude","kind":"subscription","name":"Claude","label":"Main","plan":"Pro","detail":"Pro","default":false,"installed":true,"provider":"claude","account":"main","active":false,"signedIn":true},{"key":"claude:work","id":"claude","kind":"subscription","name":"Claude","label":"Work","plan":"Max 20x","detail":"Max 20x","default":true,"installed":true,"provider":"claude","account":"work","active":true,"signedIn":true},{"key":"opencode","id":"opencode","kind":"payg","name":"OpenCode","detail":"fireworks · openrouter","default":false,"installed":true},{"key":"pi","id":"pi","kind":"harness","name":"Pi","detail":"","default":false,"installed":true},{"key":"codex","id":"codex","kind":"subscription","name":"Codex","detail":"not installed","default":false,"installed":false},{"id":"nokey"},{"key":"x"}]')" \
+        "$(jq -Rs . <<<'[{"id":"claude","name":"Claude","section":"subscription","source":"installed"},{"id":"codex","name":"Codex","section":"subscription","source":"repo:extra"},{"id":"opencode","name":"OpenCode","section":"payg","source":"repo:extra"},{"id":"pi","name":"Pi","section":"harness","source":"installed"},{"name":"nameless","section":"payg"}]')" \
         "$(jq -Rs . <<<'{"id":"claude","name":"Claude","account":{"id":"work","label":"Work"},"limits":[{"label":"Session","percent":0.42},{"label":"Week","percent":0.1}]}')" \
         "$(jq -Rs . <<<'{"id":"codex","name":"Codex","limits":[]}')" \
         "$(jq -Rs . <<<'{"id":"cpa","name":"CLIProxyAPI","usageStatusText":"1.5k requests · $4.75","limits":[{"label":"Codex · 7d","percent":0.91}]}')" \
@@ -228,17 +241,27 @@ Item {
         out("rows", rows.map(r => r.pid + ":" + r.name + ":" + r.seconds + ":" + r.project + ":" + r.where));
         out("durations", [A.duration(0), A.duration(45), A.duration(90), A.duration(3600), A.duration(11430), A.duration(200000)]);
         out("summary", [A.summary(rows), A.summary([]), A.summary(rows.slice(0, 1))]);
-        out("accounts", A.accounts(D.accounts).map(a => a.provider + ":" + a.id + ":" + a.label + ":" + a.active + ":" + a.signedIn));
-        out("accountsBad", [A.accounts("not json").length, A.accounts("").length]);
         out("usage", [A.usage(D.usage), A.usage(D.usageEmpty), A.usage("{")]);
         out("usageBoth", A.usage(D.usageBoth));
         out("usageMany", A.usage(D.usageMany, undefined, 4600000));
         out("usageOneAccount", A.usage(JSON.stringify(Object.assign(JSON.parse(D.usageMany), {accounts: [JSON.parse(D.usageMany).accounts[1]]}))).accounts.length);
-        const listed = A.accounts(D.accounts);
-        out("section", A.section(listed).map(r => r.kind + ":" + r.provider + (r.kind === "add" ? ":" + r.name : ":" + r.id)));
-        out("sectionNone", A.section([]).map(r => r.kind + ":" + r.provider + ":" + r.name));
-        out("addCommand", A.addCommand("/opt/haseen/bin/haseen", "claude"));
-        out("rename", [A.renameCommand("h", listed[0], "  Personal  "), A.renameCommand("h", listed[0], "Main"), A.renameCommand("h", listed[0], "   "), A.renameCommand("h", null, "x")]);
+        const agents = A.agents(D.list);
+        out("agents", agents.map(a => a.key + ":" + a.kind + ":" + a.default + ":" + a.installed));
+        out("agentsBad", [A.agents("not json").length, A.agents("").length, A.agents("{}").length]);
+        out("titles", agents.map(a => A.title(a)));
+        out("details", agents.map(a => A.detailText(a)));
+        out("glyphs", [A.glyph("subscription") === A.GLYPHS.subscription, A.glyph("nonsense") === A.GLYPHS.harness, A.glyph("local") === A.GLYPHS.local]);
+        out("moved", [A.moved(agents, 2, -1), A.moved(agents, 0, -1), A.moved(agents, 4, 1), A.moved(agents, 1, 0)]);
+        out("order", [A.orderCommand("h", ["pi", "claude:work"]), A.orderCommand("h", [])]);
+        out("star", [A.starCommand("h", agents[2]), A.starCommand("h", agents[1]), A.starCommand("h", agents[0]), A.starCommand("h", null)]);
+        out("use", [A.useCommand("h", agents[0]), A.useCommand("h", agents[1]), A.useCommand("h", agents[2])]);
+        out("start", [A.startCommand("h", agents[1]), A.startCommand("h", agents[3]), A.startCommand("h", agents[4])]);
+        out("make", [A.MAKE.map(m => m.id + ":" + m.label), A.makeCommand("h", "theme")]);
+        out("instructions", A.instructionsCommand("h"));
+        out("offers", A.offers(D.offers));
+        out("offersBad", A.offers("nope"));
+        out("pick", A.pickCommand("/opt/haseen/bin/haseen", "codex"));
+        out("rename", [A.renameCommand("h", agents[0], "  Personal  "), A.renameCommand("h", agents[0], "Main"), A.renameCommand("h", agents[0], "   "), A.renameCommand("h", agents[2], "x"), A.renameCommand("h", null, "x")]);
         Qt.quit();
     }
 }
@@ -269,9 +292,6 @@ EOF
     assert_eq "Agents: durations" '["0s","45s","1m","1h 00m","3h 10m","2d 7h"]' "$(r durations)"
     assert_eq "Agents: summary counts agents and projects" \
         '["3 agents · 3 projects","nothing running","1 agent · 1 project"]' "$(r summary)"
-    assert_eq "Agents: account rows, signed-out lone providers left out" \
-        '["claude:main:Main:false:true","claude:work:Work:true:true"]' "$(r accounts)"
-    assert_eq "Agents: an unreadable account list draws nothing" '[0,0]' "$(r accountsBad)"
     assert_eq "Agents: a usage line names the account and its limits" \
         '[{"name":"Claude · Work","detail":"Session 42% · Week 10%","accounts":[]},null,null]' "$(r usage)"
     assert_eq "Agents: a usage line keeps the stats beside the limits" \
@@ -282,14 +302,36 @@ EOF
         '{"name":"Claude","detail":"","accounts":[{"label":"Work","active":true,"detail":"Session 42%"},{"label":"Main","active":false,"detail":"Session 90% · Week 50% · Limits paused · checked 1h 00m ago"},{"label":"Spare","active":false,"detail":"Not checked yet"}]}' \
         "$(r usageMany)"
     assert_eq "Agents: one listed account draws the record's own line" "0" "$(r usageOneAccount)"
-    assert_eq "Agents: each listed provider's accounts, then its add row" \
-        '["account:claude:main","account:claude:work","add:claude:Claude"]' "$(r section)"
-    assert_eq "Agents: nothing listed, an add row per provider" \
-        '["add:claude:Claude","add:codex:Codex","add:grok:Grok"]' "$(r sectionNone)"
-    assert_eq "Agents: an add row runs the CLI's add in the floating terminal" \
-        '["/opt/haseen/bin/haseen","config","terminal","--","/opt/haseen/bin/haseen","agent","account","add","claude"]' "$(r addCommand)"
-    assert_eq "Agents: a rename trims the name; blank or unchanged asks for nothing" \
-        '[["h","agent","account","rename","claude","main","Personal"],[],[],[]]' "$(r rename)"
+    # Plan 205: the list as the CLI orders it, rows without a key or id
+    # dropped.
+    assert_eq "Agents: the list keeps the CLI's order and drops rows without a key" \
+        '["claude:main:subscription:false:true","claude:work:subscription:true:true","opencode:payg:false:true","pi:harness:false:true","codex:subscription:false:false"]' "$(r agents)"
+    assert_eq "Agents: an unreadable list draws nothing" '[0,0,0]' "$(r agentsBad)"
+    assert_eq "Agents: an account row is titled by its provider and label" \
+        '["Claude · Main","Claude · Work","OpenCode","Pi","Codex"]' "$(r titles)"
+    assert_eq "Agents: the detail line says the account in use, the providers, the kind" \
+        '["click to use · Pro","in use · Max 20x","fireworks · openrouter","Agent","not installed"]' "$(r details)"
+    assert_eq "Agents: glyphs by kind, the harness one for anything else" '[true,true,true]' "$(r glyphs)"
+    assert_eq "Agents: a move gives the whole new order; the ends and no move give nothing" \
+        '[["claude:main","opencode","claude:work","pi","codex"],[],[],[]]' "$(r moved)"
+    assert_eq "Agents: the order is saved through haseen agent order" '[["h","agent","order","pi","claude:work"],[]]' "$(r order)"
+    assert_eq "Agents: the star makes a row the default; the default asks for nothing" \
+        '[["h","agent","default","opencode"],[],["h","agent","default","claude:main"],[]]' "$(r star)"
+    assert_eq "Agents: a click on an account not in use switches to it, nothing else" \
+        '[["h","agent","account","use","claude","main"],[],[]]' "$(r use)"
+    assert_eq "Agents: the terminal button starts an installed agent by its key" \
+        '[["h","agent","start","claude:work"],["h","agent","start","pi"],[]]' "$(r start)"
+    assert_eq "Agents: Make something cool offers Theme and Plugin, through haseen agent make" \
+        '[["theme:Theme","plugin:Plugin"],["h","agent","make","theme"]]' "$(r make)"
+    assert_eq "Agents: the instructions open in the floating terminal" \
+        '["h","config","terminal","--","h","agent","instructions","--edit"]' "$(r instructions)"
+    assert_eq "Agents: the picker's two blocks, harness and nameless entries left out" \
+        '{"subscription":[{"id":"claude","name":"Claude","source":"installed","installed":true},{"id":"codex","name":"Codex","source":"repo:extra","installed":false}],"payg":[{"id":"opencode","name":"OpenCode","source":"repo:extra","installed":false}]}' "$(r offers)"
+    assert_eq "Agents: an unreadable picker list offers nothing" '{"subscription":[],"payg":[]}' "$(r offersBad)"
+    assert_eq "Agents: a picker entry runs haseen agent add in the floating terminal" \
+        '["/opt/haseen/bin/haseen","config","terminal","--","/opt/haseen/bin/haseen","agent","add","codex"]' "$(r pick)"
+    assert_eq "Agents: a rename trims the name; blank, unchanged or not an account asks for nothing" \
+        '[["h","agent","account","rename","claude","main","Personal"],[],[],[],[]]' "$(r rename)"
 else
     echo "  skip: $QML_BIN not installed, Images.js/Agents.js not exercised" >&2
 fi

@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# haseen:summary Have the default coding agent make you a new theme or shell plugin
+# haseen:args <theme|plugin> [--dry-run]
+set -Eeuo pipefail
+# shellcheck source=../share/haseen/lib/common.sh
+source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
+
+usage() {
+    cat <<EOF
+Usage: haseen agent make <theme|plugin> [--dry-run]
+
+"Make something cool" from the agents panel: starts the default coding agent
+(haseen agent default) on making a new haseen theme or shell plugin, with the
+haseen skill's guide for it (haseen ai skill install links the skill into
+each agent). The agent asks what you have in mind first.
+Adapted from Omarchy bin/omarchy-agent-make (MIT, Copyright (c) David
+Heinemeier Hansson); Omarchy's app and game starters need its Studio and
+Game Vibes, which haseen does not ship (plan 205).
+EOF
+}
+parse_common_flags "$@"
+((${#REST[@]} == 1)) || {
+    usage >&2
+    exit 2
+}
+skill="$HASEEN_PATH/agents/skills/haseen"
+case ${REST[0]} in
+theme) prompt="Make me a new haseen theme. Ask me what look or inspiration I have in mind, then build it in ~/.config/haseen/themes/<name>/ following the haseen skill's theming guide ($skill/theming.md), and switch to it with haseen theme set." ;;
+plugin) prompt="Make me a new haseen shell plugin. Ask me what I'd like it to do, then build it following the haseen skill's plugin guide ($skill/plugins.md): start from haseen plugin new, check it with haseen plugin validate, and enable it with haseen plugin enable." ;;
+*)
+    usage >&2
+    exit 2
+    ;;
+esac
+flags=()
+$DRY_RUN && flags+=(--dry-run)
+exec "$HASEEN_PATH/omarchy/bin/omarchy-agent" "${flags[@]}" --pick --prompt "$prompt"

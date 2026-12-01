@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "id": "haseen.agents",
   "name": "Agents",
-  "version": "1.2.0",
-  "description": "The coding agents running right now: what, where, and for how long, scanned when the panel opens; optional sections for several Claude, Codex and Grok accounts and their last-collected usage",
+  "version": "1.3.0",
+  "description": "Every coding agent you use on one page: one list in the order you keep it, a star for the default agent, an \"Add an agent\" picker that installs a CLI from a binary repo and signs in, \"Make something cool\" starters, the shared AGENTS.md, then the agents running right now; optional per-account lines for Claude, Codex and Grok and their last-collected usage",
   "kinds": [
     "panel"
   ],
@@ -24,7 +24,7 @@
     "accounts": {
       "type": "boolean",
       "default": false,
-      "description": "Show the Claude, Codex and Grok accounts (haseen agent account list); clicking one makes new sessions start as it, its pencil renames it, and an add row adds one in the floating terminal"
+      "description": "Give Claude, Codex and Grok one line per account in the list once a provider has two (haseen agent list --accounts); clicking one makes new sessions start as it, and its pencil renames it"
     },
     "usage": {
       "type": "boolean",
