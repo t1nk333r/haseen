@@ -31,7 +31,10 @@
 -- From Omarchy 4.6 (default/hypr/workspace-modes.lua at v4.6.0-rc2, plan 207):
 -- a floated window keeps its tiled spot (cd5958025, #20795), and the rest
 -- cascade down from the centre (02aa81bf4, #20801). With no titlebars here,
--- nothing is lowered to make room for one.
+-- nothing is lowered to make room for one. Omarchy's open rule, which floats a
+-- new window at the centre before it tiles, is not ported: a window that
+-- opens, arrives or leaves fullscreen is floated afterwards, centred and
+-- cascaded, never in its passing tiled spot (float_for_mode).
 
 local FLOATED_TAG = "haseen-mode-floated"
 -- Omarchy's values (v4.6.0-rc2 :32-35): a step down and right per cascaded
@@ -42,6 +45,9 @@ local CASCADE_STEP = 36
 local CASCADE_SLOTS = 4
 local IN_PLACE_INSET = 10
 local LONE_SHARE = 0.8
+-- usable_area() floors a scaled monitor's size (2560 / 1.5 is 1706.67), so a
+-- column flush with the right or bottom edge can end a fraction past it.
+local EDGE_SLACK = 1
 
 local M = {}
 
@@ -135,6 +141,11 @@ local function tiled_spot(window)
   if type(at.x) ~= "number" or type(at.y) ~= "number" or type(size.x) ~= "number" or type(size.y) ~= "number" then
     return nil
   end
+  -- A window not mapped yet reports 0,0 at size 0; drawn in, it would be
+  -- resized to -20x-20.
+  if size.x <= 0 or size.y <= 0 then
+    return nil
+  end
   return { x = at.x, y = at.y, width = size.x, height = size.y }
 end
 
@@ -143,18 +154,18 @@ end
 -- anything else.
 --
 -- That only holds for a window sharing the screen. One that had nearly all of
--- it -- alone, as a full column, or just carried in to a workspace where
--- nothing else is tiled -- and one not wholly in view (scrolled away) take a
--- comfortable size in the middle instead, stepped down from the last so they
--- do not stack exactly on each other.
+-- it -- alone, or as a full column -- one not wholly in view (scrolled away),
+-- and one given no spot (it opened or arrived on its own) take a comfortable
+-- size in the middle instead, stepped down from the last so they do not stack
+-- exactly on each other.
 local function place(window, spot)
   local area = usable_area(window.monitor)
   if not area then
     return
   end
 
-  local in_view = spot ~= nil and spot.x >= area.x and spot.x + spot.width <= area.x + area.width
-    and spot.y >= area.y and spot.y + spot.height <= area.y + area.height
+  local in_view = spot ~= nil and spot.x >= area.x and spot.x + spot.width <= area.x + area.width + EDGE_SLACK
+    and spot.y >= area.y and spot.y + spot.height <= area.y + area.height + EDGE_SLACK
   local fills = spot ~= nil and spot.width > area.width * LONE_SHARE and spot.height > area.height * LONE_SHARE
 
   if in_view and not fills then
@@ -195,13 +206,21 @@ end
 -- already floating and leave them to be stranded when the mode ends. Each
 -- one's tiled spot is read then too, as the rest of the workspace is laid out
 -- again each time a window leaves it.
-local function float_for_mode(windows)
+--
+-- The spot only means something when a whole workspace floats at once
+-- (in_place). A window opening on a floating workspace, carried in, or back
+-- from fullscreen tiles alone there for a moment, and under the 1:1
+-- single-window ratio or scrolling's half-width column that lone spot shares
+-- the screen: floated in place, every such window would land on the same
+-- spot. Omarchy floats those with an open rule at the centre and cascades
+-- them; here they are centred and cascaded the same way.
+local function float_for_mode(windows, in_place)
   local claiming = {}
 
   for _, window in ipairs(windows) do
     if not window.floating and (window.fullscreen or 0) == 0 then
       set_claimed(window, true)
-      table.insert(claiming, { window = window, spot = tiled_spot(window) })
+      table.insert(claiming, { window = window, spot = in_place and tiled_spot(window) or nil })
     end
   end
 
@@ -223,7 +242,7 @@ local function tile_for_mode(window, mine)
 end
 
 -- The workspace is passed in when a window is still on its way to it.
-local function arrange(windows, workspace)
+local function arrange(windows, workspace, in_place)
   local floating = {}
   local mine = claimed()
 
@@ -239,7 +258,7 @@ local function arrange(windows, workspace)
     end
   end
 
-  float_for_mode(floating)
+  float_for_mode(floating, in_place)
 end
 
 -- Overlapping windows are placed with the pointer, so a floating workspace
@@ -335,7 +354,7 @@ function haseen.workspace_mode(spec)
     watch()
   end
 
-  arrange(hl.get_workspace_windows(workspace))
+  arrange(hl.get_workspace_windows(workspace), nil, true)
   if watching then
     update_input()
   end
@@ -351,7 +370,7 @@ function M.apply()
   end
 
   if watching then
-    arrange(hl.get_windows())
+    arrange(hl.get_windows(), nil, true)
     update_input()
   end
 end

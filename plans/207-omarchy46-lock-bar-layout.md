@@ -138,14 +138,29 @@ dock, no titlebars (plan 105 left Omarchy's out).
   layout it has is left alone with "(unchanged)" (`:91`), so floating it again
   does not throw away where its windows were moved. Plan 105's rules stay:
   apply before saving (`:97`), refuse a named or special workspace (`:76`).
-- `share/haseen/default/hypr/workspace-modes.lua`: `float_for_mode()` reads
-  each window's tiled spot before floating any (`:204`); `place()` (`:150`)
-  floats a window wholly in view and not taking over 80 % of both sides
-  where it tiled, drawn in 10 px, and centres the rest at the old comfortable
-  size, cascading 0, 36, 72, 108 px down and right from the centre before
-  starting over (`:41,101`). Omarchy also lowers an in-place window by its
-  titlebar; haseen has no titlebars, so nothing is lowered. A window without
-  a position (a stub, `tiled_spot()`, `:130`) is centred.
+- `share/haseen/default/hypr/workspace-modes.lua`: when a whole workspace
+  floats (`haseen.workspace_mode`, `M.apply`: `arrange(..., true)`, `:354,373`),
+  `float_for_mode()` reads each window's tiled spot before floating any
+  (`:223`); `place()` (`:161`) floats a window wholly in view (1 px of slack
+  for a scaled monitor's floored size, `EDGE_SLACK`, `:50,167`) and not
+  taking over 80 % of both sides where it tiled, drawn in 10 px, and centres
+  the rest at the old comfortable size, cascading 0, 36, 72, 108 px down and
+  right from the centre before starting over (`:44,107`). A window that
+  opens on a floating workspace, is carried in, or leaves fullscreen there
+  (`:298,304,312`) gets no spot and is centred and cascaded: Omarchy floats
+  those with an open rule at the centre before they tile
+  (`default/hypr/workspace-modes.lua@v4.6.0-rc2:297-322`), which haseen does
+  not port, and their passing tiled spot is the same for each one (see
+  Review). Omarchy also lowers an in-place window by its titlebar; haseen has
+  no titlebars, so nothing is lowered. A window without a position or with
+  no size (a stub, or one not mapped yet: `tiled_spot()`, `:136-148`) is
+  centred.
+- Omarchy's `omarchy-hyprland-workspace-layout-toggle` shim
+  (`share/haseen/omarchy/bin/`) describes 4.6's order, cites the 4.6 bind
+  (`default/hypr/bindings/tiling.lua@v4.6.0-rc2:16`) and passes a layout
+  named on (`dwindle`, `floating`, `scrolling`), as 4.6's command takes them
+  (`bin/omarchy-hyprland-workspace-layout-toggle@v4.6.0-rc2:4,18`); its row
+  in `share/haseen/omarchy/commands.tsv` says the same.
 
 ### Docs
 
@@ -181,6 +196,40 @@ code adapted from 4.6.
   `back` (SUPER + ALT + L) answer follows haseen's own `back`, so both keep
   matching Omarchy.
 
+## Review
+
+Claude Sonnet 5.5 reviewed pull request #161 and asked for changes.
+
+- **New windows stacked on a floating workspace.** The first head's
+  `window.open` handler arranged the new window through the same path as a
+  whole workspace floating, so it floated in its own tiled spot. A window
+  alone on a workspace fills it under plain dwindle (and was centred), but
+  under `haseen toggle one-window-ratio on` or scrolling's half-width column
+  its lone spot shares the screen, and every new window floated in place at
+  the same coordinates (the reviewer's stub: three opens of a 940x1030 spot
+  all at 20,50, 920x1010). Fixed as asked: only `haseen.workspace_mode` and
+  `M.apply` pass the tiled spot; opening, arriving and leaving fullscreen
+  centre and cascade. The reviewer named the open and fullscreen handlers;
+  the move handler gets the same, since a window carried in also tiles alone
+  first. The new scenario "windows opening, carried in or back from
+  fullscreen cascade from the centre" in `tests/test-omarchy45-workspaces.sh`
+  failed on the first head and passes now.
+- **An unmapped window** (0,0, size 0) on a monitor with nothing reserved
+  would have been resized to -20x-20; `tiled_spot()` now needs a positive
+  size.
+- **Stale 4.5 wording** in the Omarchy shim's comment, its `--help` and its
+  `commands.tsv` row; re-pinned to v4.6.0-rc2.
+- **Nit: the shim refused 4.6's named layouts**; it passes them on now
+  (`tests/test-omarchy45-workspaces.sh`, `tests/test-omarchy-45.sh`).
+- **Nit: a scaled monitor's floored width** could make a right column flush
+  with the edge read as out of view; 1 px of slack, with a 2560 px at 1.5x
+  scenario.
+- **Nit: no live check.** The geometry Hyprland reports for a window at
+  `window.open` time was not checked on a live compositor; only the stubbed
+  Lua was. The new-window path no longer depends on it (no spot is read
+  there), but the whole-workspace path does, so a live check is now an owner
+  step.
+
 ## Owner steps
 
 - On IO and luna, after this merges: `haseen update`, then reload the shell
@@ -189,6 +238,12 @@ code adapted from 4.6.
   `workspace-modes.lua` is part of the Hyprland config.
 - ALT + L from a tiled workspace now goes to floating first; the owner's
   muscle memory for dwindle -> scrolling changes.
+- Live check on IO after the reload (no compositor was available to this
+  plan): on a workspace with two tiled windows side by side, ALT + L to
+  floating should leave each where it was, drawn in; then open three
+  terminals there with `haseen toggle one-window-ratio on` and with
+  scrolling underneath: they should open centred, each 36 px down and right
+  of the last, not on top of each other.
 
 ## Evidence
 
@@ -202,7 +257,7 @@ code adapted from 4.6.
 |---|---|
 | `tests/run.sh tests/test-lock.sh` | 47/47 |
 | `tests/run.sh tests/test-bar-tooltips.sh` | 15/15 |
-| `tests/run.sh tests/test-omarchy45-workspaces.sh tests/test-trigger.sh` | 354/354 |
+| `tests/run.sh tests/test-omarchy45-workspaces.sh tests/test-trigger.sh` | 354/354 (first head); 358/358 after the review (the two new scenarios fail 122/124 on the first head's Lua) |
 | `tests/run.sh tests/test-idle.sh` | 128/128 |
 | `tests/run.sh --affected origin/main` (73 test files, widened by `Haseen/Widgets/`) | 8169/8172 from the worktree's real path; the three were `test-media.sh`, `test-menu-back.sh` and `test-wooting.sh` aborting on "AF_UNIX path too long" from the long worktree path |
 | the same three under a short `bwrap` bind | 374/374 |

@@ -191,7 +191,7 @@ omarchy-hyprland-window-transparency-toggle	port	-	toggles the focused window's 
 omarchy-hyprland-window-width	port	-	saves or restores the focused window's width for its app
 omarchy-hyprland-workspace-layout-current	port	haseen-toggle-workspace-layout current	prints a workspace's layout, dwindle, scrolling or floating
 omarchy-hyprland-workspace-layout-default	translate	-	prints the default workspace layout; another default, floating included, is refused (haseen sets layouts per workspace)
-omarchy-hyprland-workspace-layout-toggle	translate	haseen-toggle-workspace-layout toggle|back	steps the workspace layout through dwindle, scrolling and floating, or back
+omarchy-hyprland-workspace-layout-toggle	translate	haseen-toggle-workspace-layout toggle|back|dwindle|floating|scrolling	steps the workspace layout through dwindle, floating and scrolling, or back, or sets the one named
 omarchy-i18n	port	-	prints one of Omarchy's CLI strings from its installed catalogs; never refuses
 omarchy-input-method	translate	-	cycle switches fcitx5 between English and Arabic; status prints the input method
 omarchy-install-ai-chatgpt	shim	haseen-install app chatgpt	installs the ChatGPT (Codex) desktop app from haseen's catalogue

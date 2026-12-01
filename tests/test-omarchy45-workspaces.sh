@@ -643,6 +643,51 @@ for i = 1, 5 do steps[i] = windows[i].nudged[1] .. "," .. windows[i].nudged[2] e
 check(table.concat(steps, " ") == "0,0 36,36 72,72 108,108 0,0", "the cascade: " .. table.concat(steps, " "))
 '
 
+# Review of PR 161: a window opening, carried in or leaving fullscreen tiles
+# alone for a moment, and under the 1:1 single-window ratio or scrolling that
+# lone spot shares the screen. It must not float there: each would land on the
+# same spot. They are centred and cascaded, as Omarchy's open rule places them.
+modes "windows opening, carried in or back from fullscreen cascade from the centre, never in their passing spot" '
+local m = load_modes()
+haseen.workspace_mode({ workspace = "3", mode = "floating" })
+local opened = {}
+for i = 1, 3 do
+  opened[i] = win("0xa" .. i, 3, { at = { x = 10, y = 40 }, size = { x = 940, y = 1030 } })
+  fire("window.open", opened[i])
+end
+local got = {}
+for i = 1, 3 do
+  local w = opened[i]
+  check(w.floating and w.centered and w.size.x == 1100 and w.size.y == 714,
+    "opened window " .. i .. " is centred at the comfortable size: " .. w.size.x .. "x" .. w.size.y)
+  got[i] = w.nudged[1] .. "," .. w.nudged[2]
+end
+check(table.concat(got, " ") == "0,0 36,36 72,72", "and they cascade: " .. table.concat(got, " "))
+local carried = win("0xb", 4, { at = { x = 10, y = 40 }, size = { x = 940, y = 1030 } })
+carried.workspace = { id = 3 }
+fire("window.move_to_workspace", carried, { id = 3 })
+check(carried.centered and carried.nudged[1] == 108, "a window carried in takes the next slot: " .. carried.nudged[1])
+local back = win("0xc", 3, { at = { x = 10, y = 40 }, size = { x = 940, y = 1030 } })
+fire("window.fullscreen", back)
+check(back.centered and back.nudged[1] == 0, "one back from fullscreen starts the cascade over: " .. back.nudged[1])
+'
+
+modes "a window with no size is centred; a column flush with a scaled edge floats in place" '
+local m = load_modes()
+local bare = { width = 1920, height = 1080, scale = 1, transform = 0, reserved = {} }
+local unmapped = win("0xa", 3, { at = { x = 0, y = 0 }, size = { x = 0, y = 0 }, monitor = bare })
+haseen.workspace_mode({ workspace = "3", mode = "floating" })
+check(unmapped.centered and unmapped.size.x == 1100, "an unmapped window is not resized to " .. unmapped.size.x .. "x" .. unmapped.size.y)
+-- 2560 / 1.5 is 1706.67 wide, floored to 1706; the right column ends at 1707.
+local scaled = { width = 2560, height = 1440, scale = 1.5, transform = 0, reserved = {} }
+local left = win("0xb", 5, { at = { x = 0, y = 0 }, size = { x = 853, y = 960 }, monitor = scaled })
+local right = win("0xc", 5, { at = { x = 853, y = 0 }, size = { x = 854, y = 960 }, monitor = scaled })
+haseen.workspace_mode({ workspace = "5", mode = "floating" })
+check(not left.centered and left.at.x == 10, "the left column floats in place")
+check(not right.centered and right.at.x == 863 and right.size.x == 834,
+  "the right column, a pixel past the floored edge, floats in place too: " .. right.at.x .. " " .. right.size.x)
+'
+
 modes "windows coming and going follow the mode; a pinned one is left be" '
 local m = load_modes()
 haseen.workspace_mode({ workspace = "3", mode = "floating" })
@@ -1245,6 +1290,10 @@ assert_eq "omarchy's current reports floating" floating "$("$OMA/omarchy-hyprlan
 assert_contains "omarchy's back steps back: floating to dwindle" "$(cat "$LOG")" 'mode = "dwindle"'
 "$OMA/omarchy-hyprland-workspace-layout-toggle" >/dev/null
 assert_contains "omarchy's toggle steps on: dwindle to floating" "$(cat "$file")" 'mode = "floating"'
+"$OMA/omarchy-hyprland-workspace-layout-toggle" scrolling >/dev/null
+assert_contains "omarchy's named layout is passed on (4.6: back|dwindle|floating|scrolling)" "$(cat "$file")" 'mode = "scrolling"'
+capture "$OMA/omarchy-hyprland-workspace-layout-toggle" sideways
+assert_status "an unknown layout is refused" 1 "$STATUS"
 stub hyprctl 'case "$*" in "getoption general.layout -j") echo "{\"str\":\"dwindle\"}" ;; *) exit 97 ;; esac'
 capture "$OMA/omarchy-hyprland-workspace-layout-default" floating
 assert_status "a floating default is refused" 1 "$STATUS"

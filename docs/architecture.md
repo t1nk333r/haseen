@@ -463,8 +463,8 @@ Workspaces (plan 105): `toggles/hypr/workspace-layout-<id>.lua` calls
 `haseen.workspace_mode({ workspace, mode })` (`default/hypr/workspace-modes.lua`),
 dwindle and scrolling as Hyprland layouts, floating by floating the
 workspace's windows, tagged `haseen-mode-floated` so only those tile again,
-each where it tiled or, if it had the screen or was out of view, cascading
-down from the centre (plan 207); `haseen toggle workspace-layout` steps
+each where it tiled or, if it had the screen, was out of view, or opened or
+arrived there later, cascading down from the centre (plan 207); `haseen toggle workspace-layout` steps
 dwindle, floating, scrolling (Omarchy 4.6's order) and its `current` answers
 for Omarchy's command. Per-monitor workspaces are off until
 `haseen toggle monitor-workspaces on` writes `toggles/hypr/monitor-workspaces.lua`,
