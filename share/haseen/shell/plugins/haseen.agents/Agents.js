@@ -89,40 +89,6 @@ function summary(rows, tx) {
     return t.tn("%1 agent", N_n("%1 agent", "%1 agents"), list.length) + " · " + t.tn("%1 project", N_n("%1 project", "%1 projects"), count);
 }
 
-// The accounts section (plan 108): `haseen agent account list --json` turned
-// into one row per account, for the providers someone is signed in to or
-// that have more than one account. Display fields only; the command never
-// prints a credential.
-function accounts(text) {
-    let data = [];
-    try {
-        data = JSON.parse(String(text || "[]"));
-    } catch (e) {
-        return [];
-    }
-    const rows = [];
-    for (const p of Array.isArray(data) ? data : []) {
-        const list = Array.isArray(p && p.accounts) ? p.accounts : [];
-        if (!list.some(a => a && a.signedIn === true) && list.length < 2)
-            continue;
-        for (const a of list) {
-            if (!a || String(a.id || "") === "")
-                continue;
-            rows.push({
-                provider: String(p.provider || ""),
-                name: String(p.name || p.provider || ""),
-                id: String(a.id),
-                label: String(a.label || a.id),
-                plan: String(a.plan || ""),
-                email: String(a.email || ""),
-                active: a.active === true,
-                signedIn: a.signedIn === true
-            });
-        }
-    }
-    return rows;
-}
-
 // The limits of one account, or of a record, as a detail line: each window's
 // percent, then the status the collector gave.
 function limitsLine(limits, status, t) {
@@ -181,49 +147,193 @@ function usage(text, tx, nowMs) {
     };
 }
 
-// The providers an account can be added for, in the CLI's order.
-const PROVIDERS = [["claude", "Claude"], ["codex", "Codex"], ["grok", "Grok"]];
-
-// section(rows) — the accounts section's rows (plan 146): each listed
-// provider's accounts, then a row that adds one more; with none listed, an
-// add row per provider, so a first sign-in is one click too. A row is an
-// account row from accounts() with kind "account", or {kind: "add",
-// provider, name}.
-function section(rows) {
-    const list = Array.isArray(rows) ? rows : [];
-    const out = [];
-    const seen = [];
-    for (const row of list) {
-        if (seen.indexOf(row.provider) < 0)
-            seen.push(row.provider);
+// The agents list (plan 205): `haseen agent list --json` as the rows the
+// panel draws, in the saved order. A row is {key, id, kind, name, label,
+// plan, detail, default, installed, provider, account, active, signedIn};
+// kind is subscription, payg or harness, and from plan 206 local. Display
+// fields only: the command never prints a credential.
+function agents(text) {
+    let data = [];
+    try {
+        data = JSON.parse(String(text || "[]"));
+    } catch (e) {
+        return [];
     }
-    if (seen.length === 0)
-        return PROVIDERS.map(p => ({kind: "add", provider: p[0], name: p[1]}));
-    for (const provider of seen) {
-        let name = provider;
-        for (const row of list) {
-            if (row.provider !== provider)
-                continue;
-            name = row.name;
-            out.push(Object.assign({kind: "account"}, row));
-        }
-        out.push({kind: "add", provider: provider, name: name});
+    const rows = [];
+    for (const r of Array.isArray(data) ? data : []) {
+        if (!r || String(r.key || "") === "" || String(r.id || "") === "")
+            continue;
+        rows.push({
+            key: String(r.key),
+            id: String(r.id),
+            kind: String(r.kind || "harness"),
+            name: String(r.name || r.id),
+            label: String(r.label || ""),
+            plan: String(r.plan || ""),
+            detail: String(r.detail || ""),
+            default: r.default === true,
+            installed: r.installed !== false,
+            provider: String(r.provider || ""),
+            account: String(r.account || ""),
+            active: r.active === true,
+            signedIn: r.signedIn === true
+        });
+    }
+    return rows;
+}
+
+// The glyph a row or a picker entry is drawn with: Nerd Font marks for the
+// kind, never a provider's logo (plan 205: Omarchy's assets are vendors'
+// trademarks, drawn in fixed colours).
+const GLYPHS = {
+    subscription: "\uee0d",
+    payg: "\uf09d",
+    harness: "\uf120",
+    local: "\uf2db"
+};
+
+function glyph(kind) {
+    return GLYPHS[kind] || GLYPHS.harness;
+}
+
+// title(row) — "Claude", or "Claude · Work" for an account row.
+function title(row) {
+    if (!row)
+        return "";
+    return row.label !== "" ? row.name + " · " + row.label : row.name;
+}
+
+// detailText(row, tx) — the line under a row's name: for an account, whether
+// it is in use, its plan and a lapsed sign-in; else what the list said (the
+// providers OpenCode holds a key for), or the kind when it said nothing.
+function detailText(row, tx) {
+    const t = tx || ENGLISH;
+    if (!row)
+        return "";
+    const parts = [];
+    if (row.account !== "") {
+        parts.push(row.active ? t.tr(N_("in use")) : t.tr(N_("click to use")));
+        if (row.plan !== "")
+            parts.push(row.plan);
+        if (!row.signedIn)
+            parts.push(t.tr(N_("signed out")));
+    } else if (!row.installed) {
+        parts.push(t.tr(N_("not installed")));
+    } else if (row.detail !== "") {
+        parts.push(row.detail);
+    }
+    if (parts.length === 0) {
+        if (row.kind === "subscription")
+            parts.push(t.tr(N_("Subscription")));
+        else if (row.kind === "payg")
+            parts.push(t.tr(N_("Pay as you go")));
+        else if (row.kind === "local")
+            parts.push(t.tr(N_("Local model")));
+        else
+            parts.push(t.tr(N_("Agent")));
+    }
+    return parts.join(" · ");
+}
+
+// moved(rows, index, delta) — the keys in their new order after the row at
+// index moves delta places (-1 up, +1 down), or [] when it cannot move.
+function moved(rows, index, delta) {
+    const list = Array.isArray(rows) ? rows.map(r => r.key) : [];
+    const to = index + delta;
+    if (index < 0 || index >= list.length || to < 0 || to >= list.length || delta === 0)
+        return [];
+    const key = list.splice(index, 1)[0];
+    list.splice(to, 0, key);
+    return list;
+}
+
+// orderCommand(cli, keys) — saves the order: `haseen agent order KEY...`.
+function orderCommand(cli, keys) {
+    const list = Array.isArray(keys) ? keys.map(k => String(k)) : [];
+    return list.length === 0 ? [] : [String(cli), "agent", "order"].concat(list);
+}
+
+// starCommand(cli, row) — the star: the row becomes the default agent
+// without starting (`haseen agent default`); [] for the default already.
+function starCommand(cli, row) {
+    if (!row || row.default)
+        return [];
+    return [String(cli), "agent", "default", row.key];
+}
+
+// useCommand(cli, row) — a click on an account row: new sessions start as
+// it (plan 108's `haseen agent account use`); [] for any other row, or the
+// account in use already.
+function useCommand(cli, row) {
+    if (!row || row.account === "" || row.active)
+        return [];
+    return [String(cli), "agent", "account", "use", row.provider, row.account];
+}
+
+// startCommand(cli, row) — the terminal button: that agent, unattended, in a
+// terminal of its own (`haseen agent start KEY`, which opens one itself).
+function startCommand(cli, row) {
+    if (!row || !row.installed)
+        return [];
+    return [String(cli), "agent", "start", row.key];
+}
+
+// "Make something cool": Omarchy's Theme and Plugin starters. Its App and
+// Game need Omarchy's Studio and Game Vibes, which haseen does not ship.
+const MAKE = [
+    {id: "theme", label: N_("Theme"), glyph: "\uf1fc"},
+    {id: "plugin", label: N_("Plugin"), glyph: "\uf12e"}
+];
+
+// makeCommand(cli, id) — the default agent on making one (`haseen agent
+// make`), in the agent's own terminal.
+function makeCommand(cli, id) {
+    return [String(cli), "agent", "make", String(id)];
+}
+
+// instructionsCommand(cli) — the instructions button: the shared
+// ~/.agents/AGENTS.md, created or linked only where nothing is, then opened
+// in the editor, in haseen's floating terminal.
+function instructionsCommand(cli) {
+    return [String(cli), "config", "terminal", "--", String(cli), "agent", "instructions", "--edit"];
+}
+
+// offers(text) — `haseen agent add --list --json` as the picker's two
+// blocks: {subscription: [...], payg: [...]}, each entry {id, name, source}.
+function offers(text) {
+    let data = [];
+    try {
+        data = JSON.parse(String(text || "[]"));
+    } catch (e) {
+        data = [];
+    }
+    const out = {subscription: [], payg: []};
+    for (const o of Array.isArray(data) ? data : []) {
+        if (!o || String(o.id || "") === "" || !(o.section in out))
+            continue;
+        out[o.section].push({
+            id: String(o.id),
+            name: String(o.name || o.id),
+            source: String(o.source || ""),
+            installed: o.source === "installed"
+        });
     }
     return out;
 }
 
-// addCommand(cli, provider) — the CLI's own add in haseen's floating
-// terminal, as the launcher's add row runs it (plan 132): the name prompt
-// and the browser hand-off are the CLI's.
-function addCommand(cli, provider) {
-    return [String(cli), "config", "terminal", "--", String(cli), "agent", "account", "add", String(provider)];
+// pickCommand(cli, id) — an entry in "Add an agent": haseen's add in the
+// floating terminal, where the package install's password prompt and the
+// sign-in run; the panel closes, as the launcher does.
+function pickCommand(cli, id) {
+    return [String(cli), "config", "terminal", "--", String(cli), "agent", "add", String(id)];
 }
 
 // renameCommand(cli, row, name) — the rename a typed name asks for, or []
-// when it asks for nothing (blank, or the label it already has).
+// when it asks for nothing (blank, the label it already has, or a row that
+// is not an account).
 function renameCommand(cli, row, name) {
     const label = String(name || "").trim();
-    if (!row || label === "" || label === String(row.label || ""))
+    if (!row || String(row.account || "") === "" || label === "" || label === String(row.label || ""))
         return [];
-    return [String(cli), "agent", "account", "rename", String(row.provider), String(row.id), label];
+    return [String(cli), "agent", "account", "rename", String(row.provider), String(row.account), label];
 }

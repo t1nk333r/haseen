@@ -96,7 +96,8 @@ between parts. The engineering record is `plans/`, indexed by
     haseen.capture's toolbar while that plugin is on, and is Omasnap's (or
     laqta's, plan 202) screenshot otherwise (owner, 2026-11-02, "bind the printscreen button",
     plan 154). SUPER + SHIFT + D opens the Your computer panel (owner,
-    2026-11-12, plan 162).
+    2026-11-12, plan 162). SUPER + SHIFT + CTRL + A opens the default agent (owner, 2026-12-01, plan 205),
+    the one starred in the agents panel, as Omarchy 4.6 binds it.
   - haseen.clipboard's preview pane is on by default (owner, 2026-10-08,
     plan 042): it shows only while the clipboard panel is open.
   - A new built-in plugin is off until the owner adds it to this list.
