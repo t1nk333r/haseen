@@ -278,7 +278,7 @@ omarchy-hyprland-workspace-layout-default	translate	-	prints the default workspa
 omarchy-hyprland-workspace-layout-toggle	translate	haseen-toggle-workspace-layout toggle|back	steps the workspace layout through dwindle, scrolling and floating, or back
 omarchy-i18n	port	-	prints one of Omarchy's CLI strings from its installed catalogs; never refuses
 omarchy-icons-current	translate	-	prints Original: haseen's launcher shows each app's own icon
-omarchy-icons-extras	inert	-	it lists icon sets cloned with git, and haseen has none
+omarchy-icons-extras	port	-	list the icon sets cloned with git; none under haseen, so it exits 1
 omarchy-icons-install	refuse	none: haseen's launcher shows each app's own icon	It installs one of Omarchy's launcher and dock icon sets from git.
 omarchy-icons-list	translate	-	prints Original, the only icon set: each app's own icon
 omarchy-icons-preview	refuse	none: haseen's launcher shows each app's own icon	It draws a preview of one of Omarchy's icon sets.

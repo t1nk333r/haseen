@@ -133,9 +133,9 @@ above.
 |---|---|---|---|
 | shim | 80 | 3 | 83 |
 | translate | 106 | 71 | 177 |
-| port | 287 | 16 | 303 |
+| port | 287 | 17 | 304 |
 | refuse | 54 | 51 | 105 |
-| inert | 9 | 12 | 21 |
+| inert | 9 | 11 | 20 |
 | apple | 4 | 2 | 6 |
 | total | 540 | 155 | 695 |
 
@@ -392,7 +392,7 @@ The 155 rows added (`share/haseen/omarchy/commands.tsv`):
 | `omarchy-hyprland-software-rendering` | inert | — | it turns off blur, shadows and animations for a session drawn on the CPU; haseen draws no blur |
 | `omarchy-hyprland-window-tile` | port | own script | tiles a floating window, the active one by default |
 | `omarchy-icons-current` | translate | own script | prints Original: haseen's launcher shows each app's own icon |
-| `omarchy-icons-extras` | inert | — | it lists icon sets cloned with git, and haseen has none |
+| `omarchy-icons-extras` | port | — | a predicate (Omarchy's menu shows "Extra Icons" `when` it exits 0): no git icon sets under haseen, so it exits 1 quietly |
 | `omarchy-icons-install` | refuse | none: haseen's launcher shows each app's own icon | It installs one of Omarchy's launcher and dock icon sets from git. |
 | `omarchy-icons-list` | translate | own script | prints Original, the only icon set: each app's own icon |
 | `omarchy-icons-preview` | refuse | none: haseen's launcher shows each app's own icon | It draws a preview of one of Omarchy's icon sets. |
@@ -540,3 +540,14 @@ asked `tests/test-omarchy-46.sh` to cover the 4.0.6 and 4.5 lists it reads.
 - The agents panel (plan 205) and local models (a later plan) replace the
   pass-through rows marked for them.
 - `omarchy-launch-editor`'s vi fallback in a session without a display.
+
+## Review
+
+Claude Sonnet 5.5 approved the first head of pull request #164 with one
+low-priority should-fix, now made: `omarchy-icons-extras` was `inert`
+(exit 0), but upstream it is also a predicate that exits 1 when no git icon
+set exists (`bin/omarchy-icons-extras@v4.6.0-rc2`), and
+`default/omarchy/omarchy-menu.jsonc@v4.6.0-rc2:505` shows "Extra Icons"
+`when` it succeeds. It is now a port that lists nothing and exits 1
+(`tests/test-omarchy-46.sh`, "no git icon sets: the predicate fails"); the
+kind table above counts it as a port.

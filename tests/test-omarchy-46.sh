@@ -432,6 +432,9 @@ haseen-hardware-hybrid-gpu [toggle]" "$(calls)"
 stub xdg-mime 'echo haseen-yazi.desktop'
 capture "$OMA/omarchy-launch-files" --dry-run
 assert_eq "Files opens home in the folder handler" "DRYRUN: setsid gtk-launch haseen-yazi.desktop $HOME" "$OUTPUT"
+capture "$OMA/omarchy-icons-extras"
+assert_status "no git icon sets: the predicate fails, as Omarchy's does with none" 1 "$STATUS"
+assert_eq "quietly" "" "$OUTPUT"
 assert_eq "the icon set in use" "Original" "$("$OMA/omarchy-icons-current")"
 assert_eq "by its id" "original" "$("$OMA/omarchy-icons-current" --id)"
 assert_eq "the only icon set" "Original" "$("$OMA/omarchy-icons-list")"
