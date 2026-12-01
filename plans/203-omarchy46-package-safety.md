@@ -162,9 +162,12 @@ cited at 40bdaf84 as `pkgs:path`.
   holds), `omarchy_guard_boot_ready`, `omarchy_guard_before_upgrade` for
   `haseen update`, and `omarchy_guard_boot_report` for the doctor. An override that is
   not haseen's link is never replaced, only reported. The drop-in template
-  joins what the pacman hook's trust check covers
-  (`omarchy_guard_exec_trusted`, `:150-154`), since the root guard copies it
-  into `/etc` and mkinitcpio sources it as root.
+  is also named in the plan-101 pacman hook's trust check
+  (`omarchy_guard_exec_trusted`, `:150-154`), which gates only that hook's
+  copy. The base layer, the migration and `haseen update` copy the drop-in
+  and the PreTransaction hook with a one-time `sudo install` the user
+  starts, as plan 104's drop-ins are copied: the copies are root-owned and
+  static, and nothing reads the tree from them later.
 - `share/haseen/default/omarchy-guard/50-haseen-omarchy-pre.hook`: a
   PreTransaction hook on any install or upgrade of `omarchy` or
   `omarchy-settings`. Its `Exec` is one `/usr/bin/sh -c` line that makes
@@ -412,3 +415,13 @@ The review's notes are taken too: the table now says the 4.6 splash-colours
 sudoers rule is live once omarchy-settings 4.6 installs, hardened, and
 never called by haseen (plan 204's refusal); the guard command's duplicate
 of `omarchy_guard_root` is gone; and owner step 1 adds the btrfs recheck.
+- **Second review (pull request #162).** Claude Sonnet 5.5 approved the
+  fix, after re-running the libalpm check in a scratch pacman root with
+  Omarchy's real `91-omarchy-initcpio-rebuild.hook`: the PreTransaction
+  hook made the link and the package's own PostTransaction hook, installed
+  in the same transaction, did not run. Its two notes are recorded here:
+  the trust-check wording above was corrected; and if stage one's tree
+  install fails, the exec'd router is still the old tree, so pacman then
+  runs unguarded as it did before this plan (the two-stage design's limit,
+  as is `haseen update system` on a tree not yet updated). The
+  PreTransaction hook covers both once it is installed.
