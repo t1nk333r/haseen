@@ -19,7 +19,8 @@ import "Agents.js" as Agents
 //                without starting it (`haseen agent default`), and a
 //                terminal button that starts it (`haseen agent start`).
 //                With settings.accounts, Claude, Codex and Grok get a line
-//                per account once there are two (plan 108): a click makes
+//                per account once one is signed in or there are two (plan
+//                108): a click makes
 //                new sessions start as it, its pencil renames it;
 //   Make something cool   the default agent on a new theme or shell plugin
 //                (`haseen agent make`);

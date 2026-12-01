@@ -17,7 +17,7 @@
 - **Category**: agents, Omarchy compatibility, shell
 - **Planned at**: 2026-12-01, owner decision (below)
 - **State**: DONE 2026-12-01 (branch `omarchy46/agents-panel`;
-  `tests/test-agents-panel.sh` 132/132, `tests/test-widgets-c.sh` 147/147;
+  `tests/test-agents-panel.sh` 144/144 (132/132 at the first head), `tests/test-widgets-c.sh` 147/147;
   `tests/run.sh --affected origin/main` 9935/9939 over 83 of 182 files, see
   Tests; owner steps below)
 
@@ -87,7 +87,9 @@ CTRL + A is approved (owner, 2026-12-01, plan 205) and recorded in
   Omarchy's package name, sign-in), the list model and the picker's offers.
   `agents_list_json` gives one row per installed agent, plus the default
   agent when it is not installed, so its star still shows; with `--accounts`
-  Claude, Codex and Grok get a row per account once a provider has two
+  Claude, Codex and Grok get a row per account once someone is signed in to
+  the provider or it has two (the rule the accounts section kept before, `Agents.js`
+  `accounts()` on main; a review found the first head dropped lone signed-in accounts)
   (`haseen agent account list --json`, plan 108). Rows are keyed `id`,
   `id:account`, and from plan 206 `local:<model>`, ranked by the saved order,
   then by the catalogue, so a new kind of row needs no change to the list.
@@ -230,3 +232,30 @@ safe behaviour above.
   instructions button would link only agent files that do not exist (on a
   machine with `~/.codex/` but no `~/.codex/AGENTS.md`, it links that one);
   leave it unpressed to keep things as they are.
+
+## Review
+
+Claude Sonnet 5.5 reviewed the first head of pull request #163 and asked for
+one change, now made:
+
+- **A lone signed-in account kept its line.** With `settings.accounts`, the
+  first head split a provider into account lines only from two accounts, so
+  one signed-in Claude account lost its plan, its signed-out state and its
+  pencil. `agents_list_json` now splits once someone is signed in or there are
+  two, as `Agents.accounts()` did (`tests/test-agents-panel.sh`, "one
+  signed-in account still gets its own line"). The old section's "Add a
+  Claude account…" rows and its "none signed in" line stay replaced by the
+  picker, which runs the same `haseen agent account add`.
+
+Nits fixed: `haseen agent order` writes through `replace_user_file`
+(atomic). `haseen agent instructions` keeps a `~/.agents/AGENTS.md` that links
+to nothing and links no agent to it, runs an `EDITOR` with arguments
+(`code --wait`), says nothing was linked under `--dry-run`, and links crush's
+`~/.config/AGENTS.md` only when `~/.config/crush` exists; the star honours
+Omarchy's older `~/.config/omarchy/defaults/agent`, as `omarchy-default-agent`
+does. Not changed: the Arabic "Plugin" stays إضافة, the word the whole
+catalog already uses for plugins (`share/haseen/i18n/ar/shell.json`, the
+plugin-delete strings); `haseen setup default agent`'s read-and-rewrite of
+`60-haseen-defaults` predates this plan (150 runs lost nothing in review);
+Enter starting an agent with `omarchy-agent`'s own flags is Omarchy's
+behaviour.

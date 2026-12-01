@@ -282,6 +282,48 @@ assert_contains "with nothing there, the shared file is created" "$(cat "$HOME/.
 assert_eq "and linked" "$HOME/.agents/AGENTS.md" "$(readlink "$HOME/.codex/AGENTS.md")"
 assert_contains "--edit opens it in the editor" "$OUTPUT" "editor: $HOME/.agents/AGENTS.md"
 
+agents_sandbox agents-instructions-dangling
+mkdir -p "$HOME/.agents" "$HOME/.codex" "$HOME/.config"
+ln -s "$HOME/gone/AGENTS.md" "$HOME/.agents/AGENTS.md"
+capture env EDITOR=fake-editor haseen agent instructions --edit
+assert_status "a shared file that links to nothing is no error" 0 "$STATUS"
+assert_eq "it is kept as it is" "$HOME/gone/AGENTS.md" "$(readlink "$HOME/.agents/AGENTS.md")"
+assert_contains "and named" "$OUTPUT" "a link to nothing"
+assert_eq "no agent is linked to it" "no" "$([[ -e $HOME/.codex/AGENTS.md || -L $HOME/.codex/AGENTS.md ]] && echo yes || echo no)"
+assert_eq "crush's place waits for crush" "no" "$([[ -L $HOME/.config/AGENTS.md ]] && echo yes || echo no)"
+assert_not_contains "and no editor opens on it" "$OUTPUT" "editor:"
+
+agents_sandbox agents-instructions-editor
+mkdir -p "$HOME/.codex"
+printf '#!/bin/sh\necho "editor: $*"\n' >"$SANDBOX/fake/fake-editor"
+chmod +x "$SANDBOX/fake/fake-editor"
+capture env EDITOR="fake-editor --wait" haseen agent instructions --edit
+assert_contains "an EDITOR with arguments works" "$OUTPUT" "editor: --wait $HOME/.agents/AGENTS.md"
+capture haseen agent instructions --dry-run
+assert_not_contains "a dry run claims no link it did not make" "$OUTPUT" "linked ~/"
+
+agents_sandbox agents-legacy-default
+fake_agent claude pi
+mkdir -p "$HOME/.config/omarchy/defaults"
+printf 'pi\n' >"$HOME/.config/omarchy/defaults/agent"
+assert_eq "Omarchy's older default still gets the star" "pi" \
+    "$(jq -r '[.[] | select(.default) | .key] | join(" ")' <<<"$(haseen agent list --json)")"
+
+agents_sandbox agents-one-account
+fake_agent claude
+# The main login, signed in: the identity haseen reads from Claude's own
+# files (made-up values, no token).
+mkdir -p "$HOME/.claude"
+printf '{"claudeAiOauth":{"rateLimitTier":"default_claude_max_20x","subscriptionType":"max"}}\n' >"$HOME/.claude/.credentials.json"
+printf '{"oauthAccount":{"accountUuid":"fixture-id","emailAddress":"main@example.com"}}\n' >"$HOME/.claude.json"
+json="$(haseen agent list --accounts --json)"
+assert_eq "one signed-in account still gets its own line, as the accounts section had" "claude:main true" \
+    "$(jq -r '[.[] | select(.id == "claude") | "\(.key) \(.signedIn)"] | join("|")' <<<"$json")"
+assert_eq "with its plan" "yes" "$(jq -r '[.[] | select(.key == "claude:main") | .plan != ""] | if .[0] then "yes" else "no" end' <<<"$json")"
+rm -f "$HOME/.claude.json"
+assert_eq "one account nobody is signed in to is the plain agent line" "claude" \
+    "$(jq -r '[.[] | select(.id == "claude") | .key] | join(" ")' <<<"$(haseen agent list --accounts --json)")"
+
 # --- the panel in the real engine ------------------------------------------------------------
 # Panel.qml in Quickshell, offscreen, read back through its own test hook
 # (settings.debugIpc), called in-process; no keystroke is injected. The panel

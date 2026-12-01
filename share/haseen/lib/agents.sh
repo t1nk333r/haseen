@@ -84,7 +84,12 @@ agent_key_ok() {
 
 # agents_default — the default agent's id, empty when none is set.
 agents_default() {
-    "$AGENTS_BIN/haseen-setup-default" agent 2>/dev/null || true
+    local agent legacy="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/defaults/agent"
+    agent="$("$AGENTS_BIN/haseen-setup-default" agent 2>/dev/null || true)"
+    # Omarchy's older default, which omarchy-default-agent still honours, so
+    # the star and the bind agree.
+    if [[ -z $agent && -r $legacy ]]; then read -r agent <"$legacy" || true; fi
+    [[ -z $agent ]] || printf '%s\n' "$agent"
 }
 
 # agents_order — the saved order, one key per line (nothing when unsaved).
@@ -105,9 +110,12 @@ agents_payg_providers() {
 # saved order. One row per installed agent, plus the default agent when it is
 # not installed (so its star still shows), each with:
 #   key id kind name detail default installed
-# and, for Claude, Codex and Grok when SPLIT_ACCOUNTS is true and the
-# provider has two or more accounts, one row per account instead (provider
-# account label plan active signedIn), keyed id:account.
+# and, for Claude, Codex and Grok when SPLIT_ACCOUNTS is true and someone is
+# signed in to the provider or it has two or more accounts, one row per
+# account instead (provider account label plan active signedIn), keyed
+# id:account: the rule the panel's accounts section kept before (Agents.js
+# accounts() on main), so a lone account still shows its plan, its signed-out
+# state and its pencil.
 agents_list_json() {
     local split="$1" default row accounts='[]' providers='[]' rows='[]' rank=0
     default="$(agents_default)"
@@ -128,7 +136,7 @@ agents_list_json() {
             def base: {id: $id, kind: $kind, name: $name, installed: $installed, rank: $rank,
                        provider: "", account: "", label: "", plan: "", active: false, signedIn: false};
             ([$accounts[]? | select(.provider == $id) | .accounts[]?]) as $acc
-            | . + (if ($acc | length) >= 2 then
+            | . + (if ($acc | length) >= 2 or any($acc[]; .signedIn == true) then
                 [$acc[] | base + {key: ($id + ":" + .id), provider: $id, account: .id,
                     label: (.label // .id), plan: (.plan // ""), active: (.active == true),
                     signedIn: (.signedIn == true), default: ($id == $default and .active == true),

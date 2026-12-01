@@ -31,5 +31,5 @@ for key in "${REST[@]}"; do
     seen+="$key "
     keys+=("$key")
 done
-printf '%s\n' "${keys[@]}" | write_user_file "$AGENTS_ORDER_FILE"
+printf '%s\n' "${keys[@]}" | replace_user_file "$AGENTS_ORDER_FILE"
 $DRY_RUN || info "agents in order: ${keys[*]}"
