@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# omarchy-network-wifi — control the Wi-Fi radio, networks, connections and band.
+# Runs Omarchy's own copy (bin/omarchy-network-wifi@v4.6.0-rc2; MIT, Copyright (c) David
+# Heinemeier Hansson) where Omarchy is installed, through
+# omarchy_passthrough: its state stays where Omarchy keeps it, and its calls
+# to other omarchy-* names reach haseen's answers. Without Omarchy it refuses
+# and says the haseen way (plan 204).
+set -Eeuo pipefail
+# shellcheck source=../lib.sh
+source "$(dirname "$(readlink -f "$0")")/../lib.sh"
+omarchy_passthrough_row "nmcli device wifi, or haseen's network panel in the bar" \
+    "haseen has no answer of its own for this, so it runs Omarchy's own copy, and Omarchy is not installed." "$@"

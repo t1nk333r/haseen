@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# omarchy-locale-session — Omarchy's library for generating locales and
+# handing them to the session, which omarchy-language and
+# omarchy-region-formats source by name (source omarchy-locale-session;
+# bin/omarchy-region-formats@v4.6.0-rc2). haseen answers both of those itself
+# (omarchy-language reads and generates; formats are refused), so nothing of
+# haseen's sources it. Run or sourced, it says why and the haseen way and
+# fails; sourced, it returns 1 and defines nothing, so a caller stops before it
+# writes ~/.config/uwsm/env.d (plan 204). Name and sourcing contract from
+# Omarchy bin/omarchy-locale-session@v4.6.0-rc2 (MIT, Copyright (c) David
+# Heinemeier Hansson).
+
+_haseen_refusal="omarchy-locale-session: not available under haseen.
+It is Omarchy's library for generating locales and handing them to the session; haseen's language is its own.
+The haseen way: haseen language"
+
+if [[ ${BASH_SOURCE[0]} == "$0" ]]; then
+    case "${1:-}" in
+    -h | --help)
+        printf '%s\n' "$_haseen_refusal"
+        exit 0
+        ;;
+    esac
+    printf '%s\n' "$_haseen_refusal" >&2
+    exit 1
+fi
+printf '%s\n' "$_haseen_refusal" >&2
+unset _haseen_refusal
+return 1

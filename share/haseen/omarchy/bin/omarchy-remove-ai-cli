@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# omarchy-remove-ai-cli — remove a coding agent's CLI. Translated from
+# Omarchy bin/omarchy-remove-ai-cli@v4.6.0-rc2 (MIT, Copyright (c) David
+# Heinemeier Hansson): the package comes from omarchy-install-ai-cli
+# --package and goes through remove-lib.sh's remove_pkgs (haseen remove
+# package); the agent's sign-ins, history and settings (~/.claude, ~/.codex
+# and the like) stay, as in Omarchy. Omarchy also drops its launcher, its
+# dispatchers and a default agent that pointed at it, all Omarchy's own
+# files, which haseen does not touch; `haseen setup default agent` picks
+# another default (plan 204).
+set -Eeuo pipefail
+# shellcheck source=../lib.sh
+source "$(dirname "$(readlink -f "$0")")/../lib.sh"
+# shellcheck source=../remove-lib.sh
+source "$HASEEN_OMARCHY_DIR/remove-lib.sh"
+usage() {
+    cat <<EOF
+Usage: omarchy-remove-ai-cli <agent> [--dry-run] [--yes]
+
+haseen's answer to Omarchy's command: removes the agent's package (haseen
+remove package). Its sign-ins and settings stay.
+EOF
+}
+parse_common_flags "$@"
+((${#REST[@]} == 1)) || {
+    usage >&2
+    exit 1
+}
+agent=${REST[0]}
+package="$("$HASEEN_OMARCHY_DIR/bin/omarchy-install-ai-cli" --package "$agent")" || exit 1
+require_not_root
+echo "Removing $package..."
+remove_pkgs "$package"

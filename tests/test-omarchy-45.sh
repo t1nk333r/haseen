@@ -98,6 +98,9 @@ capture "$OMA/omarchy-hw-aarch64"
 assert_status "hw-aarch64 on x86" 1 "$STATUS"
 assert_eq "an ARM machine without a family is aarch64" "aarch64" "$(MACHINE=aarch64 "$OMA/omarchy-hw-platform")"
 dt qcom,x1e80100-crd qcom,x1e80100
+# Since 4.6 a Snapdragon boots through UEFI (plan 204; tests/test-omarchy-46.sh
+# has the one that does not).
+mkdir -p "$ROOT/sys/firmware/efi"
 assert_eq "a qcom device tree is a Snapdragon" "aarch64-qualcomm" "$(MACHINE=aarch64 "$OMA/omarchy-hw-platform")"
 capture env MACHINE=aarch64 "$OMA/omarchy-hw-aarch64-qualcomm"
 assert_status "and the Snapdragon predicate says yes" 0 "$STATUS"
@@ -264,6 +267,7 @@ assert_eq "the camera step does nothing off a Snapdragon" "$before" "$(<"$FLAGSF
 capture "$OMA/omarchy-install-video-decode"
 assert_eq "nor does the video-decode step" "no" "$([[ -e $HOME/.config/mpv/mpv.conf ]] && echo yes || echo no)"
 dt qcom,x1e80100
+mkdir -p "$ROOT/sys/firmware/efi"
 printf -- '--ozone-platform=wayland\n' >"$FLAGSF"
 capture env MACHINE=aarch64 "$OMA/omarchy-install-camera"
 assert_contains "on a Snapdragon the camera feature goes on" "$(<"$FLAGSF")" "--enable-features=WebRtcPipeWireCamera"
