@@ -1,1 +1,42 @@
-../dispatch
+#!/usr/bin/env bash
+# omarchy-hyprland-monitor-resolution — show or set a monitor's resolution,
+# the focused one by default: haseen hardware monitor set OUTPUT --mode
+# (plan 212). Adapted from Omarchy
+# bin/omarchy-hyprland-monitor-resolution@v4.6.0-rc2 (MIT, Copyright (c)
+# David Heinemeier Hansson): the same arguments; only a mode the monitor lists
+# is taken, at its fastest rate without one; the scale is rounded up to one
+# that fits; beside other monitors it keeps its corner and they close up
+# around its new size in the same step. haseen keeps the choice per physical
+# monitor in its own state, as Omarchy 4.6 does in its own.
+set -Eeuo pipefail
+# shellcheck source=../lib.sh
+source "$(dirname "$(readlink -f "$0")")/../lib.sh"
+usage="Usage: omarchy-hyprland-monitor-resolution [--monitor NAME] [WIDTHxHEIGHT[@RATE]]"
+omarchy_help "$usage
+
+haseen's answer to Omarchy's command: without a size, prints the monitor's;
+with one, haseen hardware monitor set OUTPUT --mode WIDTHxHEIGHT[@RATE]." "$@"
+dry=() argv=()
+for arg in "$@"; do
+    if [[ $arg == --dry-run ]]; then dry=(--dry-run); else argv+=("$arg"); fi
+done
+set -- "${argv[@]}"
+monitor_name=""
+if [[ ${1:-} == --monitor ]]; then
+    [[ -n ${2:-} ]] || { echo "$usage" >&2; exit 1; }
+    monitor_name=$2
+    shift 2
+fi
+(($# <= 1)) || { echo "$usage" >&2; exit 1; }
+if [[ -n $monitor_name ]]; then
+    info=$(hyprctl monitors -j | jq -e -c --arg name "$monitor_name" 'first(.[] | select(.name == $name))' 2>/dev/null) || info=""
+else
+    info=$(hyprctl monitors -j | jq -e -c 'first(.[] | select(.focused == true))' 2>/dev/null) || info=""
+fi
+[[ -n $info ]] || { echo "No such monitor: ${monitor_name:-focused}" >&2; exit 1; }
+if [[ -z ${1:-} ]]; then
+    jq -r '"\(.width)x\(.height)"' <<<"$info"
+    exit 0
+fi
+[[ $1 =~ ^[0-9]+x[0-9]+(@[0-9]+([.][0-9]+)?)?$ ]] || { echo "$usage" >&2; exit 1; }
+haseen_exec hardware-monitor set "$(jq -r '.name' <<<"$info")" --mode "$1" "${dry[@]}"

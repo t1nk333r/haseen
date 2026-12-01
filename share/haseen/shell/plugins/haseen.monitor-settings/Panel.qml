@@ -8,19 +8,23 @@ import "Model.js" as Model
 
 // haseen.monitor-settings panel (plan 098), ported from juliusmork-sys's
 // Omarchy Monitor Settings Extender (MIT, Copyright (c) 2026 Julius Getz
-// Mørk): every monitor with its refresh rate, scale, rotation and on/off,
-// mirror/extend for a laptop with an external monitor, a draggable
-// arrangement for two or more, and the cursor size. haseen changes:
+// Mørk), rebuilt in plan 212 after Omarchy 4.6's display panel
+// (shell/plugins/panels/monitor/Panel.qml@v4.6.0-rc2, MIT, Copyright (c)
+// David Heinemeier Hansson): one monitor at a time, picked from a row or on
+// the map, with its own brightness, resolution, refresh rate, scale and
+// rotation; a map of the layout to drag the monitors around on, which snaps
+// them against each other; mirror/extend for a laptop with an external
+// monitor; and the cursor size. haseen changes:
 //   - Reads `haseen hardware monitor list` once on open, again after each
-//     change and on Hyprland's monitor and reload events; the 5 s rescan
-//     timer of the original is gone.
+//     change and on Hyprland's monitor and reload events, and the brightness
+//     once on open; Omarchy's 5 s rescan is not ported.
 //   - Every change is one `haseen hardware monitor …` (built-in panel:
 //     `haseen hardware laptop-display`, mirroring: `haseen hardware
-//     mirror-display`), so it survives a reload instead of living only in
-//     the running Hyprland. One runs at a time; the pills dim meanwhile.
-//   - Brightness stays with haseen.display, which this opens; text size,
-//     the screensaver timeout and the shell restart button are not ported
-//     (haseen font, haseen setup idle and haseen shell restart own them).
+//     mirror-display`), kept for the physical monitor across reloads and
+//     replugs. One runs at a time; the pills dim meanwhile. Brightness is
+//     `haseen brightness set`, beside them.
+//   - The keyboard cursor, the text size row and the rotate menu are not
+//     ported (haseen font owns the text size; rotation is a row here).
 Column {
     id: root
 
@@ -35,6 +39,12 @@ Column {
     property var info: Model.parseList("")
     property bool loaded: false
     property string error: ""
+    // The connector the panel shows; empty shows the focused monitor, so each
+    // open starts there.
+    property string selectedName: ""
+    property var devices: []
+    // The newest brightness asked for while one is being written.
+    property var brightnessQueued: null
     // The commands run, for the debugIpc test hook only.
     property var sent: []
 
@@ -42,8 +52,10 @@ Column {
     readonly property var active: monitors.filter(m => !m.disabled)
     readonly property var internal: monitors.find(m => m.internal) || null
     readonly property var focused: monitors.find(m => m.focused) || active[0] || null
+    readonly property var shown: monitors.find(m => m.name === selectedName) || focused || monitors[0] || null
     readonly property bool canMirror: internal !== null && monitors.some(m => !m.internal)
     readonly property bool busy: act.running
+    readonly property var pickerOptions: monitors.map(m => ({ value: m.name, label: monitors.filter(o => o.label === m.label).length > 1 ? I18n.tr(m.label) + " · " + m.name : I18n.tr(m.label) }))
     readonly property var cursorOptions: Model.CURSOR_SIZES.map(s => ({ value: s, label: s + " px" }))
     readonly property int cursorCurrent: Model.cursorPhysical(info.cursorSize, focused ? focused.scale : 1, Model.CURSOR_SIZES)
     readonly property color subtle: Theme.subtle(Theme.surface)
@@ -72,6 +84,26 @@ Column {
         return true;
     }
 
+    // arrange(layout): the map's rects as one `haseen hardware monitor layout`.
+    function arrange(layout: var): bool {
+        return root.run(["hardware", "monitor", "layout"].concat(Model.layoutArgs(layout)));
+    }
+
+    // setBrightness(id, percent): shown at once; written now, or after the
+    // write in flight, newest value only.
+    function setBrightness(id: string, percent: int): void {
+        root.devices = root.devices.map(d => d.id === id ? { id: d.id, kind: d.kind, percent: percent } : d);
+        const command = [root.binDir + "/haseen-brightness", "set", id, percent + "%"];
+        if (settings.debugIpc === true)
+            root.sent = root.sent.concat(["brightness set " + id + " " + percent + "%"]);
+        if (bright.running) {
+            root.brightnessQueued = command;
+            return;
+        }
+        bright.command = command;
+        bright.running = true;
+    }
+
     Process {
         id: list
 
@@ -91,6 +123,31 @@ Column {
                 root.error = I18n.tr("Hyprland did not list the monitors.");
             if (again) {
                 again = false;
+                running = true;
+            }
+        }
+    }
+
+    // Once per open: a DDC read takes a moment per monitor, so the panel
+    // shows the rest first and the slider when the levels come in.
+    Process {
+        id: levels
+
+        running: true
+        command: [root.binDir + "/haseen-brightness", "list"]
+        stdout: StdioCollector {
+            waitForEnd: true
+            onStreamFinished: root.devices = Model.parseBrightness(text)
+        }
+    }
+
+    Process {
+        id: bright
+
+        onExited: {
+            if (root.brightnessQueued) {
+                command = root.brightnessQueued;
+                root.brightnessQueued = null;
                 running = true;
             }
         }
@@ -140,9 +197,15 @@ Column {
         enabled: root.settings.debugIpc === true
 
         function state(): string {
+            const m = root.shown;
             return JSON.stringify({
                 loaded: root.loaded,
-                monitors: root.monitors.map(m => ({ name: m.name, label: m.label, disabled: m.disabled, rates: Model.ratesFor(m.modes, m.width, m.height), scales: Model.scalesFor(m.width, m.height) })),
+                shown: m ? m.name : "",
+                monitors: root.monitors.map(v => ({ name: v.name, identity: v.identity, label: v.label, disabled: v.disabled })),
+                resolutions: m ? Model.resolutionOptions(m.modes, m.width, m.height).map(Model.resolutionLabel) : [],
+                rates: m ? Model.refreshOptions(m.modes, m.width, m.height).map(r => r.rate) : [],
+                scales: m ? Model.scalesFor(m.width, m.height) : [],
+                brightness: Model.brightnessFor(m, root.devices),
                 mirror: root.info.mirror,
                 canMirror: root.canMirror,
                 cursor: root.cursorCurrent,
@@ -156,12 +219,17 @@ Column {
             return root.run(JSON.parse(argv)) ? "ok" : "busy";
         }
 
+        function select(name: string): string {
+            root.selectedName = name;
+            return root.shown ? root.shown.name : "";
+        }
+
         function drop(name: string, x: int, y: int): string {
-            const at = Model.place(root.monitors, name, x, y, 0);
-            if (!at)
-                return "no monitor " + name;
-            root.run(["hardware", "monitor", "set", name, "--position", at.x + "x" + at.y]);
-            return at.x + "x" + at.y;
+            const layout = Model.dropDisplay(Model.rects(root.monitors), name, x, y, 0);
+            if (!layout)
+                return "no place for " + name;
+            root.arrange(layout);
+            return Model.layoutArgs(layout).join(" ");
         }
     }
 
@@ -195,12 +263,23 @@ Column {
         font.pixelSize: Theme.font.body
     }
 
+    PillRow {
+        width: parent.width
+        visible: root.monitors.length > 1
+        title: I18n.tr("Monitor")
+        options: root.pickerOptions
+        current: root.shown ? root.shown.name : ""
+        onPicked: value => root.selectedName = value
+    }
+
     Arrangement {
         width: parent.width
         visible: root.active.length > 1 && !root.info.mirror
         monitors: root.monitors
+        selected: root.shown ? root.shown.name : ""
         busy: root.busy
-        onDropped: (name, x, y) => root.run(["hardware", "monitor", "set", name, "--position", x + "x" + y])
+        onPicked: name => root.selectedName = name
+        onArranged: layout => root.arrange(layout)
     }
 
     PillRow {
@@ -216,23 +295,19 @@ Column {
         onPicked: value => root.run(["hardware", "mirror-display", value === "mirror" ? "on" : "off"])
     }
 
-    Repeater {
-        // Keyed by connector: a re-read rebuilds only a monitor that is new.
-        model: ScriptModel {
-            values: root.monitors
-            objectProp: "name"
-        }
+    Loader {
+        width: parent.width
+        active: root.shown !== null
 
-        delegate: MonitorCard {
-            required property var modelData
-
+        sourceComponent: MonitorCard {
             width: root.width
-            monitor: modelData
-            monitors: root.monitors
+            monitor: root.shown
             busy: root.busy
             mirroring: root.info.mirror
             canTurnOff: root.active.length > 1
+            device: Model.brightnessFor(root.shown, root.devices)
             onRequest: argv => root.run(argv)
+            onBrightness: (id, percent) => root.setBrightness(id, percent)
         }
     }
 

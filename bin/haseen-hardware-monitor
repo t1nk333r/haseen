@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# haseen:summary Monitor mode, refresh rate, scale, rotation, position and on/off, and the cursor size
-# haseen:args list | set OUTPUT [--mode WxH@HZ] [--position XxY] [--scale S] [--transform N] [--on|--off] | reset [OUTPUT] | cursor SIZE [--dry-run]
+# haseen:summary Monitor mode, refresh rate, scale, rotation, position and on/off, kept per physical monitor, and the cursor size
+# haseen:args list | identity OUTPUT | set OUTPUT [--mode WxH[@HZ]] [--position XxY] [--scale S] [--transform N] [--on|--off] | layout NAME=XxY... | save OUTPUT [options] | reset [OUTPUT] | cursor SIZE [--dry-run]
 #
 # Plan 098: the backend of the haseen.monitor-settings panel, ported from
 # juliusmork-sys's Omarchy Monitor Settings Extender (MIT, Copyright (c) 2026
@@ -10,9 +10,19 @@
 # rendered to toggles/hypr/display-layout.lua. That toggle loads before
 # mirror-display.lua and laptop-display-off.lua (so those still win) and
 # before the user's ~/.config/hypr/monitors.lua (so the user's own rules
-# win at the next reload; `list` says when one names an output). A rule is
-# keyed by the monitor's EDID description (`desc:`) when it has a unique one,
-# so a dock that renumbers DP-7 to DP-8 keeps its layout.
+# win at the next reload; `list` says when one names an output).
+#
+# Plan 212, from Omarchy 4.6: settings are kept per physical monitor, named
+# by its make, model and serial as per-monitor workspaces name it (plan 105;
+# "… #2" for the second of an identical pair), not per port, and
+# default/hypr/monitor-settings.lua applies them to whatever connector the
+# monitor is on, at every load and when it is plugged in. A change of mode,
+# scale or rotation beside other monitors keeps its corner and moves the
+# monitors right of it or below it by as much as it grew or shrank, all in
+# one eval, so none passes through an overlap (`layout --resized`, adapted
+# from Omarchy bin/omarchy-hyprland-monitor-layout@v4.6.0-rc2, MIT, Copyright
+# (c) David Heinemeier Hansson). Records from before plan 212 were keyed by
+# "desc:<description>" or the connector; they are read as identities.
 set -Eeuo pipefail
 
 # shellcheck source=../share/haseen/lib/common.sh
@@ -23,17 +33,28 @@ usage() {
 Usage: haseen hardware monitor <command> [--dry-run]
 
   list                    the monitors as JSON: hyprctl's 'monitors all' with
-                          the recorded settings ("persisted") and whether the
-                          user's monitors.lua or hyprland-gui.lua names one
-                          ("userRule"), plus "mirror", "laptopOff" and
-                          "cursorSize"
-  set OUTPUT [options]    apply now and keep across reloads:
-      --mode WxH@HZ       resolution and refresh rate (one hyprctl lists)
+                          each one's "identity", its recorded settings
+                          ("persisted") and whether the user's monitors.lua or
+                          hyprland-gui.lua names it ("userRule"), plus
+                          "mirror", "laptopOff" and "cursorSize"
+  identity OUTPUT         the physical monitor on OUTPUT: make, model and
+                          serial ("… #2" for the second of a pair), else OUTPUT
+  set OUTPUT [options]    apply now and keep across reloads and replugs:
+      --mode WxH[@HZ]     a resolution the monitor lists, at HZ or its fastest
+                          rate; the scale is rounded up to one that fits
       --position XxY      top-left corner in the layout (logical pixels)
-      --scale S           e.g. 1, 1.25, 1.6
+      --scale S           e.g. 1, 1.25, 1.6, rounded up to one Hyprland takes
       --transform N       0 normal, 1 90°, 2 180°, 3 270° (4-7 flipped)
       --off | --on        turn the monitor off, or on again at its
                           preferred mode
+                          A new size beside other monitors moves the ones
+                          right of it or below it, so they still touch.
+  layout NAME=XxY...      place monitors in one step and keep the positions
+  layout --resized NAME OLD_SIZE OLD_SCALE NEW_SIZE NEW_SCALE [MODE [TRANSFORM]]
+                          Omarchy's form: NAME changed size; move its
+                          neighbours to match
+  save OUTPUT [options]   keep --mode, --position, --scale or --transform for
+                          OUTPUT's monitor without applying them now
   reset [OUTPUT]          forget the recorded settings (all, or OUTPUT's) and
                           reload Hyprland
   cursor SIZE             the cursor size in logical pixels (8-256): now
@@ -41,7 +62,7 @@ Usage: haseen hardware monitor <command> [--dry-run]
 
 The built-in panel goes on and off through 'haseen hardware laptop-display',
 and mirroring through 'haseen hardware mirror-display'; while mirroring is
-on, 'set' refuses (the mirror rule would win anyway).
+on, set, layout and save refuse (the mirror rule would win anyway).
 EOF
 }
 
@@ -49,9 +70,106 @@ STATE_FILE="$HASEEN_USER_STATE/monitor-settings.json"
 TOGGLE_FILE="$HASEEN_USER_STATE/toggles/hypr/display-layout.lua"
 MIRROR_FILE="$HASEEN_USER_STATE/toggles/hypr/mirror-display.lua"
 LAPTOP_OFF_FILE="$HASEEN_USER_STATE/toggles/hypr/laptop-display-off.lua"
+# Per-monitor workspaces' names for the monitors (plan 105), one line each:
+# block<TAB>connector<TAB>identity.
+WORKSPACES_FILE="$HASEEN_USER_STATE/monitor-workspaces"
 CURSOR_ENV="${XDG_CONFIG_HOME:-$HOME/.config}/uwsm/env.d/61-haseen-cursor"
 HYPR_USER="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
 NAME_RE='^[A-Za-z0-9._-]+$'
+
+# The identities, as default/hypr/monitor-workspaces.lua's identities_of()
+# gives them, so the record and the config name a monitor alike: the name the
+# state file gave the connector while it still describes the monitor there,
+# else the description (else the connector), with " #2", " #3" for a second
+# and third that report the same, in connector order. The enabled monitors go
+# first, in the order the config sees them (laptop panel first, then by id),
+# as the config lists only those; the rest follow.
+# shellcheck disable=SC2016 # jq programs, not shell
+JQ_IDENTITIES='
+def internal: .name | test("^(eDP|LVDS|DSI)-");
+def described: if (.description // "") != "" then .description else .name end;
+def live: (.disabled != true) and ((.mirrorOf // "none") == "none");
+def claim($list; $ws):
+  reduce $list[] as $m (.;
+    ($ws[$m.name] // null) as $i
+    | if $i != null and (.taken[$i] | not) and ($i | sub(" #[0-9]+$"; "")) == ($m | described)
+      then .ids[$m.name] = $i | .taken[$i] = true else . end)
+  | reduce ($list | sort_by(.name))[] as $m (.;
+    if .ids[$m.name] != null then . else
+      . as $acc | ($m | described) as $d
+      | first(range(1; 1000) | (if . == 1 then $d else "\($d) #\(.)" end) | select(($acc.taken[.] // false) | not)) as $i
+      | .ids[$m.name] = $i | .taken[$i] = true end);
+def identities($ws):
+  . as $all
+  | {ids: {}, taken: {}}
+  | claim([$all[] | select(live)] | sort_by([(if internal then 0 else 1 end), (.id // 0)]); $ws)
+  | claim([$all[] | select(live | not)]; $ws)
+  | .ids;
+'
+
+# Omarchy's --resized layout: given NAME's old and new size and scale, every
+# monitor right of it or below it shifts by as much as it grew or shrank; a
+# shift that piles two onto each other is undone, the overlapping ones first,
+# and if a pile remains the old places stand when those are clear. Printed in
+# an order where no step overlaps: the ones moving away first, farthest
+# first, then NAME, then the ones closing in, nearest first.
+# shellcheck disable=SC2016 # jq programs, not shell
+JQ_RESIZED='
+def logical($w; $h; $s; $t): [($w / $s | round), ($h / $s | round)] | if ($t % 2) == 1 then reverse else . end;
+def overlaps($a; $b): $a.x < $b.x + $b.w and $b.x < $a.x + $a.w and $a.y < $b.y + $b.h and $b.y < $a.y + $a.h;
+def piled: . as $r | any(range(0; length) as $i | range($i + 1; $r | length) as $j | overlaps($r[$i]; $r[$j]));
+def unpile:
+  . as $r
+  | if ($r | piled | not) then $r else
+    [range(0; $r | length) as $i | $r[$i] as $a
+     | select($a.x != $a.ox or $a.y != $a.oy)
+     | ($a | .x = .ox | .y = .oy) as $back
+     | select(all($r[]; .name == $a.name or (overlaps($back; .) | not)))
+     | {i: $i, overlapping: any($r[]; .name != $a.name and overlaps($a; .))}]
+    | (map(select(.overlapping)) + map(select(.overlapping | not))) as $movable
+    | if ($movable | length) == 0 then $r else ($r | .[$movable[0].i] |= (.x = .ox | .y = .oy) | unpile) end
+  end;
+[.[] | select(.disabled != true and ((.mirrorOf // "none") == "none"))]
+| (map(select(.name == $name))[0]) as $m
+| if $m == null then empty else
+  logical($ow; $oh; $os; $m.transform // 0) as $old
+  | logical($nw; $nh; $ns; $m.transform // 0) as $new
+  | [.[]
+    | (if .name == $name then $new else logical(.width; .height; .scale; .transform // 0) end) as $size
+    | {name, ox: .x, oy: .y, w: $size[0], h: $size[1],
+       x: (if .name != $name and .x >= $m.x + $old[0] then .x + $new[0] - $old[0] else .x end),
+       y: (if .name != $name and .y >= $m.y + $old[1] then .y + $new[1] - $old[1] else .y end)}]
+  | unpile
+  | (map(.x = .ox | .y = .oy)) as $before
+  | if piled and ($before | piled | not) then $before else . end
+  | sort_by(if .name == $name then [1, 0]
+      elif .x > .ox or .y > .oy then [0, -(.ox + .oy)]
+      else [2, .ox + .oy] end)
+  | .[] | "\(.name)=\(.x)x\(.y)"
+end'
+
+# The rendered toggle: the live settings handed to monitor-settings.lua by
+# identity, then a plain rule for each monitor turned off. Every value is
+# checked again here, since the record is a file a hand may have edited and
+# this is read back as Lua.
+# shellcheck disable=SC2016 # jq programs, not shell
+JQ_RENDER='
+def lua: "\"" + (gsub("[[:cntrl:]]"; " ") | gsub("\\\\"; "\\\\") | gsub("\""; "\\\"")) + "\"";
+def fields:
+  [ (if (.mode | type) == "string" and (.mode | test("^[0-9]+x[0-9]+(@[0-9]+([.][0-9]+)?)?$")) then "mode = " + (.mode | lua) else empty end),
+    (if (.position | type) == "string" and (.position | test("^-?[0-9]+x-?[0-9]+$")) then "position = " + (.position | lua) else empty end),
+    (if (.scale | type) == "number" and .scale > 0 then "scale = " + (.scale | tostring) else empty end),
+    (if (.transform | type) == "number" and .transform == (.transform | floor) and .transform >= 0 and .transform <= 7 then "transform = " + (.transform | tostring) else empty end) ];
+.monitors as $m
+| [$m | keys[] | select($m[.].disabled != true) | {key: ., fields: ($m[.] | fields)} | select(.fields | length > 0)] as $live
+| (if ($live | length) > 0 then
+    "haseen.monitor_settings.load({",
+    ($live[] | "  [" + (.key | lua) + "] = { " + (.fields | join(", ")) + " },"),
+    "})"
+  else empty end),
+  ($m | keys[] as $k | $m[$k] | select(.disabled == true and (.output | type) == "string" and (.output | length) > 0)
+   | "hl.monitor({ output = " + (.output | lua) + ", disabled = true })")
+'
 
 monitors_json() {
     local out
@@ -60,17 +178,40 @@ monitors_json() {
     printf '%s\n' "$out"
 }
 
-state_json() {
-    if [[ -r $STATE_FILE ]] && jq -e '.outputs | type == "object"' "$STATE_FILE" >/dev/null 2>&1; then
-        jq -c . "$STATE_FILE"
+# workspace_names — connector -> identity from per-monitor workspaces' file.
+workspace_names() {
+    if [[ -r $WORKSPACES_FILE ]]; then
+        awk -F'\t' 'NF >= 3 && $1 ~ /^[0-9]+$/ && $2 != "" && $3 != "" { print $2 "\t" $3 }' "$WORKSPACES_FILE" |
+            jq -R -s 'split("\n") | map(select(length > 0) | split("\t") | {(.[0]): .[1]}) | add // {}'
     else
-        echo '{"outputs":{}}'
+        echo '{}'
     fi
 }
 
-# rule_key MONITORS NAME — the key a rule for NAME is recorded under: its
-# description as "desc:…" when no other monitor shares it, else the name.
-rule_key() {
+# identities MONITORS — connector -> identity for every monitor listed.
+identities() {
+    jq -c --argjson ws "$(workspace_names)" "$JQ_IDENTITIES identities(\$ws)" <<<"$1"
+}
+
+# The record, by identity. One from before plan 212 was keyed by
+# "desc:<description>", now the identity, or by the connector, which is also
+# the identity of a monitor with no description; a monitor it recorded as off
+# keeps its old key as the rule that turns it off.
+state_json() {
+    if [[ -r $STATE_FILE ]] && jq -e '.monitors | type == "object"' "$STATE_FILE" >/dev/null 2>&1; then
+        jq -c '{monitors}' "$STATE_FILE"
+    elif [[ -r $STATE_FILE ]] && jq -e '.outputs | type == "object"' "$STATE_FILE" >/dev/null 2>&1; then
+        jq -c '{monitors: (.outputs | with_entries(
+            (if .value.disabled == true then .value.output = .key else . end) | .key |= sub("^desc:"; "")))}' "$STATE_FILE"
+    else
+        echo '{"monitors":{}}'
+    fi
+}
+
+# off_rule MONITORS NAME — what turns NAME off at the next load: its
+# description as "desc:…" when no other monitor shares it, else the connector.
+# Hyprland lists no disabled monitor, so monitor-settings.lua cannot.
+off_rule() {
     jq -r --arg n "$2" '
         (.[] | select(.name == $n) | .description // "") as $d
         | if $d != "" and ([.[] | select((.description // "") == $d)] | length) == 1
@@ -86,41 +227,21 @@ lua_string() {
     printf '"%s"' "$s"
 }
 
-# lua_rule OUTPUT ENTRY_JSON — one hl.monitor() call for a recorded entry.
-lua_rule() {
-    local output=$1 entry=$2 fields
-    fields="$(jq -r '
-        if .disabled == true then "disabled = true"
-        else [ (if .mode then "mode = \"" + .mode + "\"" else empty end),
-               (if .position then "position = \"" + .position + "\"" else empty end),
-               (if .scale then "scale = " + (.scale | tostring) else empty end),
-               (if .transform != null then "transform = " + (.transform | tostring) else empty end)
-             ] | join(", ") end' <<<"$entry")"
-    [[ -n $fields ]] || return 0
-    printf 'hl.monitor({ output = %s, %s })\n' "$(lua_string "$output")" "$fields"
-}
-
 render() {
-    local state=$1 key
-    {
-        echo "-- Written by haseen hardware monitor (plan 098) from $STATE_FILE."
-        echo "-- Edit with the haseen.monitor-settings panel, or 'haseen hardware monitor reset'."
-        while IFS= read -r key; do
-            [[ -n $key ]] || continue
-            lua_rule "$key" "$(jq -c --arg k "$key" '.outputs[$k]' <<<"$state")"
-        done < <(jq -r '.outputs | keys[]' <<<"$state")
-    }
+    echo "-- Written by haseen hardware monitor (plans 098, 212) from $STATE_FILE."
+    echo "-- Edit with the haseen.monitor-settings panel, or 'haseen hardware monitor reset'."
+    jq -r "$JQ_RENDER" <<<"$1"
 }
 
 save() {
     local state=$1
-    if [[ $(jq '.outputs | length' <<<"$state") == 0 ]]; then
+    if [[ $(jq '.monitors | length' <<<"$state") == 0 ]]; then
         run rm -f -- "$STATE_FILE" "$TOGGLE_FILE"
         return 0
     fi
     # Written next to the target and renamed in, so a reload never reads
     # half a file.
-    jq . <<<"$state" | write_user_file "$STATE_FILE.new"
+    jq '{version: 2, monitors}' <<<"$state" | write_user_file "$STATE_FILE.new"
     run mv -f -- "$STATE_FILE.new" "$STATE_FILE"
     render "$state" | write_user_file "$TOGGLE_FILE.new"
     run mv -f -- "$TOGGLE_FILE.new" "$TOGGLE_FILE"
@@ -136,12 +257,43 @@ user_rule() {
     return 1
 }
 
+# clean_scale SCALE WIDTH HEIGHT — the nearest scale at or above SCALE that
+# divides the mode into whole logical pixels on Hyprland's 1/120 grid, as
+# Omarchy's monitor commands round it.
+clean_scale() {
+    awk -v scale="$1" -v width="$2" -v height="$3" '
+        function gcd(a, b, t) { while (b) { t = a % b; a = b; b = t } return a }
+        BEGIN {
+            g = gcd(width * 120, height * 120)
+            k = int(scale * 120 + 0.5)
+            if (k > g) k = g
+            while (g % k != 0) k++
+            printf "%g\n", k / 120
+        }'
+}
+
+# current_mode MONITOR_JSON — "WxH@HZ" for the mode it runs.
+current_mode() {
+    jq -r '"\(.width)x\(.height)@\(.refreshRate * 100 | round / 100)"' <<<"$1"
+}
+
+# full_rule NAME MODE POSITION SCALE TRANSFORM — one hl.monitor() with every
+# field, so it means the same whether Hyprland merges or replaces a rule.
+full_rule() {
+    printf 'hl.monitor({ output = %s, mode = "%s", position = "%s", scale = %s, transform = %s })' \
+        "$(lua_string "$1")" "$2" "$3" "$4" "$5"
+}
+
+refuse_mirroring() {
+    [[ ! -f $MIRROR_FILE ]] || die "mirroring is on; run: haseen hardware mirror-display off"
+}
+
 cmd_list() {
-    local monitors state names=() name desc rules='{}'
+    local monitors state ids rules='{}' name desc
     monitors="$(monitors_json)"
     state="$(state_json)"
+    ids="$(identities "$monitors")"
     while IFS=$'\t' read -r name desc; do
-        names+=("$name")
         if user_rule "$name" "$desc"; then
             rules="$(jq -c --arg n "$name" '. + {($n): true}' <<<"$rules")"
         fi
@@ -149,100 +301,267 @@ cmd_list() {
     local size
     size="$(gsettings get org.gnome.desktop.interface cursor-size 2>/dev/null || true)"
     [[ $size =~ ^[0-9]+$ ]] || size="${XCURSOR_SIZE:-24}"
-    jq -c --argjson state "$state" --argjson rules "$rules" \
+    jq -c --argjson state "$state" --argjson rules "$rules" --argjson ids "$ids" \
         --argjson mirror "$([[ -f $MIRROR_FILE ]] && echo true || echo false)" \
         --argjson laptopOff "$([[ -f $LAPTOP_OFF_FILE ]] && echo true || echo false)" \
         --argjson cursor "$size" '
-        . as $all
-        | { monitors: [ .[] | . as $m
-              | ($m.description // "") as $d
-              | (if $d != "" and ([$all[] | select((.description // "") == $d)] | length) == 1 then "desc:" + $d else $m.name end) as $key
-              | $m + { ruleKey: $key, persisted: ($state.outputs[$key] // null), userRule: ($rules[$m.name] // false) } ],
-            mirror: $mirror, laptopOff: $laptopOff, cursorSize: $cursor }' <<<"$monitors"
+        { monitors: [ .[] | ($ids[.name] // .name) as $id
+              | . + { identity: $id, persisted: ($state.monitors[$id] // null), userRule: ($rules[.name] // false) } ],
+          mirror: $mirror, laptopOff: $laptopOff, cursorSize: $cursor }' <<<"$monitors"
 }
 
-cmd_set() {
-    local name="" mode="" position="" scale="" transform="" power=""
+cmd_identity() {
+    (($# == 1)) || { usage >&2; exit 2; }
+    local monitors id
+    monitors="$(hyprctl monitors all -j 2>/dev/null)" || monitors='[]'
+    jq -e 'type == "array"' <<<"$monitors" >/dev/null 2>&1 || monitors='[]'
+    id="$(identities "$monitors" | jq -r --arg n "$1" '.[$n] // $n')"
+    printf '%s\n' "${id//[$'\t\n']/ }"
+}
+
+# parse_fields ARGS... — the shared --mode/--position/--scale/--transform
+# (and --on/--off) options into F_*; the one word left is the output.
+parse_fields() {
+    F_NAME="" F_MODE="" F_POSITION="" F_SCALE="" F_TRANSFORM="" F_POWER=""
     while (($#)); do
         case "$1" in
         --mode | --position | --scale | --transform)
             (($# >= 2)) || die "$1 needs a value"
             case "$1" in
-            --mode) mode=$2 ;;
-            --position) position=$2 ;;
-            --scale) scale=$2 ;;
-            --transform) transform=$2 ;;
+            --mode) F_MODE=$2 ;;
+            --position) F_POSITION=$2 ;;
+            --scale) F_SCALE=$2 ;;
+            --transform) F_TRANSFORM=$2 ;;
             esac
             shift
             ;;
-        --on) power=on ;;
-        --off) power=off ;;
+        --on) F_POWER=on ;;
+        --off) F_POWER=off ;;
         -*) usage >&2; exit 2 ;;
-        *) [[ -z $name ]] || { usage >&2; exit 2; }; name=$1 ;;
+        *) [[ -z $F_NAME ]] || { usage >&2; exit 2; }; F_NAME=$1 ;;
         esac
         shift
     done
-    [[ -n $name ]] || { usage >&2; exit 2; }
-    [[ $name =~ $NAME_RE ]] || die "refusing unusual monitor name: $name"
-    [[ -z $mode || $mode =~ ^[0-9]+x[0-9]+@[0-9]+(\.[0-9]+)?$ ]] || die "--mode is WIDTHxHEIGHT@HZ, e.g. 2560x1440@143.97"
-    [[ -z $position || $position =~ ^-?[0-9]+x-?[0-9]+$ ]] || die "--position is XxY, e.g. 1920x0"
-    [[ -z $scale || $scale =~ ^([1-9][0-9]*|0)(\.[0-9]+)?$ ]] || die "--scale is a number, e.g. 1.25"
-    [[ -z $scale ]] || awk -v s="$scale" 'BEGIN { exit !(s >= 0.25 && s <= 4) }' || die "--scale must be between 0.25 and 4"
-    [[ -z $transform || $transform =~ ^[0-7]$ ]] || die "--transform is 0-7"
-    [[ -n $mode$position$scale$transform$power ]] || die "nothing to set for $name"
-    [[ ! -f $MIRROR_FILE ]] || die "mirroring is on; run: haseen hardware mirror-display off"
+    [[ -n $F_NAME ]] || { usage >&2; exit 2; }
+    [[ $F_NAME =~ $NAME_RE ]] || die "refusing unusual monitor name: $F_NAME"
+    [[ -z $F_MODE || $F_MODE =~ ^[0-9]+x[0-9]+(@[0-9]+(\.[0-9]+)?)?$ ]] || die "--mode is WIDTHxHEIGHT[@HZ], e.g. 2560x1440@143.97"
+    [[ -z $F_POSITION || $F_POSITION =~ ^-?[0-9]+x-?[0-9]+$ ]] || die "--position is XxY, e.g. 1920x0"
+    [[ -z $F_SCALE || $F_SCALE =~ ^([1-9][0-9]*|0)(\.[0-9]+)?$ ]] || die "--scale is a number, e.g. 1.25"
+    [[ -z $F_SCALE ]] || awk -v s="$F_SCALE" 'BEGIN { exit !(s >= 0.25 && s <= 4) }' || die "--scale must be between 0.25 and 4"
+    [[ -z $F_TRANSFORM || $F_TRANSFORM =~ ^[0-7]$ ]] || die "--transform is 0-7"
+}
 
-    local monitors state key entry live
+# advertised MONITOR_JSON MODE — MODE as one the monitor lists: WxH at HZ
+# (within 0.01), or at its fastest rate without one. A monitor that lists no
+# modes takes MODE as given.
+advertised() {
+    jq -r --arg mode "$2" '
+        ($mode | capture("^(?<size>[0-9]+x[0-9]+)(@(?<rate>[0-9.]+))?$")) as $want
+        | (.availableModes // []) as $modes
+        | if ($modes | length) == 0 then $mode else
+          [$modes[] | capture("^(?<size>[0-9]+x[0-9]+)@(?<rate>[0-9.]+)Hz$")?
+           | select(.size == $want.size)
+           | select($want.rate == null or (((.rate | tonumber) - ($want.rate | tonumber)) | fabs) < 0.01)]
+          | max_by(.rate | tonumber) // empty
+          | "\(.size)@\(.rate | tonumber | . * 100 | round / 100)"
+          end' <<<"$1"
+}
+
+# apply_layout POSITIONS RESIZED MODE SCALE TRANSFORM — every NAME=XxY in one
+# eval, then each recorded. The resized monitor takes MODE, SCALE and
+# TRANSFORM in the same step; the others keep what they run.
+apply_layout() {
+    local -n layout_ref=$1
+    local resized=$2 r_mode=$3 r_scale=$4 r_transform=$5
+    local monitors state ids expr="" arg name position cur mode scale transform id entry saved=()
+    monitors="$(monitors_json)"
+    state="$(state_json)"
+    ids="$(identities "$monitors")"
+    for arg in "${layout_ref[@]}"; do
+        # The name is written into the Lua eval'd below: only a plain
+        # connector name may pass.
+        [[ $arg =~ ^([A-Za-z0-9._-]+)=(-?[0-9]+x-?[0-9]+)$ ]] || die "a layout entry is NAME=XxY, e.g. DP-1=1920x0: $arg"
+        name="${BASH_REMATCH[1]}"
+        position="${BASH_REMATCH[2]}"
+        cur="$(jq -c --arg n "$name" 'first(.[] | select(.name == $n and .disabled != true)) // empty' <<<"$monitors")"
+        [[ -n $cur ]] || die "no enabled monitor named $name (haseen hardware monitor list)"
+        if [[ $name == "$resized" ]]; then
+            mode=$r_mode scale=$r_scale transform=$r_transform
+        else
+            mode="$(current_mode "$cur")"
+            scale="$(jq -r '.scale' <<<"$cur")"
+            transform="$(jq -r '.transform // 0' <<<"$cur")"
+        fi
+        expr+="$(full_rule "$name" "$mode" "$position" "$scale" "$transform") "
+        id="$(jq -r --arg n "$name" '.[$n] // $n' <<<"$ids")"
+        entry="$(jq -c --arg mode "$mode" --arg pos "$position" --argjson scale "$scale" --argjson tr "$transform" \
+            '(. // {}) | del(.disabled, .output) + {mode: $mode, position: $pos, scale: $scale, transform: $tr}' \
+            <<<"$(jq -c --arg k "$id" '.monitors[$k]' <<<"$state")")"
+        state="$(jq -c --arg k "$id" --argjson e "$entry" '.monitors[$k] = $e' <<<"$state")"
+        saved+=("$name $position")
+    done
+    save "$state"
+    run hyprctl eval "${expr% }"
+    $DRY_RUN || info "layout: ${saved[*]}"
+}
+
+# resized_positions MONITORS NAME OLD_SIZE OLD_SCALE NEW_SIZE NEW_SCALE — the
+# NAME=XxY lines of the layout that follows NAME's change of size.
+resized_positions() {
+    local monitors=$1 name=$2 old=$3 os=$4 new=$5 ns=$6
+    jq -r --arg name "$name" \
+        --argjson ow "${old%x*}" --argjson oh "${old#*x}" --argjson os "$os" \
+        --argjson nw "${new%x*}" --argjson nh "${new#*x}" --argjson ns "$ns" "$JQ_RESIZED" <<<"$monitors"
+}
+
+cmd_layout() {
+    refuse_mirroring
+    local positions=()
+    if [[ ${1:-} == --resized ]]; then
+        if (($# < 6 || $# > 8)) || [[ ! $3 =~ ^[0-9]+x[0-9]+$ || ! $5 =~ ^[0-9]+x[0-9]+$ ]] ||
+            [[ ! $4 =~ ^[0-9]+([.][0-9]+)?$ || ! $6 =~ ^[0-9]+([.][0-9]+)?$ ]] ||
+            [[ -n ${7:-} && ! $7 =~ ^[0-9]+x[0-9]+(@[0-9.]+)?$ ]] || [[ -n ${8:-} && ! $8 =~ ^[0-7]$ ]] ||
+            [[ ! $2 =~ $NAME_RE ]]; then
+            usage >&2
+            exit 2
+        fi
+        local monitors cur mode transform
+        monitors="$(monitors_json)"
+        cur="$(jq -c --arg n "$2" 'first(.[] | select(.name == $n and .disabled != true)) // empty' <<<"$monitors")"
+        [[ -n $cur ]] || die "no enabled monitor named $2 (haseen hardware monitor list)"
+        mode="${7:-$(current_mode "$cur")}"
+        transform="${8:-$(jq -r '.transform // 0' <<<"$cur")}"
+        mapfile -t positions < <(resized_positions "$monitors" "$2" "$3" "$4" "$5" "$6")
+        ((${#positions[@]})) || die "no layout for $2"
+        apply_layout positions "$2" "$mode" "$6" "$transform"
+        return
+    fi
+    (($#)) || { usage >&2; exit 2; }
+    positions=("$@")
+    apply_layout positions "" "" "" ""
+}
+
+cmd_set() {
+    parse_fields "$@"
+    local name=$F_NAME mode=$F_MODE position=$F_POSITION scale=$F_SCALE transform=$F_TRANSFORM power=$F_POWER
+    [[ -n $mode$position$scale$transform$power ]] || die "nothing to set for $name"
+    refuse_mirroring
+
+    local monitors state key entry live cur
     monitors="$(monitors_json)"
     jq -e --arg n "$name" 'any(.[]; .name == $n)' <<<"$monitors" >/dev/null || die "no monitor named $name (haseen hardware monitor list)"
     state="$(state_json)"
-    key="$(rule_key "$monitors" "$name")"
-    entry="$(jq -c --arg k "$key" '.outputs[$k] // {}' <<<"$state")"
+    key="$(identities "$monitors" | jq -r --arg n "$name" '.[$n] // $n')"
+    entry="$(jq -c --arg k "$key" '.monitors[$k] // {}' <<<"$state")"
+    cur="$(jq -c --arg n "$name" 'first(.[] | select(.name == $n))' <<<"$monitors")"
 
     if [[ $power == off ]]; then
         local enabled
         enabled="$(jq --arg n "$name" '[.[] | select((.disabled | not) and .name != $n)] | length' <<<"$monitors")"
         ((enabled > 0)) || die "can't turn off the only active display"
-        entry='{"disabled":true}'
+        entry="$(jq -nc --arg rule "$(off_rule "$monitors" "$name")" '{disabled: true, output: $rule}')"
         live="hl.monitor({ output = $(lua_string "$name"), disabled = true })"
     else
-        # The current mode is the base: hl.monitor() replaces a rule, so a
-        # field left out would fall back to Hyprland's own default.
-        local cur
-        cur="$(jq -c --arg n "$name" '.[] | select(.name == $n)' <<<"$monitors")"
+        if [[ -n $mode ]]; then
+            local wanted=$mode
+            mode="$(advertised "$cur" "$mode")"
+            [[ -n $mode ]] || die "$name does not list $wanted (haseen hardware monitor list)"
+        fi
+        # The current mode is the base: hl.monitor() may replace a rule, so a
+        # field left out could fall back to Hyprland's own default.
         if [[ $power == on ]]; then
-            entry="$(jq -c 'del(.disabled)' <<<"$entry")"
+            entry="$(jq -c 'del(.disabled, .output)' <<<"$entry")"
             [[ -n $mode ]] || mode="$(jq -r '.mode // "preferred"' <<<"$entry")"
             [[ -n $position ]] || position="$(jq -r '.position // "auto"' <<<"$entry")"
-        else
-            [[ -n $mode ]] || mode="$(jq -r '"\(.width)x\(.height)@\(.refreshRate * 100 | round / 100)"' <<<"$cur")"
-            [[ -n $position ]] || position="$(jq -r '"\(.x)x\(.y)"' <<<"$cur")"
         fi
+        local size_old size_new cur_mode cur_scale cur_transform w h
+        cur_mode="$(current_mode "$cur")"
+        cur_scale="$(jq -r '.scale' <<<"$cur")"
+        cur_transform="$(jq -r '.transform // 0' <<<"$cur")"
+        [[ -n $mode ]] || mode=$cur_mode
+        [[ -n $transform ]] || transform="$(jq -r --argjson e "$entry" '$e.transform // .transform // 0' <<<"$cur")"
         [[ -n $scale ]] || scale="$(jq -r --argjson e "$entry" '$e.scale // .scale' <<<"$cur")"
-        [[ -n $transform ]] || transform="$(jq -r --argjson e "$entry" '$e.transform // .transform' <<<"$cur")"
+        # A scale Hyprland would refuse for the mode is rounded up to one it
+        # takes, as Omarchy's resolution and scaling commands do.
+        if [[ $mode =~ ^([0-9]+)x([0-9]+) ]]; then
+            w=${BASH_REMATCH[1]} h=${BASH_REMATCH[2]}
+            scale="$(clean_scale "$scale" "$w" "$h")"
+        fi
+
+        # Beside other monitors a new size keeps its corner and the layout
+        # closes up around it in the same eval (Omarchy's --resized). An
+        # explicit position, or turning a monitor on, places it as asked.
+        if [[ -z $position && -z $power && -n ${w:-} ]]; then
+            size_old="$(jq -r '"\(.width)x\(.height)"' <<<"$cur")"
+            # A quarter turn swaps the footprint, read through the old turn.
+            if (((cur_transform % 2) != (transform % 2))); then size_new="${h}x${w}"; else size_new="${w}x${h}"; fi
+            local others
+            others="$(jq --arg n "$name" '[.[] | select(.name != $n and .disabled != true and ((.mirrorOf // "none") == "none"))] | length' <<<"$monitors")"
+            if ((others > 0)) && ! awk -v a="$size_old" -v b="$size_new" -v os="$cur_scale" -v ns="$scale" '
+                BEGIN { split(a, o, "x"); split(b, n, "x")
+                        exit !(int(o[1] / os + 0.5) == int(n[1] / ns + 0.5) && int(o[2] / os + 0.5) == int(n[2] / ns + 0.5)) }'; then
+                local positions=()
+                mapfile -t positions < <(resized_positions "$monitors" "$name" "$size_old" "$cur_scale" "$size_new" "$scale")
+                if ((${#positions[@]})); then
+                    apply_layout positions "$name" "$mode" "$scale" "$transform"
+                    return
+                fi
+            fi
+        fi
+        [[ -n $position ]] || position="$(jq -r '"\(.x)x\(.y)"' <<<"$cur")"
         entry="$(jq -c --arg mode "$mode" --arg pos "$position" --argjson scale "$scale" --argjson tr "$transform" \
-            '. + {mode: $mode, position: $pos, scale: $scale, transform: $tr}' <<<"$entry")"
+            'del(.output) + {mode: $mode, position: $pos, scale: $scale, transform: $tr}' <<<"$entry")"
         local wake=""
         [[ $power != on ]] || wake=", disabled = false"
         live="hl.monitor({ output = $(lua_string "$name"), mode = \"$mode\", position = \"$position\", scale = $scale, transform = $transform$wake })"
     fi
-    state="$(jq -c --arg k "$key" --argjson e "$entry" '.outputs[$k] = $e' <<<"$state")"
+    state="$(jq -c --arg k "$key" --argjson e "$entry" '.monitors[$k] = $e' <<<"$state")"
     save "$state"
     run hyprctl eval "$live"
     $DRY_RUN || info "$name: $(jq -r 'if .disabled then "off" else "\(.mode) at \(.position), scale \(.scale), transform \(.transform)" end' <<<"$entry")"
+}
+
+# Omarchy's persist: record without applying. Fields not given keep what is
+# recorded, else what the monitor runs, so a record is always whole.
+cmd_save() {
+    parse_fields "$@"
+    [[ -z $F_POWER ]] || { usage >&2; exit 2; }
+    [[ -n $F_MODE$F_POSITION$F_SCALE$F_TRANSFORM ]] || die "nothing to save for $F_NAME"
+    refuse_mirroring
+    local monitors state key entry cur mode
+    monitors="$(monitors_json)"
+    cur="$(jq -c --arg n "$F_NAME" 'first(.[] | select(.name == $n)) // empty' <<<"$monitors")"
+    [[ -n $cur ]] || die "no monitor named $F_NAME (haseen hardware monitor list)"
+    state="$(state_json)"
+    key="$(identities "$monitors" | jq -r --arg n "$F_NAME" '.[$n] // $n')"
+    entry="$(jq -c --arg k "$key" '.monitors[$k] // {} | del(.disabled, .output)' <<<"$state")"
+    mode=$F_MODE
+    if [[ -n $mode ]]; then
+        mode="$(advertised "$cur" "$F_MODE")"
+        [[ -n $mode ]] || die "$F_NAME does not list $F_MODE (haseen hardware monitor list)"
+    fi
+    entry="$(jq -c --argjson cur "$cur" --arg mode "$mode" --arg pos "$F_POSITION" --arg scale "$F_SCALE" --arg tr "$F_TRANSFORM" '
+        . + { mode: (if $mode != "" then $mode else (.mode // "\($cur.width)x\($cur.height)@\($cur.refreshRate * 100 | round / 100)") end),
+              position: (if $pos != "" then $pos else (.position // "\($cur.x)x\($cur.y)") end),
+              scale: (if $scale != "" then ($scale | tonumber) else (.scale // $cur.scale) end),
+              transform: (if $tr != "" then ($tr | tonumber) else (.transform // $cur.transform // 0) end) }' <<<"$entry")"
+    state="$(jq -c --arg k "$key" --argjson e "$entry" '.monitors[$k] = $e' <<<"$state")"
+    save "$state"
+    $DRY_RUN || info "$F_NAME: kept $(jq -r '"\(.mode) at \(.position), scale \(.scale), transform \(.transform)"' <<<"$entry")"
 }
 
 cmd_reset() {
     local state
     state="$(state_json)"
     if (($#)); then
-        local monitors key
+        local monitors key desc
         [[ $1 =~ $NAME_RE ]] || die "refusing unusual monitor name: $1"
         monitors="$(monitors_json)"
-        key="$(rule_key "$monitors" "$1")"
-        state="$(jq -c --arg k "$key" --arg n "$1" 'del(.outputs[$k], .outputs[$n])' <<<"$state")"
+        key="$(identities "$monitors" | jq -r --arg n "$1" '.[$n] // $n')"
+        desc="$(jq -r --arg n "$1" 'first(.[] | select(.name == $n) | .description // "") // ""' <<<"$monitors")"
+        state="$(jq -c --arg k "$key" --arg n "$1" --arg d "$desc" 'del(.monitors[$k], .monitors[$n], .monitors[$d])' <<<"$state")"
     else
-        state='{"outputs":{}}'
+        state='{"monitors":{}}'
     fi
     save "$state"
     run hyprctl reload
@@ -271,7 +590,10 @@ verb=${1:-}
 (($#)) && shift
 case $verb in
 list) (($# == 0)) || { usage >&2; exit 2; }; cmd_list ;;
+identity) cmd_identity "$@" ;;
 set) cmd_set "$@" ;;
+layout) cmd_layout "$@" ;;
+save) cmd_save "$@" ;;
 reset) (($# <= 1)) || { usage >&2; exit 2; }; cmd_reset "$@" ;;
 cursor) cmd_cursor "$@" ;;
 *) usage >&2; exit 2 ;;
