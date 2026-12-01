@@ -34,6 +34,7 @@ PanelWindow {
         messageText: win.service ? I18n.tr(win.service.messageKey, win.service.messageArg) : ""
         fingerprint: win.service ? win.service.fingerprintAvailable : false
         fingerprintError: win.service ? win.service.fingerprintError : false
+        failedAttempts: win.service ? win.service.failedAttempts : 0
         onSubmitted: password => win.service.submit(password)
         onCancelled: win.service.closePreview()
     }

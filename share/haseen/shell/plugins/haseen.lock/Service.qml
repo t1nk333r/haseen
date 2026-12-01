@@ -119,6 +119,10 @@ Scope {
     property string messageArg: ""
     property string _pending: ""
     property bool _responded: false
+    // PAM's "no" to a password since the lock came up; LockView shakes its
+    // field at each one (plan 207). Not a cancel, an error or an unsupported
+    // prompt: those are not a wrong password.
+    property int failedAttempts: 0
 
     function _text(v: var, fallback: string): string {
         return typeof v === "string" && v !== "" ? v : fallback;
@@ -128,6 +132,7 @@ Scope {
         if (locked)
             return;
         _reset();
+        failedAttempts = 0;
         _fingerprintGaveUp = false;
         _fingerprintQuickFailures = 0;
         // The cached answer starts the reader at once; this one catches a
@@ -333,10 +338,12 @@ Scope {
         onCompleted: result => {
             if (!root.busy)
                 return;
-            if (result === PamResult.Success)
+            if (result === PamResult.Success) {
                 root._unlocked();
-            else
-                root._failed(result === PamResult.MaxTries ? I18n.mark("Too many attempts") : I18n.mark("Wrong password"), "");
+                return;
+            }
+            root._failed(result === PamResult.MaxTries ? I18n.mark("Too many attempts") : I18n.mark("Wrong password"), "");
+            root.failedAttempts += 1;
         }
         onError: error => root._failed(I18n.mark("Authentication error: %1"), PamError.toString(error))
     }
@@ -436,6 +443,7 @@ Scope {
                 sessionLocked: sessionLock.locked,
                 busy: root.busy,
                 message: root.message,
+                failedAttempts: root.failedAttempts,
                 pamConfig: root.pamConfig,
                 fingerprint: root.fingerprintAvailable,
                 fingerprintActive: fingerprintPam.active
@@ -460,6 +468,7 @@ Scope {
                 messageText: I18n.tr(root.messageKey, root.messageArg)
                 fingerprint: root.fingerprintAvailable
                 fingerprintError: root.fingerprintError
+                failedAttempts: root.failedAttempts
                 onSubmitted: password => root.submit(password)
                 onAttemptCancelled: root.cancelAttempt()
             }

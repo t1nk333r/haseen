@@ -154,6 +154,7 @@ ShellRoot {
                 probe.mark = probe.tick;
             } else if (probe.phase === 3 && !probe.b.busy && probe.b.message !== "") {
                 probe.result.wrongMessage = probe.b.message;
+                probe.result.failedAfterWrong = probe.b.failedAttempts;
                 probe.result.shownAfterWrong = probe.b.previewShown;
                 probe.result.offeredAfterWrong = probe.b.fingerprintAvailable;
                 probe.phase = 4;
@@ -190,6 +191,7 @@ QML
     assert_eq "and keeps offering it" true "$(jq -r .denyStillOffered <<<"$RESULT")"
     assert_eq "a wrong password still says so" "Wrong password" "$(jq -r .wrongMessage <<<"$RESULT")"
     assert_eq "and keeps the lock" true "$(jq -r .shownAfterWrong <<<"$RESULT")"
+    assert_eq "a wrong password is counted, for the field's shake" 1 "$(jq -r .failedAfterWrong <<<"$RESULT")"
     assert_eq "a reader that fails at once is given up on" true "$(jq -r .gaveUpOnDeadReader <<<"$RESULT")"
     if [[ -e /usr/lib/security/pam_exec.so ]]; then
         assert_contains "a conversation that stops answering is aborted" "$OUTPUT" "fingerprint conversation stopped answering"
@@ -261,7 +263,7 @@ ShellRoot {
             probe.tick += 1;
             if (probe.tick === 5) {
                 probe.s.cancelAttempt();
-                console.log("RESULT " + JSON.stringify({ busy: probe.s.busy, message: probe.s.message, shown: probe.s.previewShown }));
+                console.log("RESULT " + JSON.stringify({ busy: probe.s.busy, message: probe.s.message, shown: probe.s.previewShown, failed: probe.s.failedAttempts }));
                 Qt.quit();
             }
         }
@@ -269,7 +271,7 @@ ShellRoot {
 }
 QML
     )"
-    assert_eq "a hung password check can be cancelled" '{"busy":false,"message":"Cancelled","shown":true}' "$RESULT"
+    assert_eq "a hung password check can be cancelled, and a cancel is no wrong password" '{"busy":false,"message":"Cancelled","shown":true,"failed":0}' "$RESULT"
 
     # The held-lock marker names its Hyprland instance: a marker left by
     # another compositor (a crash and a new login, a nested session) must not
@@ -359,6 +361,54 @@ QML
     assert_eq "a first press reaches the field" "[false,false]" "$(jq -c .firstPress <<<"$RESULT")"
     assert_contains "the field hands every key press to the filter" "$(cat "$PLUGIN/LockView.qml")" \
         "Keys.onPressed: event => root.dropsAutoRepeat(event)"
+
+    # A wrong password shakes the field (Omarchy 4.6, 98ae695d2, plan 207):
+    # each new count does, a view built with attempts already counted does
+    # not, a reset to 0 stops it, and nothing moves while Hyprland's
+    # animations are off.
+    lock_harness shake "$(
+        cat <<QML
+import QtQuick
+import Quickshell
+import qs.Haseen
+ShellRoot {
+    id: probe
+    property var v: null
+    property var r: ({})
+    property int tick: 0
+    Component.onCompleted: {
+        v = Qt.createComponent("file://$PLUGIN/LockView.qml").createObject(probe, { failedAttempts: 2 });
+        r.built = v.shaking;
+        v.failedAttempts = 3;
+        r.wrong = v.shaking;
+    }
+    Timer {
+        interval: 100
+        repeat: true
+        running: true
+        onTriggered: {
+            probe.tick += 1;
+            if (probe.tick === 5) {
+                probe.r.settled = !probe.v.shaking;
+                probe.v.failedAttempts = 4;
+                probe.v.failedAttempts = 0;
+                probe.r.reset = probe.v.shaking;
+                Theme.reduceMotion = true;
+                probe.v.failedAttempts = 1;
+                probe.r.reduced = probe.v.shaking;
+                console.log("RESULT " + JSON.stringify(probe.r));
+                Qt.quit();
+            }
+        }
+    }
+}
+QML
+    )"
+    assert_eq "a view built with attempts counted does not shake" false "$(jq -r .built <<<"$RESULT")"
+    assert_eq "a wrong password shakes the field" true "$(jq -r .wrong <<<"$RESULT")"
+    assert_eq "for a quarter of a second" true "$(jq -r .settled <<<"$RESULT")"
+    assert_eq "a reset to 0 stops the shake" false "$(jq -r .reset <<<"$RESULT")"
+    assert_eq "nothing shakes with the animations off" false "$(jq -r .reduced <<<"$RESULT")"
 else
     echo "  skip: quickshell or pam_permit not installed; the lock service is not loaded" >&2
 fi

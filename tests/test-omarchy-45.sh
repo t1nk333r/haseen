@@ -718,6 +718,9 @@ assert_eq "SUPER + ALT + L's back steps back (plan 105: three layouts)" "haseen-
 fk omarchy-hyprland-workspace-layout-toggle --dry-run
 assert_eq "a plain toggle" "haseen-toggle-workspace-layout [toggle] [--dry-run]" "$(calls)"
 : >"$LOG"
+fk omarchy-hyprland-workspace-layout-toggle floating
+assert_eq "4.6's named layout is passed on (plan 207)" "haseen-toggle-workspace-layout [floating]" "$(calls)"
+: >"$LOG"
 fk omarchy-menu-select Format jpg png -- --width 400
 assert_eq "a pick passes through with its width" "haseen-menu-select [Format] [jpg] [png] [--width] [400]" "$(calls)"
 : >"$LOG"

@@ -99,6 +99,10 @@
   },
   "%1 needs (": "%1 needs (",
   "%1 not loaded": "%1 not loaded",
+  "%1 notifications held back": {
+    "one": "%1 notification held back",
+    "other": "%1 notifications held back"
+  },
   "%1 of %2": "%1 of %2",
   "%1 of %2 GiB": "%1 of %2 GiB",
   "%1 of %2 · page %3 of %4": "%1 of %2 · page %3 of %4",
@@ -869,6 +873,7 @@
   "Notifications": "Notifications",
   "Notifications (do not disturb)": "Notifications (do not disturb)",
   "Notifications enabled": "Notifications enabled",
+  "Notifications snoozed": "Notifications snoozed",
   "Notify on download fail": "Notify on download fail",
   "Notify on grab": "Notify on grab",
   "Notify on health changes": "Notify on health changes",
