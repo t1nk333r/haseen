@@ -223,7 +223,7 @@ assert_contains "a fresh HOME seals the migration" "$OUTPUT" "DRYRUN: record mig
 # Only the migrations marked `# haseen:seal run` run there: they repair the
 # machine, which a HOME new to haseen says nothing about (plan 186).
 assert_eq "a fresh HOME runs only the system repairs" \
-    "1792605416-seal-omarchy-migrations.sh 1792605417-polkit-faillock.sh" \
+    "1792605416-seal-omarchy-migrations.sh 1792605417-polkit-faillock.sh 1796155431-omarchy46-boot-guard.sh" \
     "$(sed -n 's/^DRYRUN: run migration //p' <<<"$OUTPUT" | xargs)"
 
 haseen_sandbox theme-haseen-install-theme

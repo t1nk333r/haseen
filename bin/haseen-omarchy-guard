@@ -10,7 +10,13 @@
 #   2. haseen's boot splash is named again in plymouthd.conf when
 #      omarchy-settings' scriptlet replaced it with Omarchy's. The hook sorts
 #      before the initramfs hooks, so an initramfs built in the same
-#      transaction already embeds haseen's splash.
+#      transaction already embeds haseen's splash;
+#   3. once Omarchy 4.6's files are on disk, its initcpio rebuild hook is
+#      disabled and omarchy-splash kept out of HOOKS, where the base layer
+#      has not done it yet (plan 203). The drop-in reaches an initramfs built
+#      later in this transaction; the override, only the next transaction,
+#      which is why haseen update and 50-haseen-omarchy-pre.hook write it
+#      before one.
 set -Eeuo pipefail
 
 # Under pacman a failed hook aborts nothing after the transaction and only
@@ -45,7 +51,10 @@ omarchy or omarchy-settings package is installed or upgraded:
     and Omarchy's own updater run none of them;
   - when omarchy-settings put Theme=omarchy back into
     /etc/plymouth/plymouthd.conf over haseen's installed splash, sets
-    haseen's again (no initramfs rebuild: the next one embeds it).
+    haseen's again (no initramfs rebuild: the next one embeds it);
+  - once Omarchy 4.6's files are there, disables its initcpio rebuild hook
+    ($OMARCHY_INITCPIO_OVERRIDE -> /dev/null) and keeps
+    omarchy-splash out of the initramfs ($OMARCHY_SPLASH_DROPIN).
 
   --hook   as run by pacman: a step that fails is reported and the others
            still run, and the exit status is always 0
@@ -62,16 +71,6 @@ parse_common_flags "${REST[@]+"${REST[@]}"}"
     exit 2
 }
 ((EUID == 0)) || $DRY_RUN || die "run it as root: sudo haseen omarchy guard (the pacman hook already does)"
-
-# guard_root CMD... — a privileged step: the hook already runs as root and
-# must work without sudo(8); a non-root dry run plans it through run_root.
-guard_root() {
-    if ((EUID == 0)); then
-        run "$@"
-    else
-        run_root "$@"
-    fi
-}
 
 # haseen_users — "name<TAB>home" for every login account haseen has state
 # for. Root cannot know a user's XDG_STATE_HOME, so this is haseen's default
@@ -103,7 +102,7 @@ if [[ -d $(omarchy_migrations_dir) ]]; then
         info "sealing Omarchy's migrations for $user"
         # A clean environment: nothing of root's, the user's own HOME (inside
         # the inspected root under a test sysroot) and haseen's tree.
-        if ! guard_root runuser -u "$user" -- env -i HOME="$(sysroot_path "$home")" USER="$user" LOGNAME="$user" \
+        if ! omarchy_guard_root runuser -u "$user" -- env -i HOME="$(sysroot_path "$home")" USER="$user" LOGNAME="$user" \
             PATH="$PATH" HASEEN_PATH="$HASEEN_PATH" HASEEN_SYSROOT="$HASEEN_SYSROOT" \
             "$BIN_DIR/haseen-migrate-omarchy" "${seal_flags[@]+"${seal_flags[@]}"}"; then
             step_failed "Omarchy's migrations were not sealed for $user: run haseen migrate omarchy as $user"
@@ -114,8 +113,11 @@ fi
 
 if plymouth_reset_by_omarchy; then
     info "omarchy-settings set Omarchy's boot splash; setting haseen's again"
-    guard_root plymouth-set-default-theme haseen ||
+    omarchy_guard_root plymouth-set-default-theme haseen ||
         step_failed "haseen's splash was not restored: haseen plymouth set"
 fi
+
+omarchy_guard_boot_apply --if-omarchy46 ||
+    step_failed "Omarchy 4.6's boot rebuilds are not fully guarded: haseen layer apply base"
 
 exit "$status"

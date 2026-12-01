@@ -1,0 +1,14 @@
+# Test fixture (plan 203): Omarchy default/libalpm/hooks/91-omarchy-initcpio-rebuild.hook@v4.6.0-rc2, unchanged below this header.
+# MIT, Copyright (c) David Heinemeier Hansson (NOTICE.md).
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = omarchy-settings
+Target = omarchy-settings-dev
+
+[Action]
+Description = Checking Omarchy initramfs inputs...
+When = PostTransaction
+Depends = omarchy
+Exec = /usr/bin/omarchy-boot-sync-initcpio --pacman-hook
