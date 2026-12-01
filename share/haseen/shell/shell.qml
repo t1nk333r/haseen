@@ -141,6 +141,14 @@ ShellRoot {
         return want ? "on" : "off";
     }
 
+    function setMist(mode: string): string {
+        const want = onOff(mode, Config.barMist);
+        if (want === null)
+            return "usage: mist on|off|toggle";
+        applySetting(["bar", "mist"], want, ["bar", "mist", want ? "on" : "off"]);
+        return want ? "on" : "off";
+    }
+
     // `bar.overflow` / `bar.pinned` after one edit (Overflow.edit), applied
     // at once; `persist` saves it through `haseen bar overflow`, which a
     // click in arrange mode needs and the CLI's own IPC call does not.
@@ -247,6 +255,17 @@ ShellRoot {
             Frame {
                 screen: screenScope.modelData
                 transparent: barText.active
+            }
+
+            // The mist behind a transparent bar (plan 211): a window only
+            // while bar.transparent and bar.mist are both on.
+            LazyLoader {
+                active: Config.barTransparent && Config.barMist && !shell.barHidden
+
+                BarMist {
+                    screen: screenScope.modelData
+                    shown: barText.mist
+                }
             }
         }
     }
@@ -417,6 +436,10 @@ ShellRoot {
             return shell.setTransparent(mode);
         }
 
+        function mist(mode: string): string {
+            return shell.setMist(mode);
+        }
+
         function position(pos: string): string {
             return shell.setPosition(pos);
         }
@@ -460,6 +483,8 @@ ShellRoot {
                 hidden: shell.barHidden,
                 transparent: Config.barTransparent,
                 transparentActive: barText.active,
+                mist: Config.barMist,
+                mistShown: barText.mist,
                 barForeground: barText.hex(Theme.barForeground),
                 frame: Config.frameEnabled,
                 frameThickness: Config.frameThickness,

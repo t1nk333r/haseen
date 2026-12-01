@@ -285,7 +285,7 @@ shell's own helpers: `qs ipc`, `wl-copy`, `haseen` CLI writes, probes.
 
 ```json
 {
-  "bar": { "position": "top|bottom|left|right", "height": 28, "transparent": false,
+  "bar": { "position": "top|bottom|left|right", "height": 28, "transparent": false, "mist": false,
            "left": ["haseen.workspaces"], "center": ["haseen.clock", "haseen.media"], "right": ["haseen.tray", "…"],
            "overflow": [], "pinned": [] },
   "frame": { "enabled": false, "thickness": 6 },
@@ -311,7 +311,14 @@ over the bar, so the widget still gets both clicks), but not on the overflow
 chevron or in arrange mode. The text colour then comes from
 `Theme.barForeground`, which is set at runtime from the wallpaper under the
 bar (`bin/haseen-bar-text-color`) and is not a theme key. Every bar widget's
-normal-state text uses `Theme.barForeground`.
+normal-state text uses `Theme.barForeground`. The script point-samples the
+strip and runs only when transparency, `bar.mist`, the bar's edge or size, the
+theme colours, the screen or the wallpaper link's target changes, never on a
+timer; one run is a bounded ImageMagick pass (a 1920 px canvas, 512 MiB, no
+disk or map spill, 5 s). With `bar.mist` on (off by default, `haseen bar
+mist`, plan 211), a strip neither theme colour can carry gets
+`BarMist.qml`, a gradient of `Theme.bar.background` on the bottom layer
+behind a transparent bar (no blur), and keeps the theme's text.
 
 A bar widget that is invisible (`visible: false`, also inside an Omarchy or
 DMS host) or reports `implicitWidth` 0 gets a zero-size slot: no room, no
@@ -580,7 +587,7 @@ When `~/.local/state/haseen/active-shell` contains `dms`, it hands the call to
 | `menu` | `toggle(path)`; `haseen menu [path]` wraps it. `select(request): string`: the card as a pick list (plan 071) on a JSON request file `{prompt, options, selectionFile, doneFile, width, height}`; the choice goes to `selectionFile`, then one line to the caller's FIFO `doneFile`, also when nothing was chosen; answers the shell's PID, or `unavailable` when no menu plugin is on (a menu that is on but does not take the request gets the FIFO line instead, plan 196). `haseen menu select` wraps it and exits 1 on `unavailable` |
 | `lock` | `lock(): string`: `ok` once the plugin that provides `lock` has the request, `unavailable` when none does (off, failed to load, not loaded yet); `haseen system lock` then asks logind, and the sleep lock warns (plan 196) |
 | `notifications` | `clear()`, `toggleDnd()` (also writes the `dnd` flag) |
-| `bar` | `toggle()`, `transparent(mode)`, `position(pos)`, `tray(mode)`, `overflow(verb, id)`, `move(id, to, before, pin)`, `arrange(mode)` (focused screen, session only), `status()` (with each screen's `overflow` panel and `arranging`) |
+| `bar` | `toggle()`, `transparent(mode)`, `mist(mode)`, `position(pos)`, `tray(mode)`, `overflow(verb, id)`, `move(id, to, before, pin)`, `arrange(mode)` (focused screen, session only), `status()` (with each screen's `overflow` panel and `arranging`) |
 | `screensaver` | `start(style)` (`ttfx`, `native` or `default`) |
 | `nightlight` | `on()`, `off()`, `toggle()`, `refresh()`, `status(): string` |
 | `pager` | `count()`, `probe()`, `cards()`, `clear()`, `dnd()`, `expand()`, `snooze(minutes)`, `snoozeAll(minutes)`, `unsnooze(key)`, `snoozes()`, `codes(state)`, `open(deckKey)`, `act(identifier)`, `reply(text)`, `dismissOne()`, `dismissAll()`, `dismissShown()`, `invokeLast()`, `showHistory()`, `forgetHistory()`, `dismiss(summary)`, `recent(action)`, … (plan 025) |
