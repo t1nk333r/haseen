@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# haseen:summary Print or set the order of your coding agents in the agents panel
+# haseen:args [key...] [--dry-run]
+set -Eeuo pipefail
+# shellcheck source=../share/haseen/lib/common.sh
+source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
+# shellcheck source=../share/haseen/lib/agents.sh
+source "$HASEEN_PATH/lib/agents.sh"
+
+usage() {
+    cat <<EOF
+Usage: haseen agent order [key...] [--dry-run]
+
+Without keys, prints the saved order. With keys (an agent id such as claude,
+an account such as claude:work, as haseen agent list --json names them), saves
+them as the order the agents panel and haseen agent list show, first to last;
+an agent left out keeps its place after them. Saved in
+${AGENTS_ORDER_FILE/#"$HOME"/\~}.
+EOF
+}
+parse_common_flags "$@"
+if ((${#REST[@]} == 0)); then
+    agents_order
+    exit 0
+fi
+seen=" "
+keys=()
+for key in "${REST[@]}"; do
+    agent_key_ok "$key" || die "not an agent key: $key (see haseen agent list --json)"
+    [[ $seen == *" $key "* ]] && continue
+    seen+="$key "
+    keys+=("$key")
+done
+printf '%s\n' "${keys[@]}" | write_user_file "$AGENTS_ORDER_FILE"
+$DRY_RUN || info "agents in order: ${keys[*]}"

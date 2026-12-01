@@ -58,6 +58,27 @@ Enter sends, Shift+Enter breaks the line, Escape stops a running reply (and
 closes the panel when idle), the + button starts a new chat. The conversation
 is kept in `~/.local/state/haseen/ai/chat.json`.
 
+## Coding agents
+
+The agents panel (`haseen shell ipc panel toggle haseen.agents`) lists the
+coding agents installed here; the same is on the command line:
+
+```bash
+haseen agent list                 # your agents, in your order; * marks the default
+haseen agent default codex        # star one: SUPER+SHIFT+CTRL+A opens it
+haseen agent order pi claude      # the order the panel shows
+haseen agent add --list           # what can be installed here, and from where
+haseen agent add opencode         # install from a binary repo, then sign in
+haseen agent start                # the default agent, in a terminal of its own
+haseen agent make theme           # the default agent makes a theme (or plugin)
+```
+
+- `haseen agent add` never builds from the AUR; a CLI only the AUR has is
+  the user's to install.
+- `haseen agent instructions` writes `~/.agents/AGENTS.md` and links an
+  agent's own instructions file to it only where nothing exists. Never
+  replace, move or relink an instructions file the user already has.
+
 ## Verify
 
 ```bash

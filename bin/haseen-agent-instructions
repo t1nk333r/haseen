@@ -1,0 +1,84 @@
+#!/usr/bin/env bash
+# haseen:summary Share one ~/.agents/AGENTS.md with every coding agent, never replacing a file you have
+# haseen:args [--edit] [--dry-run]
+set -Eeuo pipefail
+# shellcheck source=../share/haseen/lib/common.sh
+source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
+
+usage() {
+    cat <<EOF
+Usage: haseen agent instructions [--edit] [--dry-run]
+
+One set of instructions for every coding agent, in ~/.agents/AGENTS.md,
+linked into the place each agent reads its own from (~/.claude/CLAUDE.md,
+~/.codex/AGENTS.md, ~/.config/opencode/AGENTS.md and the rest), for the
+agents whose config directory exists. Run only when you ask (the agents
+panel's instructions button runs it with --edit); nothing else runs it.
+
+It creates or links only where nothing is: ~/.agents/AGENTS.md is written
+only when it does not exist, and an agent's file is linked only when there is
+no file or link there at all. A file or link you already have is never
+replaced, moved, relinked or rewritten; it is named, and kept as it is.
+--edit opens ~/.agents/AGENTS.md in \$EDITOR afterwards.
+Adapted from Omarchy bin/omarchy-agent-instructions (MIT, Copyright (c)
+David Heinemeier Hansson), which instead adopts or backs up what it finds.
+EOF
+}
+parse_common_flags "$@"
+edit=false
+for arg in "${REST[@]}"; do
+    case $arg in
+    --edit) edit=true ;;
+    *)
+        usage >&2
+        exit 2
+        ;;
+    esac
+done
+
+canonical="$HOME/.agents/AGENTS.md"
+config="${XDG_CONFIG_HOME:-$HOME/.config}"
+# Each agent's global instructions file (Omarchy's table, for the agents
+# haseen knows). omp and kimi read ~/.agents/AGENTS.md themselves; crush
+# reads ~/.config/AGENTS.md.
+targets=(
+    "$HOME/.claude/CLAUDE.md"
+    "$HOME/.codex/AGENTS.md"
+    "$HOME/.grok/AGENTS.md"
+    "${PI_CODING_AGENT_DIR:-$HOME/.pi/agent}/AGENTS.md"
+    "${OPENCODE_CONFIG_DIR:-$config/opencode}/AGENTS.md"
+    "$HOME/.gemini/config/AGENTS.md"
+    "${COPILOT_HOME:-$HOME/.copilot}/copilot-instructions.md"
+    "$config/AGENTS.md"
+)
+
+if [[ -e $canonical || -L $canonical ]]; then
+    info "kept ${canonical/#"$HOME"/\~}: yours already"
+else
+    [[ -d $(dirname "$canonical") ]] || run mkdir -p "$(dirname "$canonical")"
+    printf '%s\n' "<!-- Your instructions for every coding agent. haseen agent instructions links this file into each agent's own place where none is, so what you write here applies to all of them. -->" |
+        write_user_file "$canonical"
+    info "created ${canonical/#"$HOME"/\~}"
+fi
+
+for target in "${targets[@]}"; do
+    # An agent never used here has no directory, and gets nothing.
+    [[ -d $(dirname "$target") ]] || continue
+    if [[ -L $target && $(readlink "$target") == "$canonical" ]]; then
+        info "${target/#"$HOME"/\~}: linked already"
+    elif [[ -e $target || -L $target ]]; then
+        info "kept ${target/#"$HOME"/\~}: it is yours, and haseen never replaces it"
+    else
+        run ln -s "$canonical" "$target"
+        info "linked ${target/#"$HOME"/\~}"
+    fi
+done
+
+if $edit; then
+    editor="${EDITOR:-nvim}"
+    if $DRY_RUN; then
+        echo "DRYRUN: $editor $canonical"
+    else
+        exec "$editor" "$canonical"
+    fi
+fi

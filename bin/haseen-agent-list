@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# haseen:summary List your coding agents in the order you keep them, the default starred
+# haseen:args [--json] [--accounts]
+set -Eeuo pipefail
+# shellcheck source=../share/haseen/lib/common.sh
+source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
+# shellcheck source=../share/haseen/lib/agents.sh
+source "$HASEEN_PATH/lib/agents.sh"
+
+usage() {
+    cat <<EOF
+Usage: haseen agent list [--json] [--accounts]
+
+The coding agents on this machine, one line each in the order you keep them
+(haseen agent order), with a star on the default (haseen agent default): every
+agent whose CLI is installed, and the default agent even when it is not.
+--accounts gives Claude, Codex and Grok one line per account once a provider
+has two (haseen agent account list). --json prints what the agents panel
+draws. Read-only: nothing is installed, signed in or written.
+EOF
+}
+parse_common_flags "$@"
+json=false split=false
+for arg in "${REST[@]}"; do
+    case $arg in
+    --json) json=true ;;
+    --accounts) split=true ;;
+    *)
+        usage >&2
+        exit 2
+        ;;
+    esac
+done
+
+rows="$(agents_list_json "$split")"
+if $json; then
+    printf '%s\n' "$rows"
+    exit 0
+fi
+if [[ $(jq 'length' <<<"$rows") == 0 ]]; then
+    echo "No coding agent is installed. Add one: haseen agent add --list"
+    exit 0
+fi
+jq -r '.[] | [(if .default then "*" else "-" end), .key,
+    (.name + (if .label != "" then " · " + .label else "" end)), (if .detail == "" then "-" else .detail end)] | @tsv' <<<"$rows" |
+    while IFS=$'\t' read -r star key name detail; do
+        [[ $star == "*" ]] || star=" "
+        [[ $detail != "-" ]] || detail=""
+        printf '%s %-22s %-24s %s\n' "$star" "$key" "$name" "$detail"
+    done

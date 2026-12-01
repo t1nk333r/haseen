@@ -1,0 +1,110 @@
+#!/usr/bin/env bash
+# haseen:summary Add a coding agent: install its CLI from a binary repo, then sign in
+# haseen:args [--list [--json]] [agent] [--dry-run] [--yes]
+set -Eeuo pipefail
+# shellcheck source=../share/haseen/lib/common.sh
+source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
+# shellcheck source=../share/haseen/lib/packages.sh
+source "$HASEEN_PATH/lib/packages.sh"
+# shellcheck source=../share/haseen/lib/agents.sh
+source "$HASEEN_PATH/lib/agents.sh"
+
+usage() {
+    cat <<EOF
+Usage: haseen agent add [--list [--json]] [agent] [--dry-run] [--yes]
+
+The agents panel's "Add an agent". With an agent (claude, codex, grok,
+gemini, muse, cursor-agent, copilot, opencode), installs its CLI when it is
+missing, as a package from an official or CachyOS repo, Chaotic-AUR or
+[omarchy], in that order (never from the AUR), then signs in:
+  claude codex grok   haseen agent account add (a further account when one
+                      is signed in already)
+  muse cursor-agent   the CLI's own sign-in (muse login, cursor-agent login)
+  opencode            opencode auth login: OpenCode Zen and Go, Fireworks,
+                      OpenRouter or any other provider, with its key
+  gemini copilot      the CLI asks for its sign-in when it first starts
+With no default agent yet, the new one becomes it.
+--list prints the agents that can be added here, and where each would come
+from (installed, repo:REPO, chaotic, omarchy); --json for the panel.
+Adapted from Omarchy bin/omarchy-install-ai-cli and the agents panel's add
+screen (MIT, Copyright (c) David Heinemeier Hansson).
+EOF
+}
+parse_common_flags "$@"
+list=false json=false
+args=()
+for arg in "${REST[@]}"; do
+    case $arg in
+    --list) list=true ;;
+    --json) json=true ;;
+    -*)
+        usage >&2
+        exit 2
+        ;;
+    *) args+=("$arg") ;;
+    esac
+done
+
+if $list; then
+    ((${#args[@]} == 0)) || {
+        usage >&2
+        exit 2
+    }
+    offers="$(agents_offer_json)"
+    if $json; then
+        printf '%s\n' "$offers"
+    else
+        jq -r '.[] | [.id, .name, .section, .source] | @tsv' <<<"$offers" |
+            while IFS=$'\t' read -r id name section source; do
+                printf '%-14s %-10s %-13s %s\n' "$id" "$name" "$section" "$source"
+            done
+    fi
+    exit 0
+fi
+
+((${#args[@]} == 1)) || {
+    usage >&2
+    exit 2
+}
+id="${args[0]}"
+agent_entry "$id" || die "unknown agent: $id (see haseen agent add --list)"
+[[ $A_SECTION == subscription || $A_SECTION == payg ]] ||
+    die "haseen does not add $A_NAME: install it yourself, then make it the default with haseen agent default $id"
+
+flags=()
+$DRY_RUN && flags+=(--dry-run)
+$ASSUME_YES && flags+=(--yes)
+
+if have "$A_COMMAND"; then
+    info "$A_NAME is installed ($(command -v "$A_COMMAND"))"
+else
+    from="$(pkg_source "$A_PACKAGE")"
+    case $from in
+    repo:*) pkg_install "$A_PACKAGE" ;;
+    chaotic | omarchy) pkg_install_aur "$A_PACKAGE" ;;
+    *) die "no binary repository here carries $A_PACKAGE, and haseen builds no coding agent from the AUR: install $A_NAME yourself (its own installer, mise or paru), then run haseen agent add $id again" ;;
+    esac
+    have "$A_COMMAND" || $DRY_RUN || die "$A_PACKAGE installed, but $A_COMMAND is not on PATH"
+fi
+
+# With no default yet, the first agent added is it, as the first sign-in is
+# in Omarchy's panel.
+if [[ -z $(agents_default) ]]; then
+    "$AGENTS_BIN/haseen-setup-default" "${flags[@]}" agent "$id"
+fi
+
+case $A_LOGIN in
+account)
+    # A dry run that only planned the install cannot ask the CLI it lacks.
+    if $DRY_RUN && ! have "$A_COMMAND"; then
+        echo "DRYRUN: haseen agent account add $id"
+        exit 0
+    fi
+    exec "$AGENTS_BIN/haseen-agent-account-add" "${flags[@]}" "$id"
+    ;;
+first-run) info "$A_NAME asks for its sign-in the first time it starts: haseen agent start $id" ;;
+*)
+    read -ra login <<<"$A_LOGIN"
+    run "${login[@]}"
+    ;;
+esac

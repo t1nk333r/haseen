@@ -5,31 +5,38 @@ import qs.Haseen
 import qs.Haseen.Widgets
 import "Agents.js" as Agents
 
-// haseen.agents: the coding agents running right now — one line each with the
-// directory it works in and how long it has been up. The process list is
-// read-only: it starts nothing, stops nothing and changes no state. `r` takes
-// a fresh snapshot, Escape closes (the panel host handles it). Open with
-// `haseen shell ipc panel toggle haseen.agents`.
+// haseen.agents: every coding agent you use on one page (plan 205), then the
+// ones running right now. Open with `haseen shell ipc panel toggle
+// haseen.agents`; Escape closes (the panel host handles it), or steps back
+// out of "Add an agent".
 //
 // Adapted from Omarchy shell/plugins/agents (MIT, Copyright (c) David
-// Heinemeier Hansson): one panel for every coding agent on the machine.
-// The panel itself asks no provider for anything: it reads /proc
-// (agents-list.sh) and shows what is actually running. Two sections, both off
-// by default (plan 108), follow Omarchy 4.5's panel (c05d90196, f41da937b):
-//   settings.accounts  the Claude, Codex and Grok accounts (`haseen agent
-//                      account list --json`); clicking one makes new sessions
-//                      start as it (`haseen agent account use`), its pencil
-//                      renames it (`haseen agent account rename`), and an add
-//                      row runs `haseen agent account add` in the floating
-//                      terminal (plan 146): the panel's only changes of state;
-//   settings.usage     the usage records omarchy-agent-usage-update keeps in
-//                      haseen's state, read as files, one line per Claude
-//                      account when there are several (plan 146); the panel
-//                      never runs the collectors, which ask the providers
-//                      (haseen-agent-usage.timer does).
+// Heinemeier Hansson), 4.6's panel (Panel.qml@v4.6.0-rc2) ported by
+// structure, not line by line:
+//   the list     one line per agent (`haseen agent list --json`), in the
+//                order you keep (the arrows, or Ctrl + Up/Down: `haseen
+//                agent order`), with a star that makes it the default
+//                without starting it (`haseen agent default`), and a
+//                terminal button that starts it (`haseen agent start`).
+//                With settings.accounts, Claude, Codex and Grok get a line
+//                per account once there are two (plan 108): a click makes
+//                new sessions start as it, its pencil renames it;
+//   Make something cool   the default agent on a new theme or shell plugin
+//                (`haseen agent make`);
+//   Add an agent the + swaps the page for the agents haseen can install
+//                from a binary repo and sign in to (`haseen agent add`), in
+//                the floating terminal;
+//   instructions the file button: the shared ~/.agents/AGENTS.md, created
+//                or linked only where nothing is (`haseen agent
+//                instructions --edit`);
+//   Running      the coding agents running now, read from /proc
+//                (agents-list.sh), read-only;
+//   Usage        settings.usage: the records omarchy's collectors keep in
+//                haseen's state, read as files (plans 108, 124, 146).
 //
-// Nothing runs until the panel opens, and nothing polls: one scan (and one
-// account list) when it opens, one more per `r`.
+// Nothing runs until the panel opens, and nothing polls: one list and one
+// scan when it opens, one more per `r` or change; the picker lists once each
+// time it opens.
 Column {
     id: root
 
@@ -46,12 +53,26 @@ Column {
     readonly property var commands: Array.isArray(settings.commands) ? settings.commands.map(c => String(c)) : []
     readonly property bool showPaths: settings.paths !== false
     readonly property int rowHeight: Theme.fontSize * (showPaths ? 3.2 : 2.2)
+    readonly property int agentHeight: Theme.fontSize * 3.2
+    readonly property int controlSize: Theme.fontSize * 1.7
 
+    // The running agents, from /proc.
     property var rows: []
     property bool scanned: false
-    property var accounts: []
-    // The account row being renamed, "provider:id", or "".
+    // The agents list, from `haseen agent list --json`.
+    property var agents: []
+    property bool listed: false
+    // The keyboard's row in the list, -1 for none.
+    property int cursor: -1
+    // The account row being renamed (its key), or "".
     property string renaming: ""
+    // "Add an agent": the picker's page and its entries.
+    property bool picking: false
+    property var offers: ({
+            subscription: [],
+            payg: []
+        })
+    property bool offered: false
     // I18n's translators for Agents.js, which stays English on its own.
     readonly property var tx: ({
             tr: (text, ...args) => I18n.tr(text, ...args),
@@ -61,51 +82,99 @@ Column {
     function refresh(): void {
         if (!scanProc.running)
             scanProc.running = true;
-        if (showAccounts && !accountsProc.running)
-            accountsProc.running = true;
+        if (!listProc.running)
+            listProc.running = true;
     }
 
-    function useAccount(row): void {
-        if (useProc.running || row.active)
+    // One change through haseen's CLI (the star, a reorder, a switch, a
+    // rename), then the list again.
+    function change(argv): void {
+        if (!argv || argv.length === 0 || changeProc.running)
             return;
-        useProc.command = [root.cli, "agent", "account", "use", row.provider, row.id];
-        useProc.running = true;
+        changeProc.command = argv;
+        changeProc.running = true;
     }
 
-    // An add row: the CLI's add in the floating terminal, where its name
-    // prompt and browser hand-off run; the panel closes, as the launcher does.
-    function addAccount(provider): void {
-        Apps.launch(Agents.addCommand(root.cli, provider));
+    // A command that opens a window of its own (an agent's terminal, the
+    // floating terminal): in its own scope; the panel closes, as the
+    // launcher does.
+    function launch(argv): void {
+        if (!argv || argv.length === 0)
+            return;
+        Apps.launch(argv);
         const win = QsWindow.window;
         if (win && typeof win.closeRequested === "function")
             win.closeRequested();
     }
 
+    // Moves the row at index up (-1) or down (+1): drawn at once, then saved.
+    function move(index, delta): void {
+        const keys = Agents.moved(root.agents, index, delta);
+        if (keys.length === 0 || changeProc.running)
+            return;
+        const byKey = {};
+        for (const row of root.agents)
+            byKey[row.key] = row;
+        root.agents = keys.map(k => byKey[k]);
+        root.cursor = index + delta;
+        root.change(Agents.orderCommand(root.cli, keys));
+    }
+
+    function openPicker(): void {
+        root.picking = true;
+        root.renaming = "";
+        root.offered = false;
+        if (!offerProc.running)
+            offerProc.running = true;
+        root.forceActiveFocus();
+    }
+
+    function closePicker(): void {
+        root.picking = false;
+        root.forceActiveFocus();
+    }
+
     function renameAccount(row, name): void {
         root.renaming = "";
         root.forceActiveFocus();
-        const argv = Agents.renameCommand(root.cli, row, name);
-        if (argv.length === 0 || renameProc.running)
-            return;
-        renameProc.command = argv;
-        renameProc.running = true;
+        root.change(Agents.renameCommand(root.cli, row, name));
     }
 
     width: Theme.fontSize * 26
     spacing: Theme.gap
     focus: true
 
+    // Escape steps back out of "Add an agent" instead of closing the panel.
+    Keys.onShortcutOverride: event => event.accepted = root.picking && event.key === Qt.Key_Escape
+    Keys.onEscapePressed: root.closePicker()
     Keys.onPressed: event => {
+        const ctrl = (event.modifiers & Qt.ControlModifier) !== 0;
+        const row = root.cursor >= 0 && root.cursor < root.agents.length ? root.agents[root.cursor] : null;
         if (event.key === Qt.Key_R) {
             root.refresh();
-            event.accepted = true;
+        } else if (root.picking) {
+            return;
+        } else if (event.key === Qt.Key_Plus || event.key === Qt.Key_A) {
+            root.openPicker();
+        } else if (ctrl && (event.key === Qt.Key_Up || event.key === Qt.Key_Down)) {
+            root.move(root.cursor, event.key === Qt.Key_Up ? -1 : 1);
+        } else if (event.key === Qt.Key_Down || event.key === Qt.Key_J) {
+            root.cursor = Math.min(root.agents.length - 1, root.cursor + 1);
+        } else if (event.key === Qt.Key_Up || event.key === Qt.Key_K) {
+            root.cursor = Math.max(root.agents.length > 0 ? 0 : -1, root.cursor - 1);
+        } else if (row && (event.key === Qt.Key_S || event.key === Qt.Key_Space)) {
+            root.change(Agents.starCommand(root.cli, row));
+        } else if (row && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
+            root.launch(Agents.startCommand(root.cli, row));
+        } else {
+            return;
         }
+        event.accepted = true;
     }
 
     Component.onCompleted: {
         scanProc.running = true;
-        if (showAccounts)
-            accountsProc.running = true;
+        listProc.running = true;
         forceActiveFocus();
     }
 
@@ -119,12 +188,19 @@ Column {
             root.refresh();
         }
 
+        function picker(): void {
+            root.openPicker();
+        }
+
         function state(): string {
             return JSON.stringify({
                 scanned: root.scanned,
+                listed: root.listed,
+                picking: root.picking,
                 count: root.rows.length,
-                agents: root.rows.map(r => r.name + ":" + r.pid + ":" + r.project),
-                accounts: root.accounts.map(a => a.provider + ":" + a.id + (a.active ? ":active" : ""))
+                agents: root.agents.map(a => a.key + (a.default ? ":default" : "")),
+                running: root.rows.map(r => r.name + ":" + r.pid + ":" + r.project),
+                offers: root.offers.subscription.concat(root.offers.payg).map(o => o.id)
             });
         }
     }
@@ -150,72 +226,443 @@ Column {
         }
     }
 
-    // The accounts as the CLI lists them: display fields only.
+    // The agents, as the CLI lists them: display fields only.
     Process {
-        id: accountsProc
+        id: listProc
 
-        command: [root.cli, "agent", "account", "list", "--json"]
+        command: [root.cli, "agent", "list", "--json"].concat(root.showAccounts ? ["--accounts"] : [])
         stdout: StdioCollector {
-            id: accountsOut
+            id: listOut
         }
         stderr: StdioCollector {}
-        onExited: code => root.accounts = code === 0 ? Agents.accounts(accountsOut.text) : []
+        onExited: code => {
+            root.agents = code === 0 ? Agents.agents(listOut.text) : [];
+            root.cursor = Math.min(root.cursor, root.agents.length - 1);
+            root.listed = true;
+        }
+        onRunningChanged: {
+            if (!running)
+                root.listed = true;
+        }
     }
 
-    // A click on an account: new sessions start as it; then list again.
+    // A star, a reorder, a switch or a rename; then list again.
     Process {
-        id: useProc
+        id: changeProc
 
         stdout: StdioCollector {}
         stderr: StdioCollector {}
         onExited: root.refresh()
     }
 
-    // A name typed into an account's row; then list again.
+    // What "Add an agent" can offer here: read-only.
     Process {
-        id: renameProc
+        id: offerProc
 
-        stdout: StdioCollector {}
+        command: [root.cli, "agent", "add", "--list", "--json"]
+        stdout: StdioCollector {
+            id: offerOut
+        }
         stderr: StdioCollector {}
-        onExited: root.refresh()
+        onExited: code => {
+            root.offers = code === 0 ? Agents.offers(offerOut.text) : {
+                subscription: [],
+                payg: []
+            };
+            root.offered = true;
+        }
+        onRunningChanged: {
+            if (!running)
+                root.offered = true;
+        }
     }
 
-    Row {
+    // --- the header ------------------------------------------------------------
+    Item {
+        width: root.width
+        height: Math.max(heading.implicitHeight, root.controlSize)
+
+        Glyph {
+            id: robot
+
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            width: Theme.fontSize * 2
+            glyph: "\uee0d"
+            color: Theme.accent
+        }
+
+        Column {
+            id: heading
+
+            anchors.left: robot.right
+            anchors.leftMargin: Theme.gap / 2
+            anchors.right: buttons.left
+            anchors.rightMargin: Theme.gap
+            anchors.verticalCenter: parent.verticalCenter
+
+            Text {
+                width: parent.width
+                text: root.picking ? I18n.tr("Add an agent") : I18n.tr("Agents")
+                color: Theme.foreground
+                elide: Text.ElideRight
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.font.title
+                font.bold: true
+            }
+
+            Text {
+                width: parent.width
+                text: root.picking ? I18n.tr("Subscription or pay as you go") : I18n.tr("Let's make something cool")
+                color: Theme.muted
+                elide: Text.ElideRight
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.font.caption
+            }
+        }
+
+        Row {
+            id: buttons
+
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Theme.gap / 2
+
+            PanelButton {
+                visible: !root.picking
+                iconText: "\uf0f6"
+                bordered: true
+                onClicked: root.launch(Agents.instructionsCommand(root.cli))
+            }
+
+            PanelButton {
+                iconText: root.picking ? "\uf00d" : "\uf067"
+                bordered: true
+                onClicked: root.picking ? root.closePicker() : root.openPicker()
+            }
+        }
+    }
+
+    // --- the agents ------------------------------------------------------------
+    Text {
         width: parent.width
-        spacing: Theme.gap
+        visible: !root.picking && root.agents.length === 0
+        text: root.listed ? I18n.tr("No coding agent yet. + adds one.") : I18n.tr("Looking…")
+        color: Theme.muted
+        wrapMode: Text.Wrap
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.font.body
+    }
 
-        Text {
-            id: title
+    Repeater {
+        model: root.picking ? [] : root.agents
 
-            text: I18n.tr("Agents")
-            color: Theme.foreground
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.font.title
-            font.bold: true
+        delegate: CursorSurface {
+            id: agentRow
+
+            required property var modelData
+            required property int index
+            readonly property bool hot: root.cursor === index
+            readonly property bool editing: root.renaming !== "" && root.renaming === modelData.key
+
+            width: root.width
+            height: root.agentHeight
+            hasCursor: hot && !editing
+
+            // Under the controls, so the buttons take their own clicks: a
+            // click on an account row makes new sessions start as it.
+            MouseArea {
+                anchors.fill: parent
+                hoverEnabled: true
+                enabled: !agentRow.editing
+                onEntered: root.cursor = agentRow.index
+                onClicked: root.change(Agents.useCommand(root.cli, agentRow.modelData))
+            }
+
+            Glyph {
+                id: mark
+
+                anchors.left: parent.left
+                anchors.leftMargin: Theme.gap / 2
+                anchors.verticalCenter: parent.verticalCenter
+                width: Theme.fontSize * 2
+                glyph: Agents.glyph(agentRow.modelData.kind)
+                color: agentRow.modelData.default ? Theme.accent : Theme.muted
+            }
+
+            Text {
+                id: name
+
+                anchors.left: mark.right
+                anchors.right: controls.left
+                anchors.rightMargin: Theme.gap
+                anchors.top: parent.top
+                anchors.topMargin: Theme.gap / 2
+                visible: !agentRow.editing
+                text: Agents.title(agentRow.modelData)
+                color: agentRow.modelData.installed ? Theme.foreground : Theme.muted
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.font.body
+                font.bold: true
+            }
+
+            Text {
+                anchors.left: mark.right
+                anchors.right: controls.left
+                anchors.rightMargin: Theme.gap
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: Theme.gap / 2
+                text: Agents.detailText(agentRow.modelData, root.tx)
+                color: agentRow.modelData.active ? Theme.accent : Theme.muted
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
+                font.family: Theme.fontMono
+                font.pixelSize: Theme.font.caption
+            }
+
+            // The row's controls: the star always on the default, the rest
+            // while the row has the cursor (the mouse or the keys).
+            Row {
+                id: controls
+
+                anchors.right: parent.right
+                anchors.rightMargin: Theme.gap / 2
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: 0
+
+                Repeater {
+                    model: [
+                        {
+                            id: "up",
+                            glyph: "\uf077",
+                            shown: agentRow.hot && agentRow.index > 0
+                        },
+                        {
+                            id: "down",
+                            glyph: "\uf078",
+                            shown: agentRow.hot && agentRow.index < root.agents.length - 1
+                        },
+                        {
+                            id: "rename",
+                            glyph: "\uf040",
+                            shown: agentRow.hot && agentRow.modelData.account !== ""
+                        },
+                        {
+                            id: "star",
+                            glyph: agentRow.modelData.default ? "\uf005" : "\uf006",
+                            shown: agentRow.modelData.default || agentRow.hot
+                        },
+                        {
+                            id: "start",
+                            glyph: "\uf120",
+                            shown: agentRow.hot && agentRow.modelData.installed
+                        }
+                    ]
+
+                    delegate: Glyph {
+                        id: control
+
+                        required property var modelData
+
+                        width: root.controlSize
+                        height: root.controlSize
+                        visible: modelData.shown && !agentRow.editing
+                        glyph: modelData.glyph
+                        color: controlHover.containsMouse || (modelData.id === "star" && agentRow.modelData.default) ? Theme.accent : Theme.muted
+
+                        MouseArea {
+                            id: controlHover
+
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onEntered: root.cursor = agentRow.index
+                            onClicked: {
+                                const row = agentRow.modelData;
+                                if (control.modelData.id === "up" || control.modelData.id === "down")
+                                    root.move(agentRow.index, control.modelData.id === "up" ? -1 : 1);
+                                else if (control.modelData.id === "rename")
+                                    root.renaming = row.key;
+                                else if (control.modelData.id === "star")
+                                    root.change(Agents.starCommand(root.cli, row));
+                                else
+                                    root.launch(Agents.startCommand(root.cli, row));
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Rename: Enter renames; Escape or leaving the field keeps the
+            // old name.
+            TextInput {
+                anchors.left: mark.right
+                anchors.right: parent.right
+                anchors.rightMargin: Theme.gap
+                anchors.top: parent.top
+                anchors.topMargin: Theme.gap / 2
+                visible: agentRow.editing
+                text: agentRow.modelData.label || ""
+                color: Theme.foreground
+                selectionColor: Theme.selection
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.font.body
+                font.bold: true
+                clip: true
+                onVisibleChanged: if (visible) {
+                    selectAll();
+                    forceActiveFocus();
+                }
+                onAccepted: root.renameAccount(agentRow.modelData, text)
+                onActiveFocusChanged: if (!activeFocus && agentRow.editing)
+                    root.renaming = ""
+                // Escape cancels the rename here instead of closing the panel.
+                Keys.onShortcutOverride: event => event.accepted = event.key === Qt.Key_Escape
+                Keys.onEscapePressed: {
+                    root.renaming = "";
+                    root.forceActiveFocus();
+                }
+            }
         }
+    }
 
-        Text {
-            anchors.baseline: title.baseline
-            width: parent.width - title.width - Theme.gap
-            text: I18n.tr("%1 · r refreshes", Agents.summary(root.rows, root.tx))
-            color: Theme.muted
-            elide: Text.ElideRight
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.font.bodySmall
+    // --- make something cool -----------------------------------------------------
+    PanelSectionHeader {
+        visible: !root.picking
+        text: I18n.tr("Make something cool")
+    }
+
+    Grid {
+        visible: !root.picking
+        columns: 2
+        spacing: Theme.gap / 2
+
+        Repeater {
+            model: Agents.MAKE
+
+            delegate: PanelButton {
+                required property var modelData
+
+                width: (root.width - Theme.gap / 2) / 2
+                iconText: modelData.glyph
+                text: I18n.tr(modelData.label)
+                bordered: true
+                onClicked: root.launch(Agents.makeCommand(root.cli, modelData.id))
+            }
         }
+    }
+
+    // --- add an agent --------------------------------------------------------------
+    Text {
+        width: parent.width
+        visible: root.picking && root.offers.subscription.length + root.offers.payg.length === 0
+        text: root.offered ? I18n.tr("No agent haseen can install here: none is in an enabled repository.") : I18n.tr("Looking…")
+        color: Theme.muted
+        wrapMode: Text.Wrap
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.font.body
+    }
+
+    Repeater {
+        model: root.picking ? [
+            {
+                title: I18n.tr("Use a subscription"),
+                kind: "subscription",
+                entries: root.offers.subscription
+            },
+            {
+                title: I18n.tr("Use pay as you go"),
+                kind: "payg",
+                entries: root.offers.payg
+            }
+        ] : []
+
+        delegate: Column {
+            id: block
+
+            required property var modelData
+
+            width: root.width
+            spacing: Theme.gap / 2
+            visible: modelData.entries.length > 0
+
+            PanelSectionHeader {
+                text: block.modelData.title
+            }
+
+            Grid {
+                columns: 4
+                spacing: Theme.gap / 2
+
+                Repeater {
+                    model: block.modelData.entries
+
+                    delegate: CursorSurface {
+                        id: tile
+
+                        required property var modelData
+
+                        width: (root.width - Theme.gap * 1.5) / 4
+                        height: Theme.fontSize * 4
+                        hasCursor: tileHover.containsMouse
+
+                        Column {
+                            anchors.centerIn: parent
+                            spacing: Theme.gap / 4
+
+                            Glyph {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                glyph: Agents.glyph(block.modelData.kind)
+                                color: tile.modelData.installed ? Theme.accent : Theme.foreground
+                                font.pixelSize: Theme.font.title
+                            }
+
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                width: tile.width - Theme.gap
+                                horizontalAlignment: Text.AlignHCenter
+                                text: tile.modelData.name
+                                color: Theme.foreground
+                                elide: Text.ElideRight
+                                textFormat: Text.PlainText
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.font.caption
+                            }
+                        }
+
+                        MouseArea {
+                            id: tileHover
+
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onClicked: root.launch(Agents.pickCommand(root.cli, tile.modelData.id))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // --- running now ---------------------------------------------------------------
+    PanelSectionHeader {
+        visible: !root.picking
+        width: parent.width
+        elide: Text.ElideRight
+        text: I18n.tr("Running · %1 · r refreshes", Agents.summary(root.rows, root.tx))
     }
 
     Text {
         width: parent.width
         text: root.scanned ? I18n.tr("No coding agent is running.") : I18n.tr("Looking…")
         color: Theme.muted
-        visible: root.rows.length === 0
+        visible: !root.picking && root.rows.length === 0
         font.family: Theme.fontFamily
         font.pixelSize: Theme.font.body
     }
 
     Repeater {
-        model: root.rows
+        model: root.picking ? [] : root.rows
 
         delegate: CursorSurface {
             required property var modelData
@@ -225,7 +672,7 @@ Column {
             hasCursor: hover.containsMouse
 
             Glyph {
-                id: mark
+                id: running
 
                 anchors.left: parent.left
                 anchors.leftMargin: Theme.gap / 2
@@ -249,7 +696,7 @@ Column {
             }
 
             Text {
-                anchors.left: mark.right
+                anchors.left: running.right
                 anchors.right: age.left
                 anchors.rightMargin: Theme.gap
                 anchors.top: parent.top
@@ -264,7 +711,7 @@ Column {
             }
 
             Text {
-                anchors.left: mark.right
+                anchors.left: running.right
                 anchors.right: parent.right
                 anchors.rightMargin: Theme.gap
                 anchors.bottom: parent.bottom
@@ -286,112 +733,11 @@ Column {
             }
         }
     }
+
+    // --- usage, as last collected ----------------------------------------------------
     Text {
         width: parent.width
-        visible: root.showAccounts
-        text: root.accounts.length > 0 ? I18n.tr("Accounts · click one to start new sessions as it") : I18n.tr("Accounts · none signed in")
-        color: Theme.muted
-        elide: Text.ElideRight
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.font.bodySmall
-    }
-
-    Repeater {
-        model: root.showAccounts ? Agents.section(root.accounts) : []
-
-        delegate: CursorSurface {
-            id: accountRow
-
-            required property var modelData
-            readonly property bool isAdd: modelData.kind === "add"
-            readonly property bool editing: !isAdd && root.renaming === modelData.provider + ":" + modelData.id
-
-            width: root.width
-            height: Theme.fontSize * 2.2
-            hasCursor: accountHover.containsMouse && !editing && (isAdd || !modelData.active)
-
-            MouseArea {
-                id: accountHover
-
-                anchors.fill: parent
-                hoverEnabled: true
-                enabled: !accountRow.editing
-                onClicked: accountRow.isAdd ? root.addAccount(accountRow.modelData.provider) : root.useAccount(accountRow.modelData)
-            }
-
-            Text {
-                anchors.left: parent.left
-                anchors.leftMargin: Theme.gap
-                anchors.right: pencil.left
-                anchors.rightMargin: Theme.gap
-                anchors.verticalCenter: parent.verticalCenter
-                visible: !accountRow.editing
-                text: accountRow.isAdd ? "+ " + I18n.tr("Add a %1 account…", accountRow.modelData.name) : (accountRow.modelData.active ? "● " : "○ ") + accountRow.modelData.name + " · " + accountRow.modelData.label + (accountRow.modelData.plan !== "" ? " · " + accountRow.modelData.plan : "") + (accountRow.modelData.signedIn ? "" : " · " + I18n.tr("signed out"))
-                color: accountRow.isAdd ? Theme.muted : (accountRow.modelData.active ? Theme.accent : Theme.foreground)
-                elide: Text.ElideRight
-                textFormat: Text.PlainText
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.font.body
-            }
-
-            // Rename: the pencil shows while the row is hovered, and turns
-            // the label into a field. Enter renames; Escape or leaving the
-            // field keeps the old name.
-            Glyph {
-                id: pencil
-
-                anchors.right: parent.right
-                anchors.rightMargin: Theme.gap
-                anchors.verticalCenter: parent.verticalCenter
-                width: Theme.fontSize * 1.6
-                glyph: "\uf040"
-                color: pencilHover.containsMouse ? Theme.accent : Theme.muted
-                visible: !accountRow.isAdd && !accountRow.editing && (accountHover.containsMouse || pencilHover.containsMouse)
-
-                MouseArea {
-                    id: pencilHover
-
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    onClicked: root.renaming = accountRow.modelData.provider + ":" + accountRow.modelData.id
-                }
-            }
-
-            TextInput {
-                id: nameField
-
-                anchors.left: parent.left
-                anchors.leftMargin: Theme.gap
-                anchors.right: parent.right
-                anchors.rightMargin: Theme.gap
-                anchors.verticalCenter: parent.verticalCenter
-                visible: accountRow.editing
-                text: accountRow.modelData.label || ""
-                color: Theme.foreground
-                selectionColor: Theme.selection
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.font.body
-                clip: true
-                onVisibleChanged: if (visible) {
-                    selectAll();
-                    forceActiveFocus();
-                }
-                onAccepted: root.renameAccount(accountRow.modelData, text)
-                onActiveFocusChanged: if (!activeFocus && accountRow.editing)
-                    root.renaming = ""
-                // Escape cancels the rename here instead of closing the panel.
-                Keys.onShortcutOverride: event => event.accepted = event.key === Qt.Key_Escape
-                Keys.onEscapePressed: {
-                    root.renaming = "";
-                    root.forceActiveFocus();
-                }
-            }
-        }
-    }
-
-    Text {
-        width: parent.width
-        visible: root.showUsage
+        visible: !root.picking && root.showUsage
         text: I18n.tr("Usage · as last collected")
         color: Theme.muted
         font.family: Theme.fontFamily
@@ -411,7 +757,7 @@ Column {
             property var line: null
 
             width: root.width
-            visible: line !== null
+            visible: !root.picking && line !== null
 
             FileView {
                 path: root.usageDir + usageRow.modelData + ".json"
