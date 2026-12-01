@@ -1,0 +1,438 @@
+# shellcheck shell=bash
+# haseen:covers bin/haseen-agent-{list,order,default,add,start,make,instructions}
+# haseen:covers share/haseen/lib/agents.sh share/haseen/omarchy/bin/omarchy-agent
+# haseen:covers share/haseen/default/hypr/binds.lua plans/205-omarchy46-agents-panel.md
+# Run through tests/run.sh: it sources tests/lib.sh, whose sandbox moves HOME
+# off the live machine. Run directly, the fixtures land in the real ~/.config.
+[[ -v TESTS_RUN ]] || { echo "run it as: tests/run.sh ${BASH_SOURCE[0]}" >&2; return 2 2>/dev/null || exit 2; }
+# Plan 205: the agents panel's commands. The list and its order, the star
+# (the default agent), the "Add an agent" picker against a fixture of sync
+# databases, the default agent's launch and its bind, "Make something cool",
+# and the shared instructions, which never touch a file that exists.
+
+AGENT_CMDS=" claude codex grok gemini muse cursor-agent copilot opencode agy kimi pi omp crush ori hermes openclaw "
+
+# agents_sandbox NAME — a sandbox whose PATH sees no agent CLI of this
+# machine's: /usr/bin's tools are linked in one by one, the agents left out,
+# and $SANDBOX/fake (empty) comes first for the ones a test installs.
+agents_sandbox() {
+    sandbox "$1"
+    local tools="$SANDBOX/tools" f
+    mkdir -p "$tools" "$SANDBOX/fake"
+    ln -s /usr/bin/* "$tools/"
+    for f in $AGENT_CMDS; do
+        rm -f "$tools/$f"
+    done
+    export PATH="$SANDBOX/stubs:$SANDBOX/fake:$REPO/bin:$tools"
+    STATE="$HOME/.local/state/haseen"
+    # haseen setup default hands the default to the running user manager too.
+    stub systemctl 'exit 0'
+}
+
+# fake_agent NAME... — an "installed" agent CLI that prints how it was run.
+fake_agent() {
+    local n
+    for n in "$@"; do
+        printf '#!/bin/sh\necho "%s ran: $*"\n' "$n" >"$SANDBOX/fake/$n"
+        chmod +x "$SANDBOX/fake/$n"
+    done
+}
+
+keys() { jq -r '[.[].key] | join(" ")' <<<"$1"; }
+
+# --- the list --------------------------------------------------------------------
+agents_sandbox agents-list
+capture haseen agent list
+assert_status "an empty list is not an error" 0 "$STATUS"
+assert_contains "it says how to add one" "$OUTPUT" "haseen agent add --list"
+assert_eq "an empty list is an empty JSON array" "[]" "$(haseen agent list --json)"
+
+fake_agent claude opencode pi
+json="$(haseen agent list --json)"
+assert_eq "installed agents, in the catalogue's order" "claude opencode pi" "$(keys "$json")"
+assert_eq "kinds: a subscription, pay as you go, a harness" "subscription payg harness" "$(jq -r '[.[].kind] | join(" ")' <<<"$json")"
+assert_eq "no default yet: no star" "0" "$(jq '[.[] | select(.default)] | length' <<<"$json")"
+
+# OpenCode's providers are named from its auth.json keys; no value is read out.
+mkdir -p "$HOME/.local/share/opencode"
+printf '{"openrouter":{"type":"api","key":"value-must-not-show"},"fireworks":{"type":"api","key":"value-must-not-show"}}\n' \
+    >"$HOME/.local/share/opencode/auth.json"
+json="$(haseen agent list --json)"
+assert_eq "OpenCode's line names the providers it holds a key for" "fireworks · openrouter" \
+    "$(jq -r '.[] | select(.key == "opencode") | .detail' <<<"$json")"
+assert_not_contains "and never a key" "$json$(haseen agent list)" "value-must-not-show"
+
+# --- the order ---------------------------------------------------------------------
+capture haseen agent order --dry-run pi claude
+assert_contains "a dry order prints the write" "$OUTPUT" "DRYRUN: write $STATE/agents/order"
+assert_eq "and writes nothing" "no" "$([[ -e $STATE/agents/order ]] && echo yes || echo no)"
+assert_dry_pure "agent order" "$OUTPUT"
+capture haseen agent order pi claude pi
+assert_status "an order is saved" 0 "$STATUS"
+assert_eq "a repeated key counts once" "$(printf 'pi\nclaude')" "$(cat "$STATE/agents/order")"
+assert_eq "haseen agent order prints it" "$(printf 'pi\nclaude')" "$(haseen agent order)"
+assert_eq "the list follows it; one left out keeps its place after" "pi claude opencode" "$(keys "$(haseen agent list --json)")"
+capture haseen agent order "../etc" claude
+assert_status "a key that is not an agent's is refused" 1 "$STATUS"
+assert_eq "and the saved order is unchanged" "$(printf 'pi\nclaude')" "$(cat "$STATE/agents/order")"
+printf 'pi\nnot a key\nopencode\n' >"$STATE/agents/order"
+assert_eq "a hand-edited order with a bad line still ranks the rest" "pi opencode claude" "$(keys "$(haseen agent list --json)")"
+
+# --- the star: the default agent -----------------------------------------------------
+before="$(find "$HOME" -newer "$STATE/agents/order" -type f | sort)"
+capture haseen agent default --dry-run opencode
+assert_contains "a dry star prints the default's write" "$OUTPUT" "DRYRUN: write $HOME/.config/uwsm/env.d/60-haseen-defaults"
+assert_dry_pure "agent default" "$OUTPUT"
+assert_eq "and writes nothing" "$before" "$(find "$HOME" -newer "$STATE/agents/order" -type f | sort)"
+capture haseen agent default opencode
+assert_status "a star sets the default" 0 "$STATUS"
+assert_contains "where haseen setup default keeps it" "$(cat "$HOME/.config/uwsm/env.d/60-haseen-defaults")" "export HASEEN_AGENT=opencode"
+assert_eq "haseen agent default prints it" "opencode" "$(haseen agent default)"
+assert_eq "omarchy-default-agent agrees" "opencode" "$("$HASEEN_PATH/omarchy/bin/omarchy-default-agent")"
+assert_eq "the list stars it, and it alone" "opencode" "$(jq -r '[.[] | select(.default) | .key] | join(" ")' <<<"$(haseen agent list --json)")"
+assert_contains "the text list marks it" "$(haseen agent list)" "* opencode"
+capture haseen agent default nonesuch
+assert_status "an unknown agent is refused" 1 "$STATUS"
+capture haseen agent default local:qwen
+assert_status "a local model is refused until plan 206" 1 "$STATUS"
+capture haseen agent default pi:work
+assert_status "an account of an agent without accounts is refused" 1 "$STATUS"
+assert_eq "and the default is unchanged" "opencode" "$(haseen agent default)"
+
+# The default stays listed when its CLI goes, so its star still shows.
+capture haseen agent default codex
+assert_contains "starring an agent that is not installed says so" "$OUTPUT" "not installed yet"
+json="$(haseen agent list --json)"
+assert_eq "a default that is not installed keeps its line" "false not installed true" \
+    "$(jq -r '.[] | select(.key == "codex") | "\(.installed) \(.detail) \(.default)"' <<<"$json")"
+
+# --- accounts: a line each with --accounts ---------------------------------------------
+mkdir -p "$STATE/agents/accounts/claude/work"
+jq -nc --arg home "$STATE/agents/accounts/claude/work" \
+    '{active: "work", switch: "manual", threshold: 95, alert: "",
+      accounts: [{id: "main", label: "Main", home: "", primary: true},
+                 {id: "work", label: "Work", home: $home, primary: false}]}' >"$STATE/agents/accounts/claude.json"
+assert_eq "without --accounts, Claude is one line" "1" "$(jq '[.[] | select(.id == "claude")] | length' <<<"$(haseen agent list --json)")"
+haseen agent default claude >/dev/null
+json="$(haseen agent list --accounts --json)"
+assert_eq "with --accounts, a line per account, keyed id:account" "claude:main claude:work" \
+    "$(jq -r '[.[] | select(.id == "claude") | .key] | join(" ")' <<<"$json")"
+assert_eq "the star is on the account in use of the default agent" "claude:work" \
+    "$(jq -r '[.[] | select(.default) | .key] | join(" ")' <<<"$json")"
+assert_eq "each line carries its provider, account and label" "claude main Main false|claude work Work true" \
+    "$(jq -r '[.[] | select(.id == "claude") | "\(.provider) \(.account) \(.label) \(.active)"] | join("|")' <<<"$json")"
+capture haseen agent default --dry-run claude:main
+assert_contains "starring an account switches to it" "$OUTPUT" "DRYRUN: write $STATE/agents/accounts/claude.json"
+assert_contains "and makes its agent the default" "$OUTPUT" "60-haseen-defaults"
+assert_dry_pure "agent default (account)" "$OUTPUT"
+capture haseen agent default claude:main
+assert_eq "the account is in use now" "main" "$(jq -r .active "$STATE/agents/accounts/claude.json")"
+haseen agent order claude:work opencode >/dev/null
+assert_eq "an account's saved place counts; its sibling follows its agent's" "claude:work opencode claude:main pi" \
+    "$(keys "$(haseen agent list --accounts --json)")"
+
+# --- the picker: what can be added here -------------------------------------------------
+agents_sandbox agents-picker
+root="$SANDBOX/sysroot"
+mkdir -p "$root/etc" "$root/var/lib/pacman/sync" "$root/var/lib/pacman/local"
+printf '[options]\n[core]\n[extra]\n[chaotic-aur]\n[omarchy]\n' >"$root/etc/pacman.conf"
+printf 'bash\n' >"$root/var/lib/pacman/sync/core.pkgs"
+printf 'openai-codex\nopencode\ngemini-cli\n' >"$root/var/lib/pacman/sync/extra.pkgs"
+printf 'claude-code\ngithub-copilot-cli\n' >"$root/var/lib/pacman/sync/chaotic-aur.pkgs"
+printf 'claude-code\ncursor-cli\n' >"$root/var/lib/pacman/sync/omarchy.pkgs"
+export HASEEN_SYSROOT="$root"
+fake_agent opencode
+offers="$(haseen agent add --list --json)"
+assert_eq "the picker offers what a binary repo carries or is installed, in order" \
+    "claude:chaotic codex:repo:extra gemini:repo:extra cursor-agent:omarchy copilot:chaotic opencode:installed" \
+    "$(jq -r '[.[] | "\(.id):\(.source)"] | join(" ")' <<<"$offers")"
+assert_eq "Grok and Muse, which only the AUR builds here, are left out" "" \
+    "$(jq -r '.[] | select(.id == "grok" or .id == "muse") | .id' <<<"$offers")"
+assert_eq "the two blocks" "subscription subscription subscription subscription subscription payg" \
+    "$(jq -r '[.[].section] | join(" ")' <<<"$offers")"
+assert_eq "how each signs in" "account account first-run command first-run command" \
+    "$(jq -r '[.[].login] | join(" ")' <<<"$offers")"
+assert_eq "no harness is offered" "" "$(jq -r '.[] | select(.section == "harness") | .id' <<<"$offers")"
+capture haseen agent add --list
+assert_contains "the text list names the source" "$OUTPUT" "cursor-agent   Cursor     subscription  omarchy"
+printf '[options]\n[core]\n[extra]\n' >"$root/etc/pacman.conf"
+assert_eq "without Chaotic-AUR and [omarchy], only the official repos and installed" "codex gemini opencode" \
+    "$(haseen agent add --list --json | jq -r '[.[].id] | join(" ")')"
+printf '[options]\n[core]\n[extra]\n[chaotic-aur]\n[omarchy]\n' >"$root/etc/pacman.conf"
+
+# Adding: the package from its source, then the sign-in; dry runs only.
+capture haseen agent add --dry-run codex
+assert_status "adding Codex plans fine" 0 "$STATUS"
+assert_contains "an official package goes through pacman" "$OUTPUT" "DRYRUN: sudo pacman -S --needed openai-codex"
+assert_contains "the first agent added becomes the default" "$OUTPUT" "DRYRUN: write $HOME/.config/uwsm/env.d/60-haseen-defaults"
+assert_contains "then haseen's account add signs in" "$OUTPUT" "DRYRUN: haseen agent account add codex"
+assert_dry_pure "agent add codex" "$OUTPUT"
+capture haseen agent add --dry-run cursor-agent
+assert_contains "an [omarchy] package comes from [omarchy]" "$OUTPUT" "DRYRUN: sudo pacman -S --needed omarchy/cursor-cli"
+assert_contains "then the CLI's own sign-in" "$OUTPUT" "DRYRUN: cursor-agent login"
+assert_dry_pure "agent add cursor-agent" "$OUTPUT"
+capture haseen agent add --dry-run claude
+assert_contains "Chaotic-AUR comes before [omarchy]" "$OUTPUT" "DRYRUN: sudo pacman -S --needed chaotic-aur/claude-code"
+assert_dry_pure "agent add claude" "$OUTPUT"
+fake_agent claude
+capture haseen agent add --dry-run claude
+assert_contains "with Claude installed, haseen's account add signs in" "$OUTPUT" "claude auth login"
+assert_not_contains "and nothing is installed" "$OUTPUT" "pacman"
+assert_dry_pure "agent add claude (installed)" "$OUTPUT"
+rm "$SANDBOX/fake/claude"
+capture haseen agent add --dry-run opencode
+assert_contains "an installed CLI is not installed again" "$OUTPUT" "OpenCode is installed"
+assert_not_contains "no pacman for it" "$OUTPUT" "pacman"
+assert_contains "OpenCode signs in to a provider with its own login" "$OUTPUT" "DRYRUN: opencode auth login"
+capture haseen agent add --dry-run gemini
+assert_contains "Gemini asks for its sign-in when it starts" "$OUTPUT" "asks for its sign-in the first time it starts"
+capture haseen agent add --dry-run grok
+assert_status "an agent only the AUR builds is refused" 1 "$STATUS"
+assert_contains "and says why" "$OUTPUT" "builds no coding agent from the AUR"
+assert_dry_pure "agent add grok" "$OUTPUT"
+capture haseen agent add --dry-run pi
+assert_status "a harness is not added" 1 "$STATUS"
+capture haseen agent add
+assert_status "add needs an agent" 2 "$STATUS"
+haseen setup default agent opencode >/dev/null 2>&1
+capture haseen agent add --dry-run codex
+assert_not_contains "with a default already, adding leaves it" "$OUTPUT" "60-haseen-defaults"
+unset HASEEN_SYSROOT
+
+# --- the default agent: haseen agent start and its bind ---------------------------------
+agents_sandbox agents-start
+fake_agent opencode pi claude
+capture haseen agent start --dry-run --pick
+assert_contains "with no default, --pick opens the agent menu" "$OUTPUT" "DRYRUN: haseen shell ipc menu toggle setup.default.agent"
+haseen agent default pi >/dev/null
+capture haseen agent start --dry-run
+assert_status "the default starts" 0 "$STATUS"
+assert_contains "the default, in a terminal of its own" "$OUTPUT" "-e pi"
+capture haseen agent start --dry-run opencode
+assert_contains "a named agent instead, with its own flags" "$OUTPUT" "opencode --auto"
+assert_not_contains "not the default" "$OUTPUT" "-e pi"
+capture "$HASEEN_PATH/omarchy/bin/omarchy-agent" --dry-run --agent opencode
+assert_contains "omarchy-agent --agent is the same launch" "$OUTPUT" "opencode --auto"
+capture "$HASEEN_PATH/omarchy/bin/omarchy-agent" --dry-run --agent "../x"
+assert_status "omarchy-agent refuses a malformed --agent" 1 "$STATUS"
+capture haseen agent start --dry-run nonesuch
+assert_status "haseen agent start refuses an unknown agent" 1 "$STATUS"
+capture haseen agent start --dry-run claude:work
+assert_contains "starting an account switches to it first" "$OUTPUT" "claude"
+assert_dry_pure "agent start" "$OUTPUT"
+
+binds="$HASEEN_PATH/default/hypr/binds.lua"
+assert_contains "SUPER + SHIFT + CTRL + A opens the default agent" "$(cat "$binds")" \
+    'b("SUPER + SHIFT + CTRL + A", "Default agent", "haseen agent start --pick")'
+assert_eq "nothing else is bound to it" "1" "$(grep -cE '"SUPER \+ SHIFT \+ CTRL \+ A"' "$binds")"
+assert_eq "the console still opens a console (plan 105)" "1" \
+    "$(grep -cF 'b("SUPER + code:49", "Console", haseen.console.toggle())' "$binds")"
+assert_contains "the owner's approval is recorded" "$(cat "$REPO/CLAUDE.md")" \
+    "SUPER + SHIFT + CTRL + A opens the default agent (owner, 2026-12-01, plan 205)"
+
+# --- make something cool -----------------------------------------------------------------
+capture haseen agent make --dry-run theme
+assert_status "make theme" 0 "$STATUS"
+assert_contains "the default agent makes a theme" "$OUTPUT" "Make me a new haseen theme"
+assert_contains "with the haseen guide for it" "$OUTPUT" "agents/skills/haseen/theming.md"
+assert_contains "in the default agent" "$OUTPUT" "-e pi"
+capture haseen agent make --dry-run plugin
+assert_contains "the default agent makes a plugin from haseen plugin new" "$OUTPUT" "haseen plugin new"
+assert_contains "with the plugin guide" "$OUTPUT" "agents/skills/haseen/plugins.md"
+capture haseen agent make --dry-run app
+assert_status "no app starter: Omarchy's needs its Studio" 2 "$STATUS"
+assert_dry_pure "agent make" "$OUTPUT"
+
+# --- the instructions: never a file that exists ---------------------------------------------
+agents_sandbox agents-instructions
+mkdir -p "$HOME/.agents" "$HOME/.claude" "$HOME/.codex" "$HOME/.config/opencode" "$HOME/.pi/agent" "$HOME/elsewhere"
+printf 'the owner rules\n' >"$HOME/.agents/AGENTS.md"
+printf 'my claude rules\n' >"$HOME/.claude/CLAUDE.md"
+ln -s "$HOME/elsewhere/rules.md" "$HOME/.config/opencode/AGENTS.md"
+ln -s "$HOME/elsewhere/AGENTS.md" "$HOME/.pi/agent/AGENTS.md"
+snapshot() { find "$HOME" -printf '%p %y %s %l\n' | sort; md5sum "$HOME/.agents/AGENTS.md" "$HOME/.claude/CLAUDE.md"; }
+before="$(snapshot)"
+capture haseen agent instructions --dry-run
+assert_status "a dry run plans fine" 0 "$STATUS"
+assert_eq "and changes nothing" "$before" "$(snapshot)"
+assert_dry_pure "agent instructions" "$OUTPUT"
+capture haseen agent instructions
+assert_status "instructions" 0 "$STATUS"
+assert_eq "the shared file the owner has is untouched" "the owner rules" "$(cat "$HOME/.agents/AGENTS.md")"
+assert_eq "an agent's own file is untouched, and not made a link" "my claude rules|file" \
+    "$(cat "$HOME/.claude/CLAUDE.md")|$([[ -f $HOME/.claude/CLAUDE.md && ! -L $HOME/.claude/CLAUDE.md ]] && echo file || echo changed)"
+assert_contains "and named as kept" "$OUTPUT" "kept ~/.claude/CLAUDE.md"
+assert_eq "a dangling link of the user's is never relinked" "$HOME/elsewhere/rules.md" "$(readlink "$HOME/.config/opencode/AGENTS.md")"
+assert_eq "nor a link to somewhere else" "$HOME/elsewhere/AGENTS.md" "$(readlink "$HOME/.pi/agent/AGENTS.md")"
+assert_eq "where nothing was, it links" "$HOME/.agents/AGENTS.md" "$(readlink "$HOME/.codex/AGENTS.md")"
+assert_eq "an agent never used gets nothing" "no" "$([[ -e $HOME/.grok ]] && echo yes || echo no)"
+again="$(snapshot)"
+capture haseen agent instructions
+assert_eq "a second run changes nothing" "$again" "$(snapshot)"
+# The tilde is the command's own text, not a path for the shell.
+# shellcheck disable=SC2088
+assert_contains "and says it is linked already" "$OUTPUT" "~/.codex/AGENTS.md: linked already"
+
+agents_sandbox agents-instructions-fresh
+mkdir -p "$HOME/.codex"
+printf '#!/bin/sh\necho "editor: $*"\n' >"$SANDBOX/fake/fake-editor"
+chmod +x "$SANDBOX/fake/fake-editor"
+capture env EDITOR=fake-editor haseen agent instructions --edit
+assert_contains "with nothing there, the shared file is created" "$(cat "$HOME/.agents/AGENTS.md")" "Your instructions for every coding agent"
+assert_eq "and linked" "$HOME/.agents/AGENTS.md" "$(readlink "$HOME/.codex/AGENTS.md")"
+assert_contains "--edit opens it in the editor" "$OUTPUT" "editor: $HOME/.agents/AGENTS.md"
+
+agents_sandbox agents-instructions-dangling
+mkdir -p "$HOME/.agents" "$HOME/.codex" "$HOME/.config"
+ln -s "$HOME/gone/AGENTS.md" "$HOME/.agents/AGENTS.md"
+capture env EDITOR=fake-editor haseen agent instructions --edit
+assert_status "a shared file that links to nothing is no error" 0 "$STATUS"
+assert_eq "it is kept as it is" "$HOME/gone/AGENTS.md" "$(readlink "$HOME/.agents/AGENTS.md")"
+assert_contains "and named" "$OUTPUT" "a link to nothing"
+assert_eq "no agent is linked to it" "no" "$([[ -e $HOME/.codex/AGENTS.md || -L $HOME/.codex/AGENTS.md ]] && echo yes || echo no)"
+assert_eq "crush's place waits for crush" "no" "$([[ -L $HOME/.config/AGENTS.md ]] && echo yes || echo no)"
+assert_not_contains "and no editor opens on it" "$OUTPUT" "editor:"
+
+agents_sandbox agents-instructions-editor
+mkdir -p "$HOME/.codex"
+printf '#!/bin/sh\necho "editor: $*"\n' >"$SANDBOX/fake/fake-editor"
+chmod +x "$SANDBOX/fake/fake-editor"
+capture env EDITOR="fake-editor --wait" haseen agent instructions --edit
+assert_contains "an EDITOR with arguments works" "$OUTPUT" "editor: --wait $HOME/.agents/AGENTS.md"
+capture haseen agent instructions --dry-run
+assert_not_contains "a dry run claims no link it did not make" "$OUTPUT" "linked ~/"
+
+agents_sandbox agents-legacy-default
+fake_agent claude pi
+mkdir -p "$HOME/.config/omarchy/defaults"
+printf 'pi\n' >"$HOME/.config/omarchy/defaults/agent"
+assert_eq "Omarchy's older default still gets the star" "pi" \
+    "$(jq -r '[.[] | select(.default) | .key] | join(" ")' <<<"$(haseen agent list --json)")"
+
+agents_sandbox agents-one-account
+fake_agent claude
+# The main login, signed in: the identity haseen reads from Claude's own
+# files (made-up values, no token).
+mkdir -p "$HOME/.claude"
+printf '{"claudeAiOauth":{"rateLimitTier":"default_claude_max_20x","subscriptionType":"max"}}\n' >"$HOME/.claude/.credentials.json"
+printf '{"oauthAccount":{"accountUuid":"fixture-id","emailAddress":"main@example.com"}}\n' >"$HOME/.claude.json"
+json="$(haseen agent list --accounts --json)"
+assert_eq "one signed-in account still gets its own line, as the accounts section had" "claude:main true" \
+    "$(jq -r '[.[] | select(.id == "claude") | "\(.key) \(.signedIn)"] | join("|")' <<<"$json")"
+assert_eq "with its plan" "yes" "$(jq -r '[.[] | select(.key == "claude:main") | .plan != ""] | if .[0] then "yes" else "no" end' <<<"$json")"
+rm -f "$HOME/.claude.json"
+assert_eq "one account nobody is signed in to is the plain agent line" "claude" \
+    "$(jq -r '[.[] | select(.id == "claude") | .key] | join(" ")' <<<"$(haseen agent list --accounts --json)")"
+
+# --- the panel in the real engine ------------------------------------------------------------
+# Panel.qml in Quickshell, offscreen, read back through its own test hook
+# (settings.debugIpc), called in-process; no keystroke is injected. The panel
+# runs the real haseen agent commands against this sandbox.
+QS_BIN=${QS_BIN:-/usr/bin/qs}
+if [[ ! -x $QS_BIN ]] || ! command -v dbus-run-session >/dev/null; then
+    if [[ ${HASEEN_REQUIRE_ENGINE:-} == 1 ]]; then
+        _fail "the agents panel in the real engine" "qs or dbus-run-session missing"
+    else
+        echo "  skip: qs or dbus-run-session missing; the agents panel was not run" >&2
+    fi
+else
+    agents_sandbox agents-engine
+    fake_agent claude opencode pi
+    haseen agent default claude >/dev/null 2>&1
+    haseen agent order pi >/dev/null
+    mkdir -p "$STATE/agents/accounts/claude/work"
+    jq -nc --arg home "$STATE/agents/accounts/claude/work" \
+        '{active: "work", switch: "manual", threshold: 95, alert: "",
+          accounts: [{id: "main", label: "Main", home: "", primary: true},
+                     {id: "work", label: "Work", home: $home, primary: false}]}' >"$STATE/agents/accounts/claude.json"
+    root="$SANDBOX/sysroot"
+    mkdir -p "$root/etc" "$root/var/lib/pacman/sync" "$root/var/lib/pacman/local" "$root/proc"
+    printf '[options]\n[extra]\n[omarchy]\n' >"$root/etc/pacman.conf"
+    printf 'openai-codex\nopencode\n' >"$root/var/lib/pacman/sync/extra.pkgs"
+    printf 'cursor-cli\n' >"$root/var/lib/pacman/sync/omarchy.pkgs"
+    harness="$SANDBOX/shell"
+    mkdir -p "$harness"
+    for module in Haseen Compat Ui Commons; do
+        ln -s "$HASEEN_PATH/shell/$module" "$harness/$module"
+    done
+    ln -s "$HASEEN_PATH/shell/plugins" "$harness/plugins"
+    cat >"$harness/shell.qml" <<'QML'
+import QtQuick
+import Quickshell
+import qs.Haseen
+import "plugins/haseen.agents" as Agents
+ShellRoot {
+    id: shell
+
+    property int step: 0
+
+    function hook(): var {
+        for (const o of panel.data)
+            if (o && o.target === "haseen.agents")
+                return o;
+        return null;
+    }
+
+    FloatingWindow {
+        implicitWidth: 480
+        implicitHeight: 800
+        visible: true
+
+        Agents.Panel {
+            id: panel
+
+            pluginId: "haseen.agents"
+            settings: ({debugIpc: true, accounts: true})
+        }
+    }
+
+    // Step 0 reads the list, step 1 opens "Add an agent", step 2 reads it.
+    Timer {
+        interval: 1500
+        repeat: true
+        running: true
+        onTriggered: {
+            const h = shell.hook();
+            console.warn("STATE " + shell.step + " " + h.state());
+            if (shell.step === 0)
+                h.picker();
+            if (shell.step >= 1) {
+                Qt.quit();
+                return;
+            }
+            shell.step++;
+        }
+    }
+}
+QML
+    run="$(mktemp -d "$SANDBOX/run.XXXXXX")"
+    chmod 700 "$run"
+    setsid env XDG_RUNTIME_DIR="$run" HASEEN_SYSROOT="$root" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' \
+        QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
+        timeout -k 5 60 dbus-run-session --config-file="$REPO/tools/smoke-session.conf" -- "$QS_BIN" -p "$harness" \
+        >"$SANDBOX/qs.out" 2>&1 &
+    group=$!
+    STATUS=0
+    wait "$group" || STATUS=$?
+    kill -- -"$group" 2>/dev/null || true
+    OUTPUT="$(cat "$SANDBOX/qs.out")"
+    assert_status "the panel runs in the real engine" 0 "$STATUS"
+    state() { sed -n "s/^.*STATE $1 //p" <<<"$OUTPUT" | head -1 | jq -r "$2"; }
+    assert_eq "the panel lists and scans when it opens" "true true false" "$(state 0 '"\(.listed) \(.scanned) \(.picking)"')"
+    assert_eq "the list in the saved order, a line per Claude account, the star on the one in use" \
+        "pi claude:main claude:work:default opencode" "$(state 0 '.agents | join(" ")')"
+    assert_eq "nothing runs in the fixture's /proc" "0" "$(state 0 '.count')"
+    assert_eq "+ opens Add an agent" "true" "$(state 1 '.picking')"
+    assert_eq "the picker offers what the fixture's repos carry, and what is installed" \
+        "claude codex cursor-agent opencode" "$(state 1 '.offers | join(" ")')"
+    assert_eq "no QML error or warning from the panel" "" \
+        "$(grep -E 'haseen\.agents/|TypeError|ReferenceError|Cannot anchor|Unable to assign|is not a type' <<<"$OUTPUT" || true)"
+fi
+
+# --- every command explains itself ------------------------------------------------------------
+for verb in list order default add start make instructions; do
+    capture haseen agent "$verb" --help
+    assert_status "haseen agent $verb --help" 0 "$STATUS"
+    assert_contains "haseen agent $verb says what it does" "$(cat "$REPO/bin/haseen-agent-$verb")" "# haseen:summary "
+done
+assert_contains "the panel's commands keep Omarchy's MIT notice" "$(cat "$HASEEN_PATH/lib/agents.sh")" "MIT, Copyright (c) David Heinemeier Hansson"

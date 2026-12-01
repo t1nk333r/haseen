@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# omarchy-branding-about-cpu — print the CPU line of the About box, split in
+# two rows when it overruns the box: `name` prints the first row, `details`
+# the second (nothing when the whole line fits, which fastfetch hides).
+# Adapted from Omarchy bin/omarchy-branding-about-cpu@v4.6.0-rc2 (MIT,
+# Copyright (c) David Heinemeier Hansson) unchanged in what it prints,
+# because Omarchy's /etc/fastfetch/config.jsonc (omarchy-settings) runs it by
+# name for its two CPU rows (etc/fastfetch/config.jsonc@v4.6.0-rc2:32,38),
+# and haseen's copy comes first on PATH: a refusal would print its message
+# into fastfetch's box. One change: it always exits 0, where Omarchy's ends on
+# a test that leaves 1 when the details row is empty (plan 204).
+set -Eeuo pipefail
+# shellcheck source=../lib.sh
+source "$(dirname "$(readlink -f "$0")")/../lib.sh"
+omarchy_help "Usage: omarchy-branding-about-cpu [name|details]
+
+haseen's answer to Omarchy's command: prints the About box's CPU line
+(fastfetch's CPU name, core count and top clock), split into a name row and a
+details row when it is wider than the box." "$@"
+
+# The columns between the value's start and the box's right edge.
+WIDTH=47
+
+IFS=$'\t' read -r name cores freq < <(
+    fastfetch --logo none --pipe --structure cpu --format json 2>/dev/null | jq -r '
+    .[0].result
+    | [
+        .cpu,
+        (if (.coreTypes | length) > 1 then (.coreTypes | map(.count | tostring) | join("+")) else (.cores.online | tostring) end),
+        (if .frequency.max > 0 then .frequency.max else .frequency.base end)
+      ]
+    | @tsv' 2>/dev/null
+) || true
+[[ -n ${name:-} ]] || exit 0
+
+details="($cores)"
+[[ ${freq:-0} =~ ^[0-9]+$ ]] || freq=0
+((freq > 0)) && details+=" @ $(awk -v mhz="$freq" 'BEGIN { printf "%.2f GHz", mhz / 1000 }')"
+line="$name $details"
+
+if ((${#line} <= WIDTH)); then
+    [[ ${1:-name} == "name" ]] && echo "$line"
+elif [[ ${1:-name} == "name" ]]; then
+    echo "$name"
+else
+    echo "$details"
+fi
+exit 0

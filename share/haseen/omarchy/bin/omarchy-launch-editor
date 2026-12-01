@@ -9,23 +9,29 @@
 # that names an omarchy-launch-* command is ignored, else this command (and
 # haseen config edit, which runs $EDITOR) would call itself for ever; the
 # window app-id is omarchy-launch-tui's; GUI editors go through uwsm-app only
-# in a uwsm session (plan 093). DRY_RUN=true prints the command instead.
+# in a uwsm session (plan 093). --terminal (Omarchy 4.6,
+# bin/omarchy-launch-editor@v4.6.0-rc2, which omarchy-agent-instructions
+# --edit runs) also keeps the editor in the calling terminal, so a GUI editor
+# gives way to vi. Omarchy 4.6 also falls back to vi in a session without a
+# display; haseen's GUI editors keep their uwsm path there (plan 204).
+# DRY_RUN=true prints the command instead.
 set -Eeuo pipefail
 # shellcheck source=../lib.sh
 source "$(dirname "$(readlink -f "$0")")/../lib.sh"
 
-omarchy_help "Usage: omarchy-launch-editor [--inline] <path>...
+omarchy_help "Usage: omarchy-launch-editor [--inline|--terminal] <path>...
 
 haseen's answer to Omarchy's command: opens <path> in \$EDITOR (nvim when it is
 unset, missing, or an omarchy-launch-* command). A terminal editor runs in
 place with --inline, else in a new terminal window; a GUI editor gets its own
-window." "$@"
+window. --terminal edits in this terminal, in vi when the editor is a GUI one." "$@"
 
 inline=false
-if [[ ${1:-} == --inline ]]; then
-    inline=true
-    shift
-fi
+terminal=false
+case ${1:-} in
+--inline) inline=true && shift ;;
+--terminal) inline=true && terminal=true && shift ;;
+esac
 
 editor_argv=()
 read -ra editor_argv <<<"${EDITOR:-}"
@@ -33,6 +39,13 @@ case "${editor_argv[0]:-}" in
 "" | omarchy-launch-* | */omarchy-launch-*) editor_argv=(nvim) ;;
 esac
 have "${editor_argv[0]}" || editor_argv=(nvim)
+# A GUI editor cannot open in the calling terminal.
+if $terminal; then
+    case "${editor_argv[0]##*/}" in
+    nvim | vim | vi | nano | micro | hx | helix | fresh) ;;
+    *) editor_argv=(vi) ;;
+    esac
+fi
 
 case "${editor_argv[0]##*/}" in
 nvim | vim | vi | nano | micro | hx | helix | fresh)

@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+# omarchy-dictation-hex — Hex's dictation adapter: start, stop or toggle a
+# recording, pasting the transcript on stop. Adapted from Omarchy
+# bin/omarchy-dictation-hex@v4.6.0-rc2 (MIT, Copyright (c) David Heinemeier
+# Hansson): the same hex calls and exit codes (3: Hex is not running, 4: no
+# speech). Hex pastes with a bare Ctrl+V, which terminals ignore, so the
+# transcript goes through omarchy-clipboard-paste-text --universal, which
+# presses SUPER + V's own keys (Ctrl+Shift+V in a terminal, Ctrl+V elsewhere).
+# Stop succeeds when Hex is absent, idle or heard nothing. --dry-run prints
+# the hex call (plan 204).
+set -Eeuo pipefail
+# shellcheck source=../lib.sh
+source "$(dirname "$(readlink -f "$0")")/../lib.sh"
+omarchy_help "Usage: omarchy-dictation-hex <start|stop|toggle> [--dry-run]
+
+haseen's answer to Omarchy's command: hex dictation start or stop (pasting the
+transcript), or whichever of them toggles the recording." "$@"
+args=()
+for a in "$@"; do
+    if [[ $a == --dry-run ]]; then DRY_RUN=true; else args+=("$a"); fi
+done
+set -- "${args[@]+"${args[@]}"}"
+
+not_running=3
+no_speech=4
+
+# What Hex is recording ("none" when idle); fails when Hex does not answer.
+hex_capture() {
+    local status
+    status=$(hex status --json 2>/dev/null) || return 1
+    jq -er '.capture.recording // "none"' <<<"$status"
+}
+hex_recording() { [[ $(hex_capture) == dictation ]]; }
+hex_idle() {
+    local capture
+    capture=$(hex_capture) && [[ $capture != dictation ]]
+}
+
+start() {
+    local result=0
+    if $DRY_RUN; then
+        echo "DRYRUN: hex dictation start"
+        return 0
+    fi
+    hex dictation start || result=$?
+    if ((result == not_running)); then
+        hex start >/dev/null && hex dictation start
+    else
+        return "$result"
+    fi
+}
+
+# Always send the stop: Hex reports a recording only ~150 ms after it starts,
+# so a quick push-to-talk tap would otherwise leave it recording.
+stop() {
+    local text result=0 error
+    have hex || return 0
+    if $DRY_RUN; then
+        echo "DRYRUN: hex dictation stop --print, then omarchy-clipboard-paste-text --universal <transcript>"
+        return 0
+    fi
+    # Hold Hex's message back until it turns out to be a real failure.
+    error=$(mktemp 2>/dev/null) || error=""
+    text=$(hex dictation stop --print 2>"${error:-/dev/stderr}") || result=$?
+    if ((result == 0)); then
+        "$HASEEN_OMARCHY_DIR/bin/omarchy-clipboard-paste-text" --universal "$text" || true
+    elif ((result == no_speech || result == not_running)) || hex_idle; then
+        result=0
+    elif [[ -n $error ]]; then
+        cat "$error" >&2
+    fi
+    [[ -z $error ]] || rm -f -- "$error"
+    return "$result"
+}
+
+case "${1:-}" in
+start) start ;;
+stop) stop ;;
+toggle)
+    if ! $DRY_RUN && hex_recording; then
+        stop
+    else
+        start
+    fi
+    ;;
+*)
+    echo "Usage: omarchy dictation hex <start|stop|toggle>" >&2
+    exit 1
+    ;;
+esac
