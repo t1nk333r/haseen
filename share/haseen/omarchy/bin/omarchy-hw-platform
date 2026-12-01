@@ -1,8 +1,9 @@
 #!/bin/bash -p
 # omarchy-hw-platform — print the hardware platform: x86, aarch64,
 # aarch64-apple, aarch64-qualcomm, aarch64-n1x or aarch64-gb10. Ported from
-# Omarchy bin/omarchy-hw-platform@v4.5.0-rc1 (MIT, Copyright (c) David
-# Heinemeier Hansson) unchanged in what it reads and answers, because
+# Omarchy bin/omarchy-hw-platform@v4.5.0-rc1, brought to @v4.6.0-rc2 (MIT,
+# Copyright (c) David Heinemeier Hansson), unchanged in what it reads and
+# answers, because
 # Omarchy's /etc/mkinitcpio.conf.d/00-omarchy-hooks.conf runs whichever
 # omarchy-hw-platform PATH finds first on every initramfs build and stops the
 # build when it fails
@@ -21,7 +22,10 @@
 # Platform names are the CPU architecture, then the hardware family when it
 # needs handling of its own; "aarch64*" always means ARM. Device-tree ARM
 # laptops name their board in the device tree's root compatible strings
-# ("apple,<model>" on Apple Silicon, "qcom,<soc>" on Snapdragon). NVIDIA N1x
+# ("apple,<model>" on Apple Silicon, "qcom,<soc>" on Snapdragon). Since 4.6 a
+# Snapdragon counts only when it boots through UEFI (/sys/firmware/efi): the
+# phones, handhelds and Chromebooks that name "qcom,<soc>" too start from
+# another loader and are plain aarch64 (plan 204). NVIDIA N1x
 # laptops are the ARM machines with ACPI NVDA0200 or PCI 10de:2e06; NVIDIA
 # GB10 desktops (DGX Spark and the like) have PCI 10de:2e12. While an image is
 # being built (not booted) the builder's root-owned manifest
@@ -231,8 +235,10 @@ apple | qcom)
     [[ $machine == "aarch64" ]] || contradiction "$vendor_source names $vendor hardware but the CPU is $machine"
     if [[ $vendor == "apple" ]]; then
         echo aarch64-apple
-    else
+    elif [[ -d $sys/firmware/efi ]]; then
         echo aarch64-qualcomm
+    else
+        echo aarch64
     fi
     ;;
 *)

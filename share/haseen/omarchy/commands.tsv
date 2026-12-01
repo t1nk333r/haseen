@@ -1,4 +1,4 @@
-# commands.tsv — haseen's answer to every command Omarchy 4.0.6 and 4.5 ship (plans 093, 102).
+# commands.tsv — haseen's answer to every command Omarchy 4.0.6, 4.5 and 4.6 ship (plans 093, 102, 204).
 # name<TAB>kind<TAB>target<TAB>note. kind: shim (exec target, a haseen bin with
 # fixed args), translate and port (bin/<name> is a script of its own), refuse
 # (prints note as why and target as the haseen way, exits 1), inert (nothing to
@@ -8,6 +8,7 @@ omarchy	port	-	Omarchy's router: omarchy a b runs haseen's omarchy-a-b
 omarchy-agent	port	haseen-terminal-run	starts the default coding agent unattended, in a terminal of its own or inline
 omarchy-agent-account-add	translate	haseen-agent-account-add	signs in to another subscription in a home of its own (haseen agent account add); Omarchy's --events panel protocol is dropped
 omarchy-agent-account-copy	refuse	none: sign in on the other machine with the agent's own CLI (haseen agent account add there)	It sends your Claude, Codex and Grok logins to another machine over SSH, with code that runs there; haseen never ships agent credentials to another host (plan 108).
+omarchy-agent-account-dispatch	translate	-	plan 205: runs Omarchy's own dispatcher writer when Omarchy is installed; its dispatchers call haseen's omarchy-agent-account-exec
 omarchy-agent-account-exec	port	-	runs claude, codex or grok with the selected account's config home; never refuses
 omarchy-agent-account-home	port	-	prints the active account's config home from haseen's registry (Omarchy's while haseen has none), nothing for the primary one
 omarchy-agent-account-list	translate	haseen-agent-account-list	lists the accounts (haseen agent account list)
@@ -15,23 +16,59 @@ omarchy-agent-account-mode	translate	-	says how accounts switch: only when told 
 omarchy-agent-account-remove	translate	haseen-agent-account-remove	forgets an added account and deletes its home here, never logging out (haseen agent account remove)
 omarchy-agent-account-rename	translate	haseen-agent-account-rename	renames an account (haseen agent account rename)
 omarchy-agent-account-state	translate	-	answers the registry's read verbs from haseen's registry; its changes and internals are refused
+omarchy-agent-account-threshold	refuse	haseen agent account use	Omarchy offers to switch accounts once one fills up; haseen's accounts switch only when told, as omarchy-agent-account-mode says.
 omarchy-agent-account-transfer	refuse	none: sign in on the other machine with the agent's own CLI (haseen agent account add there)	It exports and imports agent login credentials for account copy; haseen never ships agent credentials to another host (plan 108).
 omarchy-agent-account-use	translate	haseen-agent-account-use	chooses which account new sessions use (haseen agent account use)
 omarchy-agent-crash	shim	haseen-agent-crash	asks the default coding agent to diagnose a crashed process
+omarchy-agent-instructions	translate	-	plan 205: runs Omarchy's own instructions linker when Omarchy is installed
+omarchy-agent-integrate-herdr	translate	-	plan 205: runs Omarchy's own herdr agent integration when Omarchy is installed
+omarchy-agent-launcher	translate	-	plan 205: runs Omarchy's own agent launcher writer when Omarchy is installed
+omarchy-agent-logo	translate	-	plan 205: prints the path of Omarchy's agents-panel logo when Omarchy is installed
+omarchy-agent-look-app	translate	-	plan 205: runs Omarchy's own app screenshotter for agents when Omarchy is installed
+omarchy-agent-look-page	translate	-	plan 205: runs Omarchy's own page screenshotter for agents when Omarchy is installed
+omarchy-agent-look-plugin	translate	-	plan 205: runs Omarchy's own plugin screenshotter for agents when Omarchy is installed
+omarchy-agent-look-theme	translate	-	plan 205: runs Omarchy's own theme preview for agents when Omarchy is installed
+omarchy-agent-make	translate	-	plan 205: runs Omarchy's "Make something cool" when Omarchy is installed
+omarchy-agent-pi-defaults	translate	-	plan 205: runs Omarchy's own Pi defaults when Omarchy is installed
 omarchy-agent-prompt	port	-	starts the default coding agent with a prompt
+omarchy-agent-resume	translate	-	plan 205: runs Omarchy's own session resume when Omarchy is installed
+omarchy-agent-skills-link	translate	-	plan 205: runs Omarchy's own skills linker when Omarchy is installed
+omarchy-agent-usage-agy	translate	-	plan 205: runs Omarchy's Antigravity usage collector when Omarchy is installed
 omarchy-agent-usage-claude	port	-	prints the Claude Code usage record as JSON for an agents panel
 omarchy-agent-usage-codex	port	-	prints the Codex usage record as JSON for an agents panel
+omarchy-agent-usage-copilot	translate	-	plan 205: runs Omarchy's GitHub Copilot usage collector when Omarchy is installed
+omarchy-agent-usage-cursor	translate	-	plan 205: runs Omarchy's Cursor usage collector when Omarchy is installed
+omarchy-agent-usage-deepseek	translate	-	plan 205: runs Omarchy's DeepSeek usage collector when Omarchy is installed
+omarchy-agent-usage-devin	translate	-	plan 205: runs Omarchy's Devin usage collector when Omarchy is installed
 omarchy-agent-usage-fireworks	port	-	prints the Fireworks usage record as JSON for an agents panel
 omarchy-agent-usage-grok	port	-	prints the Grok usage record as JSON for an agents panel
+omarchy-agent-usage-grokbot	translate	-	plan 205: runs Omarchy's Grok Bot usage collector when Omarchy is installed
+omarchy-agent-usage-hermes	translate	-	plan 205: runs Omarchy's Hermes Agent usage collector when Omarchy is installed
+omarchy-agent-usage-kimchi	translate	-	plan 205: runs Omarchy's Kimchi usage collector when Omarchy is installed
 omarchy-agent-usage-kimi	port	-	prints the Kimi usage record as JSON for an agents panel
+omarchy-agent-usage-local	translate	-	local models: runs Omarchy's self-hosted model usage collector when Omarchy is installed
+omarchy-agent-usage-minimax	translate	-	plan 205: runs Omarchy's MiniMax usage collector when Omarchy is installed
+omarchy-agent-usage-muse	translate	-	plan 205: runs Omarchy's Muse usage collector when Omarchy is installed
+omarchy-agent-usage-ollama	translate	-	local models: runs Omarchy's Ollama Cloud usage collector when Omarchy is installed
+omarchy-agent-usage-opencode	translate	-	plan 205: runs Omarchy's OpenCode usage collector when Omarchy is installed
+omarchy-agent-usage-openrouter	translate	-	plan 205: runs Omarchy's OpenRouter usage collector when Omarchy is installed
+omarchy-agent-usage-qwen	translate	-	plan 205: runs Omarchy's Qwen Code usage collector when Omarchy is installed
+omarchy-agent-usage-synthetic	translate	-	plan 205: runs Omarchy's Synthetic usage collector when Omarchy is installed
 omarchy-agent-usage-update	port	-	runs the usage collectors and stores their records in haseen's state
+omarchy-agent-usage-vibe	translate	-	plan 205: runs Omarchy's Mistral Vibe usage collector when Omarchy is installed
+omarchy-agent-usage-zai	translate	-	plan 205: runs Omarchy's Z.ai usage collector when Omarchy is installed
+omarchy-apply-fingerprint-pam	refuse	haseen setup fingerprint	It rewrites the sudo and polkit PAM stacks; haseen sets fingerprint sign-in up through its own command.
+omarchy-apply-gpu-memory	refuse	none: haseen does not tune the kernel command line (System tuning was not adopted)	It adds a kernel parameter so an integrated GPU can map almost all of RAM, from the next boot.
 omarchy-apply-hardware	refuse	haseen hw apply	It runs Omarchy's installer hardware scripts as root, which also rewrite pacman's configuration.
+omarchy-apply-high-memory	refuse	none: haseen does not tune memory limits (System tuning was not adopted)	It caps the graphical apps' memory from Omarchy's boot unit on machines with 64 GiB or more.
 omarchy-apply-lock	refuse	haseen setup fingerprint	It writes PAM files for Omarchy's lock screen; haseen's lock uses its own PAM and fingerprint setup.
 omarchy-apply-n1x-gpu-memory	port	-	on an NVIDIA N1x, shrinks the firmware's GPU memory reservation to 4 GiB; elsewhere nothing
+omarchy-apply-pacman	refuse	haseen update (repositories: haseen layer apply chaotic / omarchy-repo)	It rewrites pacman.conf and the mirrorlist for Omarchy's release channel and region, which haseen never replaces.
 omarchy-apply-system	refuse	haseen layer apply <layer>	It finishes an Omarchy install from Omarchy's installer scripts; haseen sets a machine up through its layers.
 omarchy-ascii	translate	-	runs Omarchy's own omarchy-ascii when installed: haseen does not ship its unlicensed logo font
 omarchy-audio-input-mute	port	-	toggles the default microphone's mute and the mic-mute LED
 omarchy-audio-input-set-default	port	-	makes a source the default input and moves recordings to it
+omarchy-audio-mv7plus	translate	-	runs Omarchy's own Shure MV7+ microphone control when Omarchy is installed
 omarchy-audio-output-set-default	port	-	makes a sink the default output and moves application streams to it
 omarchy-audio-output-sink	port	-	prints the sink that carries an output's loudness, behind a DSP sink
 omarchy-audio-output-switch	port	-	switches to the next available output and names it
@@ -41,20 +78,35 @@ omarchy-audio-source-switch	port	-	moves the media keys to the next or previous 
 omarchy-audio-tuning	translate	haseen-audio-tuning	Omarchy's speaker-tuning verbs on haseen audio tuning
 omarchy-bar	translate	-	Omarchy's bar verbs on haseen bar position, transparent, add and move, and plugin settings
 omarchy-bar-text-color	shim	haseen-bar-text-color	prints the bar text colour that reads best on the wallpaper
+omarchy-battery-limit	translate	haseen-battery-limit	status, on (80%), off and toggle through haseen battery limit; once is refused
 omarchy-battery-low	port	haseen-notification-send	warns of a low battery and runs the battery-low hooks
 omarchy-battery-present	port	-	exits 0 when a battery is present
 omarchy-battery-status	shim	haseen-battery-status	prints the battery line or TSV Omarchy's bar plugins read
+omarchy-bluetooth	translate	-	runs Omarchy's own Bluetooth control CLI when Omarchy is installed
 omarchy-bluetooth-device	port	-	pairs, connects, disconnects or forgets a Bluetooth device
 omarchy-bluetooth-power	port	-	turns Bluetooth on or off through rfkill; is-on answers by exit code
+omarchy-boot-backend	refuse	haseen boot list (Limine's entries)	It names the loader whose boot images Omarchy manages, so Omarchy's rebuilds act on it; haseen never lets Omarchy rebuild boot images (plan 203 owns the pacman hooks).
+omarchy-boot-cmdline	refuse	none: haseen changes the kernel command line only through its own commands (haseen plymouth set, haseen hibernation setup)	It writes named groups of kernel parameters for Omarchy's boot images.
 omarchy-boot-direct	port	-	exit 0 when an active haseen or Omarchy direct-boot UEFI entry is set; --number lists them
+omarchy-boot-notify	refuse	haseen boot list	It reports Omarchy's boot-loader switch and snapshot boots, which haseen does not run.
+omarchy-boot-rebuild	refuse	none: Limine's own mkinitcpio hook rebuilds the boot images	It rebuilds the boot images Omarchy manages; haseen never rebuilds boot images behind your back (plan 203 owns the pacman hooks).
+omarchy-boot-switch	refuse	haseen boot list (Limine stays the loader; haseen secureboot setup signs it)	It moves the machine from Limine to systemd-boot; haseen never replaces the boot loader.
+omarchy-boot-sync	refuse	none: Limine's own mkinitcpio hook keeps the boot entries current	It builds and publishes systemd-boot's images and snapshot entries; haseen never rebuilds boot images behind your back (plan 203 owns the pacman hooks).
+omarchy-boot-sync-initcpio	refuse	none: Limine's own mkinitcpio hook rebuilds the boot images	It rebuilds the boot images when Omarchy's initramfs inputs change; haseen never rebuilds boot images behind your back (plan 203 owns the pacman hooks).
 omarchy-branding-about	shim	haseen-branding about	sets the text or image of the about screen
 omarchy-branding-about-animation	port	-	the About sheen's frame helpers, sourced by Omarchy's About
+omarchy-branding-about-cpu	port	-	prints the About box's CPU line, split in two when it is too long, as fastfetch's About config asks
 omarchy-branding-screensaver	shim	haseen-branding screensaver	sets the text or image of the screensaver
 omarchy-brightness-display	translate	haseen-brightness	shows or steps the focused display's brightness (backlight or DDC/CI)
 omarchy-brightness-display-apple	apple	-	Apple Studio and Pro Display XDR brightness through asdcontrol
 omarchy-brightness-display-ddc	translate	haseen-brightness	shows or sets a monitor's brightness over DDC/CI
 omarchy-brightness-keyboard	translate	haseen-brightness	steps, cycles, turns off or restores the keyboard backlight
 omarchy-brightness-keyboard-mute	port	-	sets the mic-mute LED on laptops that have one
+omarchy-camera	translate	-	runs Omarchy's own webcam image controls when Omarchy is installed
+omarchy-camera-guard	translate	-	runs Omarchy's own webcam relay guard when Omarchy is installed
+omarchy-camera-relay	translate	-	runs Omarchy's own userland webcam relay when Omarchy is installed
+omarchy-camera-relay-daemon	translate	-	runs Omarchy's own webcam relay daemon when Omarchy is installed
+omarchy-camera-tuning	translate	-	runs Omarchy's own webcam relay tuning when Omarchy is installed
 omarchy-capture-qr	shim	haseen-capture-qr	reads a QR code from a screen region into the clipboard
 omarchy-capture-region	port	-	picks a screen region over a frozen screen and prints its geometry
 omarchy-capture-screenrecording	translate	haseen-capture-screenrecord	Omarchy's recorder flags on haseen's screen recorder
@@ -74,6 +126,7 @@ omarchy-clipboard-paste-file	port	-	puts a file on the clipboard and pastes it
 omarchy-clipboard-paste-text	port	-	puts text on the clipboard and types or pastes it
 omarchy-cmd-browser-handoff	port	-	hands a command line to the running Chromium-family browser
 omarchy-cmd-default-browser	port	-	prints the default browser's desktop entry
+omarchy-cmd-editor-mimetypes	refuse	haseen setup default text	It rewrites ~/.config/mimeapps.list to point text files at Omarchy's editor launcher.
 omarchy-cmd-missing	port	-	exits 0 when any named command is missing
 omarchy-cmd-present	port	-	exits 0 when every named command is on PATH
 omarchy-cmd-terminal-cwd	port	-	prints the focused terminal's working directory
@@ -81,6 +134,8 @@ omarchy-crash-mute	port	-	silences one program's crash notifications, or lists t
 omarchy-crash-watch	shim	haseen-crash-watch	watches for crashes and offers a coding agent's diagnosis
 omarchy-default-agent	translate	haseen-setup-default	prints or sets the default coding agent
 omarchy-default-browser	shim	haseen-setup-default browser	prints or sets the default browser
+omarchy-default-browser-offer-chrome	inert	-	it offers Google Chrome in place of Chromium, and haseen's default browser stays the one you chose
+omarchy-default-browser-switch-to-chrome	refuse	haseen setup default browser chrome	It moves Omarchy's default browser from Chromium to Google Chrome; haseen sets the default browser itself.
 omarchy-default-dictation	port	-	prints the dictation backend, or runs its installer
 omarchy-default-editor	translate	haseen-setup-default	prints or sets the default editor
 omarchy-default-terminal	shim	haseen-setup-default terminal	prints or sets the default terminal
@@ -91,12 +146,18 @@ omarchy-dev-font	refuse	none: haseen's menu uses Nerd Font glyphs	It adds glyphs
 omarchy-dev-install-ydoo	refuse	none: haseen types and pastes with wtype	It opens /dev/uinput to ydotool through the input group and a udev rule; haseen gives no process synthetic input devices.
 omarchy-dev-link	refuse	none: run haseen straight from a checkout; bin/haseen finds its own share/haseen	It points Omarchy's install at a source checkout through /etc/omarchy.conf and a sudoers file.
 omarchy-dev-notification-demo	port	-	plays a realistic run of notifications to look at the notification cards
+omarchy-dev-pack-chrome-extensions	refuse	none: haseen ships no browser extensions of its own	It repacks Omarchy's bundled extensions for Omarchy's release.
 omarchy-dev-pkg-test	refuse	none: haseen is not built with Omarchy's packaging tools	It builds and installs Omarchy's own packages from a checkout, which haseen never installs.
 omarchy-dev-status	refuse	none: haseen has no dev link; run it from a checkout	It reports Omarchy's dev link, which exists only in Omarchy's development setup.
 omarchy-dev-theme-preview	port	-	previews a theme's palette in the terminal
 omarchy-dev-ui-preview	refuse	none: haseen's shell has no widget gallery	It opens the widget gallery of Omarchy's shell, which haseen's shell does not have.
 omarchy-dev-unlink	refuse	none: haseen has no dev link to undo	It returns Omarchy's install from a source checkout to its package, rewriting /etc/omarchy.conf and sudoers.
+omarchy-device-gpu-hybrid	shim	haseen-hardware-hybrid-gpu toggle	switches the hybrid GPU between integrated and hybrid (supergfxctl)
+omarchy-device-keyboard-toprow	refuse	none: set fnmode of hid_apple or fnlock_default of asus_wmi in /etc/modprobe.d yourself	It writes a modprobe drop-in and rebuilds the boot images.
+omarchy-device-touchpad	shim	haseen-hardware-touchpad	turns the touchpad on, off, or toggles it
+omarchy-device-touchscreen	shim	haseen-hardware-touchscreen	turns the touchscreen on, off, or toggles it
 omarchy-dictation	port	-	starts, stops or toggles dictation with the configured backend
+omarchy-dictation-hex	port	-	Hex's dictation adapter: hex dictation start, stop or toggle, pasting the transcript
 omarchy-dictation-superwhisper	refuse	omarchy-dictation (Voxtype, local)	haseen does not install Superwhisper, a proprietary cloud dictation service, so there is no Superwhisper backend.
 omarchy-dictation-use	port	-	stops the previous dictation backend and saves the new one
 omarchy-dictation-voxtype	port	-	Voxtype's dictation adapter: voxtype record start, stop or toggle
@@ -105,9 +166,11 @@ omarchy-display-text-size	port	-	prints or sets GTK's text size; haseen's shell 
 omarchy-dns	translate	haseen-setup-dns	prints or chooses the DNS provider
 omarchy-dock	refuse	none: haseen has no dock; the launcher and the bar hold the apps	It configures Omarchy's dock, a shell element haseen does not have.
 omarchy-done	port	-	checks, marks or claims a one-time marker in haseen's state
+omarchy-drive-automount	translate	-	runs Omarchy's own removable-drive automounter when Omarchy is installed
 omarchy-drive-info	shim	haseen-drive-info	prints a drive's size, model and partitions
 omarchy-drive-password	shim	haseen-drive-password	changes an encrypted drive's password
 omarchy-drive-select	translate	haseen-drive-select	picks a drive and prints its device path
+omarchy-drive-unlock	refuse	none: udisksctl unlock --block-device DEVICE	It asks for the password through Omarchy's shell, which haseen does not run.
 omarchy-file-select	port	-	opens the desktop file chooser and prints the chosen paths
 omarchy-font-cjk	translate	-	prints the CJK glyph forms in use; choosing them is refused
 omarchy-font-current	translate	haseen-font-current	prints the monospace font family in use
@@ -115,8 +178,14 @@ omarchy-font-list	shim	haseen-font-list	lists the installed monospace fonts
 omarchy-font-set	shim	haseen-font-set	sets the monospace font
 omarchy-games-retro-cores	port	-	lists the installed RetroArch cores of the preferred set
 omarchy-games-retro-install	port	-	writes a launcher that starts a game in RetroArch with a chosen core
+omarchy-games-vibes-copy	translate	-	runs Omarchy's own Game Vibes copy when Omarchy is installed
+omarchy-games-vibes-install	translate	-	runs Omarchy's own Game Vibes installer when Omarchy is installed
+omarchy-games-vibes-launch	translate	-	opens Omarchy's Game Vibes Studio when Omarchy is installed
+omarchy-games-vibes-remove	translate	-	runs Omarchy's own Game Vibes removal when Omarchy is installed
+omarchy-games-vibes-update	translate	-	runs Omarchy's own Game Vibes update when Omarchy is installed
 omarchy-git-url-check	port	-	exit 0 when a git URL names a repository, 1 for an option or transport helper
 omarchy-hibernation-available	shim	haseen-hibernation-status --quiet	exit 0 when hibernation is set up and usable
+omarchy-hibernation-encrypted	port	-	exit 0 when every disk swap a hibernation image can go to is encrypted
 omarchy-hibernation-remove	port	-	removes the swapfile, its subvolume, fstab lines and resume settings, then rebuilds
 omarchy-hibernation-setup	translate	haseen-hibernation-setup	sets up suspend to disk, then offers a reboot
 omarchy-hook	translate	haseen-hook	runs a named user hook from ~/.config/haseen/hooks
@@ -138,6 +207,7 @@ omarchy-hw-dell-xps13-sidecar-amps	port	-	exit 0 on the Dell XPS 13 DX13260 with
 omarchy-hw-display	port	-	prints the backlight device that most likely drives the display
 omarchy-hw-elgato-camlink-4k	port	-	exit 0 while an Elgato Cam Link 4K is plugged in
 omarchy-hw-external-monitors	port	-	true when an external monitor is physically connected
+omarchy-hw-facetimehd	apple	-	true only with a FaceTime HD camera, found in Intel Macs
 omarchy-hw-fingerprint	port	-	exit 0 when a fingerprint reader is present
 omarchy-hw-framework16	port	-	exit 0 on a Framework Laptop 16
 omarchy-hw-hybrid-gpu	port	-	exit 0 on an active hybrid GPU setup
@@ -153,30 +223,43 @@ omarchy-hw-nvidia	port	-	exit 0 when an NVIDIA GPU is present
 omarchy-hw-nvidia-display	port	-	exit 0 unless another GPU drives the display while NVIDIA does not
 omarchy-hw-nvidia-gsp	port	-	exit 0 when an NVIDIA GPU with GSP firmware (Turing or newer) is present
 omarchy-hw-nvidia-without-gsp	port	-	exit 0 when a Maxwell, Pascal or Volta NVIDIA GPU is present
+omarchy-hw-pci	port	-	exit 0 when a PCI device of a vendor:device id (and class) is present
 omarchy-hw-platform	port	-	prints x86, aarch64 or the ARM family, exactly as Omarchy's detector (every initramfs build asks it)
+omarchy-hw-razer	port	-	exit 0 on a Razer laptop
 omarchy-hw-recover-internal-monitor	port	-	brings the laptop panel back at login when no external monitor is connected
+omarchy-hw-software-rendering	translate	-	asks Omarchy's own renderer probe when Omarchy is installed; otherwise exit 2, cannot tell
 omarchy-hw-surface	port	-	exit 0 on a Microsoft Surface
 omarchy-hw-touchpad	port	-	prints Hyprland's touchpad device name
 omarchy-hw-touchscreen	port	-	prints Hyprland's touchscreen or tablet device name
 omarchy-hw-vm	port	-	exit 0 inside a virtual machine
 omarchy-hw-vulkan	port	-	exit 0 when a Vulkan driver is installed
+omarchy-hw-wait-camera-access	inert	-	it waits at login for camera access for Omarchy's camera units, which haseen does not install
+omarchy-hw-wait-soundwire	inert	-	it waits at login for SoundWire codecs for Omarchy's WirePlumber drop-in, which haseen does not install
 omarchy-hw-webcam	port	-	exit 0 when a webcam that can capture video is present
 omarchy-hw-x86	port	-	exit 0 when the CPU is x86_64
+omarchy-hyprland-animations-off	translate	-	exit 0 when Hyprland's animations are off
 omarchy-hyprland-corners	port	-	shows or sets window corners: the theme's, sharp or rounded
 omarchy-hyprland-focus-app	port	-	focuses the most recent window of an app
 omarchy-hyprland-monitor-clamshell	translate	haseen-hardware-laptop-display	turns the laptop display off while the lid is closed on a dock, back on after
+omarchy-hyprland-monitor-config-upgrade	refuse	haseen hardware monitor	It rewrites your ~/.config/hypr/monitors.lua onto Omarchy's template.
 omarchy-hyprland-monitor-external-active	port	-	true when Hyprland has an enabled monitor other than the laptop panel
 omarchy-hyprland-monitor-focused	port	-	prints the focused monitor's name
 omarchy-hyprland-monitor-focused-apple	apple	-	true only when the focused monitor is an Apple Studio or Pro Display XDR
+omarchy-hyprland-monitor-identity	port	-	prints the make, model and serial of the monitor on a connector, else the connector
 omarchy-hyprland-monitor-internal	translate	haseen-hardware-laptop-display	turns the laptop display on, off or over, or recovers it
 omarchy-hyprland-monitor-internal-mirror	translate	haseen-hardware-mirror-display	mirrors the laptop display, extends again, or recovers
 omarchy-hyprland-monitor-laptop	port	-	prints the built-in laptop display's name
+omarchy-hyprland-monitor-layout	refuse	haseen hardware monitor set OUTPUT --position XxY	It saves monitor positions in Omarchy's monitors.lua.
 omarchy-hyprland-monitor-modeless	port	-	exit 0 when an enabled monitor has no mode (0x0)
+omarchy-hyprland-monitor-persist	refuse	haseen hardware monitor set OUTPUT --scale S	It saves a monitor's settings in Omarchy's monitors.lua.
+omarchy-hyprland-monitor-resolution	refuse	haseen hardware monitor set OUTPUT --mode WxH@HZ	It sets and saves a monitor's mode in Omarchy's monitors.lua.
+omarchy-hyprland-monitor-rotate	refuse	haseen hardware monitor set OUTPUT --transform N	It sets and saves a monitor's rotation in Omarchy's monitors.lua.
 omarchy-hyprland-monitor-scaling	port	-	shows, sets or steps the focused monitor's scale and keeps it
 omarchy-hyprland-monitor-watch	port	-	follows monitor changes and keeps the laptop panel in step with the lid
 omarchy-hyprland-reload-guard	port	-	pauses or resumes Hyprland's config auto-reload during updates
 omarchy-hyprland-session-lock-stranded	port	-	exit 0 when the session is locked with no locker left running
 omarchy-hyprland-session-locked	port	-	true when Hyprland holds a session lock
+omarchy-hyprland-software-rendering	inert	-	it turns off blur, shadows and animations for a session drawn on the CPU; haseen draws no blur
 omarchy-hyprland-toggle	translate	-	switches no-gaps, aspect ratio, mirroring or the laptop display through haseen
 omarchy-hyprland-toggle-disabled	port	-	exit 0 when the named Hyprland toggle is off
 omarchy-hyprland-toggle-enabled	port	-	exit 0 when the named Hyprland toggle is on
@@ -185,6 +268,7 @@ omarchy-hyprland-window-gaps-toggle	shim	haseen-toggle-gaps toggle	toggles windo
 omarchy-hyprland-window-minimize	inert	-	it minimizes a window to the dock of a floating workspace, and haseen has neither
 omarchy-hyprland-window-pop	port	-	floats, pins and raises the focused window, or tiles it again
 omarchy-hyprland-window-single-square-aspect-toggle	shim	haseen-toggle-one-window-ratio toggle	toggles the square aspect ratio of a single window
+omarchy-hyprland-window-tile	port	-	tiles a floating window, the active one by default
 omarchy-hyprland-window-tiled-fullscreen-toggle	port	-	toggles fullscreen for the focused window while it stays tiled
 omarchy-hyprland-window-transparency	translate	-	prints opaque, haseen's only window look; transparent and glassy are refused
 omarchy-hyprland-window-transparency-toggle	port	-	toggles the focused window's transparency
@@ -193,21 +277,37 @@ omarchy-hyprland-workspace-layout-current	port	haseen-toggle-workspace-layout cu
 omarchy-hyprland-workspace-layout-default	translate	-	prints the default workspace layout; another default, floating included, is refused (haseen sets layouts per workspace)
 omarchy-hyprland-workspace-layout-toggle	translate	haseen-toggle-workspace-layout toggle|back	steps the workspace layout through dwindle, scrolling and floating, or back
 omarchy-i18n	port	-	prints one of Omarchy's CLI strings from its installed catalogs; never refuses
+omarchy-icons-current	translate	-	prints Original: haseen's launcher shows each app's own icon
+omarchy-icons-extras	inert	-	it lists icon sets cloned with git, and haseen has none
+omarchy-icons-install	refuse	none: haseen's launcher shows each app's own icon	It installs one of Omarchy's launcher and dock icon sets from git.
+omarchy-icons-list	translate	-	prints Original, the only icon set: each app's own icon
+omarchy-icons-preview	refuse	none: haseen's launcher shows each app's own icon	It draws a preview of one of Omarchy's icon sets.
+omarchy-icons-remove	refuse	none: haseen's launcher shows each app's own icon	It removes one of Omarchy's icon sets.
+omarchy-icons-set	translate	-	original succeeds, since it is what haseen shows; any other set is refused
+omarchy-icons-switcher	refuse	none: haseen's launcher shows each app's own icon	It opens Omarchy's icon set picker in Omarchy's shell.
+omarchy-icons-update	inert	-	it pulls the icon sets cloned with git, and haseen has none
 omarchy-input-method	translate	-	cycle switches fcitx5 between English and Arabic; status prints the input method
 omarchy-install-ai-chatgpt	shim	haseen-install app chatgpt	installs the ChatGPT (Codex) desktop app from haseen's catalogue
 omarchy-install-ai-claude	translate	haseen-install	installs claude-desktop (repositories first, the AUR last) and opens it
+omarchy-install-ai-cli	translate	haseen-install aur	installs a coding agent's CLI (repositories first, the AUR last); --check and --package answer as Omarchy's
+omarchy-install-ai-herdr	refuse	haseen layer apply omarchy-repo (herdr, the terminal multiplexer)	It downloads and runs Herdr's own installer script for its desktop app; herdr comes only from Omarchy's repository.
 omarchy-install-ai-hermes	port	-	installs Hermes Desktop with its self-updating runtime, then opens it
 omarchy-install-ai-openclaw	port	-	installs OpenClaw and its Control UI web app, then onboards or opens it
 omarchy-install-ai-t3-code	shim	haseen-install app t3-code	installs T3 Code from haseen's catalogue
 omarchy-install-and-launch	translate	haseen-install	installs the packages through haseen install, then starts the app
 omarchy-install-app	translate	haseen-install	installs the packages: catalogue apps by id, the rest through haseen install aur
 omarchy-install-browser	translate	haseen-install	installs the browser from haseen's catalogue
+omarchy-install-browser-extensions	refuse	haseen setup cairn	It installs Omarchy's bundled extensions; haseen's browser is Helium with Cairn.
 omarchy-install-camera	port	-	on a Snapdragon, turns on Chromium's PipeWire camera capture; elsewhere nothing
 omarchy-install-chromium-claude	port	-	seeds the Claude extension into Chromium's, Chrome's and Edge's extension directories
 omarchy-install-chromium-copy-url	refuse	none: install a copy-URL extension from your browser's extension store	It writes native-messaging manifests for Omarchy's Copy URL extension into browser profiles; haseen ships no browser extensions and edits no browser profile.
 omarchy-install-chromium-google-account	refuse	none: add the --oauth2-client-id and --oauth2-client-secret lines to your chromium-flags.conf yourself	It appends Google sign-in flags to your ~/.config/chromium-flags.conf; haseen never edits a file of yours after seeding it.
+omarchy-install-chromium-system-title-bar	refuse	none: chrome://settings/appearance, Use system title bar and borders	It edits your Chromium profiles' Preferences files, which haseen never changes.
 omarchy-install-chromium-ytdlp	refuse	none: install yt-dlp (haseen install package yt-dlp) and run it on the page's URL	It writes native-messaging manifests for Omarchy's yt-dlp extension into browser profiles; haseen ships no browser extensions and edits no browser profile.
+omarchy-install-cli-basecamp	translate	haseen-install aur	installs the Basecamp CLI (repositories first, the AUR last) and runs its setup
+omarchy-install-cli-hey	translate	haseen-install aur	installs the HEY CLI (repositories first, the AUR last) and runs its setup
 omarchy-install-dev-env	translate	haseen-install	installs a language toolchain through haseen install dev (mise) and Omarchy's extras for it
+omarchy-install-dictation-hex	translate	haseen-install aur	installs Hex (repositories first, the AUR last) and makes it the dictation backend
 omarchy-install-dictation-superwhisper	refuse	omarchy-install-dictation-voxtype (local dictation)	Superwhisper is a proprietary cloud dictation service whose setup links an Omarchy plugin into ~/.config/omarchy/plugins, which haseen never writes.
 omarchy-install-dictation-voxtype	translate	-	installs Voxtype (omarchy-voxtype-install) and makes it the dictation backend
 omarchy-install-docker-dbs	translate	haseen-install	runs the databases in Docker on 127.0.0.1 through haseen install app
@@ -223,6 +323,7 @@ omarchy-install-gaming-heroic	shim	haseen-install app heroic	installs the Heroic
 omarchy-install-gaming-lutris	shim	haseen-install app lutris	installs Lutris from haseen's catalogue
 omarchy-install-gaming-retroarch	shim	haseen-install app retroarch	installs RetroArch from haseen's catalogue
 omarchy-install-gaming-steam	shim	haseen-install app steam	installs Steam with the gaming layer's 32-bit drivers
+omarchy-install-gaming-tools	translate	haseen-install package	installs MangoHud, Gamescope and GameMode, and adds you to the gamemode group
 omarchy-install-gaming-xbox-cloud	translate	haseen-webapp-install	adds Xbox Cloud Gaming as a web app and opens it
 omarchy-install-gaming-xbox-controllers	shim	haseen-install app xbox-controllers	installs the xpadneo Xbox controller driver
 omarchy-install-hermes-cli	port	-	installs Hermes Desktop's self-updating runtime for the default agent; --check probes it
@@ -248,11 +349,15 @@ omarchy-launch-1password	port	-	opens 1Password at scale 1, or installs it
 omarchy-launch-about	shim	haseen-about	opens haseen's About view
 omarchy-launch-battlenet	port	-	starts the Battle.net client in ~/Games/battlenet through umu-run
 omarchy-launch-browser	port	-	opens the default browser, a private window with --private
+omarchy-launch-browser-prewarm	inert	-	it starts the browser hidden at login, and haseen keeps no hidden browser
 omarchy-launch-config-editor	shim	haseen-config-edit	opens a config file in your editor
 omarchy-launch-discord-community	port	-	opens the Omarchy Discord invite in Discord or as a web app
 omarchy-launch-docker-tui	port	-	runs lazydocker, through polkit when the Docker socket needs root
 omarchy-launch-editor	port	-	opens a file in $EDITOR, in a terminal window for terminal editors
+omarchy-launch-files	translate	-	opens your home folder in the folder handler, as omarchy-launch-nautilus
+omarchy-launch-files-cwd	translate	-	opens the focused terminal's folder in the folder handler, as omarchy-launch-nautilus-cwd
 omarchy-launch-floating-terminal-with-presentation	translate	haseen-config-terminal	runs a command in haseen's floating terminal
+omarchy-launch-manual	refuse	haseen keybinds (SUPER + F1) and haseen --help	It opens Omarchy's online manual, which describes Omarchy rather than haseen.
 omarchy-launch-nautilus	port	-	opens your home folder in the folder handler
 omarchy-launch-nautilus-cwd	port	-	opens the focused terminal's folder in the folder handler
 omarchy-launch-openclaw	port	-	opens OpenClaw's Control UI or --tui, setting up, onboarding or starting its gateway first
@@ -267,9 +372,11 @@ omarchy-launch-terminal	port	-	opens a terminal in the focused terminal's folder
 omarchy-launch-terminal-herdr	port	-	opens a terminal running herdr
 omarchy-launch-terminal-tmux	port	-	opens a terminal attached to tmux's Work session
 omarchy-launch-tui	port	-	runs a TUI in a new terminal window with its own app-id
+omarchy-launch-versions	translate	-	runs Omarchy's own launcher version list when Omarchy is installed
 omarchy-launch-webapp	port	-	opens a URL as a web app in a chromium-family browser
 omarchy-lifecycle-dispatch	inert	-	it runs a platform boot package's lifecycle hooks, and on x86 every operation is a no-op
 omarchy-locale-generate	port	-	generates the system locale of one of Omarchy's languages, as root
+omarchy-locale-session	refuse	haseen language	It is Omarchy's library for generating locales and handing them to the session; haseen's language is its own.
 omarchy-menu	translate	haseen-menu	opens haseen's menu at Omarchy's menu name
 omarchy-menu-clipboard	translate	haseen-shell-ipc	toggles haseen's clipboard panel
 omarchy-menu-emoji	translate	haseen-shell-ipc	toggles haseen's emoji panel
@@ -280,6 +387,7 @@ omarchy-menu-images	port	haseen-menu-select	picks an image from directories in h
 omarchy-menu-input	port	-	asks for one line of text in a floating terminal and prints it
 omarchy-menu-keybindings	shim	haseen-keybinds-list	lists the Hyprland key bindings in haseen's menu; Enter runs one
 omarchy-menu-plugin	translate	haseen-menu	picks a plugin to enable, disable or remove in haseen's menu, or a built-in to clone
+omarchy-menu-region-formats	refuse	haseen language	It writes date and number formats into ~/.config/uwsm/env.d for Omarchy's region menu.
 omarchy-menu-select	translate	haseen-menu-select	opens haseen's menu as a list and prints the chosen option; multiple selection exits 2
 omarchy-menu-share	translate	haseen-share-file	shares the clipboard, files or folders with LocalSend through haseen share
 omarchy-menu-timezone	shim	haseen-time timezone	picks a time zone in a floating terminal and sets it
@@ -288,13 +396,19 @@ omarchy-migrate	shim	haseen-migrate	runs haseen's pending migrations
 omarchy-migrate-notify	shim	haseen-migrate-notify	one toast when haseen migrations are pending; a click runs them
 omarchy-mise-default-tools	port	-	lists Omarchy's default mise tools, or opts you out of them or back in
 omarchy-mise-install	port	-	writes a ~/.local/bin wrapper that installs and runs a tool through mise
+omarchy-models	translate	-	local models: runs Omarchy's own local model setup when Omarchy is installed
+omarchy-models-launchers	translate	-	local models: runs Omarchy's own local model launcher writer when Omarchy is installed
+omarchy-models-warmup	translate	-	local models: runs Omarchy's own local model warmup when Omarchy is installed
 omarchy-monitor-state	port	-	prints the monitor panel's state lines from hyprctl
 omarchy-n1x-probe	port	-	records N1x hardware and boot evidence to /var/log/haseen-n1x-probe.log
 omarchy-network-band	shim	haseen-network-band	reports or sets the Wi-Fi band (auto, 2.4, 5, 6)
+omarchy-network-captive-portal	translate	haseen-network-portal	opens a captive portal's sign-in page and re-checks until online
+omarchy-network-ethernet	translate	-	runs Omarchy's own wired network control CLI when Omarchy is installed
 omarchy-network-password	port	-	prints the active Wi-Fi profile's password, read with nmcli
 omarchy-network-qr	shim	haseen-network-qr	prints the Wi-Fi network's QR code as a 0/1 matrix for the QR panel
 omarchy-network-speedtest	port	-	streams one download or upload Mbps figure per second
 omarchy-network-status	translate	haseen-network-status	prints connection type, name, signal and band; --verbose is haseen network status
+omarchy-network-wifi	translate	-	runs Omarchy's own Wi-Fi control CLI when Omarchy is installed
 omarchy-network-wifi-connected	port	-	exit 0 when the default route runs over connected Wi-Fi
 omarchy-notification-battery	port	haseen-battery-status	shows the battery line as a low-urgency notification
 omarchy-notification-dismiss	translate	haseen-notification-dismiss	dismisses notifications whose summary matches
@@ -305,6 +419,7 @@ omarchy-notification-weather	translate	haseen-shell-ipc	toggles haseen's weather
 omarchy-openclaw-onboard	port	-	runs OpenClaw's quickstart wizard and returns once its gateway service answers
 omarchy-osd	port	haseen-notification-send	shows an OSD message or level as a low-urgency notification
 omarchy-pkg-add	translate	haseen-install	installs repo packages through haseen; fails if any is still missing
+omarchy-pkg-add-curated	translate	haseen-install	installs packages in haseen's order, as omarchy-pkg-add (no polkit shortcut)
 omarchy-pkg-aur-accessible	port	-	exits 0 when the AUR answers an RPC request
 omarchy-pkg-aur-add	translate	haseen-install	installs packages through haseen's source order, the AUR last
 omarchy-pkg-aur-install	shim	haseen-install aur	picks a package to install, the AUR as the last resort
@@ -331,17 +446,22 @@ omarchy-plymouth-set	translate	haseen-plymouth-set	checks Omarchy's colours and 
 omarchy-plymouth-set-by-theme	translate	haseen-plymouth-set	colours haseen's boot splash from a haseen theme
 omarchy-plymouth-switcher	port	haseen-menu-select	picks default or a theme for the boot splash and prints it
 omarchy-power-present	port	-	exits 0 when the machine runs on external power
+omarchy-powerprofiles-floor	refuse	none: haseen sets no CPU frequency floor (System tuning was not adopted)	It holds a CPU frequency floor for logged-in users from Omarchy's root unit.
 omarchy-powerprofiles-init	shim	haseen-powerprofile-init	sets the power profile for AC or battery at login
 omarchy-powerprofiles-list	shim	haseen-powerprofile-list	lists the power profiles, weakest first
 omarchy-powerprofiles-set	shim	haseen-powerprofile-set	sets the power profile for AC or battery
 omarchy-provision-first-run	refuse	haseen seed user	It runs Omarchy's first-login installer scripts; haseen seeds your files once instead.
 omarchy-provision-hardware	refuse	haseen hw apply	It finishes the hardware steps an Omarchy image build deferred to first boot; haseen sets hardware up on the running machine.
+omarchy-provision-next-boot	refuse	none: haseen keeps no queue of Omarchy commands	It queues Omarchy commands for the next login and runs them, which haseen does not do.
 omarchy-provision-owner	refuse	none: haseen installs onto an existing CachyOS user (./install.sh); there is no deferred-provisioning ISO	It creates the user of an Omarchy ISO install left in deferred provisioning, which is Omarchy's installer.
 omarchy-provision-user	refuse	haseen seed user	It runs Omarchy's user installer and seals Omarchy's migrations, which is Omarchy's install machinery.
+omarchy-realtime-repair	refuse	haseen install package rtkit	It repairs realtime CPU budgets for Omarchy's audio tuning (System tuning was not adopted).
 omarchy-refresh-applications	refuse	haseen install app NAME (haseen's own launchers install with haseen)	It copies Omarchy's application launchers into ~/.local/share/applications; haseen's apps bring their own.
 omarchy-refresh-chromium	refuse	none: haseen does not manage chromium-flags.conf; its browser is Helium (haseen setup cairn)	It overwrites ~/.config/chromium-flags.conf with Omarchy's; haseen never rewrites your files after seeding them.
 omarchy-refresh-config	translate	haseen-refresh	replaces a seeded config with haseen's default, keeping a backup
+omarchy-refresh-dock	refuse	none: haseen has no dock; the launcher and the bar hold the apps	It resets Omarchy's dock, a shell element haseen does not have.
 omarchy-refresh-herdr	port	-	replaces ~/.config/herdr/config.toml with haseen's default, keeping a backup
+omarchy-refresh-herdr-app	refuse	none: haseen does not install the Herdr desktop app	It overwrites the Herdr desktop app's keys with Omarchy's.
 omarchy-refresh-hyprland	shim	haseen-refresh hyprland	resets the Hyprland Lua files to haseen's, with backups, and reloads Hyprland
 omarchy-refresh-hyprsunset	shim	haseen-refresh nightlight	resets the night light settings and restarts hyprsunset
 omarchy-refresh-limine	refuse	none: haseen never replaces /boot/limine.conf; entries come from limine-entry-tool drop-ins (haseen layer apply secureboot, haseen boot list)	It replaces /boot/limine.conf with Omarchy's; haseen only adds Limine drop-ins and never overwrites the boot config.
@@ -350,12 +470,20 @@ omarchy-refresh-plymouth	shim	haseen-plymouth-set	restores haseen's boot splash 
 omarchy-refresh-sddm	refuse	haseen setup greeter (haseen logs in with greetd)	It republishes Omarchy's SDDM theme; haseen logs in with greetd, not SDDM.
 omarchy-refresh-shell	shim	haseen-refresh shell	resets ~/.config/haseen/shell.json from haseen's seed, with a backup
 omarchy-refresh-tmux	port	-	replaces ~/.config/tmux/tmux.conf with haseen's default, keeping a backup
+omarchy-region	port	-	prints the region Omarchy was installed for: cn, or global
+omarchy-region-cn	port	-	exit 0 when Omarchy was installed for mainland China
+omarchy-region-formats	refuse	haseen language	It writes date and number formats into ~/.config/uwsm/env.d, a file haseen seeds.
+omarchy-region-global	port	-	exit 0 when Omarchy was installed for no region in particular
+omarchy-region-set	refuse	none: haseen has one edition	It switches Omarchy's China or global edition, its mirrors and defaults.
 omarchy-reinstall	refuse	haseen layer apply LAYER... (re-apply converges); haseen refresh hyprland|shell	It reinstalls Omarchy's packages and configs over pacman.conf, Limine and your home; haseen re-applies its layers instead.
 omarchy-reinstall-configs	refuse	haseen refresh hyprland|shell|nightlight (one config at a time, with backups)	It copies /etc/skel over your home and refreshes Limine; haseen never overwrites your files or the boot config.
 omarchy-reinstall-pkgs	refuse	haseen layer apply base desktop shell (idempotent); haseen update	It resets pacman.conf to Omarchy's channel and reinstalls Omarchy's packages; haseen leaves pacman.conf to CachyOS.
 omarchy-reminder	translate	haseen-reminder-set	sets, shows and clears haseen's reminders; show --json in Omarchy's shape
+omarchy-remove-ai-amp	port	-	removes the Amp desktop app; asks before deleting its settings and caches
+omarchy-remove-ai-antigravity	port	-	removes the Antigravity desktop app; asks before deleting its settings and caches
 omarchy-remove-ai-chatgpt	port	-	removes the ChatGPT desktop app; asks before deleting its settings and caches
 omarchy-remove-ai-claude	port	-	removes the Claude desktop app; asks before deleting its settings and caches
+omarchy-remove-ai-cli	translate	haseen-remove	removes a coding agent's CLI package; its sign-ins and settings stay
 omarchy-remove-ai-grok-bot	port	-	removes Grok Bot; asks before deleting its settings and data
 omarchy-remove-ai-hermes	port	-	removes Hermes, its gateway units and runtime; asks before deleting chats and tokens
 omarchy-remove-ai-lm-studio	port	-	removes LM Studio; asks before deleting its settings and models
@@ -365,6 +493,7 @@ omarchy-remove-ai-perplexity	port	-	removes Perplexity and its caches; asks befo
 omarchy-remove-ai-t3-code	port	-	removes T3 Code; asks before deleting its settings and, separately, its worktrees
 omarchy-remove-browser	port	-	removes a browser, moving the default to Helium, and Omarchy's policy and flag files
 omarchy-remove-dev-env	translate	haseen-remove	removes a development environment's toolchains
+omarchy-remove-dictation-hex	translate	haseen-remove	removes Hex and forgets it as the dictation backend
 omarchy-remove-dictation-superwhisper	refuse	haseen remove package superwhisper-bin	Its cleanup takes a plugin out of ~/.config/omarchy/plugins, which haseen never changes.
 omarchy-remove-dictation-voxtype	translate	-	removes Voxtype (omarchy-voxtype-remove) and forgets it as the dictation backend
 omarchy-remove-gaming-battlenet	port	-	removes the Battle.net prefix and launcher; asks about umu-launcher and GE-Proton
@@ -372,8 +501,10 @@ omarchy-remove-gaming-geforce-now	port	-	removes the GeForce NOW Flatpak; asks b
 omarchy-remove-gaming-heroic	port	-	removes Heroic; asks before deleting its games, configs and caches
 omarchy-remove-gaming-lutris	port	-	removes Lutris and the Wine packages nothing else needs; asks about ~/.wine and data
 omarchy-remove-gaming-minecraft	port	-	removes Minecraft; asks before deleting its worlds and caches
+omarchy-remove-gaming-moonlight	port	-	removes Moonlight; asks before deleting its paired hosts and settings
 omarchy-remove-gaming-retroarch	port	-	removes RetroArch and its cores; asks about configs and saves, keeps ROMs and BIOS
 omarchy-remove-gaming-steam	port	-	removes Steam; asks before deleting its game libraries, configs and caches
+omarchy-remove-gaming-tools	translate	haseen-remove	removes MangoHud, Gamescope and GameMode
 omarchy-remove-gaming-xbox-cloud	translate	haseen-webapp-remove	removes the Xbox Cloud Gaming web app
 omarchy-remove-gaming-xbox-controllers	port	-	removes the Xbox controller driver and its module settings
 omarchy-remove-launcher-entry	port	-	removes a launcher entry, or uninstalls the package or Flatpak that owns it
@@ -391,6 +522,7 @@ omarchy-remove-service-tailscale	port	-	removes Tailscale and tailscaled, its re
 omarchy-restart-app	port	-	kills an app by name and starts it again in a scope of its own
 omarchy-restart-audio	shim	haseen-restart audio	restarts PipeWire, PipeWire-Pulse and WirePlumber
 omarchy-restart-bluetooth	shim	haseen-restart bluetooth	unblocks Bluetooth and restarts the Bluetooth service
+omarchy-restart-browser	inert	-	it restarts the browser kept running hidden, and haseen keeps none
 omarchy-restart-btop	port	-	makes a running btop reload its config
 omarchy-restart-gum	inert	-	haseen renders no gum theme, so gum keeps its defaults
 omarchy-restart-helix	port	-	makes a running Helix reload its config
@@ -404,13 +536,18 @@ omarchy-restart-tmux	port	-	makes a running tmux server reread its config
 omarchy-restart-trackpad	shim	haseen-restart trackpad	reloads the touchpad driver
 omarchy-restart-wifi	shim	haseen-restart wifi	unblocks Wi-Fi, turns the radio on and rescans
 omarchy-restart-xcompose	port	-	restarts fcitx5 so a changed ~/.XCompose applies
+omarchy-rollcall	translate	-	runs Omarchy's own hardware rollcall when Omarchy is installed
 omarchy-screensaver	translate	haseen-screensaver	starts haseen's screensaver on every monitor
 omarchy-security-functions	refuse	haseen update	It hardens sudo for Omarchy's own update and release commands, which haseen does not run.
 omarchy-setup-direct-boot	port	-	toggles a UEFI boot entry that starts the kernel image directly
+omarchy-setup-git	translate	-	runs Omarchy's own git and GitHub setup when Omarchy is installed
+omarchy-setup-hostname	port	-	renames this computer with hostnamectl, as root
 omarchy-setup-input	translate	-	installs a CJK input method's fcitx5 engine and opens fcitx5-configtool
 omarchy-setup-keyboard	translate	-	opens fcitx5-configtool to choose the keyboard layouts
 omarchy-setup-security-fido2	shim	haseen-setup-fido2	sets up a FIDO2 key for sudo and polkit
 omarchy-setup-security-fingerprint	shim	haseen-setup-fingerprint	sets up fingerprint login for sudo, polkit and the lock screen
+omarchy-setup-security-fingerprint-enroll	refuse	haseen setup fingerprint	It is the event backend of Omarchy's fingerprint panel, which haseen does not run.
+omarchy-setup-security-passwordless-login	refuse	haseen setup greeter	It turns on password-free boot and wake through Omarchy's login screen.
 omarchy-setup-security-ssh-agent	shim	haseen-setup-ssh-agent	turns on the gcr-ssh-agent SSH agent for this user
 omarchy-setup-security-sshd	translate	haseen-setup-sshd	authorizes an SSH key, then sets up haseen's SSH server
 omarchy-setup-security-sudoless-docker	port	-	adds you to the docker group after a warning that it is root-equivalent
@@ -430,18 +567,24 @@ omarchy-system-factory-reset-finish	refuse	none: reinstall CachyOS, then haseen	
 omarchy-system-lid-close	translate	haseen-system lock	locks at once when closing the lid will suspend, then reconciles the laptop display
 omarchy-system-lid-inhibit	port	-	holds logind's lid inhibitor while a USB-C or unknown-connector display is in use
 omarchy-system-lock	translate	haseen-system lock	locks the session, resets the keyboard layout and locks 1Password
+omarchy-system-login	refuse	haseen setup greeter	It sets who Omarchy's login screen signs in; haseen logs in with its own greeter.
+omarchy-system-login-recover	refuse	haseen setup greeter	It restarts Omarchy's login screen after sleep.
 omarchy-system-logout	shim	haseen-system logout	ends the session
 omarchy-system-reboot	translate	haseen-system reboot	clears the reboot markers and reboots
 omarchy-system-shutdown	translate	haseen-system shutdown	clears the reboot markers and powers off
+omarchy-system-sleep-facetimehd	apple	-	unloads the FaceTime HD camera driver of an Intel Mac for hibernation
 omarchy-system-sleep-lock	port	-	locks before suspend and waits, within the sleep delay, for a secure lock
 omarchy-system-sleep-monitor	shim	haseen-lock-before-sleep	locks the screen before every suspend
 omarchy-system-stats	port	-	prints CPU and memory figures for a shell panel
+omarchy-system-wait-drm	inert	-	it waits for the display device before Omarchy's login screen starts
 omarchy-system-wake	shim	haseen-screen-on	turns every display back on
 omarchy-tailscale-receive	port	-	saves incoming Taildrop files to the downloads directory and announces each
 omarchy-tailscale-send	port	-	sends files to a machine on the tailnet with Taildrop
+omarchy-theme-available	port	-	exit 0 when a theme Omarchy ships is offered on this computer
 omarchy-theme-bg-boot-intro	inert	-	it plays a background's intro video, and haseen's shell plays none
 omarchy-theme-bg-cache	inert	-	it warms thumbnails for Omarchy's own background switcher; haseen's background panel makes its own
 omarchy-theme-bg-current	translate	haseen-theme-bg	prints the current background's name (Blue Hour), or Unknown
+omarchy-theme-bg-generate	refuse	haseen theme generate	It draws a background with Omarchy's mark into a theme's folder.
 omarchy-theme-bg-install	port	-	creates the current theme's folder in ~/.config/haseen/backgrounds and opens it
 omarchy-theme-bg-intro	translate	-	background intros are always off: status exits 1, disable succeeds, enable is refused
 omarchy-theme-bg-next	shim	haseen-theme-bg next	shows the current theme's next background
@@ -450,8 +593,10 @@ omarchy-theme-bg-switcher	translate	haseen-shell-ipc	opens haseen's background p
 omarchy-theme-color	port	-	prints a resolved colour of the current haseen theme (--all, --raw, --file)
 omarchy-theme-colors-from-alacritty	port	-	writes a legacy theme's colors.toml from its alacritty.toml
 omarchy-theme-current	translate	haseen-theme-current	prints the current haseen theme's name title-cased, or Unknown
+omarchy-theme-default	translate	-	prints the theme a new haseen user starts on
 omarchy-theme-dir	port	-	prints a theme's directory: yours in ~/.config/haseen/themes, else haseen's stock one
 omarchy-theme-extras	port	-	lists the themes in ~/.config/haseen/themes installed from git
+omarchy-theme-icon-palette	refuse	none: haseen's launcher shows each app's own icon	It derives icon colors for Omarchy's icon sets from a theme.
 omarchy-theme-install	translate	haseen-theme-install	clones a theme repository into ~/.config/haseen/themes and applies it
 omarchy-theme-list	translate	haseen-theme-list	lists haseen's themes, one title-cased name per line
 omarchy-theme-osc	port	-	prints the escape sequences that put a terminal on a colors.toml palette
@@ -465,14 +610,21 @@ omarchy-theme-set-fcitx5	port	-	publishes the theme to fcitx5's candidate window
 omarchy-theme-set-foot	port	-	sends the haseen theme's palette to running foot terminals
 omarchy-theme-set-glass	inert	-	it writes see-through backgrounds for glassy windows, which haseen never turns on (no blur)
 omarchy-theme-set-gnome	port	-	sets GNOME's colour scheme, Adwaita variant and icon theme from the haseen theme
+omarchy-theme-set-herdr-app	inert	-	it themes the Herdr desktop app, which haseen does not install
 omarchy-theme-set-herdr-machines	port	-	with theme sync on, sets your theme on your herdr machines over SSH
 omarchy-theme-set-hermes	port	-	publishes the haseen theme as the Hermes skin haseen
 omarchy-theme-set-hunk	port	-	nudges running hunk sessions to repaint in the new colours
+omarchy-theme-set-icons	inert	-	it recolors Omarchy's icon set; haseen shows each app's own icon
 omarchy-theme-set-keyboard	port	-	sets ASUS ROG and Framework 16 keyboard lighting to the haseen theme
 omarchy-theme-set-keyboard-asus-rog	port	-	sets the asusctl aura colour to the haseen theme's keyboard colour
 omarchy-theme-set-keyboard-f16	port	-	sets the Framework 16 QMK keyboard colour to the haseen theme's
+omarchy-theme-set-keyboard-razer	port	-	sets a Razer laptop keyboard's color from the theme's keyboard.rgb
 omarchy-theme-set-obsidian	port	-	publishes the haseen theme to every Obsidian vault as the theme haseen
 omarchy-theme-set-pi	port	-	publishes the haseen theme to the Pi coding agent as the theme haseen
+omarchy-theme-set-qt	inert	-	it writes the icon theme into qtengine's config; haseen leaves that file to you
+omarchy-theme-set-splash	refuse	haseen plymouth set	It recolors Omarchy's boot splash and rebuilds the boot images (plan 203 owns the pacman hooks).
+omarchy-theme-set-splash-colors	refuse	haseen plymouth set	It writes Omarchy's boot splash colors as root and rebuilds the boot images (plan 203 owns the pacman hooks).
+omarchy-theme-set-splash-icon	refuse	haseen plymouth set	It draws Omarchy's shutdown icon for its boot splash.
 omarchy-theme-set-t3code	port	-	publishes the haseen theme to T3 Code as the theme haseen
 omarchy-theme-set-templates	inert	-	it renders into Omarchy's staging directory mid theme set; haseen theme set renders its own
 omarchy-theme-set-tmux	port	-	applies the haseen theme to the running tmux server
@@ -497,6 +649,7 @@ omarchy-toggle-touchpad	shim	haseen-hardware-touchpad	enables, disables or toggl
 omarchy-toggle-touchscreen	shim	haseen-hardware-touchscreen	enables, disables or toggles the touchscreen
 omarchy-transcode	translate	haseen-transcode	shrinks a picture or video for sharing; asks format and resolution in haseen's menu
 omarchy-transcode-ascii	port	-	renders an SVG or PNG into braille or block text art with ImageMagick
+omarchy-tray-context-menu	refuse	none: right-click the item in haseen's tray	It opens a tray item's menu through Omarchy's shell.
 omarchy-tui-install	port	-	writes a launcher that opens a terminal program in its own (floating) window
 omarchy-tui-remove	port	-	removes a TUI launcher and its icon (picker without a name)
 omarchy-tui-remove-all	port	-	removes every TUI launcher and icon after a confirmation
@@ -505,6 +658,7 @@ omarchy-update-analyze-logs	port	-	warns when the last pacman transaction's init
 omarchy-update-aur-pkgs	port	-	upgrades installed AUR packages with paru or yay when the AUR answers
 omarchy-update-available	refuse	haseen update check (pending package updates), then haseen update	haseen has no release channel of its own to poll; this asked whether a newer Omarchy release was out.
 omarchy-update-boot	inert	-	it verifies a platform boot package's boot chain after an update, a no-op on x86
+omarchy-update-boot-splash	refuse	haseen plymouth set	It rebuilds the boot images with Omarchy's splash; haseen never rebuilds boot images behind your back (plan 203 owns the pacman hooks).
 omarchy-update-confirm	port	-	asks 'Ready to update?' before an update; exit 1 when declined
 omarchy-update-dev	refuse	none: haseen uses no Omarchy dev checkout; update a haseen checkout with git pull	This updated an Omarchy development checkout, which haseen does not use.
 omarchy-update-firmware	shim	haseen-update firmware	updates the firmware with fwupd (signed for Secure Boot when needed)
@@ -515,6 +669,7 @@ omarchy-update-orphan-pkgs	port	-	lists orphaned packages and removes them as ro
 omarchy-update-pacman	translate	-	runs pacman system upgrades as root in a scope that survives the session; installs are refused
 omarchy-update-pacman-guard	refuse	haseen update	This is the body of Omarchy's pacman hook, which calls Omarchy's own copy by path; haseen update already tells that guard the update is sanctioned.
 omarchy-update-pkg-prune	port	-	prunes the pacman cache to the two newest versions of each package
+omarchy-update-qualcomm-device-trees	refuse	haseen boot list (Limine's entries)	It installs Snapdragon device trees into the boot images; haseen never edits Limine's configuration.
 omarchy-update-requires-free-space	port	-	fails when / has under 10 GiB free (HASEEN_UPDATE_FORCE=1 skips it)
 omarchy-update-restart	port	haseen-shell-restart	offers a reboot after a kernel update, restarts haseen's shell
 omarchy-update-status	inert	-	it refreshed the update widget of Omarchy's shell; haseen's updates widget checks on its own

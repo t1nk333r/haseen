@@ -1,8 +1,8 @@
 # shellcheck shell=bash
 # omarchy/lib.sh — shared by haseen's Omarchy commands. Sourced, never executed.
 #
-# haseen answers every command Omarchy 4.0.6 and 4.5 ship under /usr/bin,
-# except the Apple-hardware ones (plans 093 and 102, architecture 5.4). Each lives in
+# haseen answers every command Omarchy 4.0.6, 4.5 and 4.6 ship under /usr/bin,
+# except the Apple-hardware ones (plans 093, 102 and 204, architecture 5.4). Each lives in
 # share/haseen/omarchy/bin/<name>: a link to ../dispatch when its row in
 # commands.tsv says what to do (shim, refuse, inert), else a script of its own
 # (translate, port). install.sh links them into PREFIX/bin, ahead of
@@ -133,6 +133,20 @@ omarchy_passthrough() {
         exec "$copy" "${passed[@]}"
     fi
     omarchy_refuse "$way" "$why"
+}
+
+# omarchy_passthrough_row WAY WHY ARGS... — omarchy_passthrough for a command
+# whose whole answer is Omarchy's own copy (plan 204): --help prints its row's
+# note without running anything, and the rest is omarchy_passthrough's.
+omarchy_passthrough_row() {
+    local row note
+    row="$(omarchy_row "$OMARCHY_NAME")" || die "$OMARCHY_NAME has no row in commands.tsv"
+    IFS=$'\t' read -r _ _ _ note <<<"$row"
+    omarchy_help "Usage: $OMARCHY_NAME [arguments...] [--dry-run]
+
+haseen's answer to Omarchy's command: ${note#*: }.
+Without Omarchy installed: $2" "${@:3}"
+    omarchy_passthrough "$@"
 }
 
 # qs_instances — every running Quickshell instance, as `qs list -a -j` prints

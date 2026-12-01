@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# omarchy-hyprland-window-tile — tile a floating window, the active one when
+# no address is given. Adapted from Omarchy
+# bin/omarchy-hyprland-window-tile@v4.6.0-rc2 (MIT, Copyright (c) David
+# Heinemeier Hansson): the same dispatch, in the Lua form when Hyprland reads
+# a Lua config and as settiled otherwise, with the address checked before it
+# reaches a Lua expression; a dry run prints it. Omarchy's one-time hint names
+# the titlebar's float button, and haseen draws no titlebars, so there is no
+# hint (plan 204).
+set -Eeuo pipefail
+# shellcheck source=../lib.sh
+source "$(dirname "$(readlink -f "$0")")/../lib.sh"
+# shellcheck source=../../lib/screen.sh
+source "$HASEEN_PATH/lib/screen.sh"
+omarchy_help "Usage: omarchy-hyprland-window-tile [window-address] [--dry-run]
+
+haseen's answer to Omarchy's command: tiles the floating window at the address
+(0x...), or the active window." "$@"
+parse_common_flags "$@"
+addr=${REST[0]:-}
+if [[ -n $addr ]]; then
+    [[ $addr =~ ^(address:)?0x[0-9a-fA-F]+$ ]] || {
+        echo "Usage: omarchy-hyprland-window-tile [window-address]" >&2
+        exit 1
+    }
+    addr="address:${addr#address:}"
+fi
+
+if screen_lua; then
+    args=(dispatch "hl.dsp.window.float({ action = \"off\"${addr:+, window = \"$addr\"} })")
+else
+    args=(dispatch settiled ${addr:+"$addr"})
+fi
+if $DRY_RUN; then
+    echo "DRYRUN: hyprctl ${args[*]}"
+    exit 0
+fi
+# A dispatch that fails tiled nothing, so it says nothing either.
+hyprctl "${args[@]}" >/dev/null || exit 1

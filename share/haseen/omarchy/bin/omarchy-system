@@ -6,6 +6,9 @@
 # Omarchy's are); Omarchy's internal --execute and --inhibited phases are
 # accepted and dropped, since haseen acts at once rather than through a
 # detached unit; closing the apps first is haseen system's (plan 102).
+# Omarchy 4.6 adds firmware, a reboot into the UEFI setup
+# (bin/omarchy-system@v4.6.0-rc2); haseen system has no such verb, so it is
+# refused with the command that does it (plan 204).
 set -Eeuo pipefail
 # shellcheck source=../lib.sh
 source "$(dirname "$(readlink -f "$0")")/../lib.sh"
@@ -21,6 +24,10 @@ for a in "${REST[@]}"; do
     *) args+=("$a") ;;
     esac
 done
+if [[ ${args[*]} == firmware ]]; then
+    omarchy_refuse "none: systemctl reboot --firmware-setup" \
+        "haseen system has no reboot into the firmware setup."
+fi
 if ((${#args[@]} != 1)) || [[ ! ${args[0]} =~ ^(logout|reboot|shutdown)$ ]]; then
     echo "Usage: omarchy-system <logout|reboot|shutdown>" >&2
     exit 2
