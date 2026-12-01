@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# omarchy-region-global — exit 0 when Omarchy was installed for no region in particular.
+# Adapted from Omarchy bin/omarchy-region-global@v4.6.0-rc2 (MIT, Copyright (c)
+# David Heinemeier Hansson): it asks haseen's omarchy-region beside it
+# (plan 204).
+set -Eeuo pipefail
+# shellcheck source=../lib.sh
+source "$(dirname "$(readlink -f "$0")")/../lib.sh"
+omarchy_help "Usage: omarchy-region-global
+
+haseen's answer to Omarchy's command: exit 0 when omarchy-region prints global." "$@"
+[[ $("$HASEEN_OMARCHY_DIR/bin/omarchy-region") == "global" ]]

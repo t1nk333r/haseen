@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# omarchy-hw-pci — exit 0 when a PCI device matches a vendor:device id (or
+# vendor:*) and, with --class, one of the class prefixes. Adapted from Omarchy
+# bin/omarchy-hw-pci@v4.6.0-rc2 (MIT, Copyright (c) David Heinemeier
+# Hansson): the same cached sysfs ids, never lspci, which wakes suspended
+# devices; read through sysroot_path in place of OMARCHY_PCI_DEVICES_PATH.
+# A usage error exits 2, as Omarchy's does (plan 204).
+set -Eeuo pipefail
+# shellcheck source=../lib.sh
+source "$(dirname "$(readlink -f "$0")")/../lib.sh"
+omarchy_help "Usage: omarchy-hw-pci [--class <hex[,hex...]>] <vendor:device|vendor:*>...
+
+haseen's answer to Omarchy's command: exit 0 when a PCI device of one of the
+ids (and classes) is present, 1 when none is, 2 on a usage error." "$@"
+
+classes=()
+if [[ ${1:-} == "--class" ]]; then
+    (($# >= 2)) || exit 2
+    IFS=, read -ra classes <<<"${2,,}"
+    shift 2
+fi
+(($# > 0)) || exit 2
+targets=()
+for spec in "$@"; do
+    targets+=("${spec,,}")
+done
+
+shopt -s nullglob
+for device in "$(sysroot_path /sys/bus/pci/devices)"/*; do
+    [[ -r $device/vendor && -r $device/device ]] || continue
+    if ((${#classes[@]} > 0)); then
+        [[ -r $device/class ]] || continue
+        class=$(<"$device/class")
+        class=${class#0x}
+        class=${class,,}
+        class_match=0
+        for prefix in "${classes[@]}"; do
+            if [[ $class == "${prefix#0x}"* ]]; then
+                class_match=1
+                break
+            fi
+        done
+        ((class_match)) || continue
+    fi
+    vendor=$(<"$device/vendor")
+    dev_id=$(<"$device/device")
+    vendor=${vendor#0x}
+    dev_id=${dev_id#0x}
+    vendor=${vendor,,}
+    dev_id=${dev_id,,}
+    for spec in "${targets[@]}"; do
+        if [[ $spec == "$vendor:*" || $spec == "$vendor:$dev_id" ]]; then
+            exit 0
+        fi
+    done
+done
+exit 1

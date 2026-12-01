@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# omarchy-icons-set — apply an icon set. Translated from Omarchy
+# bin/omarchy-icons-set@v4.6.0-rc2 (MIT, Copyright (c) David Heinemeier
+# Hansson): Original, every app's own icon, is what haseen's launcher shows,
+# so asking for it succeeds with nothing to change; any other set is one of
+# Omarchy's, which haseen does not ship, and is refused (plan 204).
+set -Eeuo pipefail
+# shellcheck source=../lib.sh
+source "$(dirname "$(readlink -f "$0")")/../lib.sh"
+omarchy_help "Usage: omarchy-icons-set <icon-set-name>
+
+haseen's answer to Omarchy's command: original succeeds (haseen's launcher
+shows each app's own icon); another set is refused." "$@"
+set_name="${1:-}"
+if [[ -z $set_name ]]; then
+    echo "Usage: omarchy-icons-set <icon-set-name>" >&2
+    exit 1
+fi
+# Omarchy's names are the directory's, shown title-cased with spaces.
+set_name="$(tr '[:upper:] ' '[:lower:]-' <<<"$set_name")"
+[[ $set_name == original ]] && exit 0
+omarchy_refuse "none: haseen's launcher shows each app's own icon (omarchy-icons-set original)" \
+    "It applies one of Omarchy's launcher and dock icon sets, which haseen does not ship."

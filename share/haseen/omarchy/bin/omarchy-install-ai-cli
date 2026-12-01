@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# omarchy-install-ai-cli — install a coding agent's CLI. Translated from
+# Omarchy bin/omarchy-install-ai-cli@v4.6.0-rc2 (MIT, Copyright (c) David
+# Heinemeier Hansson): the same agent-to-package table, --package and --check
+# (the command on PATH, past Omarchy's account dispatchers); the install goes
+# through haseen install aur, which tries the repositories, Chaotic-AUR and
+# [omarchy] before the AUR, where Omarchy installs from its own repository
+# through polkit. Omarchy then writes its account dispatchers and a launcher
+# for the agent; haseen runs its agents through omarchy-agent-account-exec
+# without dispatchers, and its launcher is the default agent's (plan 204).
+set -Eeuo pipefail
+# shellcheck source=../lib.sh
+source "$(dirname "$(readlink -f "$0")")/../lib.sh"
+omarchy_help "Usage: omarchy-install-ai-cli [--check|--package] <agent> [--dry-run] [--yes]
+
+haseen's answer to Omarchy's command: installs the agent's package (haseen
+install aur, repositories first). --package prints the package, --check exits 0
+when the agent's command is on PATH. Agents: claude codex grok opencode
+copilot crush cursor-agent agy muse omp ori kimi qwen dsh mcode freebuff kilo
+devin amp." "$@"
+parse_common_flags "$@"
+set -- "${REST[@]}"
+mode=install
+if [[ ${1:-} == "--check" || ${1:-} == "--package" ]]; then
+    mode=${1#--}
+    shift
+fi
+agent=${1:-}
+case "$agent" in
+claude) package=claude-code ;;
+codex) package=openai-codex ;;
+grok) package=grok-cli ;;
+opencode) package=opencode ;;
+copilot) package=github-copilot-cli ;;
+crush) package=crush-bin ;;
+cursor-agent) package=cursor-cli ;;
+agy) package=antigravity-cli ;;
+muse) package=muse-code ;;
+omp) package=oh-my-pi ;;
+ori) package=openrouter-ori ;;
+kimi) package=kimi-code ;;
+qwen) package=qwen-code ;;
+dsh) package=deepseek-dsh ;;
+mcode) package=minimax-code ;;
+freebuff) package=freebuff ;;
+kilo) package=kilocode-cli ;;
+devin) package=devin-cli ;;
+amp) package=amp-cli ;;
+*)
+    echo "Usage: omarchy-install-ai-cli [--check|--package] <agent>" >&2
+    exit 1
+    ;;
+esac
+if [[ $mode == package ]]; then
+    echo "$package"
+    exit 0
+fi
+
+# Installed is the command on PATH, Omarchy's account dispatchers left out:
+# a dispatcher is not the CLI itself.
+dispatchers="$HOME/.local/share/omarchy/agent-accounts/bin"
+cli_path=""
+IFS=: read -r -a dirs <<<"$PATH"
+for entry in "${dirs[@]}"; do
+    [[ $entry == "$dispatchers" ]] || cli_path+="${cli_path:+:}$entry"
+done
+installed() { PATH=$cli_path type -P "$agent" >/dev/null; }
+if [[ $mode == check ]]; then
+    installed
+    exit
+fi
+if installed; then
+    echo "$agent is already installed."
+    exit 0
+fi
+flags=()
+$DRY_RUN && flags+=(--dry-run)
+$ASSUME_YES && flags+=(--yes)
+echo "Installing $package..."
+haseen_exec install aur "$package" "${flags[@]}"
