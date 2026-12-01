@@ -12,6 +12,11 @@ import qs.Haseen
 // a 3 px outline in `[lock]`'s border-active / border / border-error colour,
 // the `[lock]` fill, a heading*1.125 label, and password dots at heading*1.33
 // with heading*0.19 letter spacing, shrunk to fit rather than clipped.
+//
+// A wrong password shakes the field, as Omarchy 4.6's lock does
+// (shell/plugins/lock/LockView.qml at v4.6.0-rc2, 98ae695d2, pull request
+// 20682; plan 207): four swings that die down in 250 ms, none while
+// Hyprland's animations are off (Theme.reduceMotion).
 Rectangle {
     id: root
 
@@ -25,6 +30,12 @@ Rectangle {
     // scan did not match, so the hint turns urgent until the next one.
     property bool fingerprint: false
     property bool fingerprintError: false
+    // Wrong passwords since the lock came up: each new one shakes the field.
+    property int failedAttempts: 0
+    // Set once built, so a view created with attempts already counted (a
+    // second screen, the preview) does not shake on its first frame.
+    property bool _viewReady: false
+    readonly property bool shaking: shakeAnimation.running
 
     readonly property int fieldWidth: 381
     readonly property int fieldHeight: 67
@@ -62,6 +73,18 @@ Rectangle {
     onMessageChanged: {
         if (message !== "")
             input.text = "";
+    }
+
+    // Shake on a wrong password, not when built or when the count resets.
+    onFailedAttemptsChanged: {
+        if (!_viewReady)
+            return;
+        if (failedAttempts > 0 && !Theme.reduceMotion) {
+            shakeAnimation.restart();
+        } else {
+            shakeAnimation.stop();
+            shakeTransform.x = 0;
+        }
     }
 
     // Waking a display from DPMS can stall the compositor for seconds while
@@ -130,6 +153,43 @@ Rectangle {
             border.color: root.fieldBorder
             border.width: root.outlineThickness
             clip: true
+
+            transform: Translate {
+                id: shakeTransform
+
+                // A head shaking no: Omarchy's swings and timings.
+                SequentialAnimation on x {
+                    id: shakeAnimation
+
+                    running: false
+
+                    NumberAnimation {
+                        to: -14
+                        duration: Theme.duration(45)
+                        easing.type: Easing.OutQuad
+                    }
+                    NumberAnimation {
+                        to: 12
+                        duration: Theme.duration(65)
+                        easing.type: Easing.InOutSine
+                    }
+                    NumberAnimation {
+                        to: -8
+                        duration: Theme.duration(55)
+                        easing.type: Easing.InOutSine
+                    }
+                    NumberAnimation {
+                        to: 4
+                        duration: Theme.duration(45)
+                        easing.type: Easing.InOutSine
+                    }
+                    NumberAnimation {
+                        to: 0
+                        duration: Theme.duration(40)
+                        easing.type: Easing.OutQuad
+                    }
+                }
+            }
 
             TextInput {
                 id: input
@@ -207,5 +267,8 @@ Rectangle {
         }
     }
 
-    Component.onCompleted: input.forceActiveFocus()
+    Component.onCompleted: {
+        _viewReady = true;
+        input.forceActiveFocus();
+    }
 }

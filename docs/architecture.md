@@ -462,9 +462,11 @@ optional game watcher is the `haseen.indicators` service, listed only by
 Workspaces (plan 105): `toggles/hypr/workspace-layout-<id>.lua` calls
 `haseen.workspace_mode({ workspace, mode })` (`default/hypr/workspace-modes.lua`),
 dwindle and scrolling as Hyprland layouts, floating by floating the
-workspace's windows, tagged `haseen-mode-floated` so only those tile again;
-`haseen toggle workspace-layout` steps through the three and its `current`
-answers for Omarchy's command. Per-monitor workspaces are off until
+workspace's windows, tagged `haseen-mode-floated` so only those tile again,
+each where it tiled or, if it had the screen or was out of view, cascading
+down from the centre (plan 207); `haseen toggle workspace-layout` steps
+dwindle, floating, scrolling (Omarchy 4.6's order) and its `current` answers
+for Omarchy's command. Per-monitor workspaces are off until
 `haseen toggle monitor-workspaces on` writes `toggles/hypr/monitor-workspaces.lua`,
 which calls `haseen.workspaces.enable()` (`default/hypr/monitor-workspaces.lua`):
 SUPER + 1..0 then address the focused monitor's block of ten Hyprland ids.

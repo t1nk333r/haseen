@@ -554,9 +554,11 @@ hl = {
         for i, t in ipairs(s.window.tags) do if t == name then table.remove(s.window.tags, i) break end end
       end
     end end,
-    resize = function(s) return function() s.window.size = { s.x, s.y } end end,
+    resize = function(s) return function() s.window.size = { x = s.x, y = s.y } end end,
     center = function(s) return function() s.window.centered = true end end,
-    move = function(s) return function() s.window.nudged = { s.x, s.y } end end,
+    move = function(s) return function()
+      if s.relative then s.window.nudged = { s.x, s.y } else s.window.at = { x = s.x, y = s.y } end
+    end end,
   } },
 }
 
@@ -600,7 +602,7 @@ haseen.workspace_mode({ workspace = "3", mode = "floating" })
 check(m.mode(3) == "floating", "the mode is kept")
 check(world.rules["3"] == nil, "floating is not a layout Hyprland knows")
 check(tiled.floating and tiled.tags[1] == "haseen-mode-floated", "the tiled window floats, claimed")
-check(tiled.size[1] == 1100 and tiled.size[2] == 714 and tiled.centered, "at a comfortable size in the middle: " .. tiled.size[1] .. "x" .. tiled.size[2])
+check(tiled.size.x == 1100 and tiled.size.y == 714 and tiled.centered, "with no tiled spot, at a comfortable size in the middle: " .. tiled.size.x .. "x" .. tiled.size.y)
 check(#dialog.tags == 0, "a window floating on its own account is not claimed")
 check(not full.floating, "a fullscreen window is left as it is")
 check(not other.floating, "another workspace is left alone")
@@ -609,6 +611,36 @@ haseen.workspace_mode({ workspace = "3", mode = "dwindle" })
 check(not tiled.floating and #tiled.tags == 0, "dwindle tiles what the mode floated")
 check(dialog.floating, "and leaves the dialog floating")
 check(world.rules["3"] == "dwindle", "with dwindle as its rule")
+'
+
+# Omarchy 4.6 (plan 207): a window sharing the screen floats where it tiled,
+# drawn in 10 px (cd5958025, #20795); one that had the screen to itself or was
+# scrolled out of view is centred, and those cascade down from the centre,
+# never up under the bar, four steps before starting over (02aa81bf4, #20801).
+modes "floating keeps a shared window where it tiled; a lone or scrolled-away one is centred" '
+local m = load_modes()
+local left = win("0xa", 3, { at = { x = 0, y = 30 }, size = { x = 960, y = 1050 } })
+local right = win("0xb", 3, { at = { x = 960, y = 30 }, size = { x = 960, y = 1050 } })
+local away = win("0xc", 3, { at = { x = 1920, y = 30 }, size = { x = 960, y = 1050 } })
+local alone = win("0xd", 4, { at = { x = 0, y = 30 }, size = { x = 1920, y = 1050 } })
+haseen.workspace_mode({ workspace = "3", mode = "floating" })
+check(left.floating and not left.centered and left.at.x == 10 and left.at.y == 40 and left.size.x == 940 and left.size.y == 1030,
+  "the left column floats in its spot, drawn in: " .. left.at.x .. "," .. left.at.y .. " " .. left.size.x .. "x" .. left.size.y)
+check(not right.centered and right.at.x == 970 and right.at.y == 40 and right.size.x == 940, "and the right one in its own")
+check(away.centered and away.size.x == 1100 and away.nudged[1] == 0 and away.nudged[2] == 0, "a column scrolled out of view is centred, the first slot")
+haseen.workspace_mode({ workspace = "4", mode = "floating" })
+check(alone.centered and alone.size.x == 1100 and alone.size.y == 714, "a window that had the screen is centred at the comfortable size")
+check(alone.nudged[1] == 36 and alone.nudged[2] == 36, "one step down and right of the last: " .. alone.nudged[1] .. "," .. alone.nudged[2])
+'
+
+modes "the cascade starts at the centre, only steps down, and starts over after four" '
+local m = load_modes()
+local windows = {}
+for i = 1, 5 do windows[i] = win("0x" .. i, 3) end
+haseen.workspace_mode({ workspace = "3", mode = "floating" })
+local steps = {}
+for i = 1, 5 do steps[i] = windows[i].nudged[1] .. "," .. windows[i].nudged[2] end
+check(table.concat(steps, " ") == "0,0 36,36 72,72 108,108 0,0", "the cascade: " .. table.concat(steps, " "))
 '
 
 modes "windows coming and going follow the mode; a pinned one is left be" '
@@ -1158,26 +1190,34 @@ eval) echo "hyprctl eval $2" >>"'"$LOG"'"; exit "$(cat "'"$EVAL"'")" ;;
 esac'
 stub notify-send 'exit 0'
 file="$T/workspace-layout-3.lua"
+# Omarchy 4.6's order (70858c1db, #20769, plan 207): dwindle, floating, scrolling.
 capture haseen toggle workspace-layout --dry-run
 assert_dry_pure "workspace-layout" "$OUTPUT"
-assert_contains "dwindle steps to scrolling" "$OUTPUT" 'DRYRUN: hyprctl eval haseen.workspace_mode({ workspace = "3", mode = "scrolling" })'
+assert_contains "dwindle steps to floating" "$OUTPUT" 'DRYRUN: hyprctl eval haseen.workspace_mode({ workspace = "3", mode = "floating" })'
 assert_eq "a dry run applies nothing" "" "$(cat "$LOG")"
 haseen toggle workspace-layout >/dev/null
-assert_eq "scrolling is applied" 'hyprctl eval haseen.workspace_mode({ workspace = "3", mode = "scrolling" })' "$(cat "$LOG")"
-assert_eq "and saved" 'haseen.workspace_mode({ workspace = "3", mode = "scrolling" })' "$(cat "$file")"
-echo scrolling >"$TILED"
-haseen toggle workspace-layout >/dev/null
-assert_contains "scrolling steps to floating" "$(cat "$file")" 'mode = "floating"'
+assert_eq "floating is applied" 'hyprctl eval haseen.workspace_mode({ workspace = "3", mode = "floating" })' "$(cat "$LOG")"
+assert_eq "and saved" 'haseen.workspace_mode({ workspace = "3", mode = "floating" })' "$(cat "$file")"
 assert_eq "current reads the saved floating mode" floating "$(haseen toggle workspace-layout current)"
 assert_eq "a workspace without one reads Hyprland's layout" scrolling "$(haseen toggle workspace-layout current 5)"
 haseen toggle workspace-layout >/dev/null
-assert_eq "floating steps back to dwindle, the default, saved as nothing" no "$([[ -e $file ]] && echo yes || echo no)"
+assert_contains "floating steps to scrolling" "$(cat "$file")" 'mode = "scrolling"'
+echo scrolling >"$TILED"
+haseen toggle workspace-layout >/dev/null
+assert_eq "scrolling steps back to dwindle, the default, saved as nothing" no "$([[ -e $file ]] && echo yes || echo no)"
 assert_contains "and applied" "$(tail -n1 "$LOG")" 'mode = "dwindle"'
 echo dwindle >"$TILED"
 haseen toggle workspace-layout back >/dev/null
-assert_contains "back from dwindle is floating" "$(cat "$file")" 'mode = "floating"'
+assert_contains "back from dwindle is scrolling" "$(cat "$file")" 'mode = "scrolling"'
+echo scrolling >"$TILED"
 haseen toggle workspace-layout back >/dev/null
-assert_contains "back from floating is scrolling" "$(cat "$file")" 'mode = "scrolling"'
+assert_contains "back from scrolling is floating" "$(cat "$file")" 'mode = "floating"'
+: >"$LOG"
+capture haseen toggle workspace-layout floating
+assert_status "asking for the layout it has succeeds" 0 "$STATUS"
+assert_eq "and sends Hyprland nothing" "" "$(cat "$LOG")"
+assert_contains "it says the layout is unchanged" "$OUTPUT" "Workspace 3 layout: floating (unchanged)"
+assert_contains "and the saved mode stays" "$(cat "$file")" 'mode = "floating"'
 printf '%s\n' 'hl.workspace_rule({ workspace = "3", layout = "scrolling" })' >"$file"
 echo scrolling >"$TILED"
 assert_eq "a file from before plan 105 still reads as its layout" scrolling "$(haseen toggle workspace-layout current)"
@@ -1202,10 +1242,9 @@ printf '%s\n' 'haseen.workspace_mode({ workspace = "3", mode = "floating" })' >"
 assert_eq "omarchy's current reports floating" floating "$("$OMA/omarchy-hyprland-workspace-layout-current")"
 : >"$LOG"
 "$OMA/omarchy-hyprland-workspace-layout-toggle" back >/dev/null
-assert_contains "omarchy's back steps back: floating to scrolling" "$(cat "$LOG")" 'mode = "scrolling"'
-echo scrolling >"$TILED"
+assert_contains "omarchy's back steps back: floating to dwindle" "$(cat "$LOG")" 'mode = "dwindle"'
 "$OMA/omarchy-hyprland-workspace-layout-toggle" >/dev/null
-assert_contains "omarchy's toggle steps on" "$(cat "$file")" 'mode = "floating"'
+assert_contains "omarchy's toggle steps on: dwindle to floating" "$(cat "$file")" 'mode = "floating"'
 stub hyprctl 'case "$*" in "getoption general.layout -j") echo "{\"str\":\"dwindle\"}" ;; *) exit 97 ;; esac'
 capture "$OMA/omarchy-hyprland-workspace-layout-default" floating
 assert_status "a floating default is refused" 1 "$STATUS"
