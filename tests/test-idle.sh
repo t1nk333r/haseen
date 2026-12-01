@@ -151,6 +151,12 @@ Item {
         out("s-off-lock-dpms", run(["manual-off", "idle:screensaver", "idle:lock", "idle:dpms"]));
         out("s-off-lock-dpms-input", run(["manual-off", "idle:screensaver", "idle:presence", "idle:lock", "idle:dpms", "input"]));
         out("s-idle-off-manual-on", run(["idle:dpms", "manual-on", "input", "idle:dpms"]));
+        // Omarchy 4.6's "keep the lock screen dark after a media key wakes
+        // it" (3869d6652, pull request 18595; plan 207): a bound key lights
+        // the panel and never reaches the lock surface. Here the lock blanks
+        // nothing itself; the dpms monitor saw the key as input and turns the
+        // displays off again after dpmsAfter.
+        out("s-lock-media-key", run(["idle:screensaver", "idle:presence", "idle:lock", "idle:dpms", "input", "idle:dpms"]));
         out("s-idle-off-manual-on-cycle", run(["idle:dpms", "manual-on", "input", "idle:dpms", "input"]));
         out("s-on-awake", run(["manual-on"]));
         // The screensaver cycle (plan 140).
@@ -258,6 +264,8 @@ EOF
         '{"screen":false,"dpmsOff":true,"cycle":true,"sent":["screensaver.start","cycle.start","screensaver.dismiss","lock","dpms.off"]}' "$(r s-off-lock-dpms)"
     assert_eq "manual off, an idle cycle, input: the service turns on only what it turned off" \
         '{"screen":true,"dpmsOff":false,"cycle":false,"sent":["screensaver.start","cycle.start","screensaver.dismiss","lock","dpms.off","cycle.end","screensaver.dismiss","dpms.on"]}' "$(r s-off-lock-dpms-input)"
+    assert_eq "locked and dark, a media key lights the displays: the dpms monitor turns them off again" \
+        '{"screen":false,"dpmsOff":true,"cycle":false,"sent":["screensaver.start","cycle.start","screensaver.dismiss","lock","dpms.off","cycle.end","screensaver.dismiss","dpms.on","dpms.off"]}' "$(r s-lock-media-key)"
     assert_eq "manual on while the service holds the displays off: its next cycle still turns them off" \
         '{"screen":false,"dpmsOff":true,"cycle":false,"sent":["dpms.off","dpms.on","dpms.off"]}' "$(r s-idle-off-manual-on)"
     assert_eq "manual on, input, a second cycle: off and on as before" \

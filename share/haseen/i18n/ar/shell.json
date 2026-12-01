@@ -163,6 +163,14 @@
   },
   "%1 needs (": "%1 يحتاج إلى (",
   "%1 not loaded": "لم تُحمَّل %1",
+  "%1 notifications held back": {
+    "few": "%1 إشعارات محتجزة",
+    "many": "%1 إشعارًا محتجزًا",
+    "one": "إشعار واحد محتجز",
+    "other": "%1 إشعار محتجز",
+    "two": "إشعاران محتجزان",
+    "zero": "لا إشعارات محتجزة"
+  },
   "%1 of %2": "%1 من %2",
   "%1 of %2 GiB": "%1 من %2 GiB",
   "%1 of %2 · page %3 of %4": "%1 من %2 · الصفحة %3 من %4",
@@ -1001,6 +1009,7 @@
   "Notifications": "الإشعارات",
   "Notifications (do not disturb)": "الإشعارات (عدم الإزعاج)",
   "Notifications enabled": "الإشعارات مُفعّلة",
+  "Notifications snoozed": "الإشعارات مؤجَّلة",
   "Notify on download fail": "إشعار عند فشل التنزيل",
   "Notify on grab": "إشعار عند الجلب",
   "Notify on health changes": "إشعار عند تغيّر الحالة",

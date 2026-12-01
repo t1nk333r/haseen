@@ -14,6 +14,9 @@ import qs.Haseen.Widgets
 //
 // Left click opens the panel; right click silences, or lets everything back
 // through when something is quiet (the owner's luna patch, kept).
+//
+// Hovering names what keeps the bell showing, one line each, in the panel's
+// words where it has them (plan 207, after Omarchy 4.6's indicator tooltips).
 BarButton {
     id: root
 
@@ -49,6 +52,20 @@ BarButton {
     // stay held after the quiet ends, until the panel clears them.
     readonly property int heldCount: service ? service.heldRows.length : 0
     readonly property bool revealed: hasState || heldCount > 0 || sharingOfferPending || settings.alwaysShow === true
+    readonly property string tooltip: {
+        const lines = [];
+        if (sharingOfferPending)
+            lines.push(I18n.tr("Snooze notifications?"));
+        if (silenced)
+            lines.push(I18n.tr("Do Not Disturb on"));
+        else if (globalSnoozed)
+            lines.push(I18n.tr("Notifications snoozed"));
+        if (snoozedSources > 0)
+            lines.push(I18n.tn("%1 source snoozed", "%1 sources snoozed", snoozedSources));
+        if (heldCount > 0)
+            lines.push(I18n.tn("%1 notification held back", "%1 notifications held back", heldCount));
+        return lines.join("\n");
+    }
 
     visible: revealed
     implicitWidth: visible ? contentWidth : 0
@@ -72,5 +89,15 @@ BarButton {
             return;
         }
         Quickshell.execDetached(["qs", "ipc", "--pid", String(Quickshell.processId), "call", "panel", "toggle", root.pluginId]);
+    }
+
+    HoverHandler {
+        id: hover
+    }
+
+    BarTooltip {
+        target: root
+        shown: hover.hovered && root.visible
+        text: root.tooltip
     }
 }

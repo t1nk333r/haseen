@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
-# haseen:summary Cycle the current workspace through the dwindle, scrolling and floating layouts
-# haseen:args [dwindle|scrolling|floating|toggle|back|current [ID]] [--dry-run]
+# haseen:summary Cycle the current workspace through the dwindle, floating and scrolling layouts
+# haseen:args [dwindle|floating|scrolling|toggle|back|current [ID]] [--dry-run]
 #
 # Adapted from Omarchy bin/omarchy-hyprland-workspace-layout-toggle (MIT,
 # Copyright (c) David Heinemeier Hansson): a per-workspace mode, persisted as a
 # Lua file the Hyprland config includes, applied live. The floating step and
 # its order of apply-then-save come from Omarchy 149871896 (#14482); the mode
-# itself is share/haseen/default/hypr/workspace-modes.lua (plan 105).
+# itself is share/haseen/default/hypr/workspace-modes.lua (plan 105). The
+# order dwindle -> floating -> scrolling, and leaving a workspace alone when it
+# is asked for the layout it has, come from Omarchy 70858c1db (#20769, plan 207).
 set -Eeuo pipefail
 
 # shellcheck source=../share/haseen/lib/common.sh
@@ -16,13 +18,15 @@ source "$HASEEN_PATH/lib/i18n.sh"
 
 usage() {
     cat <<EOF
-Usage: haseen toggle workspace-layout [dwindle|scrolling|floating|toggle|back] [--dry-run]
+Usage: haseen toggle workspace-layout [dwindle|floating|scrolling|toggle|back] [--dry-run]
        haseen toggle workspace-layout current [ID]
 
 Sets the layout of the active workspace: dwindle and scrolling tile, floating
-floats every window on it (those it floated tile again when it leaves).
-"toggle" (the default) steps dwindle -> scrolling -> floating -> dwindle,
-"back" the other way. "current" prints the active workspace's layout, or
+floats every window on it (those it floated tile again when it leaves),
+each where it tiled, or cascading down from the middle of the screen.
+"toggle" (the default) steps dwindle -> floating -> scrolling -> dwindle,
+"back" the other way. A workspace that has the layout asked for is left
+alone. "current" prints the active workspace's layout, or
 workspace ID's. Kept across reloads in
 \$HASEEN_USER_STATE/toggles/hypr/workspace-layout-<id>.lua.
 EOF
@@ -32,7 +36,7 @@ parse_common_flags "$@"
 set -- "${REST[@]}"
 want=${1:-toggle}
 case $want in
-dwindle | scrolling | floating | toggle | back) (($# <= 1)) || { usage >&2; exit 2; } ;;
+dwindle | floating | scrolling | toggle | back) (($# <= 1)) || { usage >&2; exit 2; } ;;
 current) (($# <= 2)) || { usage >&2; exit 2; } ;;
 *) usage >&2; exit 2 ;;
 esac
@@ -74,12 +78,19 @@ current="$(mode_of "$id" "$(jq -r '.tiledLayout // "dwindle"' <<<"$ws_json")")"
 
 case $want in
 toggle)
-    case $current in dwindle) want=scrolling ;; scrolling) want=floating ;; *) want=dwindle ;; esac
-    ;;
-back)
     case $current in dwindle) want=floating ;; floating) want=scrolling ;; *) want=dwindle ;; esac
     ;;
+back)
+    case $current in dwindle) want=scrolling ;; scrolling) want=floating ;; *) want=dwindle ;; esac
+    ;;
 esac
+
+# Asked for the layout it has: nothing to apply or save. Floating again would
+# throw away where the windows were moved since.
+if [[ $want == "$current" ]]; then
+    echo "Workspace $id layout: $want (unchanged)"
+    exit 0
+fi
 
 lua="haseen.workspace_mode({ workspace = \"$id\", mode = \"$want\" })"
 file="$(layout_file "$id")"

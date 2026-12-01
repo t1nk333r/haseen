@@ -1,23 +1,25 @@
 #!/usr/bin/env bash
 # omarchy-hyprland-workspace-layout-toggle — step the active workspace's
-# layout. Translated onto haseen toggle workspace-layout: it cycles dwindle,
-# scrolling and floating as Omarchy 4.5 does (plan 105), so `back`
-# (SUPER + ALT + L, default/hypr/bindings/tiling.lua@v4.5.0-rc1:15) is haseen's
-# back and `next` its toggle (plan 102).
+# layout, or set one. Translated onto haseen toggle workspace-layout: it cycles
+# dwindle, floating and scrolling as Omarchy 4.6 does (plans 105, 207), so
+# `back` (SUPER + ALT + L, default/hypr/bindings/tiling.lua@v4.6.0-rc2:16) is
+# haseen's back, `next` its toggle (plan 102), and a layout named
+# (bin/omarchy-hyprland-workspace-layout-toggle@v4.6.0-rc2:4,18) is passed on.
 set -Eeuo pipefail
 # shellcheck source=../lib.sh
 source "$(dirname "$(readlink -f "$0")")/../lib.sh"
-omarchy_help "Usage: omarchy-hyprland-workspace-layout-toggle [back] [--dry-run]
+omarchy_help "Usage: omarchy-hyprland-workspace-layout-toggle [back|dwindle|floating|scrolling] [--dry-run]
 
 haseen's answer to Omarchy's command: steps the active workspace through
-dwindle, scrolling and floating, or back (haseen toggle workspace-layout)." "$@"
+dwindle, floating and scrolling, or back, or sets the layout named (haseen
+toggle workspace-layout)." "$@"
 parse_common_flags "$@"
-if ((${#REST[@]} > 1)) || [[ ${#REST[@]} -eq 1 && ${REST[0]} != back && ${REST[0]} != next ]]; then
-    echo "Usage: omarchy-hyprland-workspace-layout-toggle [back]" >&2
+if ((${#REST[@]} > 1)) || [[ ${#REST[@]} -eq 1 && ! ${REST[0]} =~ ^(next|back|dwindle|floating|scrolling)$ ]]; then
+    echo "Usage: omarchy-hyprland-workspace-layout-toggle [back|dwindle|floating|scrolling]" >&2
     exit 1
 fi
 flags=()
 $DRY_RUN && flags+=(--dry-run)
-step=toggle
-[[ ${REST[0]:-} == back ]] && step=back
+step=${REST[0]:-next}
+[[ $step == next ]] && step=toggle
 haseen_exec toggle-workspace-layout "$step" "${flags[@]}"
