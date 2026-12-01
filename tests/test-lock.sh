@@ -409,6 +409,94 @@ QML
     assert_eq "for a quarter of a second" true "$(jq -r .settled <<<"$RESULT")"
     assert_eq "a reset to 0 stops the shake" false "$(jq -r .reset <<<"$RESULT")"
     assert_eq "nothing shakes with the animations off" false "$(jq -r .reduced <<<"$RESULT")"
+
+    # The wiring between the two (plan 210): a wrong password that PAM
+    # refuses reaches the view the service builds, and shakes it. Neither the
+    # lock surface nor the preview window exists offscreen, so the test
+    # builds the view they both use, ServiceLockView, on a real Service.
+    lock_harness wiring "$(
+        cat <<QML
+import QtQuick
+import Quickshell
+import qs.Haseen
+ShellRoot {
+    id: probe
+    property var s: null
+    property var v: null
+    property int phase: 0
+    property int tick: 0
+    property int mark: 0
+    property bool shook: false
+    property var r: ({})
+    Component.onCompleted: {
+        s = Qt.createComponent("file://$PLUGIN/Service.qml").createObject(probe, { pluginId: "haseen.lock", settings: { preview: true, fingerprint: false, pamConfigDirectory: "$PAM", pamConfig: "pw-deny" } });
+        const c = Qt.createComponent("file://$PLUGIN/ServiceLockView.qml");
+        if (c.status !== Component.Ready) {
+            console.log("RESULT " + JSON.stringify({ error: c.errorString() }));
+            Qt.quit();
+            return;
+        }
+        v = c.createObject(probe, { service: s });
+        // shaking is true for 250 ms: record that it started, so a slow
+        // tick cannot miss it.
+        v.shakingChanged.connect(() => {
+            if (probe.v.shaking)
+                probe.shook = true;
+        });
+        s.lock();
+        r.before = v.failedAttempts;
+        s.submit("wrong");
+    }
+    Timer {
+        interval: 100
+        repeat: true
+        running: true
+        onTriggered: {
+            probe.tick += 1;
+            const t = probe.tick - probe.mark;
+            if (probe.phase === 0 && !probe.s.busy && probe.s.message !== "") {
+                probe.r.counted = probe.s.failedAttempts;
+                probe.r.followed = probe.v.failedAttempts;
+                probe.r.shook = probe.shook;
+                probe.phase = 1;
+                probe.mark = probe.tick;
+            } else if (probe.phase === 1 && t >= 5) {
+                // Another screen locked after the first try: it does not shake.
+                probe.shook = false;
+                const second = Qt.createComponent("file://$PLUGIN/ServiceLockView.qml").createObject(probe, { service: probe.s });
+                probe.r.secondFollowed = second.failedAttempts;
+                probe.r.secondShook = second.shaking;
+                Theme.reduceMotion = true;
+                probe.s.submit("wrong again");
+                probe.phase = 2;
+                probe.mark = probe.tick;
+            } else if (probe.phase === 2 && !probe.s.busy && probe.s.failedAttempts === 2) {
+                probe.r.reducedFollowed = probe.v.failedAttempts;
+                probe.r.reducedShook = probe.shook || probe.v.shaking;
+                console.log("RESULT " + JSON.stringify(probe.r));
+                Qt.quit();
+            } else if (probe.tick > 300) {
+                console.log("RESULT " + JSON.stringify({ error: "no answer from PAM", r: probe.r }));
+                Qt.quit();
+            }
+        }
+    }
+}
+QML
+    )"
+    assert_eq "the service's view loads" "" "$(jq -r '.error // empty' <<<"$RESULT")"
+    assert_eq "the view starts with no wrong password" 0 "$(jq -r .before <<<"$RESULT")"
+    assert_eq "PAM's no raises the service's count" 1 "$(jq -r .counted <<<"$RESULT")"
+    assert_eq "the service's view follows the count" 1 "$(jq -r .followed <<<"$RESULT")"
+    assert_eq "and shakes its field" true "$(jq -r .shook <<<"$RESULT")"
+    assert_eq "a view built after it has the count" 1 "$(jq -r .secondFollowed <<<"$RESULT")"
+    assert_eq "but does not shake" false "$(jq -r .secondShook <<<"$RESULT")"
+    assert_eq "with the animations off the count still follows" 2 "$(jq -r .reducedFollowed <<<"$RESULT")"
+    assert_eq "but nothing shakes" false "$(jq -r .reducedShook <<<"$RESULT")"
+    for f in Service.qml PreviewWindow.qml; do
+        assert_contains "$f builds its view from ServiceLockView" "$(cat "$PLUGIN/$f")" "ServiceLockView {"
+        assert_not_contains "and no bare LockView" "$(cat "$PLUGIN/$f")" "    LockView {"
+    done
 else
     echo "  skip: quickshell or pam_permit not installed; the lock service is not loaded" >&2
 fi

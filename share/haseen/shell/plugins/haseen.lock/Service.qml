@@ -461,15 +461,9 @@ Scope {
         WlSessionLockSurface {
             color: Theme.background
 
-            LockView {
+            ServiceLockView {
                 anchors.fill: parent
-                busy: root.busy
-                message: root.message
-                messageText: I18n.tr(root.messageKey, root.messageArg)
-                fingerprint: root.fingerprintAvailable
-                fingerprintError: root.fingerprintError
-                failedAttempts: root.failedAttempts
-                onSubmitted: password => root.submit(password)
+                service: root
                 onAttemptCancelled: root.cancelAttempt()
             }
         }
