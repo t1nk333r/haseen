@@ -1,0 +1,3 @@
+#!/bin/bash
+# Test fixture (plan 203): Omarchy etc/initcpio/install/omarchy-splash@v4.6.0-rc2, trimmed to
+# its first line: only its presence is read. MIT, Copyright (c) David Heinemeier Hansson (NOTICE.md).

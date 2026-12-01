@@ -10,7 +10,11 @@
 #   2. haseen's boot splash is named again in plymouthd.conf when
 #      omarchy-settings' scriptlet replaced it with Omarchy's. The hook sorts
 #      before the initramfs hooks, so an initramfs built in the same
-#      transaction already embeds haseen's splash.
+#      transaction already embeds haseen's splash;
+#   3. once Omarchy 4.6's files are on disk, its initcpio rebuild hook is
+#      disabled and omarchy-splash kept out of HOOKS, where the base layer
+#      has not done it yet (plan 203). The drop-in reaches an initramfs built
+#      later in this transaction; the override, the next transaction.
 set -Eeuo pipefail
 
 # Under pacman a failed hook aborts nothing after the transaction and only
@@ -45,7 +49,10 @@ omarchy or omarchy-settings package is installed or upgraded:
     and Omarchy's own updater run none of them;
   - when omarchy-settings put Theme=omarchy back into
     /etc/plymouth/plymouthd.conf over haseen's installed splash, sets
-    haseen's again (no initramfs rebuild: the next one embeds it).
+    haseen's again (no initramfs rebuild: the next one embeds it);
+  - once Omarchy 4.6's files are there, disables its initcpio rebuild hook
+    ($OMARCHY_INITCPIO_OVERRIDE -> /dev/null) and keeps
+    omarchy-splash out of the initramfs ($OMARCHY_SPLASH_DROPIN).
 
   --hook   as run by pacman: a step that fails is reported and the others
            still run, and the exit status is always 0
@@ -117,5 +124,8 @@ if plymouth_reset_by_omarchy; then
     guard_root plymouth-set-default-theme haseen ||
         step_failed "haseen's splash was not restored: haseen plymouth set"
 fi
+
+omarchy_guard_boot_apply --if-omarchy46 ||
+    step_failed "Omarchy 4.6's boot rebuilds are not fully guarded: haseen layer apply base"
 
 exit "$status"

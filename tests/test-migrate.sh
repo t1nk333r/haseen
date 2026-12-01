@@ -148,8 +148,8 @@ capture haseen migrate --seal
 assert_eq "a mention of the marker is not the marker" "" "$(cat "$MIGRATE_LOG" 2>/dev/null || true)"
 write_migration 1790000002-second.sh 'printf "ran %s\n" "$HASEEN_MIGRATION" >>"$MIGRATE_LOG"'
 rm -rf "$ledger" "$MIGRATE_LOG"
-assert_eq "the shipped migrations a first install runs: the polkit repair and Omarchy's seal" \
-    "1792605416-seal-omarchy-migrations.sh 1792605417-polkit-faillock.sh" \
+assert_eq "the shipped migrations a first install runs: the polkit repair, Omarchy's seal and its 4.6 boot guard" \
+    "1792605416-seal-omarchy-migrations.sh 1792605417-polkit-faillock.sh 1796155431-omarchy46-boot-guard.sh" \
     "$(grep -lx '# haseen:seal run' "$REPO"/share/haseen/migrations/*.sh | xargs -n1 basename | xargs)"
 
 # A migration's prompts read this command's stdin, not the list of names, and

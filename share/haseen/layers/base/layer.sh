@@ -97,9 +97,14 @@ base_bluetooth() {
 # (plan 101, lib/omarchy-guard.sh). It fires only when omarchy or
 # omarchy-settings is installed or upgraded, so it goes on every machine: an
 # Omarchy package that arrives later (flea pulls it in, plan 037) is guarded
-# from its first transaction.
+# from its first transaction. So are Omarchy 4.6's boot image rebuilds (plan
+# 203): its rebuild hook is disabled and its splash kept out of HOOKS before
+# either package can arrive. Those two are copied into /etc by this sudo
+# run, not run from the tree later, so a tree root does not own still writes
+# them.
 base_omarchy_guard() {
     local why
+    omarchy_guard_boot_apply || warn "Omarchy package guard: haseen layer status base says what is left"
     if ! why="$(omarchy_guard_exec_trusted)"; then
         warn "Omarchy package guard: pacman hook not written: $(omarchy_guard_untrusted_note "$why")"
         return 0
@@ -177,6 +182,32 @@ layer_status() {
         echo "missing: Omarchy package guard $OMARCHY_GUARD_HOOK (haseen layer apply base)"
         rc=1
     fi
+    case "$(omarchy_initcpio_override_state)" in
+    disabled) echo "ok: Omarchy's initcpio rebuild hook disabled ($OMARCHY_INITCPIO_OVERRIDE)" ;;
+    other)
+        echo "warn: $OMARCHY_INITCPIO_OVERRIDE is not haseen's /dev/null link"
+        ((rc == 0)) && rc=2
+        ;;
+    *)
+        if pkg_installed omarchy || pkg_installed omarchy-settings; then
+            echo "missing: Omarchy's initcpio rebuild hook disabled $OMARCHY_INITCPIO_OVERRIDE (haseen layer apply base)"
+            rc=1
+        fi
+        ;;
+    esac
+    case "$(omarchy_splash_dropin_state)" in
+    ok) echo "ok: haseen's splash kept over omarchy-splash ($OMARCHY_SPLASH_DROPIN)" ;;
+    stale)
+        echo "warn: $OMARCHY_SPLASH_DROPIN differs from the shipped one (haseen layer apply base)"
+        ((rc == 0)) && rc=2
+        ;;
+    *)
+        if pkg_installed omarchy || pkg_installed omarchy-settings; then
+            echo "missing: haseen's splash kept over omarchy-splash $OMARCHY_SPLASH_DROPIN (haseen layer apply base)"
+            rc=1
+        fi
+        ;;
+    esac
     local state dest
     while read -r state dest; do
         case "$state" in

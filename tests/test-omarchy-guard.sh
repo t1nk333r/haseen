@@ -528,6 +528,12 @@ assert_contains "the seal is reported" "$OUTPUT" "omarchy migrations=sealed (3)"
 plant_tree "$ROOT"
 root_stat on
 doctor
+assert_status "without plan 203's boot guards the check fails" 1 "$STATUS"
+assert_contains "and names the first" "$OUTPUT" "omarchy initcpio hook=not disabled yet"
+# Plan 203's two (tests/test-omarchy46-guard.sh covers them in full).
+ln -s /dev/null "$ROOT/etc/pacman.d/hooks/91-omarchy-initcpio-rebuild.hook"
+install -Dm0644 "$REPO/share/haseen/default/omarchy-guard/zz-haseen-splash.conf" "$ROOT/etc/mkinitcpio.conf.d/zz-haseen-splash.conf"
+doctor
 assert_status "sealed and hooked from a root-owned tree: the check passes" 0 "$STATUS"
 assert_contains "and the hook is reported" "$OUTPUT" "omarchy pacman hook=installed (/etc/pacman.d/hooks/50-haseen-omarchy.hook)"
 root_stat off
