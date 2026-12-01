@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# haseen:summary Print or star the default coding agent (an agent, or one of its accounts)
+# haseen:args [key] [--dry-run]
+set -Eeuo pipefail
+# shellcheck source=../share/haseen/lib/common.sh
+source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
+# shellcheck source=../share/haseen/lib/agents.sh
+source "$HASEEN_PATH/lib/agents.sh"
+
+usage() {
+    cat <<EOF
+Usage: haseen agent default [key] [--dry-run]
+
+Without a key, prints the default coding agent. With one, makes it the
+default without starting it: the agents panel's star. KEY is an agent id
+(claude, codex, opencode, ...) or an account (claude:work), which also makes
+new sessions start as that account (haseen agent account use). The default
+is the one haseen setup default agent keeps, so SUPER + SHIFT + CTRL + A,
+haseen agent start and omarchy-agent open it. Adapted from Omarchy
+bin/omarchy-default-agent --select (MIT, Copyright (c) David Heinemeier
+Hansson).
+EOF
+}
+parse_common_flags "$@"
+if ((${#REST[@]} == 0)); then
+    agents_default
+    exit 0
+fi
+((${#REST[@]} == 1)) || {
+    usage >&2
+    exit 2
+}
+key="${REST[0]}"
+agent_key_ok "$key" || die "not an agent key: $key (see haseen agent list --json)"
+id="${key%%:*}" account=""
+[[ $key == *:* ]] && account="${key#*:}"
+[[ $id != local ]] || die "local models are not agents haseen can open yet"
+agent_entry "$id" || die "unknown agent: $id (see haseen setup default --help)"
+
+flags=()
+$DRY_RUN && flags+=(--dry-run)
+if [[ -n $account ]]; then
+    case $id in
+    claude | codex | grok) "$AGENTS_BIN/haseen-agent-account-use" "${flags[@]}" "$id" "$account" ;;
+    *) die "$A_NAME has no accounts of its own: haseen agent default $id" ;;
+    esac
+fi
+"$AGENTS_BIN/haseen-setup-default" "${flags[@]}" agent "$id"

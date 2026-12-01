@@ -29,6 +29,11 @@ b("SUPER + SHIFT + SPACE", "Launcher", ipc("launcher", "toggle"))
 b("SUPER + ESCAPE", "System menu", "haseen menu system")
 b("SUPER + CTRL + L", "Lock screen", ipc("lock", "lock"))
 b("SUPER + A", "AI panel", ipc("panel", "toggle", "haseen.ai"))
+-- Omarchy 4.6's chord for the default coding agent (#19923; owner,
+-- 2026-12-01, plan 205): the agent starred in the agents panel, or the agent
+-- menu when none is set yet. Free in haseen: SUPER + SHIFT + CTRL takes only
+-- the arrows (window to monitor), and HYPER is the four-modifier chord.
+b("SUPER + SHIFT + CTRL + A", "Default agent", "haseen agent start --pick")
 b("SUPER + SHIFT + comma", "Clear notifications", ipc("notifications", "clear"))
 b("SUPER + CTRL + comma", "Do not disturb", "haseen toggle dnd")
 b("SUPER + CTRL + ESCAPE", "Close panel", ipc("panel", "close"))
