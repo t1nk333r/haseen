@@ -73,7 +73,7 @@ Scope {
     // The helper exited for good (no session bus, no PyGObject).
     property bool _helperGaveUp: false
     readonly property bool inhibited: dbusInhibit && appInhibitors.length > 0
-    readonly property string helperPath: Qt.resolvedUrl("inhibit.py").toString().replace(/^file:\/\//, "")
+    readonly property string helperPath: decodeURIComponent(Qt.resolvedUrl("inhibit.py").toString().replace(/^file:\/\//, ""))
     readonly property var timeouts: Logic.timeouts(settings, {
         idleOff: Flags.idleOff,
         screensaverOff: Flags.screensaverOff,
@@ -108,7 +108,13 @@ Scope {
             _endCycle(false);
     }
 
-    onDbusInhibitChanged: _helperRun()
+    // Turning the setting off and on again retries a helper that gave up
+    // (python-gobject installed since, say), without a shell reload.
+    onDbusInhibitChanged: {
+        if (!dbusInhibit)
+            _helperGaveUp = false;
+        _helperRun();
+    }
     Component.onCompleted: _helperRun()
 
     function _helperRun(): void {

@@ -393,6 +393,7 @@ Item {
         () => { svc._applyInhibitors('{"owned":true,"inhibitors":[{"app":"mpv","reason":"playing"}]}'); svc.settings = { dbusInhibit: true, respectInhibitors: false, suspendAfter: 600 }; note("no-respect"); },
         () => { svc._helperExited(1); note("crashed"); },
         () => { svc._helperExited(69); out.gaveUp = svc._helperGaveUp; svc.settings = {}; note("helper-off"); },
+        () => { out.gaveUpAfterOff = svc._helperGaveUp; Log.take(); svc.settings = { dbusInhibit: true }; note("helper-retry"); svc.settings = {}; Log.take(); },
         () => { svc._applyInhibitors('{"owned":true,"inhibitors":[{"app":"x","reason":"y"}]}'); out.offIgnores = svc.monitorKeys; svc._applyInhibitors('{"owned":false,"inhibitors":[]}'); Log.take(); },
         () => { Flags.idleOff = false; Log.take(); idle("screensaver", true); idle("presence", true); Log.take(); svc.destroy(); },
         () => { out.teardown = Log.take(); console.warn("RESULT " + JSON.stringify(out)); Qt.quit(); }
@@ -422,6 +423,7 @@ EOF
     assert_eq "service: without respectInhibitors an inhibit holds only suspend" '["screensaver:150:0","lock:300:0","dpms:330:0"]' "$(sv '.["no-respect"].keys')"
     assert_eq "service: a crashed helper drops its inhibits and comes back later" '["screensaver:150:0","lock:300:0","dpms:330:0","suspend:600:1"]' "$(sv .crashed.keys)"
     assert_eq "service: exit 69 (no PyGObject) gives up; turning the setting off stops it" '[true,["helper running=false"]]' "$(jq -c '[.gaveUp, .["helper-off"].sent]' <<<"${svc_out:-null}")"
+    assert_eq "service: turning the setting off and on again retries a helper that gave up" '[false,["helper running=true"]]' "$(jq -c '[.gaveUpAfterOff, .["helper-retry"].sent]' <<<"${svc_out:-null}")"
     assert_eq "service: with dbusInhibit off, inhibits do nothing" '["screensaver:150:1","lock:300:1","dpms:330:1"]' "$(sv .offIgnores)"
     assert_eq "service: unloaded mid-cycle, it sends nothing" '[]' "$(sv .teardown)"
     assert_eq "service: no QML warnings or errors" "" "$(grep -v 'RESULT ' <<<"$svc_log" || true)"

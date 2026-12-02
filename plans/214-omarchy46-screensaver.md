@@ -325,3 +325,17 @@ Standing decisions kept:
 | `tests/run.sh --affected origin/main` (71 of 186 test files) | 7002/7007 from the worktree's real path. The 5 failures: `test-media.sh`, `test-menu-back.sh` and `test-wooting.sh` aborting on "AF_UNIX path too long" / "Failed to start IPC server" from the long worktree path, and two `test-keyboard.sh` OSD checks that read the lock-key events one step late (a timing slip; that test reaches neither plugin) |
 | those four files rerun under a short `bwrap` bind | 420/420 |
 | `tools/lint.sh`, `tools/check-docs.sh`, `tools/affected-tests.sh --check` | lint OK, check-docs OK, every file covered |
+
+## Review
+
+Claude Sonnet 5.5 approved the first head of pull request #170 with no
+blocker or should-fix. Two of its nits are taken: a helper that gave up
+(exit 69 or 78) is retried when `dbusInhibit` is turned off and on again,
+so installing `python-gobject` no longer needs a shell reload
+(`tests/test-idle.sh`, "turning the setting off and on again retries a
+helper that gave up"); and the helper's path is URL-decoded, for an install
+path with spaces. The cost comparison with `ttfx` is now worded as
+expected, not measured. Left as recorded: a late exit of a dismissed
+`omarchy` run racing a fast re-show (harmless: it falls back to `native`),
+and the package's own behaviour (`force`, SIGTERM, the cursor), which is an
+owner step on a live session.
