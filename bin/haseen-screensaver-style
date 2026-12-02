@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# haseen:summary Print or set the screensaver style (ttfx or native)
-# haseen:args [ttfx|native] [--dry-run]
+# haseen:summary Print or set the screensaver style (ttfx, omarchy or native)
+# haseen:args [ttfx|omarchy|native] [--dry-run]
 #
 # Plan 019. The style is plugins."haseen.screensaver".settings.style in
 # ~/.config/haseen/shell.json; the running shell picks a change up live.
@@ -10,12 +10,14 @@ source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/shell/l
 
 usage() {
     cat <<EOF
-Usage: haseen screensaver style [ttfx|native] [--dry-run]
+Usage: haseen screensaver style [ttfx|omarchy|native] [--dry-run]
 
 Without an argument prints the current style. With one, saves it:
-  ttfx    text effects (ttfx) over the branding text in a
-          fullscreen terminal on every monitor (needs ttfx)
-  native  a drifting clock and the branding on the theme background
+  ttfx     text effects (ttfx) over the branding text in a
+           fullscreen terminal on every monitor (needs ttfx)
+  omarchy  the same effects in Omarchy's native screensaver, on every
+           screen at once (needs omarchy-screensaver, from [omarchy])
+  native   a drifting clock and the branding on the theme background
 EOF
 }
 parse_common_flags "$@"
@@ -29,7 +31,7 @@ current_style() {
     local s
     s="$(shell_merged_json | jq -r '.plugins["haseen.screensaver"].settings.style // empty')"
     case $s in
-    ttfx | native) echo "$s" ;;
+    ttfx | omarchy | native) echo "$s" ;;
     *) jq -r '.settings.style.default' "$MANIFEST" ;;
     esac
 }
@@ -40,7 +42,7 @@ if ((${#REST[@]} == 0)); then
 fi
 style="${REST[0]}"
 case $style in
-ttfx | native) ;;
+ttfx | omarchy | native) ;;
 *)
     usage >&2
     exit 2
@@ -50,3 +52,7 @@ esac
 shell_config_lock
 shell_user_json | jq --arg s "$style" '.plugins["haseen.screensaver"].settings.style = $s' | shell_config_write
 $DRY_RUN || echo "Screensaver style: $style"
+# Saved either way; the service shows the native style until it is installed.
+if [[ $style == omarchy && ! -x $(sysroot_path /usr/lib/omarchy-screensaver/omarchy-screensaver) ]]; then
+    warn "omarchy-screensaver is not installed, so the native style shows until it is (haseen install package omarchy-screensaver, from [omarchy])"
+fi
