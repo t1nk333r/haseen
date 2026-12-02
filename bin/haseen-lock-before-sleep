@@ -78,8 +78,9 @@ while IFS= read -r line; do
         # The bar clock counted down on a clock that stood still through the
         # sleep, so it shows the time from before it until its next tick.
         # Ask it to catch up now; no shell or no clock is nothing to do
-        # (Omarchy #20255, plan 216).
-        haseen shell ipc clock resync >/dev/null 2>&1 || true
+        # (Omarchy #20255, plan 216). A hung shell must not hold up the next
+        # sleep's lock, so the call gets 3 s.
+        timeout 3 haseen shell ipc clock resync >/dev/null 2>&1 || true
         ;;
     esac
 done < <(dbus-monitor --system \

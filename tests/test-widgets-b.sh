@@ -94,20 +94,31 @@ assert_eq "no privilege escalation" "" "$(grep -rnE '\b(sudo|pkexec|run_root)\b'
 assert_eq "clipboard launcher prefix is >" '">"' "$(sed -n 's/^ *readonly property string prefix: //p' "$PLUGINS/haseen.clipboard/Provider.qml")"
 
 # watch.sh (plan 216, after Omarchy #20762): a copy is stored with cliphist as
-# before; when the app it came from closes and the clipboard goes empty, the
-# copy stored last is offered again. A fake cliphist keeps rows "id<TAB>text",
-# newest first; the fake wl-paste reports an empty clipboard while
-# $SANDBOX/clip-empty exists; the fake wl-copy records what it is given.
+# before. With the `persist` setting on, when the app it came from closes and
+# the clipboard goes empty, the copy stored last is offered again; off (the
+# default), the watcher is the old `cliphist store` and offers nothing. The
+# fake wl-paste states are the three wl-paste 2.3.0 sets: data, sensitive and
+# nil (it never sets `clear`; `wl-copy --clear` arrives as nil). A fake
+# cliphist keeps rows "id<TAB>text", newest first, and skips a sensitive copy
+# and empty input as cliphist does; the fake wl-paste reports an empty
+# clipboard while $CLIP/clip-empty exists; the fake wl-copy records what it
+# is given.
 WATCH="$PLUGINS/haseen.clipboard/watch.sh"
+assert_contains "the watcher passes the persist setting to watch.sh" "$svc" 'root.persist ? "1" : "0"'
+assert_eq "persist is off by default" "false" "$(jq -r '.settings.persist.default' "$PLUGINS/haseen.clipboard/manifest.json")"
+assert_contains "persist says how to keep a secret from coming back" \
+    "$(jq -r '.settings.persist.description' "$PLUGINS/haseen.clipboard/manifest.json")" "wl-copy --sensitive"
 cat >"$SANDBOX/stubs/cliphist" <<'STUB'
 #!/bin/bash
 db="$CLIP/db" seq="$CLIP/seq"
 case "${*: -1}" in
 store)
-    case "${CLIPBOARD_STATE:-}" in sensitive) exit 0 ;; clear) sed -i 1d "$db"; exit 0 ;; esac
+    [[ ${CLIPBOARD_STATE:-} == sensitive ]] && exit 0
+    in="$(cat)"
+    [[ -n $in ]] || exit 0
     n=$(($(cat "$seq" 2>/dev/null || echo 0) + 1))
     echo "$n" >"$seq"
-    { printf '%s\t%s\n' "$n" "$(cat)"; cat "$db" 2>/dev/null; } >"$db.new"
+    { printf '%s\t%s\n' "$n" "$in"; cat "$db" 2>/dev/null; } >"$db.new"
     mv "$db.new" "$db"
     ;;
 list) cat "$db" 2>/dev/null ;;
@@ -120,33 +131,56 @@ stub wl-copy 'cat >>"$CLIP/copied"; rm -f "$CLIP/clip-empty"'
 CLIP="$SANDBOX/clip"
 mkdir -p "$CLIP" "$SANDBOX/clip-run"
 chmod 700 "$SANDBOX/clip-run"
-watch() { # STATE [TEXT]
-    printf '%s' "${2:-}" | env CLIP="$CLIP" XDG_RUNTIME_DIR="$SANDBOX/clip-run" CLIPBOARD_STATE="$1" bash "$WATCH" 750
+watch() { # PERSIST STATE [TEXT]
+    printf '%s' "${3:-}" | env CLIP="$CLIP" XDG_RUNTIME_DIR="$SANDBOX/clip-run" CLIPBOARD_STATE="$2" bash "$WATCH" 750 "$1"
 }
-watch data "hello"
+# persist off (the default): stores, never offers again.
+watch 0 data "kept"
+assert_eq "persist off: a copy is stored" "1	kept" "$(cat "$CLIP/db")"
+touch "$CLIP/clip-empty"
+watch 0 nil
+assert_eq "persist off: an emptied clipboard is not offered again" "" "$(cat "$CLIP/copied" 2>/dev/null)"
+assert_eq "persist off: nil stores nothing" "1" "$(wc -l <"$CLIP/db")"
+watch 0 sensitive "secret"
+assert_eq "persist off: a sensitive copy is not stored" "1" "$(wc -l <"$CLIP/db")"
+assert_eq "persist off: no mark is kept" "absent" "$([[ -e $SANDBOX/clip-run/haseen/clipboard-last ]] && echo present || echo absent)"
+rm -f "$CLIP/clip-empty"
+command rm -f "$CLIP/db" "$CLIP/seq"
+# persist on.
+watch 1 data "hello"
 assert_eq "a copy is stored" "1	hello" "$(cat "$CLIP/db")"
-watch nil
+watch 1 nil
 assert_eq "the clipboard still owned: nothing is offered again" "" "$(cat "$CLIP/copied" 2>/dev/null)"
 touch "$CLIP/clip-empty"
-watch nil
+watch 1 nil
 assert_eq "its app closed: the copy is offered again" "hello" "$(cat "$CLIP/copied")"
 assert_eq "and the clipboard is owned again" "no" "$([[ -e $CLIP/clip-empty ]] && echo yes || echo no)"
 : >"$CLIP/copied"
-# A password manager's copy arrives as sensitive and is never stored.
-watch sensitive "secret"
+# A password manager's copy (or wl-copy --sensitive) arrives as sensitive
+# and is never stored; the one before it must not come back either.
+watch 1 sensitive "secret"
 touch "$CLIP/clip-empty"
-watch nil
+watch 1 nil
 assert_eq "after a sensitive copy the one before is not offered again" "" "$(cat "$CLIP/copied")"
-watch data "draft"
+watch 1 data "draft"
 sed -i 1d "$CLIP/db"
 touch "$CLIP/clip-empty"
-watch nil
+watch 1 nil
 assert_eq "a copy deleted from the history is not offered again" "" "$(cat "$CLIP/copied")"
 rm -f "$CLIP/clip-empty"
-printf 'one\n' | env CLIP="$CLIP" XDG_RUNTIME_DIR=relative CLIPBOARD_STATE=data bash "$WATCH" 750
+# Turning persist off drops the mark, so turning it on later cannot offer a
+# copy from before.
+watch 1 data "before"
+watch 0 data "while off"
+sed -i 1d "$CLIP/db"
 touch "$CLIP/clip-empty"
-printf '' | env CLIP="$CLIP" XDG_RUNTIME_DIR=relative CLIPBOARD_STATE=nil bash "$WATCH" 750
-assert_eq "without a runtime dir it stores and offers nothing again" "3	one|" "$(head -n 1 "$CLIP/db")|$(cat "$CLIP/copied")"
+watch 1 nil
+assert_eq "a copy marked before persist went off is not offered after" "" "$(cat "$CLIP/copied")"
+rm -f "$CLIP/clip-empty"
+printf 'one\n' | env CLIP="$CLIP" XDG_RUNTIME_DIR=relative CLIPBOARD_STATE=data bash "$WATCH" 750 1
+touch "$CLIP/clip-empty"
+printf '' | env CLIP="$CLIP" XDG_RUNTIME_DIR=relative CLIPBOARD_STATE=nil bash "$WATCH" 750 1
+assert_eq "without a runtime dir it stores and offers nothing again" "one|" "$(head -n 1 "$CLIP/db" | cut -f 2)|$(cat "$CLIP/copied")"
 
 # --- pure parsers under qml ----------------------------------------------------
 if [[ -x $QML_BIN ]]; then

@@ -8,9 +8,10 @@
   change: the bar clock and the calendar catch up right after a resume; the
   weather fills in as soon as the network is up; Wi-Fi bars stop flipping
   between two counts; the audio panel no longer lists an empty headset jack;
-  a copy survives closing the app it came from; a Wine tray icon answers a
-  double-click and a right click; a bare capture click snaps on any monitor;
-  `tsl`/`hsl` pass the whole command. The rest is not visible.
+  a Wine tray icon answers a double-click and a right click (and its menu
+  opens on a monitor left of the origin); a bare capture click snaps on any monitor;
+  `tsl`/`hsl` pass the whole command. The rest is not visible. Keeping a
+  copy after its app closes is a new `persist` setting, off by default.
 - **Depends on**: 093, 102 and 204 (the Omarchy command ports), 196 (the
   sleep lock), 106 and 166 (the network panel), 179 (weather), 202 (capture)
 - **Category**: fixes
@@ -32,9 +33,12 @@ This plan goes through the "## Fixes" section of the rc2 release notes
 haseen has the same bug, either in code it ported from Omarchy or in its own
 equivalent. A fix is made only where a test fails without it. These are bug
 fixes in plugins and commands the owner already has on by default (clock,
-calendar, weather, network, audio, clipboard, tray, the capture picker), so
-nothing new is turned on and no setting is added. Two candidates need more
-than a fix and are left to the owner (below).
+calendar, weather, network, audio, tray, the capture picker), so nothing new
+is turned on. One is not a fix but new behaviour: keeping a copy after its
+app closes changes what closing an app does to the clipboard, so it ships
+off behind haseen.clipboard's new `persist` setting (Problem 6), as the wave
+2 rule asks of new 4.6 behaviour that CLAUDE.md does not approve. Two
+candidates need more than a fix and are left to the owner (below).
 
 Skipped as other plans' work: battery (plan 213), idle and the screensaver
 (plan 214), the lock (plans 207 and 210), stranded workspaces (plan 212).
@@ -60,7 +64,7 @@ Omarchy clone, tag `v4.6.0-rc2`. "main" is haseen's `origin/main` at
 | Mute Hyprland's system bell (#17152, #18047) | c019850d7, 598e4ebc5 | `share/haseen/default/hypr/looknfeel.lua:120` (port of Omarchy's looknfeel): no `bell_sound` (`grep -c bell` prints 0) | **Fixed**, guarded as 4.6 does (Problem 5) |
 | Animations off when Hyprland renders on the CPU (#17035) | cfd8106fa | none. Plan 204 answers `omarchy-hyprland-software-rendering` as inert ("haseen draws no blur", `commands.tsv`) | **Same gap for animations, not fixed** (left to the owner, below) |
 | Overlays on the focused monitor after monitor changes (#20543, #20622) | 1298c0e27 | `share/haseen/shell/shell.qml:60-66,93` and nine services (`grep -rn focusedMonitor share/haseen/shell`) read `Hyprland.focusedMonitor` when they open | **Exposed, not proven** (left to the owner, below) |
-| Clipboard selection kept when its app closes (#20762) | bc3d44bd7 | `haseen.clipboard/Service.qml:36` on main: `wl-paste --watch cliphist store` only | **Fixed** (Problem 6) |
+| Clipboard selection kept when its app closes (#20762) | bc3d44bd7 | `haseen.clipboard/Service.qml:36` on main: `wl-paste --watch cliphist store` only | **Ported, off by default** behind `persist` (Problem 6) |
 | Wine tray icons answer a double-click and a right click (#18597) | e1266465d | `haseen.tray/Widget.qml:102` and `TrayItem.qml:51` on main (port, `NOTICE.md:26`) | **Fixed** (Problem 7) |
 | Snap a bare capture click on any monitor (#19030) | 1b38e5831 | `share/haseen/omarchy/bin/omarchy-capture-region:51,63` on main (port) | **Fixed** (Problem 8) |
 | tdlm escapes what it queues (#18822) | 0f152103e | `functions.sh:336,433` on main quote with `printf %q` already | **Not affected** |
@@ -131,16 +135,36 @@ Omarchy clone, tag `v4.6.0-rc2`. "main" is haseen's `origin/main` at
    0.56.2 (`pacman -Q hyprland`), which has no such option, so the line does
    nothing until 0.57 arrives.
 6. **Clipboard.** On Wayland the selection lives in the app it was copied
-   from, so closing that app emptied the clipboard. Ctrl+V pasted nothing,
-   although ALT + V's history still had the copy. Fix: the watchers run
-   `watch.sh` per change. On a copy it runs `cliphist store` as before and
-   records the id of the newest history row. When wl-paste reports the
-   clipboard empty (`CLIPBOARD_STATE=nil`) and `wl-paste --list-types` agrees,
-   it offers that row again with `wl-copy`, which keeps serving it. Nothing
-   is offered after a sensitive or clear copy, or when that row is no longer
-   the newest (deleted or wiped from the history). A lock keeps the text and
-   image watchers from both offering it, and wl-copy does not inherit the
-   lock. Upstream does the same from QML with its own JSON history.
+   from, so closing that app empties the clipboard. Ctrl+V pastes nothing,
+   although ALT + V's history still has the copy. This is how Wayland
+   works rather than a bug, and keeping the copy changes it, so it ships off:
+   haseen.clipboard's new `persist` setting (manifest default `false`),
+   read when the service starts, like `maxItems`. The watchers run
+   `watch.sh` per change with the setting as an argument. Off, `watch.sh`
+   is the old `cliphist store` for every change and keeps no record. On, a
+   copy is stored as before and the id of the newest history row is
+   recorded. When wl-paste reports the clipboard empty
+   (`CLIPBOARD_STATE=nil`) and `wl-paste --list-types` agrees, that row is
+   offered again with `wl-copy`, which keeps serving it. Nothing is offered
+   after a sensitive copy, or when that row is no longer the newest (deleted
+   or wiped from the history). A lock keeps the text and image watchers from
+   both offering it, and wl-copy does not inherit the lock. Turning the
+   setting off drops the record, so turning it on later cannot bring back a
+   copy from before. Upstream does the same from QML with its own JSON
+   history.
+
+   The limit, stated plainly: wl-paste 2.3.0 (the version installed, and
+   Arch's current one) reports only `data`, `sensitive` and `nil`. Its man
+   page documents a `clear` state for `wl-copy --clear`, but the binary
+   never sets it (`strings -n 3 /usr/bin/wl-paste` lists `nil`, `data` and
+   `sensitive`, no `clear`). So with `persist` on, `wl-copy --clear` or an
+   auto-clear timer looks exactly like an app closing, and the last copy
+   comes back. Only a copy that wl-paste marks sensitive is kept out: a
+   password manager's (`x-kde-passwordManagerHint`) or one made with
+   `wl-copy --sensitive`. A script that copies a secret and wants it gone
+   later must copy it with `--sensitive`. The manifest's description says
+   so. A future wl-paste that does send `clear` gets cliphist's own handling
+   and nothing offered again.
 7. **Wine tray.** A right click on an item with no D-Bus menu did nothing
    (`Widget.qml:102` showed only `hasMenu` items), and Wine needs two
    activates in quick succession to see a double-click. Fix: `Items.js`'s
@@ -149,7 +173,11 @@ Omarchy clone, tag `v4.6.0-rc2`. "main" is haseen's `origin/main` at
    `haseen bar tray menu <id>` (`bin/haseen-bar-tray-menu`), upstream's
    `omarchy-tray-context-menu`: find the item by Id over D-Bus, refuse when
    two items or a silent Wine app could share it, and ask for
-   `StatusNotifierItem.ContextMenu` at the pointer. haseen does not install
+   `StatusNotifierItem.ContextMenu` at the pointer. Every `busctl call` ends
+   its options with `--` before the bus name: busctl reads anything after
+   `call` that starts with a dash as an option, so a pointer on a monitor
+   left of the origin failed with `unrecognized option '-5'` (busctl 262),
+   and a name such as `--host=...` would be taken as one. haseen does not install
    xrandr, which upstream adds to its base packages. Without it the pointer's
    layout position is used, which is right on a monitor at scale 1. The
    Battle.net window rule in upstream's commit is not ported: haseen has no
@@ -174,7 +202,9 @@ failed about one run in six on main too (6 runs, 1 failure), because the
 first inhibitor starts in the background and could log after the lock call.
 The fake `dbus-monitor` now waits 0.3 s before announcing the sleep, and the
 order checks leave out the clock resync, which runs alongside the new
-inhibitor in no fixed order (10 runs, 0 failures).
+inhibitor in no fixed order (10 runs, 0 failures). The resync gets
+`timeout 3`, so a shell that hangs on it cannot hold up the next sleep's
+lock.
 
 ## Left to the owner
 
@@ -221,6 +251,19 @@ inhibitor in no fixed order (10 runs, 0 failures).
   the copy is.
 - **`wl-clip-persist`**: an AUR package, and it would replace the watcher's
   sensitive-copy handling with its own.
+- **Shipping the clipboard re-offer on**, as upstream does. It changes what
+  closing an app does, and with wl-paste 2.3.0 it cannot tell
+  `wl-copy --clear` from an app closing, so it would bring back a copy a
+  script cleared on purpose. Off by default, with the limit in the setting's
+  description.
+- **A switch for `persist` in the clipboard panel.** The manifest setting is
+  enough for an opt-in, and a switch would add a string to translate and an
+  element to a panel that has no settings row.
+- **An engine test of the audio panel's lists.** Its nodes are bound to
+  Quickshell.Services.Pipewire, which offers no way to inject fake nodes
+  without a PipeWire daemon, so an offscreen run lists no devices. The unit
+  tests run `Model.js` under the real engine, and source checks pin the
+  panel's wiring to it.
 - **Fixing `haseen.updates` the same way as the weather.** Off by default,
   checks every 30 minutes, and adopts newer results from the cache every
   minute (Problem 2).
@@ -259,7 +302,11 @@ passed:
 | Clock, timezone | `tests/test-catalog.sh` | 220/221 | 221/221 |
 | Clock, widgets | `tests/test-clock-resync.sh` | 3/6 | 6/6 |
 | Wine tray | `tests/test-frame.sh` | 149/157 | 157/157 |
+| Tray menu `--` (review) | `tests/test-frame.sh` | 156/159 (the first head's script) | 159/159 |
 | Clipboard | `tests/test-widgets-b.sh` | aborts (no `watch.sh`) | 96/96 |
+| Clipboard `persist` (review) | `tests/test-widgets-b.sh` | 102/105 (the first head's `watch.sh`) | 105/105 |
+| Resync timeout (review) | `tests/test-sleeplock.sh` | 11/12 (the first head's script) | 12/12 |
+| Audio panel wiring (review) | `tests/test-audio-panel.sh` | 7/14 (main's `Panel.qml`) | 14/14 |
 | NOTICE row | `tests/test-notice.sh` | 3/4 | 4/4 |
 
 Gates: `tests/run.sh --affected origin/main` selects 79 files (the `qs.Haseen`
@@ -276,11 +323,43 @@ waits for the start to go quiet before the network comes back, and passes
 SC2174, and test-shell caught the audio panel's sampler gated on `true`;
 both fixed). `tools/check-docs.sh`: check-docs OK.
 
+## Review
+
+The independent review of pull request #172 (Claude Sonnet 5.5) asked for
+changes. Its should-fix: the clipboard re-offer shipped on, against the wave
+2 rule, and did not honour a clear. wl-paste 2.3.0 never sets
+`CLIPBOARD_STATE=clear` (checked above), so after `wl-copy --clear` or an
+auto-clear timer the watcher saw `nil` and brought the copy back; the test
+passed only because its fake cliphist handled a `clear` state wl-paste never
+sends. Fixed: the re-offer runs only with the new `persist` setting on (off
+by default), turning it off drops the record, the false `clear` claims in
+`watch.sh`, `Service.qml` and this plan are corrected, the limit is stated in
+Problem 6, the setting's description and the owner steps, and the fake
+cliphist and wl-paste now model only the states wl-paste 2.3.0 sets (`data`,
+`sensitive`, `nil`). New checks: with the setting off a `nil` never re-offers
+and nothing is recorded; with it on it does, except after a sensitive copy,
+when the entry is gone, or for a record left from before it was turned off.
+
+Its nits, all taken: every `busctl call` in `haseen-bar-tray-menu` ends its
+options with `--` (which also fixed a menu on a monitor left of the origin,
+whose negative coordinate busctl rejected); the resume-time clock resync
+gets `timeout 3`, with a check that a hung resync no longer holds up the
+next sleep's lock; and the audio panel's wiring is pinned by source checks,
+since an engine test cannot fake PipeWire nodes (Rejected options). The
+branch also merged `main` after #168 and #169, keeping both sides' rows in
+`NOTICE.md`.
+
 ## Owner steps
 
-- Nothing to turn on. After `haseen update` on IO and luna, reload the
-  shell. The clock catches up after the next resume, the weather when the
-  network next comes up.
+- After `haseen update` on IO and luna, reload the shell. The clock catches
+  up after the next resume, the weather when the network next comes up.
+- Optional, off by default: to keep a copy after the app it came from
+  closes, set haseen.clipboard's `persist` to true in
+  `~/.config/haseen/shell.json`
+  (`"plugins": {"haseen.clipboard": {"settings": {"persist": true}}}`) and
+  reload the shell. With it on, `wl-copy --clear` brings the last copy back
+  (wl-paste 2.3.0 cannot tell it from an app closing), so scripts that copy
+  secrets should use `wl-copy --sensitive`.
 - Optional: `haseen install package xorg-xrandr` so a Wine tray menu opens exactly at
   the pointer on a monitor at a scale other than 1.
 - Decide whether the two items under "Left to the owner" get plans of their

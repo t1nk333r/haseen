@@ -116,3 +116,18 @@ if [[ -x $QML ]]; then
 else
     _fail "qml runner missing: $QML"
 fi
+
+# Panel wiring (plan 216 review). No engine test: the panel's nodes are bound
+# to Quickshell.Services.Pipewire, which has no way to inject fake nodes
+# without a PipeWire daemon, so an offscreen run lists no devices at all.
+# These checks pin the wiring the unit tests above cannot reach.
+panel="$(cat "$PLUGIN/Panel.qml")"
+assert_eq "the device lists show only available devices" \
+    "model: root.shownSinks.length > 1 ? root.shownSinks : []|model: root.shownSources.length > 1 ? root.shownSources : []" \
+    "$(grep -oE 'model: root\.(shown)?(sinks|sources|Sinks|Sources)[^/]*' "$PLUGIN/Panel.qml" | sed 's/ *$//' | paste -sd '|')"
+assert_contains "outputs are filtered keeping the current one" "$panel" "shownSinks: Model.availableDevices(sinks, sinkAvailability, sink)"
+assert_contains "inputs are filtered keeping the current one" "$panel" "shownSources: Model.availableDevices(sources, sourceAvailability, source)"
+assert_contains "output availability comes from the command" "$panel" "onStreamFinished: root.sinkAvailability = Model.parseAvailability(text)"
+assert_contains "input availability comes from its sources mode" "$panel" 'command: [root.availabilityCommand, "sources"]'
+assert_contains "and is parsed into the input map" "$panel" "onStreamFinished: root.sourceAvailability = Model.parseAvailability(text)"
+assert_contains "it is read only while the panel shows" "$panel" "running: root.visible"

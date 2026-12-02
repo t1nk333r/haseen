@@ -246,11 +246,24 @@ tray_menu_path="$(dirname "$(command -v busctl)"):/usr/bin:/bin"
 capture env PATH="$tray_menu_path" "$REPO/bin/haseen-bar-tray-menu" wine-0x200d4-0
 assert_status "the Wine item is found" 0 "$STATUS"
 assert_contains "and asked for its own menu at the pointer, without xrandr in layout terms" "$(cat "$BL")" \
-    "call :1.40 /StatusNotifierItem org.kde.StatusNotifierItem ContextMenu ii 2100 40"
+    "call -- :1.40 /StatusNotifierItem org.kde.StatusNotifierItem ContextMenu ii 2100 40"
+# busctl reads anything after `call` that starts with a dash as an option: a
+# negative coordinate failed with "unrecognized option '-5'", and a name such
+# as --host=... would be taken as one. Every call ends its options with --.
+assert_eq "every busctl call ends its options before the bus name" "" "$(grep ' call ' "$BL" | grep -v ' call -- ' || true)"
 : >"$BL"
 stub xrandr 'echo "Monitors: 2"; echo " 0: +*eDP-1 1920/344x1080/194+0+0  eDP-1"; echo " 1: +DP-1 5120/600x2880/340+1920+0  DP-1"'
 capture env PATH="$tray_menu_path" "$REPO/bin/haseen-bar-tray-menu" wine-0x200d4-0
 assert_contains "with xrandr, in the Xwayland output's pixels" "$(cat "$BL")" "ContextMenu ii 2280 80"
+: >"$BL"
+stub hyprctl 'case "$*" in
+"cursorpos -j") echo "{\"x\": -100, \"y\": 40}" ;;
+"monitors -j") echo "[{\"name\":\"DP-2\",\"x\":-1920,\"y\":0,\"width\":1920,\"height\":1080,\"scale\":1,\"transform\":0}]" ;;
+esac'
+stub xrandr 'exit 1'
+capture env PATH="$tray_menu_path" "$REPO/bin/haseen-bar-tray-menu" wine-0x200d4-0
+assert_contains "a pointer left of the origin passes its negative coordinate after --" "$(cat "$BL")" \
+    "call -- :1.40 /StatusNotifierItem org.kde.StatusNotifierItem ContextMenu ii -100 40"
 : >"$BL"
 capture env PATH="$tray_menu_path" "$REPO/bin/haseen-bar-tray-menu" wine-0x999-0
 assert_status "an Id no item has opens nothing" 1 "$STATUS"

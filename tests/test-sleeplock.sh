@@ -54,3 +54,12 @@ assert_contains "no lock plugin is reported" "$OUTPUT" "no plugin provides the l
 order="$(grep -v 'clock resync' "$log" | grep -o '^inhibit\|^haseen\|^release' | tr '\n' ' ')"
 assert_eq "and the inhibitor is released all the same" "inhibit haseen release inhibit release " "$order"
 
+
+# A shell that hangs on the resume-time clock resync must not hold up the
+# next sleep's lock: the call gets 3 s (plan 216 review). Two suspends in a
+# row; without the timeout the second lock waits out the run's 10 s.
+: >"$log"
+stub dbus-monitor "sleep 0.3; for b in true false true; do printf '%s\n' \"signal time=1 sender=:1.3 -> destination=(null) path=/org/freedesktop/login1; interface=org.freedesktop.login1.Manager; member=PrepareForSleep\" \"   boolean \$b\"; done; sleep 0.5"
+stub haseen "echo \"haseen \$*\" >>'$log'; case \"\$*\" in *'clock resync'*) exec sleep 30 ;; esac"
+HASEEN_LOCK_GRACE=0.1 capture timeout 10 "$REPO/bin/haseen-lock-before-sleep"
+assert_eq "a hung resync does not stop the next sleep's lock" "2" "$(grep -c 'ipc lock lock' "$log")"
