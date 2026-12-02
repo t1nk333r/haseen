@@ -32,6 +32,19 @@ defaults_sandbox() {
     LEDGER="$HOME/.local/state/haseen/migrations"
 }
 
+# guarded_sysroot — the fixture, copied, with Omarchy 4.6's boot guards in
+# place: migration 1796166600 writes them on every machine (plan 209), and
+# the stub sudo here writes nothing, so haseen migrate would stop on it.
+guarded_sysroot() {
+    local g="$REPO/share/haseen/default/omarchy-guard"
+    cp -a "$FIXTURES/cachyos-grub-plain" "$SANDBOX/sysroot"
+    mkdir -p "$SANDBOX/sysroot/etc/pacman.d/hooks" "$SANDBOX/sysroot/etc/mkinitcpio.conf.d"
+    ln -s /dev/null "$SANDBOX/sysroot/etc/pacman.d/hooks/91-omarchy-initcpio-rebuild.hook"
+    command cp -f "$g/50-haseen-omarchy-pre.hook" "$SANDBOX/sysroot/etc/pacman.d/hooks/"
+    command cp -f "$g/zz-haseen-splash.conf" "$SANDBOX/sysroot/etc/mkinitcpio.conf.d/"
+    export HASEEN_SYSROOT="$SANDBOX/sysroot"
+}
+
 run_one() { # MIGRATION — the script alone, the way haseen migrate runs it
     capture env HASEEN_PATH="$HASEEN_PATH" HASEEN_MIGRATION="$1" \
         bash -Eeuo pipefail "$HASEEN_PATH/migrations/$1"
@@ -179,6 +192,7 @@ assert_not_contains "SUPER + SLASH is gone" "$binds" '"SUPER + SLASH"'
 
 # --- all three through haseen migrate, in an upgraded HOME --------------------------
 defaults_sandbox defaults-migrate
+guarded_sysroot
 old_render haseen
 capture haseen migrate
 assert_status "haseen migrate" 0 "$STATUS"

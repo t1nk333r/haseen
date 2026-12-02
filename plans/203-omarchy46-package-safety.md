@@ -163,7 +163,7 @@ cited at 40bdaf84 as `pkgs:path`.
   `haseen update`, and `omarchy_guard_boot_report` for the doctor. An override that is
   not haseen's link is never replaced, only reported. The drop-in template
   is also named in the plan-101 pacman hook's trust check
-  (`omarchy_guard_exec_trusted`, `:150-154`), which gates only that hook's
+  (`omarchy_guard_exec_trusted`, `share/haseen/lib/omarchy-guard.sh:160-164`), which gates only that hook's
   copy. The base layer, the migration and `haseen update` copy the drop-in
   and the PreTransaction hook with a one-time `sudo install` the user
   starts, as plan 104's drop-ins are copied: the copies are root-owned and

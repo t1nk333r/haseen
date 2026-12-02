@@ -23,7 +23,8 @@
 #
 # Omarchy 4.6 adds two ways for its packages to rebuild the boot images
 # behind haseen (plan 203), and both are closed here, from the base layer, on
-# every machine, before either package can arrive:
+# every machine, before either package can arrive (and again by haseen
+# update, and by the package guard before an install that brings them):
 #   - the omarchy package's 91-omarchy-initcpio-rebuild.hook runs
 #     omarchy-boot-rebuild (limine-mkinitcpio on a Limine machine) after every
 #     install or upgrade of omarchy-settings whose initcpio inputs changed,
@@ -288,19 +289,28 @@ omarchy_guard_boot_ready() {
         $(omarchy_splash_dropin_state) == ok && $(omarchy_pre_hook_state) == ok ]]
 }
 
+# omarchy_guard_ensure — the step before a pacman transaction that may bring
+# Omarchy 4.6's rebuild hook: write whichever guard is missing, since the base
+# layer or a migration may not have run yet on this machine. Returns 1 when
+# one of haseen's could not be written, so that pacman is not run without
+# them; someone else's override does not count (omarchy_guard_boot_ready). A
+# dry run only plans them.
+omarchy_guard_ensure() {
+    omarchy_guard_boot_ready && return 0
+    omarchy_guard_boot_apply || true
+    $DRY_RUN || omarchy_guard_boot_ready
+}
+
 # omarchy_guard_before_upgrade — haseen update's step before pacman -Syu
 # (plan 203): where Omarchy's packages are installed, the next upgrade may
-# bring 4.6 and its rebuild hook, and the base layer or the migration may not
-# have run yet on this machine (the migration runs after pacman). So the
-# guards are written first. Returns 1 when they could not be, so that pacman
-# is not run without them; a dry run only plans them.
+# bring 4.6 and its rebuild hook, and the migration runs after pacman. An
+# install whose closure brings them in takes the same step from the package
+# guard (_pkg_guard, plan 209).
 omarchy_guard_before_upgrade() {
     # shellcheck source=packages.sh
     source "$HASEEN_PATH/lib/packages.sh"
     pkg_installed omarchy || pkg_installed omarchy-settings || return 0
-    omarchy_guard_boot_ready && return 0
-    omarchy_guard_boot_apply || true
-    $DRY_RUN || omarchy_guard_boot_ready
+    omarchy_guard_ensure
 }
 
 # omarchy_splash_in_hooks — omarchy-splash is in the HOOKS mkinitcpio would

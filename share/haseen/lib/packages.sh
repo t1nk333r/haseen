@@ -140,8 +140,10 @@ _pkg_denied_in() {
 # closure contains a PKG_DENY package, print the closure and the system files
 # omarchy-settings would take over, then ask. --yes answers only when every
 # target that pulls them in is in PKG_OMARCHY_APPROVED; otherwise it refuses,
-# so an unattended run never brings omarchy in. A closure pacman cannot
-# resolve is left to pacman, which fails on the same name.
+# so an unattended run never brings omarchy in. Once accepted, Omarchy 4.6's
+# boot guards are written before pacman runs (omarchy_guard_ensure). A
+# closure pacman cannot resolve is left to pacman, which fails on the same
+# name.
 pkg_guard_closure() { _pkg_guard pkg_closure "pacman would install" "$@"; }
 
 # pkg_guard_aur_closure NAME... — the same guard before the AUR helper builds
@@ -185,6 +187,14 @@ _pkg_guard() {
             die "${unapproved[*]##*/} would bring in omarchy packages, which --yes never accepts; run the command without --yes to review the list above and answer yourself"
     fi
     confirm "Install them, the omarchy packages included?" || die "not confirmed; nothing was installed"
+    # omarchy-settings fires Omarchy 4.6's initcpio rebuild hook in the very
+    # transaction that installs it, and pacman reads its hooks before that
+    # transaction starts, so the boot guards go in first (plan 203), and
+    # pacman does not run without them, as in haseen update (plan 209).
+    # shellcheck source=omarchy-guard.sh
+    source "$HASEEN_PATH/lib/omarchy-guard.sh"
+    omarchy_guard_ensure ||
+        die "Omarchy's initcpio rebuild hook could not be disabled, so nothing was installed: haseen layer apply base, then install ${*##*/} again"
 }
 
 # _pkg_dep_satisfied DEP — an installed package satisfies DEP (a name or a

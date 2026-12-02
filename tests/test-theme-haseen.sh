@@ -31,6 +31,19 @@ haseen_sandbox() {
     LEDGER="$HOME/.local/state/haseen/migrations"
 }
 
+# guarded_sysroot — the fixture, copied, with Omarchy 4.6's boot guards in
+# place: migration 1796166600 writes them on every machine (plan 209), and
+# the stub sudo here writes nothing, so haseen migrate would stop on it.
+guarded_sysroot() {
+    local g="$REPO/share/haseen/default/omarchy-guard"
+    cp -a "$FIXTURES/cachyos-grub-plain" "$SANDBOX/sysroot"
+    mkdir -p "$SANDBOX/sysroot/etc/pacman.d/hooks" "$SANDBOX/sysroot/etc/mkinitcpio.conf.d"
+    ln -s /dev/null "$SANDBOX/sysroot/etc/pacman.d/hooks/91-omarchy-initcpio-rebuild.hook"
+    command cp -f "$g/50-haseen-omarchy-pre.hook" "$SANDBOX/sysroot/etc/pacman.d/hooks/"
+    command cp -f "$g/zz-haseen-splash.conf" "$SANDBOX/sysroot/etc/mkinitcpio.conf.d/"
+    export HASEEN_SYSROOT="$SANDBOX/sysroot"
+}
+
 # old_user THEME — a HOME from before plan 066: THEME current, the owner's
 # images in backgrounds/greek-noir-akane/, current/background on one of them.
 old_user() {
@@ -176,6 +189,7 @@ assert_eq "backgrounds/haseen first, then the old folder" \
 
 # --- the migration --------------------------------------------------------------
 haseen_sandbox theme-haseen-migrate
+guarded_sysroot
 old_user greek-noir-akane
 capture haseen migrate --pending
 assert_contains "the rename is a pending migration" "$OUTPUT" "$MIGRATION"
@@ -196,6 +210,7 @@ assert_eq "re-run: folder" "1-akane.jpg 2-akane.jpg" "$(ls "$BGS/haseen" | tr '\
 
 # Any other current theme: nothing moves.
 haseen_sandbox theme-haseen-migrate-other
+guarded_sysroot
 old_user gruvbox
 capture haseen migrate
 assert_status "migrate on gruvbox" 0 "$STATUS"
@@ -205,6 +220,7 @@ assert_eq "link kept" "$BGS/greek-noir-akane/1-akane.jpg" "$(readlink "$CUR/back
 
 # backgrounds/haseen already there: it is not overwritten, the old folder stays.
 haseen_sandbox theme-haseen-migrate-both
+guarded_sysroot
 old_user greek-noir-akane
 mkdir -p "$BGS/haseen"
 printf 'png' >"$BGS/haseen/mine.png"
@@ -223,7 +239,7 @@ assert_contains "a fresh HOME seals the migration" "$OUTPUT" "DRYRUN: record mig
 # Only the migrations marked `# haseen:seal run` run there: they repair the
 # machine, which a HOME new to haseen says nothing about (plan 186).
 assert_eq "a fresh HOME runs only the system repairs" \
-    "1792605416-seal-omarchy-migrations.sh 1792605417-polkit-faillock.sh 1796155431-omarchy46-boot-guard.sh" \
+    "1792605416-seal-omarchy-migrations.sh 1792605417-polkit-faillock.sh 1796155431-omarchy46-boot-guard.sh 1796166600-omarchy46-boot-guard-all.sh" \
     "$(sed -n 's/^DRYRUN: run migration //p' <<<"$OUTPUT" | xargs)"
 
 haseen_sandbox theme-haseen-install-theme

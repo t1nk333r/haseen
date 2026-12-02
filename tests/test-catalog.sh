@@ -479,6 +479,13 @@ for p in flea learn-omarchy elsewhen; do
     printf '%s\n' omarchy-keyring omarchy-settings omarchy sddm limine-snapper-sync >"$ROOT/var/lib/pacman/sync/$p.deps"
 done
 printf 'libayatana-appindicator\n' >"$ROOT/var/lib/pacman/sync/localsend.deps"
+# Omarchy 4.6's boot guards are already in place here. An accepted pull
+# writes any that are missing before pacman runs, and stops without them;
+# tests/test-omarchy46-guard.sh covers that (plan 209).
+mkdir -p "$ROOT/etc/pacman.d/hooks" "$ROOT/etc/mkinitcpio.conf.d"
+ln -s /dev/null "$ROOT/etc/pacman.d/hooks/91-omarchy-initcpio-rebuild.hook"
+command cp -f "$REPO/share/haseen/default/omarchy-guard/50-haseen-omarchy-pre.hook" "$ROOT/etc/pacman.d/hooks/"
+command cp -f "$REPO/share/haseen/default/omarchy-guard/zz-haseen-splash.conf" "$ROOT/etc/mkinitcpio.conf.d/"
 
 capture haseen install app flea --dry-run
 assert_status "flea: exit" 0 "$STATUS"
