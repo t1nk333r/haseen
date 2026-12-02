@@ -1,6 +1,8 @@
 // Adapted from Omarchy shell/plugins/panels/audio/Model.js.
 // MIT, Copyright (c) David Heinemeier Hansson.
 // haseen: device/stream list shaping added, MPRIS label matching dropped.
+// Port availability (parseAvailability, availableDevices) after Omarchy
+// eda4adb32 (#18725), plan 216.
 
 // Pure helpers for the haseen.audio panel. Nodes are PwNode-shaped objects
 // (name, description, nickname, isSink, isStream, audio, type, properties).
@@ -144,6 +146,25 @@ function clampVolume(v) {
     return Math.max(0, Math.min(1, Number(v) || 0));
 }
 
+// omarchy-audio-sink-availability's "<name><TAB>0|1" lines as { name: bool }.
+function parseAvailability(raw) {
+    const next = {};
+    for (const line of String(raw || "").split("\n")) {
+        const parts = line.trim().split("\t");
+        if (parts.length >= 2 && parts[0] !== "")
+            next[parts[0]] = parts[1] !== "0";
+    }
+    return next;
+}
+
+// A device whose ports are all unplugged, like a headset microphone with
+// nothing in the jack, stays out of the list; one pactl did not mention stays
+// in. The current device always stays, where it was.
+function availableDevices(candidates, availability, current) {
+    const known = availability || {};
+    return (candidates || []).filter(n => n === current || !n || !n.name || known[String(n.name)] !== false);
+}
+
 if (typeof module !== "undefined")
     module.exports = {
         isPlaybackStream,
@@ -159,5 +180,7 @@ if (typeof module !== "undefined")
         sinks,
         sources,
         streams,
-        clampVolume
+        clampVolume,
+        parseAvailability,
+        availableDevices
     };

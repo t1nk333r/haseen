@@ -2,20 +2,34 @@
 # omarchy-audio-sink-availability — print "<sink-name><TAB>0|1" for every sink:
 # 1 when it has no ports or one that is available. The physical sink a speaker
 # tuning sits in front of is reported unavailable: picking it would bypass the
-# tuning. Omarchy's audio panel reads it. Adapted from Omarchy
+# tuning. With `sources`, the same for every source: a jack input such as a
+# headset microphone reports its port unavailable while nothing is plugged
+# in. Omarchy's audio panel and haseen.audio read it. Adapted from Omarchy
 # bin/omarchy-audio-sink-availability (MIT, Copyright (c) David Heinemeier
 # Hansson): the tuned sink comes from haseen's omarchy-audio-tuning
-# fronted-sink (plan 093).
+# fronted-sink (plan 093); `sources` and the C locale are 4.6's (eda4adb32,
+# #18725, plan 216).
 set -Eeuo pipefail
 # shellcheck source=../lib.sh
 source "$(dirname "$(readlink -f "$0")")/../lib.sh"
-omarchy_help "Usage: omarchy-audio-sink-availability
+omarchy_help "Usage: omarchy-audio-sink-availability [sources]
 
-Prints '<sink-name><TAB>0|1' per sink (pactl list sinks). Changes nothing." "$@"
+Prints '<sink-name><TAB>0|1' per sink (pactl list sinks), or per source with
+'sources'. Changes nothing." "$@"
 
-fronted="$("$HASEEN_OMARCHY_DIR/bin/omarchy-audio-tuning" fronted-sink 2>/dev/null || true)"
+kind=sinks header="Sink #" fronted=""
+case ${1:-} in
+"") fronted="$("$HASEEN_OMARCHY_DIR/bin/omarchy-audio-tuning" fronted-sink 2>/dev/null || true)" ;;
+sources) kind=sources header="Source #" ;;
+*)
+    echo "Usage: omarchy-audio-sink-availability [sources]" >&2
+    exit 1
+    ;;
+esac
 
-pactl list sinks 2>/dev/null | awk -v fronted="$fronted" '
+# pactl translates the listing, its "Name:", "Ports:" and "not available"
+# included, so it is read in the C locale, where those are the words below.
+LC_ALL=C pactl list "$kind" 2>/dev/null | awk -v fronted="$fronted" -v header="$header" '
   function emit_sink() {
     if (name == "") return
     if (fronted != "" && name == fronted) {
@@ -24,7 +38,7 @@ pactl list sinks 2>/dev/null | awk -v fronted="$fronted" '
     }
     print name "\t" ((port_count == 0 || available) ? 1 : 0)
   }
-  /^Sink #/ {
+  index($0, header) == 1 {
     emit_sink()
     name = ""
     in_ports = 0

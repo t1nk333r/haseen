@@ -85,13 +85,68 @@ assert_not_contains "network hook never toggles wifi" "$(hooks haseen.network)" 
 
 # --- clipboard watcher ---------------------------------------------------------
 svc="$(cat "$PLUGINS/haseen.clipboard/Service.qml")"
-assert_contains "watcher pipes wl-paste into cliphist store" "$svc" 'exec \"$@\" wl-paste --type \"$t\" --watch cliphist -max-items \"$n\" store'
+assert_contains "watcher runs watch.sh on every clipboard change" "$svc" 'exec \"$@\" wl-paste --type \"$t\" --watch bash \"$w\" \"$n\"'
 assert_contains "watcher dies with the shell" "$svc" "setpriv --pdeathsig TERM"
 assert_contains "text watcher" "$svc" 'type: "text"'
 assert_contains "image watcher" "$svc" 'type: "image"'
 assert_contains "missing tools exit 127 before wl-paste runs" "$svc" "command -v cliphist >/dev/null || exit 127"
 assert_eq "no privilege escalation" "" "$(grep -rnE '\b(sudo|pkexec|run_root)\b' "${DIRS[@]}" || true)"
 assert_eq "clipboard launcher prefix is >" '">"' "$(sed -n 's/^ *readonly property string prefix: //p' "$PLUGINS/haseen.clipboard/Provider.qml")"
+
+# watch.sh (plan 216, after Omarchy #20762): a copy is stored with cliphist as
+# before; when the app it came from closes and the clipboard goes empty, the
+# copy stored last is offered again. A fake cliphist keeps rows "id<TAB>text",
+# newest first; the fake wl-paste reports an empty clipboard while
+# $SANDBOX/clip-empty exists; the fake wl-copy records what it is given.
+WATCH="$PLUGINS/haseen.clipboard/watch.sh"
+cat >"$SANDBOX/stubs/cliphist" <<'STUB'
+#!/bin/bash
+db="$CLIP/db" seq="$CLIP/seq"
+case "${*: -1}" in
+store)
+    case "${CLIPBOARD_STATE:-}" in sensitive) exit 0 ;; clear) sed -i 1d "$db"; exit 0 ;; esac
+    n=$(($(cat "$seq" 2>/dev/null || echo 0) + 1))
+    echo "$n" >"$seq"
+    { printf '%s\t%s\n' "$n" "$(cat)"; cat "$db" 2>/dev/null; } >"$db.new"
+    mv "$db.new" "$db"
+    ;;
+list) cat "$db" 2>/dev/null ;;
+decode) IFS= read -r l; printf '%s' "${l#*$'\t'}" ;;
+esac
+STUB
+chmod +x "$SANDBOX/stubs/cliphist"
+stub wl-paste '[ -e "$CLIP/clip-empty" ] && exit 1; echo text/plain'
+stub wl-copy 'cat >>"$CLIP/copied"; rm -f "$CLIP/clip-empty"'
+CLIP="$SANDBOX/clip"
+mkdir -p "$CLIP" "$SANDBOX/clip-run"
+chmod 700 "$SANDBOX/clip-run"
+watch() { # STATE [TEXT]
+    printf '%s' "${2:-}" | env CLIP="$CLIP" XDG_RUNTIME_DIR="$SANDBOX/clip-run" CLIPBOARD_STATE="$1" bash "$WATCH" 750
+}
+watch data "hello"
+assert_eq "a copy is stored" "1	hello" "$(cat "$CLIP/db")"
+watch nil
+assert_eq "the clipboard still owned: nothing is offered again" "" "$(cat "$CLIP/copied" 2>/dev/null)"
+touch "$CLIP/clip-empty"
+watch nil
+assert_eq "its app closed: the copy is offered again" "hello" "$(cat "$CLIP/copied")"
+assert_eq "and the clipboard is owned again" "no" "$([[ -e $CLIP/clip-empty ]] && echo yes || echo no)"
+: >"$CLIP/copied"
+# A password manager's copy arrives as sensitive and is never stored.
+watch sensitive "secret"
+touch "$CLIP/clip-empty"
+watch nil
+assert_eq "after a sensitive copy the one before is not offered again" "" "$(cat "$CLIP/copied")"
+watch data "draft"
+sed -i 1d "$CLIP/db"
+touch "$CLIP/clip-empty"
+watch nil
+assert_eq "a copy deleted from the history is not offered again" "" "$(cat "$CLIP/copied")"
+rm -f "$CLIP/clip-empty"
+printf 'one\n' | env CLIP="$CLIP" XDG_RUNTIME_DIR=relative CLIPBOARD_STATE=data bash "$WATCH" 750
+touch "$CLIP/clip-empty"
+printf '' | env CLIP="$CLIP" XDG_RUNTIME_DIR=relative CLIPBOARD_STATE=nil bash "$WATCH" 750
+assert_eq "without a runtime dir it stores and offers nothing again" "3	one|" "$(head -n 1 "$CLIP/db")|$(cat "$CLIP/copied")"
 
 # --- pure parsers under qml ----------------------------------------------------
 if [[ -x $QML_BIN ]]; then

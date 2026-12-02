@@ -1,6 +1,7 @@
 // Adapted from Omarchy shell/plugins/panels/audio/Panel.qml.
 // MIT, Copyright (c) David Heinemeier Hansson.
 // haseen: own layout on haseen widgets and theme tokens; no MPRIS matching.
+// Unplugged devices left out after Omarchy eda4adb32 (#18725), plan 216.
 import QtQuick
 import Quickshell.Io
 import Quickshell.Services.Pipewire
@@ -10,8 +11,10 @@ import "Model.js" as Model
 
 // Audio panel: output volume and mute, output device, input volume and mute,
 // input device, per-app playback volumes. Everything is PipeWire property
-// bindings (Quickshell.Services.Pipewire), no polling. Open with
-// `haseen shell ipc panel toggle haseen.audio` or a bar click.
+// bindings (Quickshell.Services.Pipewire); only port availability, which
+// PipeWire's nodes do not carry, is read from pactl every 5 s while the panel
+// is open. Open with `haseen shell ipc panel toggle haseen.audio` or a bar
+// click.
 Column {
     id: root
 
@@ -26,6 +29,15 @@ Column {
     readonly property var sinks: Model.sinks(nodes)
     readonly property var sources: Model.sources(nodes)
     readonly property var streams: Model.streams(nodes)
+    // Port availability by node name (omarchy-audio-sink-availability): a
+    // device whose ports are all unplugged, such as a headset microphone with
+    // nothing in the jack, stays out of the device lists. Empty until the
+    // first answer, so nothing is hidden on a guess.
+    property var sinkAvailability: ({})
+    property var sourceAvailability: ({})
+    readonly property var shownSinks: Model.availableDevices(sinks, sinkAvailability, sink)
+    readonly property var shownSources: Model.availableDevices(sources, sourceAvailability, source)
+    readonly property string availabilityCommand: Paths.haseenPath + "/omarchy/bin/omarchy-audio-sink-availability"
 
     width: Theme.fontSize * 26
     spacing: Theme.gap
@@ -53,8 +65,44 @@ Column {
                 source: root.source ? root.source.name : null,
                 sinks: root.sinks.map(n => Model.nodeLabel(n)),
                 sources: root.sources.map(n => Model.nodeLabel(n)),
+                shownSinks: root.shownSinks.map(n => Model.nodeLabel(n)),
+                shownSources: root.shownSources.map(n => Model.nodeLabel(n)),
                 streams: root.streams.map(n => Model.streamLabel(n))
             });
+        }
+    }
+
+    Process {
+        id: sinkAvailabilityProc
+
+        command: [root.availabilityCommand]
+        stdout: StdioCollector {
+            onStreamFinished: root.sinkAvailability = Model.parseAvailability(text)
+        }
+    }
+
+    Process {
+        id: sourceAvailabilityProc
+
+        command: [root.availabilityCommand, "sources"]
+        stdout: StdioCollector {
+            onStreamFinished: root.sourceAvailability = Model.parseAvailability(text)
+        }
+    }
+
+    // Plugging a headset in changes no PipeWire node, so availability is read
+    // again every 5 s while the panel shows (it exists only while open).
+    // haseen:sample
+    Timer {
+        interval: 5000
+        running: root.visible
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: {
+            if (!sinkAvailabilityProc.running)
+                sinkAvailabilityProc.running = true;
+            if (!sourceAvailabilityProc.running)
+                sourceAvailabilityProc.running = true;
         }
     }
 
@@ -168,7 +216,7 @@ Column {
     }
 
     Repeater {
-        model: root.sinks.length > 1 ? root.sinks : []
+        model: root.shownSinks.length > 1 ? root.shownSinks : []
 
         delegate: DeviceRow {
             required property var modelData
@@ -199,7 +247,7 @@ Column {
     }
 
     Repeater {
-        model: root.sources.length > 1 ? root.sources : []
+        model: root.shownSources.length > 1 ? root.shownSources : []
 
         delegate: DeviceRow {
             required property var modelData

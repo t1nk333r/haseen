@@ -11,7 +11,7 @@
 # waits (up to InhibitDelayMaxSec, 5 s by default) after announcing sleep. On
 # PrepareForSleep(true) the screen is locked and the inhibitor released, which
 # lets the sleep proceed; on PrepareForSleep(false), after resume, a new
-# inhibitor is taken for the next time.
+# inhibitor is taken for the next time and the bar clock is told to catch up.
 set -Eeuo pipefail
 
 # shellcheck source=../share/haseen/lib/common.sh
@@ -75,6 +75,11 @@ while IFS= read -r line; do
         ;;
     *"boolean false"*)
         take_inhibitor
+        # The bar clock counted down on a clock that stood still through the
+        # sleep, so it shows the time from before it until its next tick.
+        # Ask it to catch up now; no shell or no clock is nothing to do
+        # (Omarchy #20255, plan 216).
+        haseen shell ipc clock resync >/dev/null 2>&1 || true
         ;;
     esac
 done < <(dbus-monitor --system \

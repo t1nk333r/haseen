@@ -90,6 +90,16 @@ Window {
         eq("full", "Concert hall", A.outputVolumeName(1, false));
         eq("clamp high", 1, A.clampVolume(1.4));
         eq("clamp junk", 0, A.clampVolume("x"));
+
+        // Unplugged devices leave the lists, inputs as well as outputs; the
+        // current one stays (Omarchy #18725, plan 216).
+        const headset = node("alsa_input.headset", { audio: vol, description: "Headset Microphone" });
+        const avail = A.parseAvailability("alsa_input.mic\t1\nalsa_input.headset\t0\nalsa_output.hdmi\t0\n\njunk\n");
+        eq("availability parsed", { "alsa_input.mic": true, "alsa_input.headset": false, "alsa_output.hdmi": false }, avail);
+        eq("an unplugged input is left out", ["Microphone"], A.availableDevices(A.sources([mic, headset]), avail, mic).map(A.nodeLabel));
+        eq("an unplugged output is left out", ["Pixel Buds", "Speaker"], A.availableDevices(A.sinks(all), avail, speaker).map(A.nodeLabel));
+        eq("the current device stays though unplugged", ["Headset Microphone", "Microphone"], A.availableDevices(A.sources([mic, headset]), avail, headset).map(A.nodeLabel));
+        eq("nothing known yet: every device shows", ["Headset Microphone", "Microphone"], A.availableDevices(A.sources([mic, headset]), {}, null).map(A.nodeLabel));
     }
 }
 EOF
@@ -102,7 +112,7 @@ if [[ -x $QML ]]; then
     while read -r line; do
         assert_eq "js: ${line#*UNIT-FAIL }" "" "fail"
     done < <(grep 'UNIT-FAIL' <<<"$units" || true)
-    assert_eq "js unit count" "20" "$(grep -c 'UNIT-PASS' <<<"$units")"
+    assert_eq "js unit count" "25" "$(grep -c 'UNIT-PASS' <<<"$units")"
 else
     _fail "qml runner missing: $QML"
 fi

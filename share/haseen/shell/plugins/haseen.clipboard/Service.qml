@@ -4,9 +4,12 @@ import Quickshell.Io
 import qs.Haseen
 
 // haseen.clipboard service: records clipboard history with cliphist, one
-// `wl-paste --type <t> --watch cliphist store` watcher for text and one for
-// images (the setup cliphist's README recommends). Event-driven: wl-paste
-// blocks on the Wayland data device and runs `cliphist store` per copy.
+// `wl-paste --type <t> --watch` watcher for text and one for images (the
+// setup cliphist's README recommends). Event-driven: wl-paste blocks on the
+// Wayland data device and runs watch.sh per change, which runs
+// `cliphist store` for a copy and, when the app a copy came from closes and
+// the clipboard goes empty, offers that copy again (plan 216, after
+// Omarchy #20762).
 //
 // Sensitive copies: wl-paste >= 2.2 sets CLIPBOARD_STATE=sensitive when the
 // source offers x-kde-passwordManagerHint (password managers), and
@@ -20,6 +23,8 @@ Scope {
     property var settings: ({})
     property var screen: null
 
+    // Run by each watcher per clipboard change (plan 216).
+    readonly property string watchScript: decodeURIComponent(Qt.resolvedUrl("watch.sh").toString().replace("file://", ""))
     readonly property int maxItems: typeof settings.maxItems === "number" && settings.maxItems >= 1 ? Math.round(settings.maxItems) : 750
     // False once a watcher found wl-paste or cliphist missing.
     property bool available: true
@@ -33,7 +38,7 @@ Scope {
         // a missing cliphist once per copy. setpriv --pdeathsig (util-linux)
         // ends the watcher with the shell: Quickshell stops it on reload, but
         // a killed or crashed shell would otherwise leave it recording.
-        command: ["sh", "-c", "command -v wl-paste >/dev/null && command -v cliphist >/dev/null || exit 127; command -v setpriv >/dev/null && set -- \"$@\" setpriv --pdeathsig TERM; t=$1 n=$2; shift 2; exec \"$@\" wl-paste --type \"$t\" --watch cliphist -max-items \"$n\" store", "sh", type, String(root.maxItems)]
+        command: ["sh", "-c", "command -v wl-paste >/dev/null && command -v cliphist >/dev/null || exit 127; command -v setpriv >/dev/null && set -- \"$@\" setpriv --pdeathsig TERM; t=$1 n=$2 w=$3; shift 3; exec \"$@\" wl-paste --type \"$t\" --watch bash \"$w\" \"$n\"", "sh", type, String(root.maxItems), root.watchScript]
         running: true
         onExited: code => {
             if (code === 127) {
