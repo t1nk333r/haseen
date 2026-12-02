@@ -18,6 +18,11 @@ times its changes from when the shell under test is up, not from when the
 fake started. At EOF the fake keeps serving until it is killed. State:
 1 charging, 2 discharging, 4 fully charged, 5 pending charge (plugged in,
 not charging).
+
+The battery answers GetHistory("charge", ...) with the points in the file
+$FAKE_UPOWER_HISTORY ("EPOCH VALUE STATE" per line; none without it), in
+UPower's newest-first order; the display device refuses it, as UPower's
+composite does (plan 213).
 """
 
 import os
@@ -133,12 +138,37 @@ class Daemon(PropertyObject):
 
 
 class Device(PropertyObject):
-    def __init__(self, bus, path, props):
+    def __init__(self, bus, path, props, history=None):
         super().__init__(bus, path, DEVICE, props)
+        self.history = history
 
     @dbus.service.method(DEVICE)
     def Refresh(self):
         pass
+
+    @dbus.service.method(DEVICE, in_signature="suu", out_signature="a(udu)")
+    def GetHistory(self, kind, timespan, resolution):
+        if self.history is None:
+            raise dbus.exceptions.DBusException("device does not support getting history",
+                                                name="org.freedesktop.UPower.GeneralError")
+        points = [p for p in self.history if kind == "charge"]
+        if timespan:
+            points = [p for p in points if p[0] >= time.time() - timespan]
+        points = sorted(points, key=lambda p: -p[0])[:resolution or None]
+        return dbus.Array([dbus.Struct((dbus.UInt32(t), dbus.Double(v), dbus.UInt32(st)), signature="udu")
+                           for t, v, st in points], signature="(udu)")
+
+
+def read_history():
+    path = os.environ.get("FAKE_UPOWER_HISTORY", "")
+    points = []
+    if path:
+        with open(path) as f:
+            for line in f:
+                fields = line.split()
+                if len(fields) == 3:
+                    points.append((int(fields[0]), float(fields[1]), int(fields[2])))
+    return points
 
 
 class Profiles(PropertyObject):
@@ -198,7 +228,7 @@ def main():
     for arg in sys.argv[1:]:
         key, _, value = arg.partition("=")
         initial[key] = convert(key, value)
-    battery = Device(bus, "/org/freedesktop/UPower/devices/battery_BAT0", dict(initial))
+    battery = Device(bus, "/org/freedesktop/UPower/devices/battery_BAT0", dict(initial), read_history())
     display = Device(bus, "/org/freedesktop/UPower/devices/DisplayDevice", dict(initial, NativePath=dbus.String("")))
     daemon = Daemon(bus, [battery])
     profiles = [Profiles(bus, "/org/freedesktop/UPower/PowerProfiles"), Profiles(bus, "/net/hadess/PowerProfiles")]
