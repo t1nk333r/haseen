@@ -51,7 +51,7 @@ The owner's other repos:
 | Migration ledger | `bin/haseen-migrate*`, `share/haseen/lib/migrate.sh`, `share/haseen/migrations/`, `share/haseen/systemd/user/haseen-migrate-notify.service` | 028 |
 | Dual boot (EFI BootNext) and drives | `bin/haseen-boot-*`, `bin/haseen-drive-*`, `share/haseen/shell/plugins/haseen.session/` | 029 |
 | Keybind sheet; Learn's keybinding and tmux lists | `bin/haseen-keybinds`, `bin/haseen-keybinds-list`, `bin/haseen-tmux-keybinds`, `bin/haseen-menu-select`, `share/haseen/lib/keybinds-scan.lua`, `share/haseen/shell/plugins/haseen.keybinds/` | 030 071 |
-| Low-battery warnings, power and battery panel | `share/haseen/shell/plugins/haseen.battery/` (`Service.qml`, `BatteryLogic.js`, `Panel.qml`), `share/haseen/migrations/1791397394-battery-service.sh`, `tools/fake-upower.py`, `tests/test-battery.sh` | 075 076 |
+| Low-battery warnings, power and battery panel (24-hour history from UPower, last sleep, health, 100% once) | `share/haseen/shell/plugins/haseen.battery/` (`Service.qml`, `BatteryLogic.js`, `Panel.qml`), `share/haseen/migrations/1791397394-battery-service.sh`, `bin/haseen-battery-{history,sleep}`, `bin/haseen-setup-sleep-stats`, `tools/fake-upower.py`, `tests/test-battery.sh`, `tests/test-omarchy46-battery.sh` | 075 076 213 |
 | Brightness command, DDC setup, display panel | `bin/haseen-brightness`, `bin/haseen-setup-ddc`, `share/haseen/shell/plugins/haseen.display/` | 077 |
 | Media panel (cover art, seek, switcher) | `share/haseen/shell/plugins/haseen.media/`, `tools/fake-mpris.py` | 078 |
 | Shared panel widgets: `Pill`, `TrackBar` (battery, display, media panels) | `share/haseen/shell/Haseen/Widgets/` | 076 077 078 |

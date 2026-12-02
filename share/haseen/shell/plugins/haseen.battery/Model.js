@@ -168,3 +168,170 @@ function limitLabel(end) {
 function limitArgs(end) {
     return end >= 100 ? ["off"] : ["set", String(end)];
 }
+
+// --- plan 213: Omarchy 4.6's history, sleep drain and charge once ---------
+
+// A charge to 100% once is under way (`haseen battery limit once`).
+function limitOnce(status) {
+    return !!status && status.limit_once === "1";
+}
+
+// The limit the pills show: the one a charge to 100% once returns to, else
+// the one held now; -1 without thresholds.
+function limitShown(status) {
+    const s = status || {};
+    return limitOnce(s) ? limitEnd(s.limit_cap) : limitEnd(s.threshold);
+}
+
+// The "100% once" pill: only where `haseen setup battery-limit on` installed
+// the rule that puts the limit back, and only below 100% (or while on).
+function onceOffered(status) {
+    const s = status || {};
+    if (s.limit_rearm !== "1")
+        return false;
+    const end = limitShown(s);
+    return limitOnce(s) || (end > 0 && end < 100);
+}
+
+// The last sleep on battery (`haseen battery sleep`, opt-in): "3% in 7h 20m
+// · 0.4%/h · 0.6W", with the deepest-state share for s2idle; "" without one.
+function sleepLine(status, tr) {
+    const t = translator(tr);
+    const s = status || {};
+    if (!s.sleep_duration)
+        return "";
+    const parts = [s.sleep_drain_pct ? t(N_("%1 in %2"), s.sleep_drain_pct, s.sleep_duration) : s.sleep_duration];
+    if (s.sleep_drain_pct_hr)
+        parts.push(s.sleep_drain_pct_hr);
+    if (s.sleep_drain_w)
+        parts.push(s.sleep_drain_w);
+    if (s.sleep_mode === "s2idle" && s.sleep_s0ix)
+        parts.push(t(N_("deepest state %1"), s.sleep_s0ix));
+    return parts.join(" · ");
+}
+
+// s2idle that kept the hardware out of its deepest state for over a fifth of
+// the sleep drains like an awake machine: the row is worth a warning colour.
+function sleepShallow(status) {
+    const s = status || {};
+    if (s.sleep_mode !== "s2idle" || !s.sleep_s0ix)
+        return false;
+    const n = parseFloat(String(s.sleep_s0ix));
+    return isFinite(n) && n < 80;
+}
+
+// UPower states on external power: charging, fully charged, pending charge.
+function pluggedState(state) {
+    return state === 1 || state === 4 || state === 5;
+}
+
+// `haseen battery history`: "EPOCH<tab>PERCENT<tab>STATE" lines -> points
+// { t, p, s }, oldest first; malformed lines are dropped.
+function historyPoints(text) {
+    const out = [];
+    for (const line of String(text || "").split("\n")) {
+        const f = line.split("\t");
+        if (f.length < 3)
+            continue;
+        const t = Number(f[0]), p = Number(f[1]), s = Number(f[2]);
+        if (!isFinite(t) || t <= 0 || !isFinite(p) || p < 0 || p > 100 || !isFinite(s))
+            continue;
+        out.push({ t: t, p: p, s: s });
+    }
+    return out.sort((a, b) => a.t - b.t);
+}
+
+// The last `hours` (24) hours of UPower's history, one column per hour,
+// oldest first, the last one the hour now running. Hours start on whole
+// hours of UTC, like Omarchy's (a zone offset by half an hour sees them run
+// 14:30 to 15:30).
+//   level     the charge at the hour's last point; an hour without a point
+//             keeps the level before it (UPower records only changes, so
+//             nothing new means unchanged, or asleep or off) and is marked
+//             unmeasured; -1 before the first point;
+//   plugged   seconds on external power, from each point's state until the
+//             next point (or now);
+//   used      every drop between consecutive points that ends in the hour,
+//             so a dip charged back within the hour still counts; a drop
+//             from a point older than the window is older drain, left out;
+//   change    the level against the column before.
+// Returns { columns, plugged, used } with the day's totals.
+function historyChart(points, nowSec, hours) {
+    const n = hours || 24;
+    const current = nowSec - nowSec % 3600;
+    const oldest = current - (n - 1) * 3600;
+    const pts = (points || []).filter(q => q.t <= nowSec);
+    const columns = [];
+    for (let i = 0; i < n; i++)
+        columns.push({ start: oldest + i * 3600, level: -1, measured: false, plugged: 0, used: 0, change: 0 });
+    const column = t => Math.floor((t - oldest) / 3600);
+
+    let k = 0;
+    let level = -1;
+    for (let c = 0; c < n; c++) {
+        const end = columns[c].start + 3600;
+        while (k < pts.length && pts[k].t < end) {
+            if (pts[k].t >= columns[c].start)
+                columns[c].measured = true;
+            level = pts[k].p;
+            k++;
+        }
+        columns[c].level = level;
+    }
+
+    for (let i = 0; i < pts.length; i++) {
+        if (i > 0 && pts[i - 1].t >= oldest && pts[i - 1].p > pts[i].p)
+            columns[column(pts[i].t)].used += pts[i - 1].p - pts[i].p;
+        if (!pluggedState(pts[i].s))
+            continue;
+        let a = Math.max(pts[i].t, oldest);
+        const b = Math.min(i + 1 < pts.length ? pts[i + 1].t : nowSec, nowSec);
+        while (a < b) {
+            const c = column(a);
+            const stop = Math.min(b, columns[c].start + 3600);
+            columns[c].plugged += stop - a;
+            a = stop;
+        }
+    }
+
+    let plugged = 0, used = 0;
+    for (let c = 0; c < n; c++) {
+        plugged += columns[c].plugged;
+        used += columns[c].used;
+        columns[c].used = Math.round(columns[c].used * 10) / 10;
+        if (c > 0 && columns[c - 1].level >= 0 && columns[c].level >= 0)
+            columns[c].change = Math.round((columns[c].level - columns[c - 1].level) * 10) / 10;
+    }
+    return { columns: columns, plugged: plugged, used: Math.round(used * 10) / 10 };
+}
+
+// The line under the chart: "On power 6 h 10 min · 84% used"; "" for an
+// empty history.
+function historySummary(chart, tr) {
+    const t = translator(tr);
+    const c = chart || {};
+    if (!c.columns || !c.columns.some(col => col.level >= 0))
+        return "";
+    const parts = [];
+    const on = duration(c.plugged, tr);
+    parts.push(on ? t(N_("On power %1"), on) : t(N_("Not plugged in")));
+    parts.push(t(N_("%1% used"), trim1(c.used || 0)));
+    return parts.join(" · ");
+}
+
+// One column's caption, shown while the pointer is on it: "14:00 · 62% ·
+// −6%" with "on power" when it was. hourText is the hour as the panel's
+// clock writes it.
+function historyCaption(col, hourText, tr) {
+    const t = translator(tr);
+    if (!col || col.level < 0)
+        return hourText + " · " + t(N_("no reading"));
+    const parts = [hourText, trim1(col.level) + "%"];
+    if (col.used > 0)
+        parts.push("−" + trim1(col.used) + "%");
+    if (col.plugged > 0)
+        parts.push(t(N_("on power")));
+    if (!col.measured)
+        parts.push(t(N_("no change recorded")));
+    return parts.join(" · ");
+}

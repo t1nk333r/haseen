@@ -328,8 +328,9 @@ haseen-battery-limit [set] [80]
 haseen-battery-limit [off]
 haseen-battery-limit [status]
 haseen-battery-limit [off]" "$(calls)"
-capture fk omarchy-battery-limit once
-assert_status "charge once is refused" 1 "$STATUS"
+: >"$LOG"
+fk omarchy-battery-limit once --dry-run
+assert_eq "charge once is haseen battery limit once (plan 213)" "haseen-battery-limit [once] [--dry-run]" "$(calls)"
 : >"$LOG"
 assert_eq "--package prints the agent's package" "claude-code" "$("$OMA/omarchy-install-ai-cli" --package claude)"
 capture "$OMA/omarchy-install-ai-cli" --package nope
