@@ -149,10 +149,15 @@ agents_list_json() {
                         else "" end)}]
               end)' <<<"$rows")"
     done
+    # A row ranks by its own key, then its agent's (an account row whose
+    # agent was saved unsplit), then its first saved account (an unsplit row
+    # whose accounts were saved: signed out, or settings.accounts off), then
+    # the catalogue.
     jq -c --argjson order "$(agents_order | jq -Rsc 'split("\n") | map(select(. != ""))')" '
         def pos(k): ($order | index(k));
+        def account_pos(id): first($order | to_entries[] | select(.value | startswith(id + ":")) | .key);
         to_entries
-        | sort_by(.value as $r | [(pos($r.key) // pos($r.id) // (1000 + $r.rank)), .key])
+        | sort_by(.value as $r | [(pos($r.key) // pos($r.id) // (if $r.key == $r.id then account_pos($r.id) else null end) // (1000 + $r.rank)), .key])
         | map(.value | del(.rank))' <<<"$rows"
 }
 

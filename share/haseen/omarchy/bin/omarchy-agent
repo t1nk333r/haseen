@@ -12,26 +12,47 @@
 # its CLI still exists apart from Antigravity's. Omarchy 4.6's --agent <id>
 # (bin/omarchy-agent@v4.6.0-rc2) starts that agent instead of the default:
 # the agents panel's terminal button (plan 205). --dry-run prints the command.
+#
+# Omarchy 4.6's own tools pass the rest of its flags (plan 208), with its
+# meaning (bin/omarchy-agent@v4.6.0-rc2:23-79, 161-341, 380-453):
+#   --check            validate and exit 0, or 1 or 2 as 4.6 does, starting
+#                      nothing and never asking whether the CLI is installed
+#                      (omarchy-agent-resume@v4.6.0-rc2:199)
+#   --session ID, --continue   reopen a session, for the agents that can
+#   --account-home=DIR start Claude, Codex or Grok in DIR ("" for the primary
+#                      account) instead of the account in use
+#   --app-id=ID        the window's app id, through omarchy-launch-tui
+#   --provider ID      a pay-as-you-go provider in OpenCode, on its model
+#   --local-model M    refused until haseen runs local models (plan 206)
 set -Eeuo pipefail
 # shellcheck source=../lib.sh
 source "$(dirname "$(readlink -f "$0")")/../lib.sh"
 
 usage() {
     cat <<EOF
-Usage: omarchy-agent [--inline] [--pick] [--agent ID] [--prompt TEXT] [--dry-run]
+Usage: omarchy-agent [--inline] [--pick] [--agent ID] [--provider ID]
+                     [--session ID | --continue] [--account-home=DIR]
+                     [--app-id=ID] [--prompt TEXT] [--check] [--dry-run]
 
 Starts the default coding agent (haseen setup default agent <name>) with its
 "don't stop to ask" flags. --pick opens the agent menu when none is set.
---agent starts that agent instead of the default.
+--agent starts that agent instead of the default; --provider starts OpenCode
+on that pay-as-you-go provider's model. --session and --continue reopen a
+session (Claude, Codex, OpenCode, Antigravity, Pi). --account-home starts
+Claude, Codex or Grok in that home. --app-id names the window. --check only
+says whether the launch would work. --local-model is refused until haseen
+runs local models (plan 206).
 To start it with a prompt: omarchy agent prompt "..."
 EOF
 }
 
-inline=false pick=false prompt="" override=""
+inline=false pick=false prompt="" override="" check_only=false provider="" session=""
+continue_last=false account_home_override="" account_home_overridden=false app_id=""
 while (($#)); do
     case $1 in
     --inline) inline=true ;;
     --pick) pick=true ;;
+    --check) check_only=true ;;
     --dry-run) DRY_RUN=true ;;
     -h | --help)
         usage
@@ -53,6 +74,34 @@ while (($#)); do
         override=$2
         shift
         ;;
+    --provider)
+        (($# >= 2)) && [[ $2 =~ ^[a-z0-9-]+$ ]] || {
+            echo "--provider needs a provider id" >&2
+            exit 1
+        }
+        provider=$2
+        shift
+        ;;
+    --session)
+        (($# >= 2)) && [[ -n $2 ]] || {
+            echo "--session needs a value" >&2
+            exit 1
+        }
+        session=$2
+        shift
+        ;;
+    --continue) continue_last=true ;;
+    --account-home=*)
+        account_home_override=${1#--account-home=}
+        account_home_overridden=true
+        ;;
+    --app-id=*) app_id=${1#--app-id=} ;;
+    --local-model)
+        # 4.6 opens the model in Pi through its own model runner
+        # (omarchy-models); haseen has none yet.
+        echo "omarchy-agent: haseen runs no local model yet (plan 206 adds them); start an agent with --agent instead" >&2
+        exit 1
+        ;;
     *)
         echo "Unexpected argument: $1" >&2
         echo "To pass a prompt: omarchy agent prompt \"$*\"" >&2
@@ -63,6 +112,11 @@ while (($#)); do
 done
 export DRY_RUN
 
+if [[ -n $session ]] && $continue_last; then
+    echo "Use either --session or --continue, not both." >&2
+    exit 2
+fi
+
 # Agents refuse to remember trust for $HOME, so launches from the bind or the
 # menu start in the work directory instead of asking on every session.
 [[ $PWD == "$HOME" && -d $HOME/Work ]] && cd "$HOME/Work"
@@ -72,22 +126,33 @@ if [[ -n $override ]]; then
 else
     agent="$("$HASEEN_OMARCHY_DIR/bin/omarchy-default-agent" 2>/dev/null || true)"
 fi
+# A pay-as-you-go provider has no harness of its own: OpenCode runs it, with
+# the key its own sign-in saved.
+[[ -n $provider ]] && agent=opencode
 if [[ -z $agent ]]; then
-    $pick && haseen_exec menu setup.default.agent
+    $pick && ! $check_only && haseen_exec menu setup.default.agent
     echo "Choose default agent with: haseen setup default agent <name>" >&2
     exit 1
 fi
 # OpenClaw's launcher sets OpenClaw up itself when its package is installed.
-if ! have "$agent" && ! { [[ $agent == openclaw ]] && pacman -Q openclaw &>/dev/null; }; then
+if ! $check_only && ! have "$agent" && ! { [[ $agent == openclaw ]] && pacman -Q openclaw &>/dev/null; }; then
     echo "$agent is not installed. Choose an installed agent with: haseen setup default agent <name>" >&2
     exit 1
 fi
 
 # Started from a bind or the menu, an agent runs unattended, so each gets its
-# own spelling of "don't stop to ask". Pi has no approval prompts.
+# own spelling of "don't stop to ask". Pi has no approval prompts. The ones
+# that can reopen a session take --session and --continue in their own words.
+resume_supported=false
 case $agent in
 opencode)
+    resume_supported=true
     command=(opencode --auto)
+    if [[ -n $session ]]; then
+        command+=(--session "$session")
+    elif $continue_last; then
+        command+=(--continue)
+    fi
     [[ -n $prompt ]] && command+=(--prompt "$prompt")
     ;;
 gemini)
@@ -95,7 +160,13 @@ gemini)
     [[ -n $prompt ]] && command+=(--prompt-interactive "$prompt")
     ;;
 agy)
+    resume_supported=true
     command=(agy --dangerously-skip-permissions)
+    if [[ -n $session ]]; then
+        command+=(--conversation "$session")
+    elif $continue_last; then
+        command+=(--continue)
+    fi
     [[ -n $prompt ]] && command+=(--prompt-interactive "$prompt")
     ;;
 copilot)
@@ -107,7 +178,13 @@ crush)
     if [[ -n $prompt ]]; then command=(crush run "$prompt"); else command=(crush --yolo); fi
     ;;
 claude)
+    resume_supported=true
     command=(claude --permission-mode auto)
+    if [[ -n $session ]]; then
+        command+=(--resume "$session")
+    elif $continue_last; then
+        command+=(--continue)
+    fi
     [[ -n $prompt ]] && command+=(-- "$prompt")
     ;;
 grok)
@@ -121,7 +198,14 @@ openclaw)
     [[ -n $prompt ]] && command+=(--message "$prompt")
     ;;
 codex)
-    command=(codex --approve-for-me)
+    resume_supported=true
+    if [[ -n $session ]]; then
+        command=(codex --approve-for-me resume "$session")
+    elif $continue_last; then
+        command=(codex --approve-for-me resume --last)
+    else
+        command=(codex --approve-for-me)
+    fi
     [[ -n $prompt ]] && command+=(-- "$prompt")
     ;;
 cursor-agent)
@@ -153,7 +237,13 @@ ori)
     [[ -n $prompt ]] && command+=(--interactive --prompt "$prompt")
     ;;
 pi)
+    resume_supported=true
     command=(pi)
+    if [[ -n $session ]]; then
+        command+=(--session "$session")
+    elif $continue_last; then
+        command+=(--continue)
+    fi
     [[ -n $prompt ]] && command+=("$prompt")
     ;;
 kimi)
@@ -165,6 +255,54 @@ kimi)
     exit 1
     ;;
 esac
+
+if [[ -n $session ]] || $continue_last; then
+    $resume_supported || {
+        echo "$agent does not support --session or --continue; omit it to open a new session with --prompt." >&2
+        exit 2
+    }
+fi
+$check_only && exit 0
+
+# --provider starts OpenCode on one of the provider's models, passed at launch
+# rather than written to OpenCode's config: the one OpenCode last used there,
+# else the one the provider's usage record (in haseen's state) spent most
+# tokens on, else the first OpenCode lists. The record names a model by its
+# short name ("deepseek-v4.1-flash"), OpenCode by its id
+# ("accounts/fireworks/models/deepseek-v4p1-flash").
+if [[ -n $provider ]]; then
+    provider_id=$provider
+    [[ $provider == fireworks ]] && provider_id=fireworks-ai
+    provider_models="$(opencode models 2>/dev/null | sed -n "s|^$provider_id/||p")" || true
+    provider_last="$(jq -r --arg provider "$provider_id" \
+        'first(.recent[]? | select(.providerID == $provider) | .modelID) // empty' \
+        "${XDG_STATE_HOME:-$HOME/.local/state}/opencode/model.json" 2>/dev/null)" || true
+    provider_record="${HASEEN_AGENT_USAGE_DIR:-$HASEEN_USER_STATE/agents/usage}/$provider.json"
+    provider_model="$(awk -v last="$provider_last" '
+        FILENAME == ARGV[1] { used[++count] = $0; next }
+        $0 == "" { next }
+        {
+            if (first == "") first = $0
+            listed[$0] = 1
+            short = $0
+            sub(/.*\//, "", short)
+            while (match(short, /[0-9]p[0-9]/)) short = substr(short, 1, RSTART) "." substr(short, RSTART + 2)
+            if (!(short in id)) id[short] = $0
+        }
+        END {
+            if (last in listed) { print last; exit }
+            for (i = 1; i <= count; i++) if (used[i] in id) { print id[used[i]]; exit }
+            print first
+        }
+    ' <(jq -r '.modelUsage // {} | to_entries | sort_by(-([.value[]? | numbers] | add // 0)) | .[].key' \
+        "$provider_record" 2>/dev/null) <(printf '%s\n' "$provider_models"))"
+    if [[ -n $provider_model ]]; then
+        # OpenCode's shared background service never sees the choice, so the
+        # session runs a private one.
+        model="$(jq -nc --arg model "$provider_id/$provider_model" '{model: $model}')"
+        command=(env "OPENCODE_CONFIG_CONTENT=$model" "${command[@]}" --standalone)
+    fi
+fi
 
 # A new session uses the account chosen now (haseen agent account use), not
 # its parent's pin; an explicit home still wins. The pin travels in the
@@ -178,15 +316,26 @@ grok) home_env=GROK_HOME ;;
 esac
 if [[ -n $home_env ]]; then
     account_pin="OMARCHY_AGENT_${agent^^}_HOME"
-    if [[ -v $account_pin && ${!home_env:-} == "${!account_pin}" ]]; then
-        unset "$home_env"
-    fi
-    unset "$account_pin"
-    if [[ -z ${!home_env:-} ]]; then
-        home="$("$HASEEN_OMARCHY_DIR/bin/omarchy-agent-account-home" "$agent")"
-        account_env=(env -u "$home_env" "$account_pin=$home")
-        [[ -n $home ]] && account_env+=("$home_env=$home")
+    if $account_home_overridden; then
+        # omarchy-agent-resume reopens a session in the home it was saved in.
+        account_env=(env -u "$home_env" "$account_pin=$account_home_override")
+        [[ -n $account_home_override ]] && account_env+=("$home_env=$account_home_override")
         command=("${account_env[@]}" "${command[@]}")
+    else
+        if [[ -v $account_pin && ${!home_env:-} == "${!account_pin}" ]]; then
+            unset "$home_env"
+        fi
+        unset "$account_pin"
+        if [[ -z ${!home_env:-} ]]; then
+            home="$("$HASEEN_OMARCHY_DIR/bin/omarchy-agent-account-home" "$agent")"
+            account_env=(env -u "$home_env" "$account_pin=$home")
+            [[ -n $home ]] && account_env+=("$home_env=$home")
+            command=("${account_env[@]}" "${command[@]}")
+        elif ! $inline; then
+            # An explicit home travels in the command too: a window started
+            # through uwsm does not inherit this environment.
+            command=(env "$home_env=${!home_env}" "${command[@]}")
+        fi
     fi
 fi
 
@@ -197,4 +346,7 @@ if $inline; then
     fi
     exec "${command[@]}"
 fi
+# An app id of the caller's (a launcher of its own, a resumed session) names
+# the window as 4.6 does; otherwise haseen's own terminal window.
+[[ -z $app_id ]] || exec "$HASEEN_OMARCHY_DIR/bin/omarchy-launch-tui" "--app-id=$app_id" "${command[@]}"
 haseen_exec terminal-run "${command[@]}"
