@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# haseen:summary Show the screensaver now (ttfx text effects in terminals or the native clock overlay)
-# haseen:args [--force] [--style ttfx|native] [--dry-run]
+# haseen:summary Show the screensaver now (ttfx text effects in terminals or Omarchy's overlay, or the native clock overlay)
+# haseen:args [--force] [--style ttfx|omarchy|native] [--dry-run]
 #
 # Plan 019. The shell's haseen.screensaver service runs it; this command asks
 # over IPC. The ttfx style is a port of Omarchy's screensaver: one fullscreen
@@ -18,6 +18,12 @@
 # loop) hands focus back and watches focus through Hyprland's activewindow
 # event (Omarchy asks hyprctl once a second in every terminal), and ending
 # kills the screensaver terminals by PID instead of `pkill -f`.
+#
+# The omarchy style (plan 214) is Omarchy 4.6's native screensaver
+# (ce0ef48a8, pull request 16800): the omarchy-screensaver package from
+# [omarchy] (MIT, Tobias Lütke), the same ttfx effects drawn by one Wayland
+# overlay per display, at once, ended by any input. --omarchy-run execs it as
+# a child of the shell service, which ends it with SIGTERM.
 set -Eeuo pipefail
 # shellcheck source=../share/haseen/lib/common.sh
 source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
@@ -25,15 +31,20 @@ source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/com
 source "$HASEEN_PATH/lib/branding.sh"
 
 APP_ID=org.haseen.screensaver
+# Where the omarchy-screensaver package puts the binary (omarchy-pkgs
+# pkgbuilds/omarchy-screensaver/PKGBUILD:32).
+OMARCHY_SCREENSAVER=/usr/lib/omarchy-screensaver/omarchy-screensaver
 
 usage() {
     cat <<EOF
-Usage: haseen screensaver [--force] [--style ttfx|native] [--dry-run]
+Usage: haseen screensaver [--force] [--style ttfx|omarchy|native] [--dry-run]
 
 Shows the screensaver until the next key press, click or pointer motion.
   --force         show it even when it is turned off (haseen toggle screensaver)
   --style STYLE   ttfx (text effects over the branding text in a
-                  fullscreen terminal per monitor) or native (a clock and the
+                  fullscreen terminal per monitor), omarchy (the same effects
+                  in Omarchy's native screensaver on every screen at once;
+                  package omarchy-screensaver) or native (a clock and the
                   branding on the theme background). Default: the saved style,
                   see 'haseen screensaver style'.
 
@@ -46,6 +57,7 @@ Internal, used by the shell service:
   --ttfx-run      the effect loop inside each terminal
   --stop          close every screensaver terminal
   --stop-unfocused  close them unless one of them has focus
+  --omarchy-run   run Omarchy's native screensaver on haseen's branding text
 EOF
 }
 
@@ -137,6 +149,21 @@ ttfx_launch() {
     [[ -z $focused ]] || hypr dispatch "hl.dsp.focus({ monitor = \"$focused\" })"
 }
 
+# The shell service has already checked haseen's off switch and the lock, so
+# the binary is forced past its own checks, which read Omarchy's toggle.
+omarchy_run() {
+    local bin file
+    bin="$(sysroot_path "$OMARCHY_SCREENSAVER")"
+    [[ -x $bin ]] ||
+        die "omarchy-screensaver is not installed (haseen install package omarchy-screensaver, from [omarchy])"
+    file="$(screensaver_text)"
+    if $DRY_RUN; then
+        echo "DRYRUN: $bin force --input $file"
+        return 0
+    fi
+    exec "$bin" force --input "$file"
+}
+
 ttfx_run() {
     local file pid started
     file="$(screensaver_text)"
@@ -201,6 +228,7 @@ while (($#)); do
     --ttfx-run) mode=run ;;
     --stop) mode=stop ;;
     --stop-unfocused) mode=stop-unfocused ;;
+    --omarchy-run) mode=omarchy-run ;;
     *) args+=("$1") ;;
     esac
     shift
@@ -211,7 +239,7 @@ parse_common_flags "${args[@]}"
     exit 2
 }
 case $style in
-default | ttfx | native) ;;
+default | ttfx | omarchy | native) ;;
 *)
     usage >&2
     exit 2
@@ -224,6 +252,10 @@ launch)
     exit 0
     ;;
 run) ttfx_run ;;
+omarchy-run)
+    omarchy_run
+    exit 0
+    ;;
 stop)
     ttfx_stop
     exit 0

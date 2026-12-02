@@ -1,0 +1,3 @@
+#!/bin/sh
+# Stands in for Omarchy's native screensaver binary (plan 214); never run.
+exit 0

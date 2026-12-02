@@ -25,6 +25,15 @@ import "IdleLogic.js" as Logic
 // plugging in or out recreates only the monitors whose timeout changed.
 // The decisions live in IdleLogic.js (unit-tested).
 //
+// settings.dbusInhibit (off by default; plan 214, after Omarchy 5cf57afc6)
+// runs inhibit.py, which owns org.freedesktop.ScreenSaver: browsers, Steam
+// and players inhibit idle there, not through the Wayland protocol, so
+// without an owner their requests fail and the screensaver comes up over a
+// playing video. Its inhibits act as an idle inhibitor would
+// (IdleLogic.timeouts). The helper queues behind another owner of the name
+// and yields to one that asks for it; it ends with the shell (its stdin
+// closes), and is restarted 5 s after an unexpected exit.
+//
 // The screensaver cycle (plan 140) runs from the screensaver monitor going
 // idle until input. Hyprland 0.56 restarts every inhibitor-aware count when
 // a window maps, takes focus or goes fullscreen, and the screensaver's
@@ -56,10 +65,20 @@ Scope {
     // come from these, so a settings change or a plug event during it does
     // not restart their counts.
     property var _cycleTimeouts: null
+    readonly property bool dbusInhibit: settings.dbusInhibit === true
+    // What inhibit.py reports: the outstanding org.freedesktop.ScreenSaver
+    // inhibits ([{ app, reason }]) and whether it owns the name.
+    property var appInhibitors: []
+    property bool busOwned: false
+    // The helper exited for good (no session bus, no PyGObject).
+    property bool _helperGaveUp: false
+    readonly property bool inhibited: dbusInhibit && appInhibitors.length > 0
+    readonly property string helperPath: Qt.resolvedUrl("inhibit.py").toString().replace(/^file:\/\//, "")
     readonly property var timeouts: Logic.timeouts(settings, {
         idleOff: Flags.idleOff,
         screensaverOff: Flags.screensaverOff,
-        onBattery: UPower.onBattery
+        onBattery: UPower.onBattery,
+        inhibited: root.inhibited
     }, haveScreensaver)
     // DPMS bookkeeping: true only from the moment the dpms monitor turned the
     // displays off until it turned them back on. Input after idle sends
@@ -87,6 +106,48 @@ Scope {
     onTimeoutsChanged: {
         if (_cycle && timeouts.screensaver === 0)
             _endCycle(false);
+    }
+
+    onDbusInhibitChanged: _helperRun()
+    Component.onCompleted: _helperRun()
+
+    function _helperRun(): void {
+        if (dbusInhibit && !_helperGaveUp) {
+            inhibitHelper.running = true;
+        } else {
+            inhibitHelper.running = false;
+            appInhibitors = [];
+            busOwned = false;
+        }
+    }
+
+    // One line of inhibit.py: { owned, inhibitors: [{ app, reason }] }.
+    function _applyInhibitors(line: string): void {
+        let state;
+        try {
+            state = JSON.parse(line);
+        } catch (e) {
+            return;
+        }
+        if (!state || !Array.isArray(state.inhibitors))
+            return;
+        busOwned = state.owned === true;
+        appInhibitors = state.inhibitors.map(i => ({
+                    app: String(i.app),
+                    reason: String(i.reason)
+                }));
+    }
+
+    function _helperExited(code: int): void {
+        appInhibitors = [];
+        busOwned = false;
+        // 78: no session bus; 69: no PyGObject. Neither gets better by itself.
+        if (code === 78 || code === 69) {
+            _helperGaveUp = true;
+            Plugins.warnOnce(pluginId + ":inhibit", "haseen.idle: the org.freedesktop.ScreenSaver helper cannot run (" + (code === 69 ? "install python-gobject" : "no session bus") + "); D-Bus idle inhibits are not honoured");
+        } else if (dbusInhibit) {
+            helperRestart.restart();
+        }
     }
 
     function _dpms(on: bool): void {
@@ -197,6 +258,30 @@ Scope {
         }
     }
 
+    Process {
+        id: inhibitHelper
+
+        // The system python: a user's venv or version manager on PATH may
+        // lack PyGObject.
+        command: ["/usr/bin/python3", root.helperPath]
+        // The helper exits when this pipe closes, so it cannot outlive the shell.
+        stdinEnabled: true
+        stdout: SplitParser {
+            onRead: line => root._applyInhibitors(line)
+        }
+        onExited: code => root._helperExited(code)
+    }
+
+    // A crashed helper comes back after 5 s, not in a tight loop.
+    // haseen:ui-timeout
+    Timer {
+        id: helperRestart
+
+        interval: 5000
+        repeat: false
+        onTriggered: root._helperRun()
+    }
+
     // Test hook (settings.debugIpc): read the monitors over IPC
     // (`qs ipc call haseen.idle state`) instead of waiting blind.
     IpcHandler {
@@ -213,7 +298,10 @@ Scope {
                 idle: root._idle,
                 dpmsOff: root._dpmsOff,
                 onBattery: UPower.onBattery,
-                suspends: root._suspends
+                suspends: root._suspends,
+                dbusInhibit: root.dbusInhibit,
+                busOwned: root.busOwned,
+                appInhibitors: root.appInhibitors
             });
         }
     }

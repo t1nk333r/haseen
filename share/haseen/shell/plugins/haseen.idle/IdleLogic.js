@@ -34,16 +34,24 @@ function effective(settings, onBattery) {
 }
 
 // Timeouts in seconds for the screensaver, lock, dpms and suspend monitors;
-// 0 turns a monitor off. flags: { idleOff, screensaverOff, onBattery }.
-// haveScreensaver: a running plugin answers the `screensaver` role.
+// 0 turns a monitor off. flags: { idleOff, screensaverOff, onBattery,
+// inhibited }. haveScreensaver: a running plugin answers the `screensaver`
+// role.
+//
+// inhibited: an app holds an org.freedesktop.ScreenSaver inhibit (plan 214,
+// after Omarchy 5cf57afc6). The compositor never hears of those, so they act
+// here as a Wayland idle inhibitor acts on the monitors: with
+// respectInhibitors every monitor waits, without it only suspend does. The
+// monitors go away rather than wait, so one that was idle undoes its state
+// as Stay Awake's removal does (an inhibit during the screensaver ends it).
 function timeouts(settings, flags, haveScreensaver) {
     const f = flags || {};
     const s = effective(settings, f.onBattery);
-    if (f.idleOff)
+    if (f.idleOff || (f.inhibited && s.respectInhibitors !== false))
         return { screensaver: 0, lock: 0, dpms: 0, suspend: 0 };
     const lock = seconds(s.lockAfter, 300);
     const dpms = seconds(s.dpmsAfter, 330);
-    const suspend = seconds(s.suspendAfter, 0);
+    const suspend = f.inhibited ? 0 : seconds(s.suspendAfter, 0);
     let screensaver = seconds(s.screensaverAfter, 150);
     if (f.screensaverOff || !haveScreensaver)
         screensaver = 0;

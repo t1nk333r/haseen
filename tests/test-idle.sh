@@ -345,8 +345,11 @@ EOF
     printf 'pragma Singleton\nimport QtQuick\nimport qs.Haseen\nQtObject { function execDetached(argv) { Log.push("exec " + argv.join(" ")); } }\n' >"$svc/imports/Quickshell/QuickshellStub.qml"
     printf 'module Quickshell.Hyprland\nsingleton Hyprland 1.0 Hyprland.qml\n' >"$svc/imports/Quickshell/Hyprland/qmldir"
     printf 'pragma Singleton\nimport QtQuick\nimport qs.Haseen\nQtObject { property bool usingLua: false; function dispatch(s) { Log.push(s); } }\n' >"$svc/imports/Quickshell/Hyprland/Hyprland.qml"
-    printf 'module Quickshell.Io\nIpcHandler 1.0 IpcHandler.qml\n' >"$svc/imports/Quickshell/Io/qmldir"
+    printf 'module Quickshell.Io\nIpcHandler 1.0 IpcHandler.qml\nProcess 1.0 Process.qml\nSplitParser 1.0 SplitParser.qml\n' >"$svc/imports/Quickshell/Io/qmldir"
     printf 'import QtQuick\nQtObject { property string target; property bool enabled }\n' >"$svc/imports/Quickshell/Io/IpcHandler.qml"
+    # The ScreenSaver helper (plan 214): starting and stopping it are logged.
+    printf 'import QtQuick\nimport qs.Haseen\nQtObject { property var command; property bool stdinEnabled; property QtObject stdout; property bool running: false; signal exited(int code, int status); onRunningChanged: Log.push("helper running=" + running) }\n' >"$svc/imports/Quickshell/Io/Process.qml"
+    printf 'import QtQuick\nQtObject { signal read(string data) }\n' >"$svc/imports/Quickshell/Io/SplitParser.qml"
     printf 'module Quickshell.Wayland\nIdleMonitor 1.0 IdleMonitor.qml\n' >"$svc/imports/Quickshell/Wayland/qmldir"
     printf 'import QtQuick\nQtObject { property real timeout; property bool respectInhibitors: true; property bool isIdle: false; property bool enabled: true }\n' >"$svc/imports/Quickshell/Wayland/IdleMonitor.qml"
     printf 'module Quickshell.Services.UPower\nsingleton UPower 1.0 UPower.qml\n' >"$svc/imports/Quickshell/Services/UPower/qmldir"
@@ -381,6 +384,16 @@ Item {
         () => { for (const n of ["screensaver", "lock", "dpms", "presence"]) idle(n, false); note("input"); },
         () => { note("input-later"); },
         () => { idle("screensaver", true); idle("presence", true); idle("lock", true); idle("dpms", true); Log.take(); Flags.idleOff = true; note("stay-awake"); },
+        // org.freedesktop.ScreenSaver inhibits (plan 214): settings.dbusInhibit
+        // starts the helper; an inhibit during a cycle ends it as Stay Awake
+        // does; without respectInhibitors it holds only suspend.
+        () => { Flags.idleOff = false; Log.take(); out.helperPath = svc.helperPath; out.helperOff = svc.timeouts; svc.settings = { dbusInhibit: true }; note("helper-on"); },
+        () => { idle("screensaver", true); Log.take(); svc._applyInhibitors('{"owned":true,"inhibitors":[{"app":"Firefox","reason":"video"}]}'); note("inhibit-cycle"); out.owned = svc.busOwned; },
+        () => { svc._applyInhibitors('{"owned":true,"inhibitors":[]}'); svc._applyInhibitors("not json"); note("released"); },
+        () => { svc._applyInhibitors('{"owned":true,"inhibitors":[{"app":"mpv","reason":"playing"}]}'); svc.settings = { dbusInhibit: true, respectInhibitors: false, suspendAfter: 600 }; note("no-respect"); },
+        () => { svc._helperExited(1); note("crashed"); },
+        () => { svc._helperExited(69); out.gaveUp = svc._helperGaveUp; svc.settings = {}; note("helper-off"); },
+        () => { svc._applyInhibitors('{"owned":true,"inhibitors":[{"app":"x","reason":"y"}]}'); out.offIgnores = svc.monitorKeys; svc._applyInhibitors('{"owned":false,"inhibitors":[]}'); Log.take(); },
         () => { Flags.idleOff = false; Log.take(); idle("screensaver", true); idle("presence", true); Log.take(); svc.destroy(); },
         () => { out.teardown = Log.take(); console.warn("RESULT " + JSON.stringify(out)); Qt.quit(); }
     ]
@@ -401,6 +414,15 @@ EOF
     assert_eq "service: input ends the cycle after the handler returns" '{"keys":["screensaver:150:1","lock:150:0","dpms:180:0","presence:1:0"],"cycle":true,"started":true,"sent":[]}' "$(sv .input)"
     assert_eq "service: ... then dismisses the screensaver and wakes the displays it turned off" '{"keys":["screensaver:150:1","lock:300:1","dpms:330:1"],"cycle":false,"started":false,"sent":["screensaver.dismiss","dpms on"]}' "$(sv '.["input-later"]')"
     assert_eq "service: Stay Awake mid-cycle: onTimeoutsChanged ends it first, then the removed monitors undo their idle state" '{"keys":[],"cycle":false,"started":false,"sent":["screensaver.dismiss","dpms on","screensaver.dismiss"]}' "$(sv '.["stay-awake"]')"
+    assert_eq "service: the helper is the plugin's inhibit.py" "true" "$(jq -r '.helperPath | endswith("/haseen.idle/inhibit.py")' <<<"${svc_out:-null}")"
+    assert_eq "service: dbusInhibit starts the helper" '{"keys":["screensaver:150:1","lock:300:1","dpms:330:1"],"cycle":false,"started":false,"sent":["helper running=true"]}' "$(sv '.["helper-on"]')"
+    assert_eq "service: an inhibit during the screensaver ends the cycle, every monitor waits" '{"keys":[],"cycle":false,"started":false,"sent":["screensaver.dismiss","screensaver.dismiss"]}' "$(sv '.["inhibit-cycle"]')"
+    assert_eq "service: it knows it owns the name" "true" "$(sv .owned)"
+    assert_eq "service: the last release brings the monitors back; a garbled line changes nothing" '{"keys":["screensaver:150:1","lock:300:1","dpms:330:1"],"cycle":false,"started":false,"sent":[]}' "$(sv .released)"
+    assert_eq "service: without respectInhibitors an inhibit holds only suspend" '["screensaver:150:0","lock:300:0","dpms:330:0"]' "$(sv '.["no-respect"].keys')"
+    assert_eq "service: a crashed helper drops its inhibits and comes back later" '["screensaver:150:0","lock:300:0","dpms:330:0","suspend:600:1"]' "$(sv .crashed.keys)"
+    assert_eq "service: exit 69 (no PyGObject) gives up; turning the setting off stops it" '[true,["helper running=false"]]' "$(jq -c '[.gaveUp, .["helper-off"].sent]' <<<"${svc_out:-null}")"
+    assert_eq "service: with dbusInhibit off, inhibits do nothing" '["screensaver:150:1","lock:300:1","dpms:330:1"]' "$(sv .offIgnores)"
     assert_eq "service: unloaded mid-cycle, it sends nothing" '[]' "$(sv .teardown)"
     assert_eq "service: no QML warnings or errors" "" "$(grep -v 'RESULT ' <<<"$svc_log" || true)"
 else
