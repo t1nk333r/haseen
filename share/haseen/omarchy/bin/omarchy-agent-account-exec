@@ -55,7 +55,8 @@ dispatchers_real=$(readlink -m -- "$dispatchers")
 cli_path="" dispatched=false
 IFS=: read -r -a dirs <<<"$PATH"
 for dir in "${dirs[@]}"; do
-    if [[ -n $dir && $(readlink -m -- "$dir") == "$dispatchers_real" ]]; then
+    # An empty entry is the working directory, as for exec.
+    if [[ $(readlink -m -- "${dir:-.}") == "$dispatchers_real" ]]; then
         dispatched=true
     else
         cli_path+="${cli_path:+:}$dir"

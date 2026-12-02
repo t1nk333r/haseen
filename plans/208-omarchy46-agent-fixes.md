@@ -277,3 +277,10 @@ and a link (both fail against the first head). Left as recorded: `--check
 --pick` with no default exits 1 where upstream opens the panel (no caller
 passes `--pick`), and a directory or fifo at `~/.agents/AGENTS.md` is kept
 and linked to, overwriting nothing.
+
+The delta review of that fix approved it and noted one more spelling, now
+covered: an empty PATH entry means the working directory, so `claude` run
+from the dispatcher directory with `/usr/bin::/bin` still found
+`./claude`. Empty entries now resolve as `.` (test: "an empty PATH entry
+while in the dispatchers' directory finishes too", which fails against the
+previous head).
