@@ -49,10 +49,13 @@ fi
 # lookup finds the real CLI; they go back on for the agent's own children.
 # Omarchy 4.6's dispatchers come off here, and go back on too.
 dispatchers="$HOME/.local/share/omarchy/agent-accounts/bin"
+# Compared resolved, so "$dispatchers/", "//" or a link to it come off too;
+# a spelling that slipped through would make claude loop forever.
+dispatchers_real=$(readlink -m -- "$dispatchers")
 cli_path="" dispatched=false
 IFS=: read -r -a dirs <<<"$PATH"
 for dir in "${dirs[@]}"; do
-    if [[ $dir == "$dispatchers" ]]; then
+    if [[ -n $dir && $(readlink -m -- "$dir") == "$dispatchers_real" ]]; then
         dispatched=true
     else
         cli_path+="${cli_path:+:}$dir"

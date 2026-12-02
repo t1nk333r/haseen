@@ -261,3 +261,19 @@ setting.
   (`plans/204-omarchy46-commands.md:88`). `docs/architecture.md:550` still
   says the agent commands "go to the agents panel (plan 205)", which is now
   true of these two.
+
+## Review
+
+Claude Sonnet 5.5 approved the first head of pull request #168 with no
+blocker or should-fix, after re-running the audit's dispatcher scenario,
+71 failing checks against the old code, and adversarial runs of the
+instructions answer with Omarchy's copy first on PATH and under
+`$OMARCHY_PATH/bin`. One nit was a real hang, now fixed: the dispatcher
+directory was matched as a plain string, so `…/agent-accounts/bin/` (a
+trailing slash) or a link to it stayed on PATH and `claude` looped as
+before. `omarchy-agent-account-exec` now compares each entry resolved
+(`readlink -m`), and `tests/test-omarchy-46.sh` covers the trailing slash
+and a link (both fail against the first head). Left as recorded: `--check
+--pick` with no default exits 1 where upstream opens the panel (no caller
+passes `--pick`), and a directory or fifo at `~/.agents/AGENTS.md` is kept
+and linked to, overwriting nothing.

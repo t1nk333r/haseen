@@ -309,6 +309,12 @@ dpath="$disp:$SANDBOX/haseen-bin:$SANDBOX/real:$PATH"
 capture env PATH="$dpath" timeout 20 claude --version
 assert_status "a dispatcher first on PATH finishes" 0 "$STATUS"
 assert_eq "at the real CLI, with the dispatchers back first for its children" "REAL --version PATH=$disp" "$OUTPUT"
+capture env PATH="$disp/:$SANDBOX/haseen-bin:$SANDBOX/real:$PATH" timeout 20 claude --version
+assert_status "the dispatchers spelt with a trailing slash finish too" 0 "$STATUS"
+ln -s "$disp" "$SANDBOX/disp-link"
+capture env PATH="$SANDBOX/disp-link:$SANDBOX/haseen-bin:$SANDBOX/real:$PATH" timeout 20 "$OMA/omarchy-agent-account-exec" claude -v
+assert_status "and through a link to them" 0 "$STATUS"
+assert_contains "at the real CLI" "$OUTPUT" "REAL -v"
 capture env PATH="$dpath" timeout 20 codex --version
 assert_status "a dispatcher whose CLI is gone stops too" 1 "$STATUS"
 assert_contains "saying how to install it" "$OUTPUT" "codex is not installed"
