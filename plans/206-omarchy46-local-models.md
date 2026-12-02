@@ -15,7 +15,9 @@
 - **Category**: agents, Omarchy compatibility, shell
 - **Planned at**: 2026-12-02, owner decision (below)
 - **State**: DONE 2026-12-02 (branch `omarchy46/local-models`;
-  `tests/test-agents-local.sh` 144/144, affected 8672/8676 before the last fix, see Tests; owner steps below)
+  `tests/test-agents-local.sh` 167/167 after the review (pull request
+  #173), affected 9683/9687 with its four failures 546/546 from a short
+  path, see Tests and Review; owner steps below)
 
 ## Decision (owner)
 
@@ -102,7 +104,7 @@ haseen must handle an `[omarchy]` without it.
 
 ## What changed
 
-- **`share/haseen/lib/agents.sh`** (`:192` on) reads the engine's two files
+- **`share/haseen/lib/agents.sh`** (`:200` on) reads the engine's two files
   and nothing else:
   - `agents_local_status` keeps `status.json` only when it is whole, by
     Models.qml's test (an object of models keyed by their recipe, each in an
@@ -123,6 +125,13 @@ haseen must handle an `[omarchy]` without it.
     when none does.
   - `agents_local_target` is the model a default of `local` opens: the pin
     while it is still set up, else the engine's `last`.
+  - Every number read from the two files (`memory_gib`, `context`,
+    `decode_tok_s`, `ctx`) passes `AGENTS_LOCAL_NUM` first: anything but a
+    number from 0 to below 1e12 is no fact, so a string, a negative number
+    or `1e999` drops that fact from a line or offer and nothing else. A
+    name or maker that is not text falls back to the recipe or `local`.
+    `agents_list_json` and `agents_offer_json` also take a failed local
+    block as none, so the subscriptions and pay as you go stay.
 - **`haseen agent add local[:recipe]`** installs `omarchy-local-ai` when it
   is missing, through `pkg_source` and `pkg_install`/`pkg_install_aur` in
   haseen's package order, and refuses when only the AUR has it. The guard
@@ -131,7 +140,8 @@ haseen must handle an `[omarchy]` without it.
   does not stop the download, and the panel shows the download.
   `local` alone resolves the engine's `best` from `list.json` (a fresh
   engine writes it on `refresh`). With no default yet, local models become
-  it.
+  it. `--yes` reaches `omarchy-models` as haseen's own flag, never the
+  engine's.
 - **`haseen agent default local:<recipe>`** makes `local` the default and
   pins that model in `$HASEEN_USER_STATE/agents/local-model`; `local` alone
   drops the pin. A model not set up here is refused. `bin/haseen-setup-default`
@@ -150,10 +160,20 @@ haseen must handle an `[omarchy]` without it.
   `use` installs `podman`, `crun` and, with an NVIDIA GPU (`hw_probe_nvidia`),
   `nvidia-container-toolkit` through `pkg_install` when they are missing.
   Read-only commands run under `--dry-run`, and the rest print the engine
-  call.
+  call; `status --write` and `network --write`, which rewrite the engine's
+  files (`docs/local-models.md@v4.6.0-rc2:26`), are printed too. `--yes`
+  (`-y`) before `--` installs those packages with `--noconfirm` and is not
+  passed to the engine, as `--dry-run` is not.
 - **`omarchy-models-warmup`** is ported (`port` row): it starts a stopped
   model, waits for one already loading by checking the engine's status
-  every 2 s, and says why one failed.
+  every 2 s, and says why one failed. A recipe outside Omarchy's pattern is
+  refused, as by the other model commands.
+- **The shell layouts** (`share/haseen/default/shell/functions.sh`,
+  `_haseen_agent_cmd`): a default agent of `local` runs `omarchy-agent
+  --inline --local` in the agent's pane, and `local:<recipe>` `omarchy-agent
+  --inline --local-model <recipe>`, for the first and the second agent of
+  `tdl`, `tds`, `tdlm` and their herdr twins. A recipe outside the pattern
+  is refused before any pane opens.
 - **`omarchy-agent`** takes `--local-model <recipe>` and `--local`, and a
   default of `local` (`share/haseen/omarchy/bin/omarchy-agent:153-163`). A
   stopped model is warmed up in the agent's own terminal, and a launch from
@@ -237,12 +257,15 @@ The hermetic wrapper from the batch brief, with `TMPDIR` and
 
 | Run | Result |
 |---|---|
-| `tests/test-agents-local.sh` (new) | 144/144 |
+| `tests/test-agents-local.sh` (new) | 144/144; 167/167 after the review |
+| `tests/test-shelltools.sh` (after the review, with main's plan 216 merged) | 188/188 |
 | `tests/test-agents-panel.sh` | 199/199 |
 | `tests/test-omarchy-46.sh` | 175/175 |
 | `tests/test-widgets-c.sh` | 147/147 |
 | `tests/test-omarchy-commands.sh` | 195/195 |
 | `tests/run.sh --affected origin/main` (81 of 188 files) | 8672/8676. `test-media`, `test-menu-back` and `test-wooting` aborted on the worktree's long socket path and pass from a short bind mount (374/374). `test-omarchy-commands` found `omarchy-models` and `omarchy-models-warmup` still listed as `translate` in plan 204's inventory; those two rows now say `port`, and the file passes (195/195) |
+| After the review: the six files above together | 1071/1071 |
+| After the review: `tests/run.sh --affected origin/main` (88 of 191 files) | 9683/9687. The four failures are `test-media`, `test-menu-back`, `test-wooting` and `test-brightness`'s panel on the worktree's long socket path; the four files pass from a short bind mount (546/546) |
 
 `tests/test-agents-local.sh` checks:
 
@@ -289,6 +312,47 @@ uses `omarchy-models-launchers`; `omarchy-agent-make --local-model` maps),
 gives `omarchy-models` and `omarchy-models-warmup` their new kind, which
 `test-omarchy-commands.sh` checks.
 
+## Review
+
+Claude Sonnet 5.5 reviewed the first head of pull request #173 and asked
+for changes, with three should-fix findings, each now fixed with checks
+that fail against that head (30 of them across the two test files) and
+pass after:
+
+- **`--yes` became the engine's verb.** `haseen agent add local --yes`
+  passed `--yes` on to `omarchy-models`, which took only `--dry-run` as
+  its own, so it ran `omarchy-local-ai --yes use --detach <recipe>` and
+  skipped the Podman, crun and NVIDIA toolkit install. `omarchy-models`
+  now takes `--yes` and `-y` before `--` as haseen's (`pkg_install` gets
+  `--noconfirm`) and never passes them on. The new check runs a real setup
+  under `--yes` in a pseudo-terminal (`script`) with stub `sudo` and
+  engine.
+- **One badly typed number blanked the panel and the picker.** A string
+  `memory_gib` in `list.json` made `haseen agent add --list --json` exit 2,
+  so the picker lost its subscriptions and pay as you go too; a string
+  speed or context in `status.json` did the same to `haseen agent list
+  --json`. Each number now passes `AGENTS_LOCAL_NUM` (a number from 0 to
+  below 1e12, else none), names and makers that are not text fall back,
+  a failed local block counts as none in both lists, and `Agents.rate()`
+  says nothing for an infinite speed instead of "Infinity GB/s".
+- **A default of `local` broke the shell layouts.** `_haseen_agent`
+  handed `$HASEEN_AGENT` to the panes as a command, so they ran the word
+  `local`. `_haseen_agent_cmd` maps `local` and `local:<recipe>` to
+  `omarchy-agent --inline --local` and `--local-model <recipe>`, refuses a
+  recipe outside the pattern before any pane opens, and the tmux and herdr
+  layouts resolve the agent first. `tests/test-shelltools.sh` checks it
+  from the sandbox, with no git on PATH, in bash and zsh.
+
+The nits taken: the citations of Omarchy's recipe pattern
+(`bin/omarchy-models-launchers@v4.6.0-rc2:81`, the file has 120 lines),
+the engine call (`bin/omarchy-models@v4.6.0-rc2:26`) and the other
+`omarchy-models` and `omarchy-models-warmup` line numbers, rechecked
+against the clone; `omarchy-models-warmup` refuses a recipe outside the
+pattern; and under `--dry-run`, `status --write` and `network --write`
+print the engine call instead of rewriting its files. Left as recorded:
+the engine's own failure reason shows untranslated, as it does in
+Omarchy's panel.
+
 ## Owner steps
 
 Nothing changes until a local model is picked, so `haseen update` alone
@@ -309,7 +373,9 @@ shows only the picker's new block.
   needs `pi` installed.
 - Outside this plan's paths, and changed here: `bin/haseen-setup-default`
   (the `local` value), `share/haseen/i18n/`, two rows of plan 204's
-  inventory, and the three older tests named above.
+  inventory, the three older tests named above, and, after the review,
+  `share/haseen/default/shell/functions.sh` (the layouts' `local`) with
+  its test in `tests/test-shelltools.sh`.
 - Not done: `omarchy-default-agent local <model>` (Omarchy's way to pin)
   still prints its usage. haseen's pin is `haseen agent default
   local:<recipe>`; that command is outside this plan's paths.
