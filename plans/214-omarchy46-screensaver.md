@@ -212,7 +212,7 @@ Standing decisions kept:
   a second on every display. Each changed frame is drawn on the CPU into SHM,
   and the compositor uploads the damaged cells and draws one opaque surface
   per output, with no blending underneath (upstream LEARNINGS.md).
-  - That is less work than the default `ttfx` style, which runs a terminal
+  - That is expected to be less work than the default `ttfx` style, which runs a terminal
     per monitor parsing and rendering the same 120 fps output.
   - It is far more than `native`, which repaints one card every 2 s.
   - Nothing runs while the screensaver is hidden. No blur, no shader, and no
