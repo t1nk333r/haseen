@@ -57,12 +57,12 @@ Plan 205 left local models to this plan.
   `vendor` and `update`. `list.json` gives each recipe's `available`,
   `installed`, `best`, `memory_gib`, `context` and `decode_tok_s` (`:22`).
   The panel acts only through `omarchy-models` (`:26`).
-- **`bin/omarchy-models@v4.6.0-rc2`** runs `omarchy-local-ai "$@"` (`:27`).
+- **`bin/omarchy-models@v4.6.0-rc2`** runs `omarchy-local-ai "$@"` (`:26`).
   `use` first installs `podman` and `crun`, plus
   `nvidia-container-toolkit` where `omarchy-hw-nvidia` finds a GPU
-  (`:29-34`): with `pkexec` for `use --detach` (`:35-51`), else
-  `omarchy-pkg-add` (`:53`). `share` sets up `sshd` first (`:61-67`).
-  `use` and `remove` rewrite the launchers (`:72-76`).
+  (`:28-32`): with `pkexec` for `use --detach` (`:34-50`), else
+  `omarchy-pkg-add` (`:52`). `share` sets up `sshd` first (`:60-66`).
+  `use` and `remove` rewrite the launchers (`:71-78`).
 - **The service** (`shell/plugins/local-models/Models.qml@v4.6.0-rc2`, 446
   lines): FileViews on `status.json`, `list.json`, `network.json` and
   `clients.json`, kept at the last whole copy (`parseLocalModel`, `:299`);
@@ -74,11 +74,11 @@ Plan 205 left local models to this plan.
 - **The panel's local parts** (`shell/plugins/agents/Panel.qml@v4.6.0-rc2`):
   a line per coding model set up here, plus paired machines' models
   (`buildLocalModelLines`, `:519`); each line's state (`localMeter`,
-  `:729-753`: removing, a failure with its error and logs, too big to start,
+  `:729-751`: removing, a failure with its error and logs, too big to start,
   installing Podman, the download with its speed, loading, stopping); the
   local offers, best first (`sortLocalOffers`, `:614`) and dimmed when the
   free memory cannot start them (`memoryShort`, `:623`); the star's pin
-  (`selectLocalDefault`, `:903`; `localDefaultTarget`, `:920-925`).
+  (`selectLocalDefault`, `:903`; `localDefaultTarget`, `:918-925`).
   `README.md@v4.6.0-rc2:43-61` describes the lines (play or pause, the
   terminal once it runs, update, delete after asking, the error opening the
   logs) and `:69-70` the pin.
@@ -111,7 +111,7 @@ haseen must handle an `[omarchy]` without it.
     any state, keyed `local:<recipe>`, with "42 GiB memory · 24 tok/s · 256K
     context" as its detail. Image, video and music models get none, and a
     recipe outside Omarchy's `^[a-z0-9][a-z0-9._-]*$`
-    (`bin/omarchy-models-launchers@v4.6.0-rc2:161`) gets none either.
+    (`bin/omarchy-models-launchers@v4.6.0-rc2:81`) gets none either.
     `agents_list_json` appends them after the catalogue's agents, so the
     saved order places them like any line (plan 205's ranking is unchanged).
   - `agents_local_offer_json` is "Use a local model": the recommended model
@@ -198,7 +198,7 @@ haseen must handle an `[omarchy]` without it.
   background unit (`use --detach`), started from the floating terminal. The
   panel needs the state only while it is open. A new always-on service
   would also need the owner's approval (CLAUDE.md).
-- **`pkexec` for a setup with no terminal** (`bin/omarchy-models@v4.6.0-rc2:35-51`).
+- **`pkexec` for a setup with no terminal** (`bin/omarchy-models@v4.6.0-rc2:34-50`).
   The panel sets models up in the floating terminal, where `pkg_install`'s
   sudo asks. `omarchy-models use` with no terminal and packages missing is
   refused with how to do it.

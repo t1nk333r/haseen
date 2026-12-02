@@ -252,7 +252,26 @@ function _haseen_layout {
 }
 
 # The agent the layouts start: `haseen setup default agent` sets $HASEEN_AGENT.
-function _haseen_agent { printf '%s\n' "${1:-${HASEEN_AGENT:-opencode}}"; }
+# Local models (plan 206) are no command of their own: `local` is Pi on the
+# pinned model or the one started last, and `local:<recipe>` Pi on that one,
+# both through omarchy-agent in the pane itself. A recipe that may not go on
+# a command line (Omarchy's pattern, as in omarchy-agent) is refused.
+function _haseen_agent_cmd {
+    case "$1" in
+    local) echo "omarchy-agent --inline --local" ;;
+    local:*)
+        case "${1#local:}" in
+        "" | [!a-z0-9]* | *[!a-z0-9._-]*)
+            echo "not a local model: ${1#local:}" >&2
+            return 1
+            ;;
+        esac
+        echo "omarchy-agent --inline --local-model ${1#local:}"
+        ;;
+    *) printf '%s\n' "$1" ;;
+    esac
+}
+function _haseen_agent { _haseen_agent_cmd "${1:-${HASEEN_AGENT:-opencode}}"; }
 function _haseen_editor { printf '%s\n' "${EDITOR:-nvim}"; }
 # hunk is Omarchy's diff watcher and is not a haseen package; fall back to git.
 function _haseen_diff_watch {
@@ -285,8 +304,9 @@ function _haseen_tmux_ready {
 function _haseen_tmux_dl {
     _haseen_tmux_ready || return 1
     local dir="$PWD" editor_pane ai_pane ai2_pane ai ai2
-    ai="$(_haseen_agent "${1:-}")"
+    ai="$(_haseen_agent "${1:-}")" || return 1
     ai2="${2:-}"
+    [ -z "$ai2" ] || ai2="$(_haseen_agent_cmd "$ai2")" || return 1
     editor_pane="$TMUX_PANE"
     tmux rename-window -t "$editor_pane" "$(basename "$dir")"
     tmux split-window -v -p 15 -t "$editor_pane" -c "$dir"
@@ -304,7 +324,8 @@ function _haseen_tmux_dl {
 # editor, diff watch, terminal and agent in four quarters.
 function _haseen_tmux_ds {
     _haseen_tmux_ready || return 1
-    local dir="$PWD" editor_pane diff_pane terminal_pane ai_pane
+    local dir="$PWD" editor_pane diff_pane terminal_pane ai_pane ai
+    ai="$(_haseen_agent)" || return 1
     editor_pane="$TMUX_PANE"
     tmux rename-window -t "$editor_pane" "$(basename "$dir")"
     terminal_pane="$(tmux split-window -v -p 50 -t "$editor_pane" -c "$dir" -P -F '#{pane_id}')"
@@ -314,7 +335,7 @@ function _haseen_tmux_ds {
     tmux send-keys -t "$editor_pane" C-m
     tmux send-keys -t "$diff_pane" -l "$(_haseen_diff_watch)"
     tmux send-keys -t "$diff_pane" C-m
-    tmux send-keys -t "$ai_pane" -l "$(_haseen_agent)"
+    tmux send-keys -t "$ai_pane" -l "$ai"
     tmux send-keys -t "$ai_pane" C-m
     tmux select-pane -t "$editor_pane"
 }
@@ -325,8 +346,9 @@ function _haseen_tmux_ds {
 function _haseen_tmux_dlm {
     _haseen_tmux_ready || return 1
     local ai ai2 base first dir dirpath command pane
-    ai="$(_haseen_agent "${1:-}")"
+    ai="$(_haseen_agent "${1:-}")" || return 1
     ai2="${2:-}"
+    [ -z "$ai2" ] || ai2="$(_haseen_agent_cmd "$ai2")" || return 1
     base="$PWD"
     first=1
     tmux rename-session "$(basename "$base" | tr '.:' '--')"
@@ -391,8 +413,9 @@ function _haseen_herdr_split {
 function _haseen_herdr_dl {
     _haseen_herdr_ready || return 1
     local dir="$PWD" editor_pane ai_pane ai2_pane ai ai2
-    ai="$(_haseen_agent "${1:-}")"
+    ai="$(_haseen_agent "${1:-}")" || return 1
     ai2="${2:-}"
+    [ -z "$ai2" ] || ai2="$(_haseen_agent_cmd "$ai2")" || return 1
     editor_pane="$HERDR_PANE_ID"
     herdr tab rename "$HERDR_TAB_ID" "$(basename "$dir")" >/dev/null
     _haseen_herdr_split "$editor_pane" down 0.85 "$dir" >/dev/null
@@ -407,7 +430,8 @@ function _haseen_herdr_dl {
 
 function _haseen_herdr_ds {
     _haseen_herdr_ready || return 1
-    local dir="$PWD" editor_pane diff_pane terminal_pane ai_pane
+    local dir="$PWD" editor_pane diff_pane terminal_pane ai_pane ai
+    ai="$(_haseen_agent)" || return 1
     editor_pane="$HERDR_PANE_ID"
     herdr tab rename "$HERDR_TAB_ID" "$(basename "$dir")" >/dev/null
     terminal_pane="$(_haseen_herdr_split "$editor_pane" down 0.5 "$dir")"
@@ -415,15 +439,16 @@ function _haseen_herdr_ds {
     ai_pane="$(_haseen_herdr_split "$terminal_pane" right 0.5 "$dir")"
     herdr pane run "$editor_pane" "$(_haseen_editor) ." >/dev/null
     herdr pane run "$diff_pane" "$(_haseen_diff_watch)" >/dev/null
-    herdr pane run "$ai_pane" "$(_haseen_agent)" >/dev/null
+    herdr pane run "$ai_pane" "$ai" >/dev/null
 }
 
 # One dl tab per subdirectory, typed as _haseen_tmux_dlm types it.
 function _haseen_herdr_dlm {
     _haseen_herdr_ready || return 1
     local ai ai2 base first dir dirpath command pane_id
-    ai="$(_haseen_agent "${1:-}")"
+    ai="$(_haseen_agent "${1:-}")" || return 1
     ai2="${2:-}"
+    [ -z "$ai2" ] || ai2="$(_haseen_agent_cmd "$ai2")" || return 1
     base="$PWD"
     first=1
     herdr workspace rename "$HERDR_WORKSPACE_ID" "$(basename "$base")" >/dev/null

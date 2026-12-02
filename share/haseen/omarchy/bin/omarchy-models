@@ -2,22 +2,23 @@
 # omarchy-models — run open models on this machine for your agents (plan 206).
 # Adapted from Omarchy bin/omarchy-models@v4.6.0-rc2 (MIT, Copyright (c) David
 # Heinemeier Hansson): the work is the omarchy-local-ai package's engine,
-# which this runs with the same arguments, as Omarchy's does (:27). Before a
+# which this runs with the same arguments, as Omarchy's does (:26). Before a
 # model is set up (`use`), Podman and crun, plus nvidia-container-toolkit on
-# a machine with an NVIDIA GPU, are installed when missing (:29-55), here
+# a machine with an NVIDIA GPU, are installed when missing (:28-54), here
 # through haseen's pkg_install in a terminal. haseen's differences:
 #   - the engine is not a base package here: haseen agent add local installs
 #     it when you pick a local model, and without it this says so;
 #   - a setup with no terminal to ask for the password in (Omarchy's polkit
-#     path for `use --detach`, :35-51) is refused while packages are missing:
+#     path for `use --detach`, :34-50) is refused while packages are missing:
 #     the agents panel sets models up in the floating terminal;
 #   - sharing a model needs the SSH server the other machines pair over
-#     (:61-67); where Omarchy sets it up first, this says how (haseen setup
+#     (:60-66); where Omarchy sets it up first, this says how (haseen setup
 #     sshd) and shares nothing;
-#   - no launcher is written per model (:69-76, omarchy-models-launchers):
+#   - no launcher is written per model (:68-78, omarchy-models-launchers):
 #     a model opens from the agents panel or with omarchy-agent --local-model;
 #   - --dry-run (before --) prints the engine call, and the package installs,
-#     for every command that changes something.
+#     for every command that changes something, and --yes (-y) installs those
+#     packages without asking; neither reaches the engine.
 set -Eeuo pipefail
 # shellcheck source=../lib.sh
 source "$(dirname "$(readlink -f "$0")")/../lib.sh"
@@ -29,23 +30,32 @@ source "$HASEEN_PATH/lib/hardware.sh"
 ENGINE="omarchy-local-ai"
 usage() {
     cat <<EOF
-Usage: omarchy-models <command> [arguments...] [--dry-run]
+Usage: omarchy-models <command> [arguments...] [--dry-run] [--yes]
 
 haseen's answer to Omarchy's command: runs omarchy-local-ai, the engine that
 runs open models on this machine for your coding agents, with the same
 commands (use, list, status, start, stop, update, remove, logs, ...; see
 $ENGINE --help). use installs Podman and crun first when they are missing,
 and nvidia-container-toolkit with an NVIDIA GPU. --dry-run prints what a
-command that changes something would run.
+command that changes something would run; --yes installs those packages
+without asking.
 Install the engine with: haseen agent add local
 EOF
 }
 
 args=() ended=false
 for a in "$@"; do
-    if ! $ended && [[ $a == --dry-run ]]; then
-        DRY_RUN=true
-        continue
+    if ! $ended; then
+        case $a in
+        --dry-run)
+            DRY_RUN=true
+            continue
+            ;;
+        --yes | -y)
+            ASSUME_YES=true
+            continue
+            ;;
+        esac
     fi
     [[ $a == -- ]] && ended=true
     args+=("$a")
@@ -82,9 +92,15 @@ if [[ $verb == share && " ${args[*]} " != *" --off "* && ${args[1]:-} != -* && -
     die "other machines use a shared model over SSH, and the SSH server is not running: set it up with haseen setup sshd, then share again"
 fi
 
-# What only reads runs under --dry-run too; the rest is printed.
+# What only reads runs under --dry-run too; the rest is printed. status and
+# network with --write rewrite the engine's files
+# (docs/local-models.md@v4.6.0-rc2:26), so they are printed too.
 case $verb in
-list | status | network | logs | memory | overlay | link) [[ $verb == link && ${args[1]:-} == setup ]] || exec "$ENGINE" "${args[@]}" ;;
+list | status | network | logs | memory | overlay | link)
+    if ! { [[ $verb == link && ${args[1]:-} == setup ]] || [[ " ${args[*]} " == *" --write "* ]]; }; then
+        exec "$ENGINE" "${args[@]}"
+    fi
+    ;;
 esac
 if $DRY_RUN; then
     echo "DRYRUN: $ENGINE ${args[*]}"

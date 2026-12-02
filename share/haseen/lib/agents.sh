@@ -149,8 +149,12 @@ agents_list_json() {
                         else "" end)}]
               end)' <<<"$rows")"
     done
-    # The local models set up here follow the catalogue (plan 206).
-    rows="$(jq -c --argjson local "$(agents_local_rows_json "$default")" \
+    # The local models set up here follow the catalogue (plan 206). Whatever
+    # the engine's files hold, they never cost the other lines.
+    local local_rows
+    local_rows="$(agents_local_rows_json "$default" 2>/dev/null)" || local_rows='[]'
+    jq -e 'type == "array"' <<<"$local_rows" &>/dev/null || local_rows='[]'
+    rows="$(jq -c --argjson local "$local_rows" \
         '. + ($local | to_entries | map(.value + {rank: (100 + .key)}))' <<<"$rows")"
     # A row ranks by its own key, then its agent's (an account row whose
     # agent was saved unsplit), then its first saved account (an unsplit row
@@ -185,8 +189,12 @@ agents_offer_json() {
             '. + [{id: $id, name: $name, section: $section, package: $package, source: $source,
                    login: (if $login == "account" or $login == "first-run" then $login else "command" end)}]' <<<"$out")"
     done
-    # "Use a local model", after the two blocks (plan 206).
-    jq -c --argjson local "$(agents_local_offer_json)" '. + $local' <<<"$out"
+    # "Use a local model", after the two blocks (plan 206); a local block that
+    # fails leaves the other two.
+    local local_offers
+    local_offers="$(agents_local_offer_json 2>/dev/null)" || local_offers='[]'
+    jq -e 'type == "array"' <<<"$local_offers" &>/dev/null || local_offers='[]'
+    jq -c --argjson local "$local_offers" '. + $local' <<<"$out"
 }
 
 # --- local models (plan 206) ----------------------------------------------------
@@ -205,7 +213,7 @@ AGENTS_LOCAL_STATE="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/agent-local"
 AGENTS_LOCAL_PIN="$HASEEN_USER_STATE/agents/local-model"
 AGENTS_LOCAL_ENGINE=omarchy-local-ai
 # A recipe goes on a command line: Omarchy's own rule for it
-# (bin/omarchy-models-launchers@v4.6.0-rc2:161).
+# (bin/omarchy-models-launchers@v4.6.0-rc2:81).
 AGENTS_LOCAL_RECIPE_RE='^[a-z0-9][a-z0-9._-]*$'
 # The states the engine writes a model in (Models.qml@v4.6.0-rc2:20); a file
 # with any other is half written.
@@ -229,13 +237,23 @@ agents_local_status() {
         then . else error("not whole") end' "$file" 2>/dev/null || echo '{"models":{}}'
 }
 
+# AGENTS_LOCAL_NUM — a jq def: a number from 0 to below 1e12 (no memory,
+# speed or context is near that), or null for anything else (a string, an
+# object, a negative number, NaN, or 1e999, which jq reads as the largest
+# double), so one badly typed field in the engine's files loses only that
+# fact, never the panel's lines or offers.
+AGENTS_LOCAL_NUM='def num: if type == "number" and . >= 0 and . < 1e12 then . else null end;'
+
 # agents_local_recipes — list.json, the catalogue's recipes as this machine
-# sees them (available, installed, best, memory_gib, context, decode_tok_s),
-# or [] when it is missing or not an array.
+# sees them (available, installed, best, memory_gib, context, decode_tok_s,
+# each a number or null), or [] when it is missing or not an array.
 agents_local_recipes() {
     local file="$AGENTS_LOCAL_STATE/list.json"
-    [[ -r $file ]] && jq -ce 'if type == "array" then map(select(type == "object" and (.id | type == "string"))) else error("no list") end' \
-        "$file" 2>/dev/null || echo '[]'
+    [[ -r $file ]] && jq -ce "$AGENTS_LOCAL_NUM"'
+        if type == "array" then
+            map(select(type == "object" and (.id | type == "string"))
+                | .memory_gib |= num | .context |= num | .decode_tok_s |= num)
+        else error("no list") end' "$file" 2>/dev/null || echo '[]'
 }
 
 # agents_local_pin — the model a default of "local" opens, empty for the one
@@ -249,12 +267,12 @@ agents_local_pin() {
 
 # agents_local_target — the model a default of "local" opens now: the pinned
 # one while it is still set up here, else the one started last (Omarchy's
-# localDefaultTarget, agents/Panel.qml@v4.6.0-rc2:918-924).
+# localDefaultTarget, agents/Panel.qml@v4.6.0-rc2:918-925).
 agents_local_target() {
     local status pin
     status="$(agents_local_status)"
     pin="$(agents_local_pin)"
-    jq -r --arg pin "$pin" 'if $pin != "" and .models[$pin] then $pin else (.last // "") end' <<<"$status"
+    jq -r --arg pin "$pin" 'if $pin != "" and .models[$pin] then $pin else (.last | if type == "string" then . else "" end) end' <<<"$status"
 }
 
 # agents_local_free_gib — the memory free for a model to start in, as the
@@ -275,19 +293,20 @@ agents_local_free_gib() {
 agents_local_rows_json() {
     local default="$1" target=""
     [[ $default == local ]] && target="$(agents_local_target)"
-    jq -c --argjson recipes "$(agents_local_recipes)" --arg target "$target" --arg re "$AGENTS_LOCAL_RECIPE_RE" '
+    jq -c --argjson recipes "$(agents_local_recipes)" --arg target "$target" --arg re "$AGENTS_LOCAL_RECIPE_RE" "$AGENTS_LOCAL_NUM"'
         def gib(n): (n | floor | tostring) + " GiB memory";
+        def str: if type == "string" then . else null end;
         ($recipes | map({key: .id, value: .}) | from_entries) as $byId
         | [.models | to_entries[] | .value
            | select((.kind // "text") == "text" and (.recipe | test($re)))
            | . as $m | ($byId[$m.recipe] // {}) as $r
-           | {key: ("local:" + $m.recipe), id: "local", kind: "local", name: ($m.name // $m.recipe),
-              recipe: $m.recipe, vendor: ($m.vendor // $r.vendor // "local"), installed: true,
+           | {key: ("local:" + $m.recipe), id: "local", kind: "local", name: (($m.name | str) // $m.recipe),
+              recipe: $m.recipe, vendor: (($m.vendor | str) // ($r.vendor | str) // "local"), installed: true,
               provider: "", account: "", label: "", plan: "", active: false, signedIn: false,
               default: ($m.recipe == $target),
               detail: ([(if $r.memory_gib != null then gib($r.memory_gib) else empty end),
-                        (($m.decode_tok_s // $r.decode_tok_s) | if . != null then (round | tostring) + " tok/s" else empty end),
-                        (($m.ctx // $r.context) | if . != null then ((. / 1024) | round | tostring) + "K context" else empty end)]
+                        ((($m.decode_tok_s | num) // $r.decode_tok_s) | if . != null then (round | tostring) + " tok/s" else empty end),
+                        ((($m.ctx | num) // $r.context) | if . != null then ((. / 1024) | round | tostring) + "K context" else empty end)]
                        | join(" · "))}]
         | sort_by(.key)' <<<"$(agents_local_status)"
 }
@@ -328,8 +347,9 @@ agents_local_offer_json() {
                     (if .decode_tok_s != null then (.decode_tok_s | round | tostring) + " tok/s" else empty end),
                     (if .context != null then ((.context / 1024) | round | tostring) + "K context" else empty end)] | join(" · ");
         [.[] | select((.kind // "text") == "text" and .available == true and (.id | test($re)) and ($status.models[.id] | not))
-         | {id: ("local:" + .id), name: (.name // .id), section: "local", source: $source, best: (.best == true),
-            vendor: (.vendor // "local"), detail: facts,
+         | {id: ("local:" + .id), name: (if .name | type == "string" then .name else .id end), section: "local",
+            source: $source, best: (.best == true),
+            vendor: (if .vendor | type == "string" then .vendor else "local" end), detail: facts,
             short: (if .memory_gib != null and $free >= 0 and .memory_gib > $free then {needs: .memory_gib, free: $free} else null end)}]
         | (map(select(.best)) + map(select(.best | not)))
         | if length > 0 or $listed then . else

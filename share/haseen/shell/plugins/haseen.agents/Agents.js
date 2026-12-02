@@ -397,10 +397,11 @@ function localModel(status, recipe) {
     return recipe && Object.prototype.hasOwnProperty.call(models, recipe) ? models[recipe] : null;
 }
 
-// rate(bytes) — a download's speed: "112 MB/s", "850 KB/s".
+// rate(bytes) — a download's speed: "112 MB/s", "850 KB/s"; nothing for a
+// speed that is not a finite number (1e999 parses to Infinity).
 function rate(bytes) {
     const b = Number(bytes) || 0;
-    if (b <= 0)
+    if (!isFinite(b) || b <= 0)
         return "";
     if (b >= 1e9)
         return (b / 1e9).toFixed(1) + " GB/s";
@@ -411,7 +412,7 @@ function rate(bytes) {
 
 // localMeter(model, pending, tx) — what a local model's line says under its
 // name while something happens, or null when it is running or at rest
-// (Omarchy's localMeter, agents/Panel.qml@v4.6.0-rc2:729-753):
+// (Omarchy's localMeter, agents/Panel.qml@v4.6.0-rc2:729-751):
 //   {title, value, rate, error, logs}
 // value is how far a download is (0..1), or -1 for none. pending is the
 // button just pressed ("start", "stop", "update"), until the engine says
@@ -484,7 +485,7 @@ function localTerminalCommand(cli, verb, recipe) {
 }
 
 // shortText(short, tx) — why a local model cannot be chosen: what it needs
-// and what is free (agents/Panel.qml@v4.6.0-rc2:631-635).
+// and what is free (agents/Panel.qml@v4.6.0-rc2:632-636).
 function shortText(short, tx) {
     const t = tx || ENGLISH;
     if (!short || !(short.needs > short.free) || !(short.free >= 0))

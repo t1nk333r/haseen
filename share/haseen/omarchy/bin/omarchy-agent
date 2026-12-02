@@ -111,7 +111,7 @@ while (($#)); do
     --local) use_local=true ;;
     --local-model)
         # A recipe goes on omarchy-models' command line
-        # (bin/omarchy-models-launchers@v4.6.0-rc2:161).
+        # (bin/omarchy-models-launchers@v4.6.0-rc2:81).
         (($# >= 2)) && [[ $2 =~ ^[a-z0-9][a-z0-9._-]*$ ]] || {
             echo "--local-model needs a recipe id" >&2
             exit 1

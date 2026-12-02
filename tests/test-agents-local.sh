@@ -152,6 +152,28 @@ assert_eq "a recipe that may not go on a command line gets no line; no kind mean
     "$(jq -r '[.[] | select(.kind == "local") | .key] | join(" ")' <<<"$(haseen agent list --json)")"
 cp "$SANDBOX/good.json" "$ENGINE_STATE/status.json"
 
+# One badly typed number in the engine's files loses that fact, never the
+# lines: a string speed or context, a number for a name, a string memory.
+jq '.models."qwen3.8-27b" |= (.decode_tok_s = "fast" | .ctx = "262144" | .name = 7)' "$SANDBOX/good.json" >"$ENGINE_STATE/status.json"
+cp "$ENGINE_STATE/list.json" "$SANDBOX/list.json"
+jq '(.[] | select(.id == "qwen3.8-27b") | .memory_gib) = "42"' "$SANDBOX/list.json" >"$ENGINE_STATE/list.json"
+capture haseen agent list --json
+assert_status "badly typed numbers still list" 0 "$STATUS"
+assert_eq "every line is there, the catalogue's too" "local:qwen3.8-27b claude local:gemma-4-12b" \
+    "$(jq -r '.[0:3] | map(.key) | join(" ")' <<<"$OUTPUT")"
+assert_eq "the line keeps the facts that are numbers, from the listing" "24 tok/s · 256K context" \
+    "$(jq -r '.[] | select(.key == "local:qwen3.8-27b") | .detail' <<<"$OUTPUT")"
+assert_eq "a name that is not text falls back to the recipe" "qwen3.8-27b" \
+    "$(jq -r '.[] | select(.key == "local:qwen3.8-27b") | .name' <<<"$OUTPUT")"
+jq '.models."qwen3.8-27b".decode_tok_s = 1e999 | .last = {"x": 1}' "$SANDBOX/good.json" >"$ENGINE_STATE/status.json"
+jq '(.[] | select(.id == "qwen3.8-27b")) |= (.decode_tok_s = -3 | .context = [1])' "$SANDBOX/list.json" >"$ENGINE_STATE/list.json"
+capture haseen agent list --json
+assert_eq "an infinite speed, a negative one and a list for a context are no facts; the engine's context stays" \
+    "42 GiB memory · 256K context" \
+    "$(jq -r '.[] | select(.key == "local:qwen3.8-27b") | .detail' <<<"$OUTPUT")"
+cp "$SANDBOX/good.json" "$ENGINE_STATE/status.json"
+cp "$SANDBOX/list.json" "$ENGINE_STATE/list.json"
+
 # --- the star: local models as the default ----------------------------------------------------
 capture haseen agent default --dry-run local:qwen3.8-27b
 assert_contains "a dry star prints the pin" "$OUTPUT" "DRYRUN: write $STATE/agents/local-model"
@@ -202,6 +224,23 @@ assert_eq "with its facts" "20 GiB memory · 82 tok/s · 128K context" "$(jq -r 
 assert_eq "one the memory free now cannot start says what it needs and what is free" '{"needs":400,"free":32}' \
     "$(jq -c '.[] | select(.id == "local:kimi-k3-full") | .short' <<<"$json")"
 assert_eq "one that fits is no shortfall" "null" "$(jq -c '.[0].short' <<<"$json")"
+# One badly typed number in list.json loses that fact, never the picker:
+# not the local block, and not the subscriptions and pay as you go above it.
+fake_agent claude
+cp "$ENGINE_STATE/list.json" "$SANDBOX/list.json"
+jq '(.[] | select(.id == "qwen3.8-flash-next") | .memory_gib) = "20"
+    | (.[] | select(.id == "inkling-2-mini")) |= (.decode_tok_s = "fast" | .context = {"k": 1} | .vendor = 3)
+    | (.[] | select(.id == "kimi-k3-full") | .memory_gib) = 1e999' "$SANDBOX/list.json" >"$ENGINE_STATE/list.json"
+capture haseen agent add --list --json
+assert_status "a list.json with a string for a number still lists" 0 "$STATUS"
+assert_eq "the subscriptions stay" "claude" "$(jq -r '[.[] | select(.section == "subscription") | .id] | join(" ")' <<<"$OUTPUT")"
+assert_eq "and every local offer" "local:qwen3.8-flash-next local:inkling-2-mini local:kimi-k3-full" \
+    "$(jq -r '[.[] | select(.section == "local") | .id] | join(" ")' <<<"$OUTPUT")"
+assert_eq "each keeps the facts that are numbers" "82 tok/s · 128K context|12 GiB memory|" \
+    "$(jq -r '[.[] | select(.section == "local") | .detail] | join("|")' <<<"$OUTPUT")"
+assert_eq "a memory that is no number is no shortfall, and a maker that is no name is local" "null null local" \
+    "$(jq -r '[.[] | select(.section == "local")] | "\(.[0].short) \(.[2].short) \(.[1].vendor)"' <<<"$OUTPUT")"
+cp "$SANDBOX/list.json" "$ENGINE_STATE/list.json"
 printf '[]' >"$ENGINE_STATE/list.json"
 assert_eq "a listing with nothing left to offer offers nothing" "[]" "$(offers)"
 
@@ -233,6 +272,24 @@ assert_not_contains "and nothing is set up" "$OUTPUT" "use --detach"
 rm "$ROOT/var/lib/pacman/sync/omarchy-local-ai.deps"
 capture haseen agent add "local:Bad Recipe" --dry-run
 assert_status "a recipe that may not go on a command line is refused" 1 "$STATUS"
+
+# --yes answers haseen's questions and is never the engine's verb: a setup
+# under it installs the missing packages without asking, then hands the
+# model to the engine (in a terminal, where pkg_install's sudo can ask).
+fake_engine
+stub sudo "echo \"sudo \$*\" >>'$CALLS'; exit 0"
+capture env SHELL=/bin/bash script -qec "haseen agent add local:qwen3.8-flash-next --yes" /dev/null </dev/null
+assert_status "a setup under --yes runs" 0 "$STATUS"
+assert_contains "Podman, crun and the toolkit are installed without asking" "$(cat "$CALLS")" \
+    "sudo pacman -S --needed --noconfirm podman crun nvidia-container-toolkit"
+assert_contains "then the engine sets the model up" "$(cat "$CALLS")" "omarchy-local-ai use --detach qwen3.8-flash-next"
+assert_not_contains "and --yes never reaches the engine" "$(cat "$CALLS")" "omarchy-local-ai --yes"
+: >"$CALLS"
+capture "$HASEEN_PATH/omarchy/bin/omarchy-models" -y --dry-run use --detach qwen3.8-flash-next
+assert_contains "omarchy-models takes -y as haseen's too" "$OUTPUT" "DRYRUN: sudo pacman -S --needed --noconfirm podman crun"
+assert_contains "and leaves it off the engine's call" "$OUTPUT" "DRYRUN: omarchy-local-ai use --detach qwen3.8-flash-next"
+stub sudo 'echo "STUB-CALLED: sudo $*" >&2; exit 97'
+: >"$CALLS"
 
 # With the engine installed and Podman and crun present, the setup runs.
 fake_engine
@@ -269,6 +326,14 @@ assert_contains "what only reads runs, even dry" "$(cat "$CALLS")" "omarchy-loca
 capture "$OMA/omarchy-models" --dry-run stop qwen3.8-27b
 assert_eq "a dry change prints the engine call" "DRYRUN: omarchy-local-ai stop qwen3.8-27b" "$OUTPUT"
 assert_eq "and runs nothing" "" "$(cat "$CALLS")"
+for verb in status network; do
+    capture "$OMA/omarchy-models" --dry-run "$verb" --write
+    assert_eq "a dry $verb --write, which rewrites the engine's file, prints the call" "DRYRUN: omarchy-local-ai $verb --write" "$OUTPUT"
+done
+assert_eq "and runs nothing either" "" "$(cat "$CALLS")"
+capture "$OMA/omarchy-models" status --write
+assert_eq "without --dry-run it reaches the engine" "omarchy-local-ai status --write" "$(cat "$CALLS")"
+: >"$CALLS"
 capture "$OMA/omarchy-models" use --detach qwen3.8-flash-next </dev/null
 assert_status "a setup with no terminal and Podman missing is refused" 1 "$STATUS"
 assert_contains "saying where it can ask for the password" "$OUTPUT" "needs a terminal"
@@ -331,6 +396,10 @@ assert_contains "through omarchy-models" "$(cat "$CALLS")" "omarchy-local-ai sta
 capture "$OMA/omarchy-models-warmup" kimi-k3-full
 assert_status "a model not set up says so" 1 "$STATUS"
 assert_contains "and how to set it up" "$OUTPUT" "haseen agent add local:kimi-k3-full"
+capture "$OMA/omarchy-models-warmup" "../x"
+assert_status "a recipe that may not go on a command line is refused" 1 "$STATUS"
+assert_contains "as the other model commands refuse it" "$OUTPUT" "not a local model: ../x"
+assert_not_contains "and is never started" "$(cat "$CALLS")" "start ../x"
 # One loading is waited for: the engine answers activating once, then active.
 jq '.models."glm-5.3-flash".unit = "active" | .models."glm-5.3-flash".sub_state = "running"' \
     "$ENGINE_STATE/status.json" >"$SANDBOX/up.json"
@@ -419,7 +488,7 @@ Item {
         out("shortText", [A.shortText({needs: 400, free: 32}), A.shortText({needs: 13, free: 4.25}), A.shortText(null)]);
         out("commands", [A.localCommand("h", "start", "q"), A.localCommand("h", "remove", "q"), A.localCommand("h", "stop", ""),
             A.localTerminalCommand("h", "remove", "q"), A.localTerminalCommand("h", "start", "q")]);
-        out("rate", [A.rate(112000000), A.rate(850000), A.rate(2500000000), A.rate(0)]);
+        out("rate", [A.rate(112000000), A.rate(850000), A.rate(2500000000), A.rate(0), A.rate(1e999), A.rate("fast")]);
         out("row", A.agents('[{"key":"local:q","id":"local","kind":"local","name":"Q","recipe":"q","vendor":"qwen"}]').map(a => a.kind + ":" + a.recipe + ":" + A.detailText(a)));
         Qt.quit();
     }
@@ -443,7 +512,7 @@ EOF
         '[["claude"],0,["local:qwen3.8-flash-next:true::","local:kimi-k3-full:false:400:","local:false::no repo"]]' "$(result offers)"
     assert_eq "what a model needs and what is free" '["Needs 400 GB of memory, 32 GB free","Needs 13 GB of memory, 4.3 GB free","Not enough memory to start it"]' "$(result shortText)"
     assert_eq "the buttons' argv" '[["h","agent","local","start","q"],[],[],["h","config","terminal","--","h","agent","local","remove","q"],[]]' "$(result commands)"
-    assert_eq "download speeds" '["112 MB/s","850 KB/s","2.5 GB/s",""]' "$(result rate)"
+    assert_eq "download speeds; none for an infinite or unreadable one" '["112 MB/s","850 KB/s","2.5 GB/s","","",""]' "$(result rate)"
     assert_eq "a local row keeps its recipe" '["local:q:Local model"]' "$(result row)"
 elif [[ ${HASEEN_REQUIRE_ENGINE:-} == 1 ]]; then
     _fail "Agents.js under the Qt JS engine" "qml missing"
