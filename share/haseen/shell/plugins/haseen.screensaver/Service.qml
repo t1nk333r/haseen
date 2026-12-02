@@ -17,18 +17,27 @@ import qs.Haseen
 //   openwindow/closewindow events, focus through activewindow, and `--stop`
 //   closes them. Without ttfx or a supported terminal it falls back to
 //   native.
+// omarchy (plan 214): Omarchy 4.6's native screensaver (ce0ef48a8, pull
+//   request 16800), the omarchy-screensaver package from [omarchy]. The
+//   same ttfx effects over the branding text, drawn by the binary itself as
+//   one layer-shell overlay per display, all at once, without terminals.
+//   `--omarchy-run` execs it as a child Process; it exits on any input,
+//   and dismiss() ends it with SIGTERM, on which it puts the cursor back.
+//   It animates at up to 120 frames a second on every display while shown,
+//   as ttfx in the terminals does. Without the package (or if it fails) it
+//   falls back to native.
 // native: one overlay per screen with a clock and the branding text (default
 //   the selected mark's logo, Branding.logoPath; or the user's text or
 //   image) on the theme background. The card moves a few pixels every 2 s
 //   (Drift.js); there is no animation between steps, so the cost is one
 //   small repaint per tick.
 //
-// Any input ends it: keys and clicks reach the overlay or the terminals
-// directly, and pointer motion is caught by a 1 s ext-idle-notify monitor
-// that arms once the user has been still for a second (so the key release
-// of the keybind that started it does not end it at once). Nothing here
-// locks the session; the windows, the monitor and the 2 s tick exist only
-// while it is shown.
+// Any input ends it: keys and clicks reach the overlay, the terminals or the
+// omarchy binary directly, and pointer motion is caught by a 1 s
+// ext-idle-notify monitor that arms once the user has been still for a
+// second (so the key release of the keybind that started it does not end it
+// at once). Nothing here locks the session; the windows, the processes, the
+// monitor and the 2 s tick exist only while it is shown.
 Scope {
     id: root
 
@@ -38,7 +47,8 @@ Scope {
     property var screen: null
 
     readonly property string appId: "org.haseen.screensaver"
-    readonly property string defaultStyle: settings.style === "native" ? "native" : "ttfx"
+    readonly property var styles: ["ttfx", "omarchy", "native"]
+    readonly property string defaultStyle: styles.indexOf(settings.style) >= 0 ? settings.style : "ttfx"
     readonly property string clockFormat: typeof settings.clockFormat === "string" && settings.clockFormat !== "" ? settings.clockFormat : "HH:mm"
     readonly property string command: Paths.haseenPath + "/../../bin/haseen-screensaver"
 
@@ -53,7 +63,7 @@ Scope {
     property var _windows: ({})
     property int _windowCount: 0
     property string _focusedMonitor: ""
-    readonly property int windowCount: !active ? 0 : (style === "ttfx" ? _windowCount : Quickshell.screens.length)
+    readonly property int windowCount: !active ? 0 : (style === "ttfx" ? _windowCount : (style === "omarchy" && !omarchyRun.running ? 0 : Quickshell.screens.length))
 
     // The idle path: honours the screensaver-off flag.
     function start(): void {
@@ -63,11 +73,12 @@ Scope {
     }
 
     // The IPC path (`haseen screensaver` checks the flag itself, --force
-    // skips it). requested: ttfx, native, or anything else for the setting.
+    // skips it). requested: ttfx, omarchy, native, or anything else for the
+    // setting.
     function show(requested: string): void {
         if (active || _locked())
             return;
-        style = requested === "native" || requested === "ttfx" ? requested : defaultStyle;
+        style = styles.indexOf(requested) >= 0 ? requested : defaultStyle;
         _armed = false;
         tick = 0;
         phase = Math.floor(Math.random() * 100000);
@@ -78,6 +89,8 @@ Scope {
             const mon = Hyprland.focusedMonitor;
             _focusedMonitor = mon ? mon.name : "";
             launcher.running = true;
+        } else if (style === "omarchy") {
+            omarchyRun.running = true;
         }
         active = true;
     }
@@ -92,11 +105,28 @@ Scope {
         // as it maps (_windowEvent), and once more when it exits.
         if (style === "ttfx" && _windowCount > 0)
             Quickshell.execDetached([command, "--stop"]);
+        // SIGTERM: the binary leaves at once and shows the cursor again.
+        if (style === "omarchy" && omarchyRun.running)
+            omarchyRun.running = false;
     }
 
     function _fallBack(reason: string): void {
-        Plugins.warnOnce(pluginId + ":ttfx:" + reason, "haseen.screensaver: ttfx style unavailable (" + reason + "), showing the native screensaver");
+        Plugins.warnOnce(pluginId + ":" + style + ":" + reason, "haseen.screensaver: " + style + " style unavailable (" + reason + "), showing the native screensaver");
         style = "native";
+    }
+
+    // The omarchy binary exited: on input (0, the screensaver is over), or
+    // failing to start or dying (the native style takes over).
+    function _omarchyExited(code: int, reason: string): void {
+        if (!active || style !== "omarchy")
+            return;
+        if (code === 0) {
+            active = false;
+            return;
+        }
+        // A binary that died could not show the cursor again; --stop does.
+        Quickshell.execDetached([command, "--stop"]);
+        _fallBack(reason || "exit " + code);
     }
 
     function _locked(): bool {
@@ -150,6 +180,7 @@ Scope {
             style: style,
             terminals: _windowCount,
             launcherRunning: launcher.running,
+            omarchyRunning: omarchyRun.running,
             armed: _armed,
             tick: tick,
             screensaverOff: Flags.screensaverOff
@@ -185,6 +216,16 @@ Scope {
             else if (root._windowCount === 0)
                 noWindow.restart();
         }
+    }
+
+    Process {
+        id: omarchyRun
+
+        command: [root.command, "--omarchy-run"]
+        stderr: StdioCollector {
+            id: omarchyErr
+        }
+        onExited: code => root._omarchyExited(code, omarchyErr.text.trim())
     }
 
     // The launcher waits for each terminal to map, so its windows are known
@@ -302,7 +343,7 @@ Scope {
     IpcHandler {
         target: "screensaver"
 
-        // style: ttfx, native, or "default" for the style setting.
+        // style: ttfx, omarchy, native, or "default" for the style setting.
         function start(style: string): void {
             root.show(style);
         }

@@ -586,7 +586,7 @@ When `~/.local/state/haseen/active-shell` contains `dms`, it hands the call to
 | `lock` | `lock(): string`: `ok` once the plugin that provides `lock` has the request, `unavailable` when none does (off, failed to load, not loaded yet); `haseen system lock` then asks logind, and the sleep lock warns (plan 196) |
 | `notifications` | `clear()`, `toggleDnd()` (also writes the `dnd` flag) |
 | `bar` | `toggle()`, `transparent(mode)`, `position(pos)`, `tray(mode)`, `overflow(verb, id)`, `move(id, to, before, pin)`, `arrange(mode)` (focused screen, session only), `status()` (with each screen's `overflow` panel and `arranging`) |
-| `screensaver` | `start(style)` (`ttfx`, `native` or `default`) |
+| `screensaver` | `start(style)` (`ttfx`, `omarchy`, `native` or `default`; `omarchy` is Omarchy 4.6's native screensaver binary, plan 214) |
 | `nightlight` | `on()`, `off()`, `toggle()`, `refresh()`, `status(): string` |
 | `pager` | `count()`, `probe()`, `cards()`, `clear()`, `dnd()`, `expand()`, `snooze(minutes)`, `snoozeAll(minutes)`, `unsnooze(key)`, `snoozes()`, `codes(state)`, `open(deckKey)`, `act(identifier)`, `reply(text)`, `dismissOne()`, `dismissAll()`, `dismissShown()`, `invokeLast()`, `showHistory()`, `forgetHistory()`, `dismiss(summary)`, `recent(action)`, … (plan 025) |
 | `haseen.prayers` | `refresh()`, `status()` (plan 026) |
