@@ -199,3 +199,27 @@ not the set; any gesture it imports holds the set out at the next apply.
   and one engine-timing check in test-omarr; those four files 474/474 from a
   short bind mount. `tools/lint.sh` lint OK, `tools/check-docs.sh` OK,
   gitleaks and the privacy patterns on the branch range clean.
+
+## Review
+
+Claude Sonnet 5.5 approved the first head of pull request #171. Its two
+should-fix items and two nits are taken:
+
+- **The custom-gesture check missed valid Lua.** Omarchy's migration rule
+  (a line starting `hl.gesture(`) missed `hl.gesture{…}`, a call after
+  `then`/`do`/`;`, `local g = hl.gesture` and `hl["gesture"](…)`; with the
+  set on, each would have rendered beside the user's gesture and Hyprland
+  would flag the duplicate. `GESTURES_CUSTOM_RE` now matches any
+  non-comment line that names `hl.gesture` or indexes `hl["gesture"]`
+  (`grep -P`); a false positive only keeps the optional set out
+  (`tests/test-gestures.sh`, "a gesture registered as form 1" to "form 5").
+- **Status said "on" while the set was held out.** `haseen toggle
+  default-gestures status` now prints `on (held out by <file>)`. The panel
+  still shows the set in that case; it cannot read `~/.config/hypr`, and the
+  rendered file and the apply warning say why.
+- **The console gesture built a closure per swipe**, each registered in
+  `haseen.bind_expressions`. It is now built once, on the first swipe
+  (`haseen_gesture_console`), since `qconsole.lua` may load after the
+  gestures file.
+- **NOTICE.md** gains a row for the adapted set.
+

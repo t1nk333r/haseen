@@ -112,7 +112,8 @@ assert_status "the set renders" 0 "$STATUS"
 omarchy_lua="$OUTPUT"
 assert_contains "the file says the set is on" "$OUTPUT" "follows Omarchy 4.6's set"
 assert_contains "three fingers sideways switch workspaces" "$OUTPUT" 'hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })'
-assert_contains "three fingers up open the console" "$OUTPUT" 'hl.gesture({ fingers = 3, direction = "up", action = haseen_gesture_once(40, function() if haseen and haseen.console then haseen.console.toggle()() end end) })'
+assert_contains "three fingers up open the console" "$OUTPUT" 'hl.gesture({ fingers = 3, direction = "up", action = haseen_gesture_once(40, haseen_gesture_console) })'
+assert_contains "whose closure is built once, not per swipe" "$OUTPUT" '    haseen_gesture_console_run = haseen.console.toggle()'
 assert_contains "three fingers down open haseen's menu" "$OUTPUT" 'hl.gesture({ fingers = 3, direction = "down", action = haseen_gesture_once(40, function() hl.dispatch(hl.dsp.exec_cmd("haseen menu")) end) })'
 assert_contains "four fingers left take the window back a workspace" "$OUTPUT" 'hl.gesture({ fingers = 4, direction = "left", action = haseen_gesture_once(40, function() hl.dispatch(hl.dsp.window.move({ workspace = "r-1" })) end) })'
 assert_contains "four fingers right take it on" "$OUTPUT" 'hl.gesture({ fingers = 4, direction = "right", action = haseen_gesture_once(40, function() hl.dispatch(hl.dsp.window.move({ workspace = "r+1" })) end) })'
@@ -148,6 +149,23 @@ mkdir -p "$XDG_CONFIG_HOME/hypr/conf.d"
 printf -- '-- hl.gesture({ fingers = 3, direction = "up", action = "close" })\n' >"$XDG_CONFIG_HOME/hypr/hyprland.lua"
 capture haseen gestures apply --print
 assert_contains "a commented-out gesture is not the user's own" "$OUTPUT" "follows Omarchy 4.6's set"
+# Valid Lua that registers a gesture without starting a line with
+# `hl.gesture(` holds the set out too (review of pull request #171).
+form_n=0
+for form in 'hl.gesture{ fingers = 3, direction = "up", action = "close" }' \
+    'if true then hl.gesture({ fingers = 3, direction = "up", action = "close" }) end' \
+    'local x = 1; hl.gesture({ fingers = 3, direction = "up", action = "close" })' \
+    'local g = hl.gesture' 'hl["gesture"]({ fingers = 3, direction = "up", action = "close" })'; do
+    form_n=$((form_n + 1))
+    printf '%s\n' "$form" >"$XDG_CONFIG_HOME/hypr/conf.d/form.lua"
+    capture haseen gestures apply --print
+    assert_contains "a gesture registered as form $form_n holds the set out" "$OUTPUT" "conf.d/form.lua registers its own gestures"
+done
+rm -f "$XDG_CONFIG_HOME/hypr/conf.d/form.lua"
+printf 'hl.gestures_note = 1\n' >"$XDG_CONFIG_HOME/hypr/conf.d/form.lua"
+capture haseen gestures apply --print
+assert_contains "a name that only starts with gesture does not" "$OUTPUT" "follows Omarchy 4.6's set"
+rm -f "$XDG_CONFIG_HOME/hypr/conf.d/form.lua"
 printf '  hl.gesture({ fingers = 3, direction = "up", action = "close" })\n' >"$XDG_CONFIG_HOME/hypr/conf.d/input.lua"
 user_sum="$(find "$XDG_CONFIG_HOME/hypr" -type f -exec sha256sum {} + | sort)"
 capture haseen gestures apply --print
@@ -348,11 +366,16 @@ assert_status "toggle default-gestures on" 0 "$STATUS"
 assert_contains "it says so" "$OUTPUT" "Omarchy's default gestures on"
 assert_eq "the setting is saved" true "$(jq '.plugins["haseen.gestures"].settings.defaultGestures' "$CFG")"
 assert_eq "unrelated config survives" "bottom" "$(jq -r .bar.position "$CFG")"
-assert_contains "the file maps the console" "$(cat "$TOGGLE")" "haseen.console.toggle()()"
+assert_contains "the file maps the console" "$(cat "$TOGGLE")" "action = haseen_gesture_once(40, haseen_gesture_console)"
 assert_contains "and keeps the user's own slot" "$(cat "$TOGGLE")" 'hl.gesture({ fingers = 4, direction = "up", action = "close" })'
 assert_eq "Hyprland reloads" 1 "$(reloads)"
 capture haseen toggle default-gestures status
 assert_eq "status reads it back" on "$OUTPUT"
+mkdir -p "$XDG_CONFIG_HOME/hypr"
+printf 'hl.gesture({ fingers = 3, direction = "up", action = "close" })\n' >"$XDG_CONFIG_HOME/hypr/mine.lua"
+capture haseen toggle default-gestures status
+assert_eq "status says when a gesture of the user's own holds the set out" "on (held out by ~/.config/hypr/mine.lua)" "$OUTPUT"
+rm -f "$XDG_CONFIG_HOME/hypr/mine.lua"
 capture haseen toggle default-gestures on
 assert_contains "on again changes nothing" "$OUTPUT" "already current"
 assert_eq "and does not reload" 1 "$(reloads)"

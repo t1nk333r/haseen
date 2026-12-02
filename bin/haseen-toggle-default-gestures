@@ -27,7 +27,7 @@ Every other gesture is free. A swipe you chose in the gestures panel (or with
 haseen gestures apply --set) keeps your choice, and while a file in
 ~/.config/hypr registers gestures of its own (hl.gesture) the set stays out.
 "off" (the default) returns to haseen.gestures' own defaults. "status"
-prints on or off.
+prints on or off, and names the file that holds the set out.
 
 State: plugins."$GESTURES_ID".settings.defaultGestures in
 ~/.config/haseen/shell.json, rendered into $GESTURES_TOGGLE.
@@ -45,7 +45,14 @@ case $action in
 on | off) ;;
 toggle) if [[ $current == true ]]; then action=off; else action=on; fi ;;
 status)
-    if [[ $current == true ]]; then echo on; else echo off; fi
+    if [[ $current != true ]]; then
+        echo off
+    elif held="$(gestures_custom)" && [[ -n $held ]]; then
+        # On, but a gesture of the user's own keeps the set out of the file.
+        echo "on (held out by ${held/#"$HOME"/\~})"
+    else
+        echo on
+    fi
     exit 0
     ;;
 *) usage >&2; exit 2 ;;

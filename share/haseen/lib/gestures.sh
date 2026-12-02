@@ -71,14 +71,19 @@ GESTURES_OMARCHY46='{"g3Left":"workspace","g3Right":"workspace","g3Up":"console"
     "g4Left":"send_window","g4Right":"send_window","g4Down":"fullscreen"}'
 # What counts as the user's own gesture, as Omarchy's migration counts it
 # (migrations/1793179949.sh@v4.6.0-rc2:11): a line that calls hl.gesture.
-GESTURES_CUSTOM_RE='^[[:space:]]*hl\.gesture[[:space:]]*\('
+# Any line that is not a comment naming hl.gesture, called with ( or {,
+# after `then`/`do`/`;` or aliased (`local g = hl.gesture`), or indexed as
+# hl["gesture"]. Wider than Omarchy's migration (line-start calls only): a
+# false positive only keeps the optional set out, a miss lets Hyprland flag
+# a duplicate gesture.
+GESTURES_CUSTOM_RE='^(?![[:space:]]*--).*\bhl[[:space:]]*(\.[[:space:]]*gesture\b|\[[[:space:]]*["'"'"']gesture["'"'"'][[:space:]]*\])'
 
 # gestures_custom — the first of the user's own Hyprland files that registers
 # a gesture, nothing when none does. Read-only, like gestures_check_upstream.
 gestures_custom() {
     local hypr="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
     [[ -d $hypr ]] || return 0
-    grep -RlsE --include='*.lua' -m1 -- "$GESTURES_CUSTOM_RE" "$hypr" | head -n 1 || true
+    grep -RlsP --include='*.lua' -m1 -- "$GESTURES_CUSTOM_RE" "$hypr" | head -n 1 || true
 }
 
 # gestures_defaults — the manifest's defaults as one object.
@@ -209,12 +214,13 @@ gestures_render() {
     emit "hl.config({ gestures = { workspace_swipe_use_r = $use_r, workspace_swipe_forever = ${S[swipeForever]} } })"
     emit ""
 
-    local fingers dir needs_once=false needs_resize=false
+    local fingers dir needs_once=false needs_resize=false needs_console=false
     if [[ ${S[enabled]} == true ]]; then
         for fingers in 2 3 4; do
             for dir in Left Right Up Down PinchIn PinchOut; do
                 case "$(action "$fingers" "$dir")" in
-                menu | console | send_window) needs_once=true ;;
+                menu | send_window) needs_once=true ;;
+                console) needs_once=true needs_console=true ;;
                 resize_window) needs_resize=true ;;
                 esac
             done
@@ -241,6 +247,18 @@ gestures_render() {
         emit '    update = step,'
         emit '    finish = function() travel, fired = 0, false end,'
         emit '  }'
+        emit 'end'
+        emit ''
+    fi
+    # haseen.console.toggle() builds the bind's closure; build it once, on the
+    # first swipe (qconsole.lua may load after this file), not per swipe.
+    if $needs_console; then
+        emit 'local haseen_gesture_console_run'
+        emit 'local function haseen_gesture_console()'
+        emit '  if not haseen_gesture_console_run and haseen and haseen.console then'
+        emit '    haseen_gesture_console_run = haseen.console.toggle()'
+        emit '  end'
+        emit '  if haseen_gesture_console_run then haseen_gesture_console_run() end'
         emit 'end'
         emit ''
     fi
@@ -289,7 +307,7 @@ gestures_render() {
         # The SUPER + GRAVE console (default/hypr/qconsole.lua), Omarchy 4.6's
         # AI console gesture. toggle() returns the bind's action; the guard
         # keeps the file loadable on its own (Hyprland --verify-config).
-        console) printf 'action = haseen_gesture_once(40, function() if haseen and haseen.console then haseen.console.toggle()() end end)' ;;
+        console) printf 'action = haseen_gesture_once(40, haseen_gesture_console)' ;;
         # The window goes along to the neighbouring workspace by number, empty
         # ones included, as Omarchy 4.6's four-finger swipe takes it ("r").
         send_window)
