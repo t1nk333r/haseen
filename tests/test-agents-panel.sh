@@ -2,13 +2,18 @@
 # haseen:covers bin/haseen-agent-{list,order,default,add,start,make,instructions}
 # haseen:covers share/haseen/lib/agents.sh share/haseen/omarchy/bin/omarchy-agent
 # haseen:covers share/haseen/default/hypr/binds.lua plans/205-omarchy46-agents-panel.md
+# haseen:covers share/haseen/shell/plugins/haseen.agents/** tools/smoke-session.conf
+# haseen:covers bin/haseen-setup-default bin/haseen-agent-account-use share/haseen/lib/agent-accounts.sh
+# haseen:covers share/haseen/omarchy/bin/omarchy-default-agent plans/208-omarchy46-agent-fixes.md
 # Run through tests/run.sh: it sources tests/lib.sh, whose sandbox moves HOME
 # off the live machine. Run directly, the fixtures land in the real ~/.config.
 [[ -v TESTS_RUN ]] || { echo "run it as: tests/run.sh ${BASH_SOURCE[0]}" >&2; return 2 2>/dev/null || exit 2; }
 # Plan 205: the agents panel's commands. The list and its order, the star
 # (the default agent), the "Add an agent" picker against a fixture of sync
 # databases, the default agent's launch and its bind, "Make something cool",
-# and the shared instructions, which never touch a file that exists.
+# and the shared instructions, which never touch a file that exists. Plan
+# 208: Omarchy 4.6's omarchy-agent flags, a saved account key ranking its
+# agent's unsplit line, and the panel dropping a list a change overtook.
 
 AGENT_CMDS=" claude codex grok gemini muse cursor-agent copilot opencode agy kimi pi omp crush ori hermes openclaw "
 
@@ -130,6 +135,11 @@ assert_eq "the account is in use now" "main" "$(jq -r .active "$STATE/agents/acc
 haseen agent order claude:work opencode >/dev/null
 assert_eq "an account's saved place counts; its sibling follows its agent's" "claude:work opencode claude:main pi" \
     "$(keys "$(haseen agent list --accounts --json)")"
+# Plan 208: a saved account key still places its agent's single line, when
+# the accounts are not split (settings.accounts off, or signed out).
+haseen agent order claude:main pi opencode >/dev/null
+assert_eq "a saved account key places its agent's unsplit line" "claude pi opencode" \
+    "$(keys "$(haseen agent list --json)")"
 
 # --- the picker: what can be added here -------------------------------------------------
 agents_sandbox agents-picker
@@ -217,9 +227,107 @@ capture "$HASEEN_PATH/omarchy/bin/omarchy-agent" --dry-run --agent "../x"
 assert_status "omarchy-agent refuses a malformed --agent" 1 "$STATUS"
 capture haseen agent start --dry-run nonesuch
 assert_status "haseen agent start refuses an unknown agent" 1 "$STATUS"
+mkdir -p "$STATE/agents/accounts/claude/work"
+jq -nc --arg home "$STATE/agents/accounts/claude/work" \
+    '{active: "main", switch: "manual", threshold: 95, alert: "",
+      accounts: [{id: "main", label: "Main", home: "", primary: true},
+                 {id: "work", label: "Work", home: $home, primary: false}]}' >"$STATE/agents/accounts/claude.json"
 capture haseen agent start --dry-run claude:work
-assert_contains "starting an account switches to it first" "$OUTPUT" "claude"
+assert_status "starting an account plans fine" 0 "$STATUS"
+assert_contains "starting an account switches to it" "$OUTPUT" "DRYRUN: write $STATE/agents/accounts/claude.json"
+assert_contains "then starts its agent" "$OUTPUT" "claude --permission-mode auto"
+assert_eq "the switch comes first" "write launch" \
+    "$(grep -oE 'DRYRUN: write [^ ]*claude.json|claude --permission-mode auto' <<<"$OUTPUT" |
+        sed -e 's/^DRYRUN: write.*/write/' -e 's/^claude --.*/launch/' | head -2 | paste -sd' ')"
 assert_dry_pure "agent start" "$OUTPUT"
+capture haseen agent start --dry-run claude:nobody
+assert_status "an account that does not exist fails" 1 "$STATUS"
+assert_not_contains "and starts nothing" "$OUTPUT" "--permission-mode"
+
+# --- Omarchy 4.6's omarchy-agent flags (plan 208) ------------------------------------------
+# Omarchy's own tools pass these: omarchy-agent-resume@v4.6.0-rc2:199 and :363,
+# omarchy-agent-make@v4.6.0-rc2:50, omarchy-models-launchers@v4.6.0-rc2:100.
+OA="$HASEEN_PATH/omarchy/bin/omarchy-agent"
+capture "$OA" --check --agent claude
+assert_status "--check: a launch that would work" 0 "$STATUS"
+assert_eq "and it starts nothing" "" "$OUTPUT"
+capture "$OA" --check --agent claude --session 0f1e2d
+assert_status "--check with --session (resume's check)" 0 "$STATUS"
+capture "$OA" --check --agent claude --continue
+assert_status "--check with --continue" 0 "$STATUS"
+capture "$OA" --check --agent codex
+assert_status "--check never asks whether the CLI is installed, as 4.6's" 0 "$STATUS"
+capture "$OA" --check --agent grok --continue
+assert_status "--check: an agent that cannot resume" 2 "$STATUS"
+assert_contains "says so" "$OUTPUT" "grok does not support --session or --continue"
+capture "$OA" --check --agent claude --session a --continue
+assert_status "--session and --continue together" 2 "$STATUS"
+capture "$OA" --check --agent nonesuch
+assert_status "--check: an agent haseen cannot start" 1 "$STATUS"
+capture "$OA" --check --session
+assert_status "--session needs a value" 1 "$STATUS"
+capture "$OA" --dry-run --inline --agent claude --session 0f1e2d
+assert_contains "--session reopens Claude's session" "$OUTPUT" "claude --permission-mode auto --resume 0f1e2d"
+capture "$OA" --dry-run --inline --agent claude --continue
+assert_contains "--continue, Claude's" "$OUTPUT" "claude --permission-mode auto --continue"
+capture "$OA" --dry-run --inline --agent opencode --session ses_1
+assert_contains "OpenCode's" "$OUTPUT" "opencode --auto --session ses_1"
+capture "$OA" --dry-run --inline --agent pi --continue
+assert_contains "Pi's" "$OUTPUT" "pi --continue"
+fake_agent codex
+capture "$OA" --dry-run --inline --agent codex --continue
+assert_contains "Codex's" "$OUTPUT" "codex --approve-for-me resume --last"
+capture "$OA" --dry-run --inline --agent codex --session 019a
+assert_contains "Codex's, by id" "$OUTPUT" "codex --approve-for-me resume 019a"
+rm "$SANDBOX/fake/codex"
+capture "$OA" --dry-run --inline --agent claude "--account-home=$HOME/homes/side"
+assert_contains "--account-home starts Claude in that home" "$OUTPUT" \
+    "env -u CLAUDE_CONFIG_DIR OMARCHY_AGENT_CLAUDE_HOME=$HOME/homes/side CLAUDE_CONFIG_DIR=$HOME/homes/side claude"
+capture "$OA" --dry-run --inline --agent claude --account-home=
+assert_contains "an empty one is the primary account" "$OUTPUT" "env -u CLAUDE_CONFIG_DIR OMARCHY_AGENT_CLAUDE_HOME= claude"
+capture "$OA" --dry-run --agent claude --app-id=org.omarchy.claude
+assert_status "--app-id plans fine" 0 "$STATUS"
+assert_contains "--app-id names the window" "$OUTPUT" "--app-id=org.omarchy.claude -e"
+assert_contains "of the agent's launch" "$OUTPUT" "claude --permission-mode auto"
+capture env CLAUDE_CONFIG_DIR="$HOME/explicit" "$OA" --dry-run --agent claude --app-id=org.omarchy.claude
+assert_contains "an explicit home travels in a window's command" "$OUTPUT" "env CLAUDE_CONFIG_DIR=$HOME/explicit claude"
+# omarchy-agent-resume@v4.6.0-rc2:363, all of it at once.
+capture "$OA" --dry-run --agent claude --app-id=org.omarchy.agent --session s1 "--account-home=$HOME/homes/side" --prompt "go on"
+assert_status "resume's launch line is accepted" 0 "$STATUS"
+assert_contains "and runs as asked" "$OUTPUT" "CLAUDE_CONFIG_DIR=$HOME/homes/side claude --permission-mode auto --resume s1 -- go on"
+capture "$OA" --local-model qwen3.8-27b --app-id=org.omarchy.local
+assert_status "--local-model waits for plan 206" 1 "$STATUS"
+assert_contains "and says so" "$OUTPUT" "plan 206"
+# --provider: OpenCode on the provider's model; a fixture OpenCode lists them.
+cat >"$SANDBOX/fake/opencode" <<'SH'
+#!/bin/sh
+if [ "$1" = models ]; then
+    printf '%s\n' fireworks-ai/accounts/fireworks/models/kimi-k2 \
+        fireworks-ai/accounts/fireworks/models/deepseek-v4p1-flash openrouter/qwen/qwen3
+    exit 0
+fi
+echo "opencode ran: $*"
+SH
+chmod +x "$SANDBOX/fake/opencode"
+capture "$OA" --dry-run --inline --provider fireworks
+assert_contains "--provider opens OpenCode on the provider's first model" "$OUTPUT" \
+    'OPENCODE_CONFIG_CONTENT={"model":"fireworks-ai/accounts/fireworks/models/kimi-k2"} opencode --auto --standalone'
+mkdir -p "$STATE/agents/usage"
+printf '{"modelUsage":{"kimi-k2":{"input":5},"deepseek-v4.1-flash":{"input":900,"output":40}}}\n' >"$STATE/agents/usage/fireworks.json"
+capture "$OA" --dry-run --inline --provider fireworks --agent claude
+assert_contains "the model its usage record spent most on, in OpenCode even with --agent" "$OUTPUT" \
+    '{"model":"fireworks-ai/accounts/fireworks/models/deepseek-v4p1-flash"} opencode --auto'
+mkdir -p "$HOME/.local/state/opencode"
+printf '{"recent":[{"providerID":"openrouter","modelID":"qwen/qwen3"},{"providerID":"fireworks-ai","modelID":"accounts/fireworks/models/kimi-k2"}]}\n' \
+    >"$HOME/.local/state/opencode/model.json"
+capture "$OA" --dry-run --inline --provider fireworks
+assert_contains "the one OpenCode last used there wins" "$OUTPUT" '{"model":"fireworks-ai/accounts/fireworks/models/kimi-k2"}'
+capture "$OA" --dry-run --inline --provider synthetic
+assert_contains "a provider OpenCode lists no model for opens as it is" "$OUTPUT" "DRYRUN: opencode --auto"
+assert_not_contains "with no model pinned" "$OUTPUT" "OPENCODE_CONFIG_CONTENT"
+capture "$OA" --check --provider "../x"
+assert_status "a malformed provider is refused" 1 "$STATUS"
+fake_agent opencode
 
 binds="$HASEEN_PATH/default/hypr/binds.lua"
 assert_contains "SUPER + SHIFT + CTRL + A opens the default agent" "$(cat "$binds")" \
@@ -239,6 +347,13 @@ assert_contains "in the default agent" "$OUTPUT" "-e pi"
 capture haseen agent make --dry-run plugin
 assert_contains "the default agent makes a plugin from haseen plugin new" "$OUTPUT" "haseen plugin new"
 assert_contains "with the plugin guide" "$OUTPUT" "agents/skills/haseen/plugins.md"
+capture haseen agent make --dry-run --agent claude theme
+assert_contains "--agent names the agent that makes it" "$OUTPUT" "claude --permission-mode auto"
+assert_contains "the same theme prompt" "$OUTPUT" "Make me a new haseen theme"
+capture haseen agent make --dry-run --provider fireworks plugin
+assert_contains "--provider makes it in OpenCode" "$OUTPUT" "opencode --auto"
+capture haseen agent make --dry-run --agent
+assert_status "--agent needs a value" 2 "$STATUS"
 capture haseen agent make --dry-run app
 assert_status "no app starter: Omarchy's needs its Studio" 2 "$STATUS"
 assert_dry_pure "agent make" "$OUTPUT"
@@ -301,6 +416,21 @@ capture env EDITOR="fake-editor --wait" haseen agent instructions --edit
 assert_contains "an EDITOR with arguments works" "$OUTPUT" "editor: --wait $HOME/.agents/AGENTS.md"
 capture haseen agent instructions --dry-run
 assert_not_contains "a dry run claims no link it did not make" "$OUTPUT" "linked ~/"
+
+# Plan 208: a file that appears between the check and the write (a dotfiles
+# sync, a second run) is kept. The race is staged in mkdir, which runs after
+# the check and before the shared file is created.
+agents_sandbox agents-instructions-race
+mkdir -p "$HOME/.codex"
+stub mkdir "/usr/bin/mkdir \"\$@\" || exit
+[ -d '$HOME/.agents' ] && [ ! -e '$HOME/.agents/AGENTS.md' ] && printf 'appeared meanwhile\\n' >'$HOME/.agents/AGENTS.md'
+exit 0"
+capture haseen agent instructions
+assert_status "a file that appears meanwhile is no error" 0 "$STATUS"
+assert_eq "and it is kept, never written over" "appeared meanwhile" "$(cat "$HOME/.agents/AGENTS.md")"
+assert_contains "and named as kept" "$OUTPUT" "yours already"
+assert_eq "agents still link to it" "$HOME/.agents/AGENTS.md" "$(readlink "$HOME/.codex/AGENTS.md")"
+rm "$SANDBOX/stubs/mkdir"
 
 agents_sandbox agents-legacy-default
 fake_agent claude pi
@@ -426,6 +556,100 @@ QML
     assert_eq "the picker offers what the fixture's repos carry, and what is installed" \
         "claude codex cursor-agent opencode" "$(state 1 '.offers | join(" ")')"
     assert_eq "no QML error or warning from the panel" "" \
+        "$(grep -E 'haseen\.agents/|TypeError|ReferenceError|Cannot anchor|Unable to assign|is not a type' <<<"$OUTPUT" || true)"
+
+    # Plan 208: a list that a reorder overtakes is dropped, not drawn. The
+    # list's last jq (the sort, after it has read the saved order) is held for
+    # 3 s from the second list on, so a refresh at 3 s is still running when
+    # the arrow at 4.5 s saves the new order; it would land at about 6.5 s with
+    # the old order, and nothing would list again.
+    agents_sandbox agents-engine-race
+    fake_agent claude opencode pi
+    haseen agent default claude >/dev/null 2>&1
+    haseen agent order pi >/dev/null
+    stub jq "case \"\$*\" in *'def pos(k)'*)
+    n=\$(cat '$SANDBOX/sorts' 2>/dev/null || echo 0); n=\$((n + 1)); echo \$n >'$SANDBOX/sorts'
+    [ \$n -ge 2 ] && sleep 3 ;;
+esac
+exec /usr/bin/jq \"\$@\""
+    mkdir -p "$SANDBOX/sysroot/proc"
+    harness="$SANDBOX/shell"
+    mkdir -p "$harness"
+    for module in Haseen Compat Ui Commons; do
+        ln -s "$HASEEN_PATH/shell/$module" "$harness/$module"
+    done
+    ln -s "$HASEEN_PATH/shell/plugins" "$harness/plugins"
+    cat >"$harness/shell.qml" <<'QML'
+import QtQuick
+import Quickshell
+import qs.Haseen
+import "plugins/haseen.agents" as Agents
+ShellRoot {
+    id: shell
+
+    property int step: 0
+
+    function hook(): var {
+        for (const o of panel.data)
+            if (o && o.target === "haseen.agents")
+                return o;
+        return null;
+    }
+
+    FloatingWindow {
+        implicitWidth: 480
+        implicitHeight: 800
+        visible: true
+
+        Agents.Panel {
+            id: panel
+
+            pluginId: "haseen.agents"
+            settings: ({debugIpc: true})
+        }
+    }
+
+    // Step 1 lists again (held), step 2 moves the first line down while that
+    // list runs; every step logs the drawn list, and step 8 quits.
+    Timer {
+        interval: 1500
+        repeat: true
+        running: true
+        onTriggered: {
+            const h = shell.hook();
+            console.warn("STATE " + shell.step + " " + h.state());
+            if (shell.step === 1)
+                h.refresh();
+            if (shell.step === 2)
+                h.move(0, 1);
+            if (shell.step >= 8) {
+                Qt.quit();
+                return;
+            }
+            shell.step++;
+        }
+    }
+}
+QML
+    run="$(mktemp -d "$SANDBOX/run.XXXXXX")"
+    chmod 700 "$run"
+    setsid env XDG_RUNTIME_DIR="$run" HASEEN_SYSROOT="$SANDBOX/sysroot" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' \
+        QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
+        timeout -k 5 60 dbus-run-session --config-file="$REPO/tools/smoke-session.conf" -- "$QS_BIN" -p "$harness" \
+        >"$SANDBOX/qs.out" 2>&1 &
+    group=$!
+    STATUS=0
+    wait "$group" || STATUS=$?
+    kill -- -"$group" 2>/dev/null || true
+    OUTPUT="$(cat "$SANDBOX/qs.out")"
+    assert_status "the race harness runs in the real engine" 0 "$STATUS"
+    assert_eq "before the arrow: the saved order" "pi claude:default opencode" "$(state 2 '.agents | join(" ")')"
+    assert_eq "the arrow draws the new order at once" "claude:default pi opencode" "$(state 3 '.agents | join(" ")')"
+    assert_eq "the list that started before it is dropped, not drawn" "claude:default pi opencode" "$(state 4 '.agents | join(" ")')"
+    assert_eq "and the list runs again, on the saved order" "claude:default pi opencode" "$(state 8 '.agents | join(" ")')"
+    assert_eq "the panel listed three times: on opening, the held one, and again" "3" "$(cat "$SANDBOX/sorts")"
+    assert_eq "the order the panel shows is the one saved" "$(printf 'claude\npi\nopencode')" "$(cat "$STATE/agents/order")"
+    assert_eq "no QML error or warning from the panel in the race" "" \
         "$(grep -E 'haseen\.agents/|TypeError|ReferenceError|Cannot anchor|Unable to assign|is not a type' <<<"$OUTPUT" || true)"
 fi
 
