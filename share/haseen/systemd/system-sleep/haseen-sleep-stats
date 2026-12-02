@@ -1,0 +1,10 @@
+#!/bin/sh
+# haseen system-sleep hook (plan 213), installed by `haseen setup sleep-stats
+# on` (off by default): record the battery's energy before a sleep and the
+# drain after it, for the power panel's Last sleep row. systemd-sleep runs it
+# as root with "pre"/"post" and the sleep action.
+case "$1" in
+pre | post) ;;
+*) exit 0 ;;
+esac
+HOME=${HOME:-/root} PATH=${PATH:+$PATH:}/usr/local/bin:/usr/bin exec haseen battery sleep record "$1" "$2"

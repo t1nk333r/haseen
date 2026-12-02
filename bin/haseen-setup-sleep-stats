@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# haseen:summary Record how much battery each sleep uses, for the power panel
+# haseen:args [on|off|status] [--dry-run] [--yes]
+#
+# Plan 213: Omarchy 4.6 always installs its sleep-drain hook; haseen's is a
+# background recorder the owner has not approved on, so it is off until this
+# turns it on.
+set -Eeuo pipefail
+# shellcheck source=../share/haseen/lib/common.sh
+source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
+# shellcheck source=../share/haseen/lib/terminal.sh
+source "$HASEEN_PATH/lib/terminal.sh"
+
+HOOK_DEST=/usr/lib/systemd/system-sleep/haseen-sleep-stats
+HOOK_SRC="$HASEEN_PATH/systemd/system-sleep/haseen-sleep-stats"
+
+usage() {
+    cat <<EOF
+Usage: haseen setup sleep-stats [on|off|status] [--dry-run] [--yes]
+
+  on      install the system-sleep hook $HOOK_DEST:
+          before each suspend or hibernation it notes the battery's energy,
+          after it the drain, which the power panel shows as Last sleep
+          ('haseen battery sleep').
+  off     remove the hook and the last record.
+  status  whether the hook is installed, and the last sleep (default).
+
+Off by default.
+EOF
+}
+
+installed() { [[ -e $(sysroot_path "$HOOK_DEST") ]]; }
+
+status() {
+    printf 'installed: %s\n' "$(installed && echo yes || echo no)"
+    haseen-battery-sleep status
+}
+
+on() {
+    if installed; then
+        info "sleep stats are already on"
+        return 0
+    fi
+    confirm "Record the battery drain of each sleep?" || exit 1
+    install_root_file "$HOOK_SRC" "$HOOK_DEST" 0755
+    info "sleep stats on: the power panel shows the next sleep on battery"
+}
+
+off() {
+    if ! installed; then
+        info "sleep stats are already off"
+        return 0
+    fi
+    confirm "Stop recording the battery drain of each sleep?" || exit 1
+    run_root rm -f "$HOOK_DEST" /run/haseen/sleep-pre /run/haseen/last-sleep
+    info "sleep stats off"
+}
+
+parse_common_flags "$@"
+((${#REST[@]} <= 1)) || {
+    usage >&2
+    exit 2
+}
+verb="${REST[0]:-status}"
+case "$verb" in
+status) status ;;
+on | off)
+    in_floating_terminal "$@"
+    require_not_root
+    "$verb"
+    ;;
+*)
+    usage >&2
+    exit 2
+    ;;
+esac

@@ -23,8 +23,14 @@ One line: charge, time to full or empty, power draw and capacity, or
 from charging. Prints nothing without a battery.
 
   --shell   tab-separated key/value lines instead: percentage, state
-            (UPower's names, or holding), rate, size, time, cycles and
-            threshold (START-END% or END%, from charge_control_*_threshold).
+            (UPower's names, or holding), rate, size, time, cycles,
+            threshold (START-END% or END%, from charge_control_*_threshold),
+            health (full against design capacity), limit_once and
+            limit_cap (a charge to 100% once is under way, and the limit it
+            returns to), limit_rearm (the rule that ends it is installed),
+            and the last sleep on battery from 'haseen battery sleep':
+            sleep_end, sleep_duration, sleep_drain_pct, sleep_drain_pct_hr,
+            sleep_drain_w, sleep_s0ix and sleep_mode.
 EOF
 }
 
@@ -135,6 +141,48 @@ if [[ -n $threshold_end ]]; then
     fi
 fi
 
+# health — full against design capacity, 1-100%; empty when the driver
+# reports neither pair (plan 213, after Omarchy bin/omarchy-battery-status@v4.6.0-rc2).
+health() {
+    awk -v ef="$(sysfs energy_full)" -v ed="$(sysfs energy_full_design)" \
+        -v cf="$(sysfs charge_full)" -v cd="$(sysfs charge_full_design)" 'BEGIN {
+        if (ef + 0 > 0 && ed + 0 > 0) p = ef / ed * 100
+        else if (cf + 0 > 0 && cd + 0 > 0) p = cf / cd * 100
+        else exit
+        if (p > 100) p = 100
+        printf "%d%%\n", int(p + 0.5)
+    }'
+}
+
+# The charge-limit record (haseen battery limit, plans 060 and 213): a
+# pending charge to 100% once, and the window it returns to.
+limit_once=""
+conf="$(sysroot_path /etc/haseen/charge-limit)"
+if [[ -r $conf && -e $(sysroot_path /etc/haseen/charge-once) ]]; then
+    limit_once="$(awk -F= '$1 == "start" { s = $2 } $1 == "end" { e = $2 }
+        END { if (e ~ /^[0-9]+$/) print ((s != "" && s != e && s != "0") ? s "-" e "%" : e "%") }' "$conf")"
+fi
+
+# sleep — the last sleep on battery of 5 minutes or more, from the record
+# `haseen battery sleep` keeps (opt-in, plan 213), as key/value lines.
+sleep_lines() {
+    local f
+    f="$(sysroot_path /run/haseen/last-sleep)"
+    [[ -r $f ]] || return 0
+    awk -F'\t' '{ v[$1] = $2 } END {
+        if (v["ac_plugged"] != "0" || v["duration_s"] !~ /^[0-9]+$/ || v["duration_s"] < 300) exit
+        m = int((v["duration_s"] + 30) / 60)
+        d = (m < 60) ? m "m" : (m % 60 == 0 ? int(m / 60) "h" : int(m / 60) "h " (m % 60) "m")
+        if (v["end"] != "") print "sleep_end\t" v["end"]
+        print "sleep_duration\t" d
+        if (v["delta_pct"] != "") print "sleep_drain_pct\t" v["delta_pct"] "%"
+        if (v["drain_pct_hr"] != "") print "sleep_drain_pct_hr\t" v["drain_pct_hr"] "%/h"
+        if (v["drain_w"] != "") print "sleep_drain_w\t" v["drain_w"] "W"
+        if (v["s0ix_pct"] != "") print "sleep_s0ix\t" v["s0ix_pct"] "%"
+        if (v["mode"] != "") print "sleep_mode\t" v["mode"]
+    }' "$f"
+}
+
 if $shell_output; then
     printf 'percentage\t%s%%\n' "$percentage"
     printf 'state\t%s\n' "$($holding && echo holding || echo "$state")"
@@ -143,6 +191,13 @@ if $shell_output; then
     printf 'time\t%s\n' "$time_left"
     [[ -z $cycles ]] || printf 'cycles\t%s\n' "$cycles"
     [[ -z $window ]] || printf 'threshold\t%s\n' "$window"
+    h="$(health)"
+    [[ -z $h ]] || printf 'health\t%s\n' "$h"
+    if [[ -n $limit_once ]]; then
+        printf 'limit_once\t1\nlimit_cap\t%s\n' "$limit_once"
+    fi
+    [[ ! -e $(sysroot_path /etc/udev/rules.d/90-haseen-charge-limit.rules) ]] || printf 'limit_rearm\t1\n'
+    sleep_lines
     exit 0
 fi
 

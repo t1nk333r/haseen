@@ -78,7 +78,7 @@ omarchy-audio-source-switch	port	-	moves the media keys to the next or previous 
 omarchy-audio-tuning	translate	haseen-audio-tuning	Omarchy's speaker-tuning verbs on haseen audio tuning
 omarchy-bar	translate	-	Omarchy's bar verbs on haseen bar position, transparent, add and move, and plugin settings
 omarchy-bar-text-color	shim	haseen-bar-text-color	prints the bar text colour that reads best on the wallpaper
-omarchy-battery-limit	translate	haseen-battery-limit	status, on (80%), off and toggle through haseen battery limit; once is refused
+omarchy-battery-limit	translate	haseen-battery-limit	status, on (80%), off, once and toggle through haseen battery limit; once caps again when full or unplugged (plan 213)
 omarchy-battery-low	port	haseen-notification-send	warns of a low battery and runs the battery-low hooks
 omarchy-battery-present	port	-	exits 0 when a battery is present
 omarchy-battery-status	shim	haseen-battery-status	prints the battery line or TSV Omarchy's bar plugins read

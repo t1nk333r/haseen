@@ -4,17 +4,17 @@
 # Heinemeier Hansson), which sets the limit through UPower, onto haseen
 # battery limit, which writes the kernel's charge_control thresholds and
 # records them (plan 060): status is haseen's, on is Omarchy's 80% cap, off
-# charges to 100%, and toggle turns the cap on when the battery charges to
-# 100% and off otherwise. once (charge to 100% once, then cap again) needs
-# Omarchy's charger watch, which haseen does not run, and is refused
-# (plan 204).
+# charges to 100%, toggle turns the cap on when the battery charges to 100%
+# and off otherwise (plan 204), and once is haseen battery limit once, which
+# charges to 100% one time and caps again when the battery is full or
+# unplugged (plan 213).
 set -Eeuo pipefail
 # shellcheck source=../lib.sh
 source "$(dirname "$(readlink -f "$0")")/../lib.sh"
-omarchy_help "Usage: omarchy-battery-limit [status [--shell]|on|off|toggle] [--dry-run]
+omarchy_help "Usage: omarchy-battery-limit [status [--shell]|on|off|once|toggle] [--dry-run]
 
 haseen's answer to Omarchy's command: haseen battery limit status, set 80 (on),
-off, or whichever of those toggles the cap; once is refused." "$@"
+off, once, or whichever of set 80 and off toggles the cap." "$@"
 parse_common_flags "$@"
 set -- "${REST[@]}"
 action="${1:-status}"
@@ -27,9 +27,11 @@ fi
 flags=()
 $DRY_RUN && flags+=(--dry-run)
 
-# capped — the battery stops charging below 100% now.
+# capped — the battery stops charging below 100% now, or charges to 100%
+# once and caps again afterwards (Omarchy's toggle turns both off).
 capped() {
     local f end
+    [[ -e $(sysroot_path /etc/haseen/charge-once) ]] && return 0
     for f in "$(sysroot_path /sys/class/power_supply)"/*/charge_control_end_threshold; do
         [[ -r $f ]] || continue
         end=$(<"$f")
@@ -50,10 +52,7 @@ toggle)
         haseen_exec battery-limit set 80 "${flags[@]}"
     fi
     ;;
-once)
-    omarchy_refuse "haseen battery limit off, then haseen battery limit set 80 once it is full" \
-        "Charging to 100% once and capping again afterwards needs Omarchy's charger watch, which haseen does not run."
-    ;;
+once) haseen_exec battery-limit once "${flags[@]}" ;;
 *)
     echo "Usage: omarchy-battery-limit [status [--shell]|on|off|once|toggle]" >&2
     exit 2
