@@ -279,3 +279,17 @@ stays hidden.
   `tests/test-battery-status.sh` pass with this file (196/196 together).
 - `tools/lint.sh`: lint OK; `tools/check-docs.sh`: OK; gitleaks and the
   privacy patterns over the branch range: clean.
+
+## Review
+
+Claude Sonnet 5.5 approved the first head of pull request #169 with no
+blocker or should-fix. Two nits are taken: `haseen setup battery-limit
+off` during a pending charge to 100% once now puts the recorded limit back
+first (`haseen battery limit set END START`), since nothing would after the
+rule is gone (`tests/test-omarchy46-battery.sh`, "off during a charge once
+puts the recorded limit back first"); and `once` writes its mark before
+lifting the limit, so a crash between the two leaves a mark the next rearm
+or restore acts on, never an untracked battery at 100%. A duplicated test
+helper and assertion are gone. Left as recorded: a battery that sits at 100%
+still reporting "Charging" with the charger in raises no rearm event until
+it is unplugged or reports Full; the limit then comes back on unplug.

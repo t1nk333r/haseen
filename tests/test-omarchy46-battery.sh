@@ -47,8 +47,6 @@ held() { echo "$(<"$BAT/charge_control_start_threshold") $(<"$BAT/charge_control
 conf() { cat "$HASEEN_SYSROOT/etc/haseen/charge-limit" 2>/dev/null || true; }
 # once — the charge once mark is there (yes/no).
 once() { [[ -e $HASEEN_SYSROOT/etc/haseen/charge-once ]] && echo yes || echo no; }
-# once — the charge once mark is there (yes/no).
-once() { [[ -e $HASEEN_SYSROOT/etc/haseen/charge-once ]] && echo yes || echo no; }
 real_sudo() {
     : >"$SANDBOX/sudo.log"
     stub sudo "printf '%s\n' \"\$*\" >>'$SANDBOX/sudo.log'; exec \"\$@\""
@@ -174,7 +172,6 @@ rule="$(cat "$RULE_SRC")"
 assert_contains "the rule watches a charger going offline" "$rule" 'ATTR{type}=="Mains|USB", ATTR{online}=="0"'
 assert_contains "and a battery reporting full" "$rule" 'ATTR{status}=="Full|Not charging"'
 assert_eq "both only while a charge once is marked" 2 "$(grep -c 'TEST=="/etc/haseen/charge-once"' "$RULE_SRC")"
-assert_eq "both only while a charge once is marked" 2 "$(grep -c 'TEST=="/etc/haseen/charge-once"' "$RULE_SRC")"
 assert_eq "both run rearm as root, by absolute path" 2 "$(grep -c 'RUN+="/usr/bin/env HOME=/root PATH=/usr/local/bin:/usr/bin:/bin haseen battery limit rearm"' "$RULE_SRC")"
 laptop setup 75 80
 real_sudo
@@ -196,6 +193,13 @@ capture haseen setup battery-limit off --dry-run --yes
 assert_contains "off removes the rule with the unit and hook" "$OUTPUT" \
     "DRYRUN: sudo rm -f /etc/systemd/system/haseen-charge-limit.service /usr/lib/systemd/system-sleep/haseen-charge-limit /etc/udev/rules.d/90-haseen-charge-limit.rules"
 assert_contains "and reloads udev" "$OUTPUT" "DRYRUN: sudo udevadm control --reload"
+mkdir -p "$HASEEN_SYSROOT/etc/haseen"
+printf 'start=75\nend=80\n' >"$HASEEN_SYSROOT/etc/haseen/charge-limit"
+: >"$HASEEN_SYSROOT/etc/haseen/charge-once"
+capture haseen setup battery-limit off --dry-run --yes
+assert_contains "off during a charge once puts the recorded limit back first" "$OUTPUT" "charge_control_end_threshold"
+assert_contains "and ends the charge once" "$OUTPUT" "charge-once"
+rm -f "$HASEEN_SYSROOT/etc/haseen/charge-once"
 rm -f "$HASEEN_SYSROOT/etc/systemd/system/multi-user.target.wants/haseen-charge-limit.service" \
     "$HASEEN_SYSROOT/etc/systemd/system/haseen-charge-limit.service"
 capture haseen setup battery-limit off --dry-run --yes

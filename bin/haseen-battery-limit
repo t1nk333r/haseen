@@ -280,8 +280,10 @@ once)
         die "charging to 100% once needs 'haseen setup battery-limit on', which puts the limit back when the battery is full or unplugged"
     start=$((10#$start)) end=$((10#$end))
     [[ $EUID -eq 0 ]] || in_floating_terminal "$@"
-    apply 0 100
+    # The mark first: a crash after it leaves a mark the next rearm or restore
+    # puts the limit back from, never a battery at 100% that nothing tracks.
     record "$start" "$end" once
+    apply 0 100
     info "charging to 100% once: back to $(window "$start" "$end") when full or unplugged"
     ;;
 rearm)

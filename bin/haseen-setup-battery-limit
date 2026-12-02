@@ -87,6 +87,19 @@ off() {
         return 0
     fi
     confirm "Stop restoring the battery charge limit?" || exit 1
+    # Nothing would put the limit back after a pending charge to 100% once
+    # the rule is gone, so it comes back now.
+    local conf start end
+    conf="$(sysroot_path /etc/haseen/charge-limit)"
+    if [[ -e $(sysroot_path /etc/haseen/charge-once) && -r $conf ]]; then
+        start="$(sed -n 's/^start=\([0-9]*\)$/\1/p' "$conf")"
+        end="$(sed -n 's/^end=\([0-9]*\)$/\1/p' "$conf")"
+        if [[ -n $start && -n $end ]]; then
+            local set=(set "$end" "$start")
+            $DRY_RUN && set+=(--dry-run)
+            haseen-battery-limit "${set[@]}"
+        fi
+    fi
     unit_enabled "$UNIT" && run_root systemctl disable --now "$UNIT"
     run_root rm -f "$UNIT_DEST" "$HOOK_DEST" "$RULE_DEST"
     run_root systemctl daemon-reload
