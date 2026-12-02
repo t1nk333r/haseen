@@ -43,6 +43,11 @@
       "default": true,
       "description": "Do nothing while an app holds an idle inhibitor (video, presentation)"
     },
+    "dbusInhibit": {
+      "type": "boolean",
+      "default": false,
+      "description": "Own org.freedesktop.ScreenSaver, where browsers, Steam and players ask to inhibit idle, and treat those inhibits like an idle inhibitor (needs python-gobject; waits behind any other owner of the name)"
+    },
     "debugIpc": {
       "type": "boolean",
       "default": false,

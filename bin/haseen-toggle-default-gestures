@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# haseen:summary Omarchy 4.6's touchpad gestures for every swipe you have not set (off by default)
+# haseen:args [on|off|toggle|status] [--dry-run]
+#
+# Omarchy 4.6 turned its default gestures on (default/hypr/gestures.lua,
+# MIT, Copyright (c) David Heinemeier Hansson); haseen keeps them off until
+# asked (plan 215). The setting is haseen.gestures' defaultGestures, so the
+# gestures panel shows the same mapping, and `haseen gestures apply` renders
+# it (share/haseen/lib/gestures.sh, GESTURES_OMARCHY46).
+set -Eeuo pipefail
+
+# shellcheck source=../share/haseen/lib/gestures.sh
+source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/gestures.sh"
+
+usage() {
+    cat <<EOF
+Usage: haseen toggle default-gestures [on|off|toggle|status] [--dry-run]
+
+"on" maps every swipe and pinch you have not set yourself to Omarchy 4.6's
+gestures, in haseen's actions:
+  three fingers left / right   switch workspace
+  three fingers up             the console (SUPER + GRAVE)
+  three fingers down           haseen's menu
+  four fingers left / right    take the window to the next workspace
+  four fingers down            fullscreen
+Every other gesture is free. A swipe you chose in the gestures panel (or with
+haseen gestures apply --set) keeps your choice, and while a file in
+~/.config/hypr registers gestures of its own (hl.gesture) the set stays out.
+"off" (the default) returns to haseen.gestures' own defaults. "status"
+prints on or off, and names the file that holds the set out.
+
+State: plugins."$GESTURES_ID".settings.defaultGestures in
+~/.config/haseen/shell.json, rendered into $GESTURES_TOGGLE.
+EOF
+}
+
+parse_common_flags "$@"
+set -- "${REST[@]}"
+action=${1:-toggle}
+(($# <= 1)) || { usage >&2; exit 2; }
+require_not_root
+
+current="$(jq -r .defaultGestures <<<"$(gestures_settings 2>/dev/null)")"
+case $action in
+on | off) ;;
+toggle) if [[ $current == true ]]; then action=off; else action=on; fi ;;
+status)
+    if [[ $current != true ]]; then
+        echo off
+    elif held="$(gestures_custom)" && [[ -n $held ]]; then
+        # On, but a gesture of the user's own keeps the set out of the file.
+        echo "on (held out by ${held/#"$HOME"/\~})"
+    else
+        echo on
+    fi
+    exit 0
+    ;;
+*) usage >&2; exit 2 ;;
+esac
+
+value=false
+[[ $action == on ]] && value=true
+gestures_save "{\"defaultGestures\":$value}"
+gestures_apply true "$GESTURES_MERGED"
+$DRY_RUN || echo "Omarchy's default gestures $action"

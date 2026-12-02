@@ -438,7 +438,12 @@ existing means on. The names are `dnd`, `idle-off`, `screensaver-off`,
 them only through the `qs.Haseen.Flags` singleton. `gestures` is written by the
 `gestures` hardware quirk on a machine with a touchpad; the `haseen.gestures`
 widget is listed in the default `bar.right` and takes no room without it, so
-enabling it never rewrites the user's `shell.json`.
+enabling it never rewrites the user's `shell.json`. Omarchy 4.6's default
+gestures are its `defaultGestures` setting, off until
+`haseen toggle default-gestures on` or the panel's switch: every gesture slot
+`shell.json` leaves unset then takes Omarchy's action in haseen's terms, and
+`haseen gestures apply` leaves the set out while a file in `~/.config/hypr`
+calls `hl.gesture` itself (plan 215).
 
 Settings live in **six** stores, and `share/haseen/lib/settings.sh` is the map
 over all of them (`haseen settings list`, `haseen settings set <key> [value]`,
@@ -588,7 +593,7 @@ When `~/.local/state/haseen/active-shell` contains `dms`, it hands the call to
 | `lock` | `lock(): string`: `ok` once the plugin that provides `lock` has the request, `unavailable` when none does (off, failed to load, not loaded yet); `haseen system lock` then asks logind, and the sleep lock warns (plan 196) |
 | `notifications` | `clear()`, `toggleDnd()` (also writes the `dnd` flag) |
 | `bar` | `toggle()`, `transparent(mode)`, `mist(mode)`, `position(pos)`, `tray(mode)`, `overflow(verb, id)`, `move(id, to, before, pin)`, `arrange(mode)` (focused screen, session only), `status()` (with each screen's `overflow` panel and `arranging`) |
-| `screensaver` | `start(style)` (`ttfx`, `native` or `default`) |
+| `screensaver` | `start(style)` (`ttfx`, `omarchy`, `native` or `default`; `omarchy` is Omarchy 4.6's native screensaver binary, plan 214) |
 | `nightlight` | `on()`, `off()`, `toggle()`, `refresh()`, `status(): string` |
 | `pager` | `count()`, `probe()`, `cards()`, `clear()`, `dnd()`, `expand()`, `snooze(minutes)`, `snoozeAll(minutes)`, `unsnooze(key)`, `snoozes()`, `codes(state)`, `open(deckKey)`, `act(identifier)`, `reply(text)`, `dismissOne()`, `dismissAll()`, `dismissShown()`, `invokeLast()`, `showHistory()`, `forgetHistory()`, `dismiss(summary)`, `recent(action)`, … (plan 025) |
 | `haseen.prayers` | `refresh()`, `status()` (plan 026) |
