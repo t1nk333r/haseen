@@ -32,9 +32,11 @@ Settings (defaults in $GESTURES_MANIFEST):
   drag           off | threefinger | fourfinger
   middleButton   none | resize | move | screenshot
   swipeRange     numbered | existing
+  defaultGestures  true | false: Omarchy 4.6's set for every gesture not
+                 set here (haseen toggle default-gestures)
   g2PinchIn g2PinchOut, g3… g4… with Left Right Up Down PinchIn PinchOut:
                  none workspace special fullscreen maximize float move_window
-                 resize_window close_window zoom menu
+                 resize_window close_window zoom menu console send_window
 EOF
 }
 
@@ -74,19 +76,8 @@ fi
 
 merged=""
 if [[ -n $patch ]]; then
-    gestures_check_patch "$patch"
-    # The same transaction as `haseen plugin settings`: read and rename under
-    # the shell.json lock, merge one key at a time, leave the rest alone.
-    shell_config_lock
-    current="$(shell_user_json)"
-    updated="$(jq --arg id "$GESTURES_ID" --argjson v "$patch" \
-        '.plugins[$id].settings = ((.plugins[$id].settings // {}) + $v)' <<<"$current")"
-    if [[ $updated != "$current" ]]; then
-        printf '%s\n' "$updated" | shell_config_write
-    fi
-    # Render from what the file now holds, or, after a dry run that wrote
-    # nothing, from what it would hold.
-    merged="$(jq --argjson u "$updated" '. * $u' "$SHELL_DEFAULT_CONFIG")"
+    gestures_save "$patch"
+    merged="$GESTURES_MERGED"
 fi
 
 gestures_apply "$reload" "$merged"

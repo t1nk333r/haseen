@@ -20,6 +20,9 @@ Column {
     property var screen: null
 
     readonly property bool on: settings.enabled !== false
+    // What each gesture does: the settings, with Omarchy 4.6's set in the
+    // slots shell.json leaves open while defaultGestures is on (plan 215).
+    readonly property var mapping: Model.effective(settings, Config.pluginEntry(pluginId).settings)
 
     function save(patch: var): void {
         store.save(patch);
@@ -64,21 +67,21 @@ Column {
             width: column.width
             label: I18n.tr("Swipe ← →")
             options: Model.ACTIONS
-            value: Model.axisValue(root.settings, column.fingers, "horizontal")
+            value: Model.axisValue(root.mapping, column.fingers, "horizontal")
             onPicked: v => root.save(Model.axisPatch(column.fingers, "horizontal", v))
         }
         GestureChoice {
             width: column.width
             label: I18n.tr("Swipe ↑ ↓")
             options: Model.ACTIONS
-            value: Model.axisValue(root.settings, column.fingers, "vertical")
+            value: Model.axisValue(root.mapping, column.fingers, "vertical")
             onPicked: v => root.save(Model.axisPatch(column.fingers, "vertical", v))
         }
         GestureChoice {
             width: column.width
             label: I18n.tr("Pinch")
             options: Model.ACTIONS
-            value: Model.axisValue(root.settings, column.fingers, "pinch")
+            value: Model.axisValue(root.mapping, column.fingers, "pinch")
             onPicked: v => root.save(Model.axisPatch(column.fingers, "pinch", v))
         }
     }
@@ -86,10 +89,23 @@ Column {
     GestureSwitch {
         width: root.width
         label: I18n.tr("Gestures")
-        description: Model.summary(root.settings, I18n.tr)
+        description: Model.summary(root.mapping, I18n.tr)
         checked: root.on
         onToggled: root.save({
             enabled: !root.on
+        })
+    }
+
+    // Omarchy 4.6 turned its gestures on by default; haseen asks first. A
+    // change here is the same setting as `haseen toggle default-gestures`.
+    GestureSwitch {
+        width: root.width
+        opacity: root.on ? 1 : 0.45
+        label: I18n.tr("Omarchy's gestures")
+        description: I18n.tr("Three fingers: workspaces, console up, menu down. Four: window to the next workspace, fullscreen down. Swipes you set keep your choice.")
+        checked: root.settings.defaultGestures === true
+        onToggled: root.save({
+            defaultGestures: root.settings.defaultGestures !== true
         })
     }
 
@@ -124,11 +140,11 @@ Column {
             width: (root.width - Theme.gap * 2) / 2
             label: I18n.tr("Pinch")
             options: Model.ACTIONS
-            value: Model.axisValue(root.settings, 2, "pinch")
+            value: Model.axisValue(root.mapping, 2, "pinch")
             onPicked: v => root.save(Model.axisPatch(2, "pinch", v))
         }
         Note {
-            visible: Model.axisValue(root.settings, 2, "pinch") !== "none"
+            visible: Model.axisValue(root.mapping, 2, "pinch") !== "none"
             text: I18n.tr("While this is mapped the compositor takes the two-finger pinch first: browsers and image viewers lose their own pinch-to-zoom.")
         }
     }
@@ -137,7 +153,7 @@ Column {
     Column {
         width: root.width
         spacing: 2
-        visible: Model.workspaceSwipeMapped(root.settings)
+        visible: Model.workspaceSwipeMapped(root.mapping)
 
         SectionLabel {
             text: I18n.tr("WORKSPACE SWIPE")
@@ -210,7 +226,7 @@ Column {
             text: I18n.tr("A three-finger click is the middle button, so applications no longer receive middle click: no paste on middle click, no open-link-in-new-tab.")
         }
         Note {
-            visible: Model.dragShadowed(root.settings)
+            visible: Model.dragShadowed(root.mapping)
             text: I18n.tr("Drag stays off while swipes of the same finger count are mapped: libinput can give those fingers to only one of the two.")
         }
     }

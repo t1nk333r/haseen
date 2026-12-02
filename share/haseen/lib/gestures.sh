@@ -50,13 +50,36 @@ GESTURES_JQ_VALID='
         middleButton: ["none", "resize", "move", "screenshot"],
         swipeRange: ["numbered", "existing"],
         action: ["none", "workspace", "special", "fullscreen", "maximize", "float",
-                 "move_window", "resize_window", "close_window", "zoom", "menu"]
+                 "move_window", "resize_window", "close_window", "zoom", "menu",
+                 "console", "send_window"]
     };
     def valid($k; $v):
         if ($k | test("^g[234]")) then ($v | type == "string") and (choices.action | index([$v]) != null)
         elif choices | has($k) then ($v | type == "string") and (choices[$k] | index([$v]) != null)
         else ($v | type == "boolean") end;
 '
+
+# Omarchy 4.6's default gestures (default/hypr/gestures.lua@v4.6.0-rc2,
+# MIT, Copyright (c) David Heinemeier Hansson) in haseen's actions, for
+# `haseen toggle default-gestures` (plan 215). While defaultGestures is on,
+# every swipe and pinch the user has not set in shell.json takes its action
+# from here, and the rest are free: three fingers sideways switch workspaces,
+# up opens haseen's console (Omarchy's AI console), down haseen's menu; four
+# fingers sideways take the window to the neighbouring workspace, down makes it
+# fullscreen.
+GESTURES_OMARCHY46='{"g3Left":"workspace","g3Right":"workspace","g3Up":"console","g3Down":"menu",
+    "g4Left":"send_window","g4Right":"send_window","g4Down":"fullscreen"}'
+# What counts as the user's own gesture, as Omarchy's migration counts it
+# (migrations/1793179949.sh@v4.6.0-rc2:11): a line that calls hl.gesture.
+GESTURES_CUSTOM_RE='^[[:space:]]*hl\.gesture[[:space:]]*\('
+
+# gestures_custom — the first of the user's own Hyprland files that registers
+# a gesture, nothing when none does. Read-only, like gestures_check_upstream.
+gestures_custom() {
+    local hypr="${XDG_CONFIG_HOME:-$HOME/.config}/hypr"
+    [[ -d $hypr ]] || return 0
+    grep -RlsE --include='*.lua' -m1 -- "$GESTURES_CUSTOM_RE" "$hypr" | head -n 1 || true
+}
 
 # gestures_defaults — the manifest's defaults as one object.
 gestures_defaults() {
@@ -95,7 +118,30 @@ gestures_settings() {
         while IFS= read -r bad; do
             warn "gestures: ignoring unsupported setting $bad; using the default"
         done
+    if [[ $(jq -r .defaultGestures <<<"$resolved") == true ]]; then
+        resolved="$(gestures_omarchy46 "$resolved" "$merged")"
+    fi
     printf '%s\n' "$resolved"
+}
+
+# gestures_omarchy46 RESOLVED USER_SETTINGS — RESOLVED with Omarchy 4.6's set
+# in every gesture slot USER_SETTINGS does not hold a valid action for. A
+# gesture the user registers in ~/.config/hypr leaves the set out entirely, as
+# Omarchy 4.6 does: haseen's file loads first, and Hyprland would refuse the
+# user's own gesture on any direction the set took. The renderer reads
+# defaultGesturesHeld to say so in the file.
+gestures_omarchy46() {
+    local resolved="$1" user="$2" custom
+    custom="$(gestures_custom)"
+    if [[ -n $custom ]]; then
+        warn "gestures: ${custom/#$HOME/\~} registers its own gestures; Omarchy's default gestures stay off (haseen toggle default-gestures off to silence this)"
+        jq -c '.defaultGesturesHeld = true' <<<"$resolved"
+        return 0
+    fi
+    jq -c --argjson s "$user" --argjson p "$GESTURES_OMARCHY46" -n --argjson r "$resolved" "$GESTURES_JQ_VALID"'
+        $r | with_entries(.key as $k
+            | if ($k | test("^g[234]")) and (($s | has($k) and valid($k; $s[$k])) | not)
+              then .value = ($p[$k] // "none") else . end)'
 }
 
 # gestures_render SETTINGS_JSON — the Hyprland Lua for those settings.
@@ -116,6 +162,13 @@ gestures_render() {
     emit "--   haseen gestures apply --set '{\"g3Up\":\"menu\"}'"
     emit ""
     [[ ${S[enabled]} == true ]] || emit "$GESTURES_OFF_LINE"
+    if [[ ${S[defaultGesturesHeld]:-} == true ]]; then
+        emit "-- NOTE: Omarchy's default gestures (haseen toggle default-gestures) are"
+        emit "-- left out: a file in ~/.config/hypr registers gestures of its own."
+    elif [[ ${S[defaultGestures]:-} == true ]]; then
+        emit "-- Omarchy's default gestures (haseen toggle default-gestures): every"
+        emit "-- swipe and pinch not set in shell.json follows Omarchy 4.6's set."
+    fi
 
     # --- touchpad tuning (loads after default/hypr/input.lua, so it wins) ---
     local click=false drag=0
@@ -161,7 +214,7 @@ gestures_render() {
         for fingers in 2 3 4; do
             for dir in Left Right Up Down PinchIn PinchOut; do
                 case "$(action "$fingers" "$dir")" in
-                menu) needs_once=true ;;
+                menu | console | send_window) needs_once=true ;;
                 resize_window) needs_resize=true ;;
                 esac
             done
@@ -233,6 +286,18 @@ gestures_render() {
         zoom) printf 'action = "cursorZoom", zoom_level = 2' ;;
         # Upstream opened omarchy-menu; haseen's menu is the same role.
         menu) printf 'action = haseen_gesture_once(40, function() hl.dispatch(hl.dsp.exec_cmd("haseen menu")) end)' ;;
+        # The SUPER + GRAVE console (default/hypr/qconsole.lua), Omarchy 4.6's
+        # AI console gesture. toggle() returns the bind's action; the guard
+        # keeps the file loadable on its own (Hyprland --verify-config).
+        console) printf 'action = haseen_gesture_once(40, function() if haseen and haseen.console then haseen.console.toggle()() end end)' ;;
+        # The window goes along to the neighbouring workspace by number, empty
+        # ones included, as Omarchy 4.6's four-finger swipe takes it ("r").
+        send_window)
+            case "$2" in
+            left | up | pinchin) printf 'action = haseen_gesture_once(40, function() hl.dispatch(hl.dsp.window.move({ workspace = "r-1" })) end)' ;;
+            *) printf 'action = haseen_gesture_once(40, function() hl.dispatch(hl.dsp.window.move({ workspace = "r+1" })) end)' ;;
+            esac
+            ;;
         esac
     }
     gesture() { # FINGERS DIRECTION TOKEN
@@ -253,7 +318,9 @@ gestures_render() {
                 IFS=: read -r combined lo hi <<<"$axis"
                 a="$(action "$fingers" "$lo")"
                 b="$(action "$fingers" "$hi")"
-                if [[ $a == "$b" && $a != none ]]; then
+                # send_window's direction is the half it is on, so it never
+                # collapses: the combined axis has no sign for it.
+                if [[ $a == "$b" && $a != none && $a != send_window ]]; then
                     gesture "$fingers" "$combined" "$a"
                 else
                     gesture "$fingers" "${lo,,}" "$a"
@@ -355,6 +422,26 @@ gestures_check_upstream() {
         warn "gestures: $hypr still loads omagesture.lua (an omagesture:begin block); delete that block, $GESTURES_ID replaces it"
     fi
     return 0
+}
+
+# gestures_save PATCH — check PATCH and merge it into the user's shell.json,
+# one key at a time, leaving the rest alone: the same transaction as
+# `haseen plugin settings`, read and renamed under the shell.json lock (held
+# until the command exits, so this never runs in a subshell). Sets
+# GESTURES_MERGED to the merged config the file now holds, or, after a dry run
+# that wrote nothing, would hold.
+gestures_save() {
+    local patch="$1" current updated
+    gestures_check_patch "$patch"
+    shell_config_lock
+    current="$(shell_user_json)"
+    updated="$(jq --arg id "$GESTURES_ID" --argjson v "$patch" \
+        '.plugins[$id].settings = ((.plugins[$id].settings // {}) + $v)' <<<"$current")"
+    if [[ $updated != "$current" ]]; then
+        printf '%s\n' "$updated" | shell_config_write
+    fi
+    # shellcheck disable=SC2034 # read by the commands that call this
+    GESTURES_MERGED="$(jq --argjson u "$updated" '. * $u' "$SHELL_DEFAULT_CONFIG")"
 }
 
 # gestures_apply [RELOAD] [MERGED_SHELL_JSON] — render the current settings,

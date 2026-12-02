@@ -1,5 +1,6 @@
 # shellcheck shell=bash
 # haseen:covers bin/haseen-gestures-apply bin/haseen-hw-{apply,match} bin/haseen-plugin-validate
+# haseen:covers bin/haseen-toggle-default-gestures
 # haseen:covers share/haseen/VERSION share/haseen/default/shell.json share/haseen/hardware/**
 # haseen:covers share/haseen/lib/{gestures,hardware,ledger}.sh share/haseen/shell/Compat/**
 # haseen:covers share/haseen/shell/Haseen/**
@@ -18,7 +19,10 @@
 # gestures go off or come back, the `gestures` hardware quirk on a touchpad
 # laptop and a desktop, and the plugin itself — manifest, panel catalogue
 # against the CLI, and the panel and widget in the real engine (a right click
-# opens the panel and switches nothing off).
+# opens the panel and switches nothing off). Omarchy 4.6's default gestures
+# (plan 215): off by default, what `haseen toggle default-gestures` renders,
+# the slots the user set and the user's own hl.gesture files left alone, and
+# what each of its gestures does when Hyprland fires it (a stub `hl`).
 
 PLUGIN="$HASEEN_PATH/shell/plugins/haseen.gestures"
 QS_BIN=${QS_BIN:-/usr/bin/qs}
@@ -96,11 +100,138 @@ capture haseen gestures apply --print
 assert_contains "with three fingers free the drag is on" "$OUTPUT" "drag_3fg = 1"
 rm -f "$CFG"
 
+# --- Omarchy 4.6's default gestures (plan 215) --------------------------------
+# Omarchy's set (default/hypr/gestures.lua@v4.6.0-rc2) in haseen's actions.
+assert_not_contains "Omarchy's set is off by default" "$default_lua" "Omarchy's default gestures"
+cat >"$CFG" <<'JSON'
+{"plugins":{"haseen.gestures":{"settings":{"defaultGestures":true}}}}
+JSON
+capture haseen gestures apply --print
+assert_status "the set renders" 0 "$STATUS"
+# shellcheck disable=SC2034 # read through ${!lua_var} in the Hyprland check
+omarchy_lua="$OUTPUT"
+assert_contains "the file says the set is on" "$OUTPUT" "follows Omarchy 4.6's set"
+assert_contains "three fingers sideways switch workspaces" "$OUTPUT" 'hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })'
+assert_contains "three fingers up open the console" "$OUTPUT" 'hl.gesture({ fingers = 3, direction = "up", action = haseen_gesture_once(40, function() if haseen and haseen.console then haseen.console.toggle()() end end) })'
+assert_contains "three fingers down open haseen's menu" "$OUTPUT" 'hl.gesture({ fingers = 3, direction = "down", action = haseen_gesture_once(40, function() hl.dispatch(hl.dsp.exec_cmd("haseen menu")) end) })'
+assert_contains "four fingers left take the window back a workspace" "$OUTPUT" 'hl.gesture({ fingers = 4, direction = "left", action = haseen_gesture_once(40, function() hl.dispatch(hl.dsp.window.move({ workspace = "r-1" })) end) })'
+assert_contains "four fingers right take it on" "$OUTPUT" 'hl.gesture({ fingers = 4, direction = "right", action = haseen_gesture_once(40, function() hl.dispatch(hl.dsp.window.move({ workspace = "r+1" })) end) })'
+assert_contains "four fingers down make it fullscreen" "$OUTPUT" 'hl.gesture({ fingers = 4, direction = "down", action = "fullscreen" })'
+assert_eq "nothing else is mapped (four fingers up, pinches)" 6 "$(gesture_lines "$OUTPUT")"
+assert_not_contains "haseen's resize defaults give way" "$OUTPUT" "haseen_gesture_resize("
+assert_not_contains "nothing calls Omarchy" "$OUTPUT" "omarchy"
+
+cat >"$CFG" <<'JSON'
+{"plugins":{"haseen.gestures":{"settings":{"defaultGestures":true,"g4Up":"resize_window","g3Up":"none","g4Left":"send_window","g4Right":"send_window"}}}}
+JSON
+capture haseen gestures apply --print
+assert_contains "a slot the user set keeps its action" "$OUTPUT" 'hl.gesture({ fingers = 4, direction = "up", action = haseen_gesture_resize("y") })'
+assert_not_contains "even when it is none" "$OUTPUT" 'direction = "up", action = haseen_gesture_once'
+assert_contains "two send_window halves stay apart (the axis has no sign)" "$OUTPUT" 'fingers = 4, direction = "left", action = haseen_gesture_once'
+assert_not_contains "and never collapse" "$OUTPUT" 'fingers = 4, direction = "horizontal"'
+cat >"$CFG" <<'JSON'
+{"plugins":{"haseen.gestures":{"settings":{"defaultGestures":true,"enabled":false}}}}
+JSON
+capture haseen gestures apply --print
+assert_eq "gestures off maps none of the set" 0 "$(gesture_lines "$OUTPUT")"
+cat >"$CFG" <<'JSON'
+{"plugins":{"haseen.gestures":{"settings":{"defaultGestures":true,"drag":"fourfinger","g4Left":"none","g4Right":"none","g4Down":"none"}}}}
+JSON
+capture haseen gestures apply --print
+assert_contains "with four fingers free the drag is on under the set" "$OUTPUT" "drag_3fg = 2"
+
+# A gesture of the user's own leaves the set out, as Omarchy's migration does
+# (migrations/1793179949.sh@v4.6.0-rc2): haseen's file loads first, and
+# Hyprland would refuse the user's gesture on a direction the set took.
+echo '{"plugins":{"haseen.gestures":{"settings":{"defaultGestures":true}}}}' >"$CFG"
+mkdir -p "$XDG_CONFIG_HOME/hypr/conf.d"
+printf -- '-- hl.gesture({ fingers = 3, direction = "up", action = "close" })\n' >"$XDG_CONFIG_HOME/hypr/hyprland.lua"
+capture haseen gestures apply --print
+assert_contains "a commented-out gesture is not the user's own" "$OUTPUT" "follows Omarchy 4.6's set"
+printf '  hl.gesture({ fingers = 3, direction = "up", action = "close" })\n' >"$XDG_CONFIG_HOME/hypr/conf.d/input.lua"
+user_sum="$(find "$XDG_CONFIG_HOME/hypr" -type f -exec sha256sum {} + | sort)"
+capture haseen gestures apply --print
+# shellcheck disable=SC2034 # read through ${!lua_var} in the Hyprland check
+held_lua="$OUTPUT"
+assert_contains "a gesture in any ~/.config/hypr file is named" "$OUTPUT" "conf.d/input.lua registers its own gestures"
+assert_contains "and the file says why the set is out" "$OUTPUT" "Omarchy's default gestures (haseen toggle default-gestures) are"
+assert_eq "haseen's own mapping stands in" "$(grep '^hl.gesture' <<<"$default_lua")" "$(grep '^hl.gesture' <<<"$OUTPUT")"
+assert_eq "the user's files are only read" "$user_sum" "$(find "$XDG_CONFIG_HOME/hypr" -type f -exec sha256sum {} + | sort)"
+rm -rf "$XDG_CONFIG_HOME/hypr" "$CFG"
+
+# Every rendering is Lua that parses.
+if command -v luac >/dev/null; then
+    mkdir -p "$SANDBOX/luac"
+    for name in default changed omarchy held; do
+        lua_var="${name}_lua"
+        grep -v '^Warning: ' <<<"${!lua_var}" >"$SANDBOX/luac/$name.lua"
+        assert_eq "luac parses the $name mapping" 0 "$(luac -p "$SANDBOX/luac/$name.lua" >/dev/null 2>&1; echo $?)"
+    done
+else
+    echo "  skip: luac not installed" >&2
+fi
+
+# What each gesture of the set does when Hyprland fires it: a stub `hl`
+# records the registrations and the dispatches, and each table action gets a
+# start and several updates, as a swipe sends them.
+if command -v lua >/dev/null; then
+    printf '%s\n' "$omarchy_lua" >"$SANDBOX/omarchy.lua"
+    cat >"$SANDBOX/fire.lua" <<'LUA'
+local gestures, out = {}, {}
+local function log(s) out[#out + 1] = s end
+hl = {
+  config = function() end,
+  bind = function() end,
+  gesture = function(spec) gestures[#gestures + 1] = spec end,
+  dispatch = function(d) log(d) end,
+  dsp = {
+    exec_cmd = function(c) return "exec " .. c end,
+    window = {
+      move = function(t) return "move " .. t.workspace end,
+      drag = function() return "drag" end,
+      resize = function() return "resize" end,
+    },
+  },
+}
+haseen = { console = { toggle = function() return function() log("console") end end } }
+dofile(arg[1])
+for _, g in ipairs(gestures) do
+  local name = g.fingers .. " " .. g.direction
+  if type(g.action) == "table" then
+    out = {}
+    g.action.start({ delta = { x = -30, y = 0 } })
+    for _ = 1, 5 do g.action.update({ delta = { x = -30, y = 0 } }) end
+    g.action.finish()
+    print(name .. ": " .. table.concat(out, ","))
+  else
+    print(name .. ": " .. tostring(g.action))
+  end
+end
+LUA
+    capture lua "$SANDBOX/fire.lua" "$SANDBOX/omarchy.lua"
+    assert_status "the set runs under a stub Hyprland" 0 "$STATUS"
+    assert_eq "each gesture does its one thing, once per swipe" "3 horizontal: workspace
+3 up: console
+3 down: exec haseen menu
+4 left: move r-1
+4 right: move r+1
+4 down: fullscreen" "$OUTPUT"
+else
+    echo "  skip: lua not installed; the set is not fired" >&2
+fi
+
+# The panel's copy of the set is the renderer's.
+js_set="$(awk '/^var OMARCHY_46 = \{/ { on = 1; next } on && /^\};/ { exit } on' "$PLUGIN/Model.js" |
+    sed -n 's/^ *\(g[234][A-Za-z]*\): "\([a-z_]*\)",\{0,1\}$/"\1":"\2"/p' | paste -sd, -)"
+assert_eq "Model.js OMARCHY_46 matches lib/gestures.sh" \
+    "$(jq -cS . <<<"$(source "$HASEEN_PATH/lib/gestures.sh" && printf '%s' "$GESTURES_OMARCHY46")")" \
+    "$(jq -cS . <<<"{$js_set}")"
+
 # --- the generated Lua is valid Hyprland config ------------------------------
 if command -v Hyprland >/dev/null; then
     mkdir -p "$SANDBOX/verify" "$SANDBOX/run"
     chmod 700 "$SANDBOX/run"
-    for name in default changed; do
+    for name in default changed omarchy; do
         lua_var="${name}_lua"
         printf '%s\n' "${!lua_var}" >"$SANDBOX/verify/$name.lua"
         printf 'dofile("%s")\n' "$SANDBOX/verify/$name.lua" >"$SANDBOX/verify/$name-main.lua"
@@ -192,6 +323,48 @@ printf -- '-- omagesture:begin (managed)\npcall(require, "hypr.omagesture")\n-- 
 capture haseen gestures apply --dry-run
 assert_contains "an omagesture require block is flagged" "$OUTPUT" "omagesture:begin block"
 rm -rf "$XDG_CONFIG_HOME/hypr"
+
+# --- haseen toggle default-gestures (plan 215) --------------------------------
+sandbox gestures-toggle
+TOGGLE="$XDG_STATE_HOME/haseen/toggles/hypr/gestures.lua"
+CFG="$XDG_CONFIG_HOME/haseen/shell.json"
+stub hyprctl "echo \"hyprctl \$*\" >>\"$SANDBOX/hyprctl.log\""
+reloads() { if [[ -e $SANDBOX/hyprctl.log ]]; then grep -c reload "$SANDBOX/hyprctl.log"; else echo 0; fi; }
+capture haseen toggle default-gestures status
+assert_eq "the set is off by default" off "$OUTPUT"
+capture haseen toggle default-gestures --help
+assert_contains "help names the set" "$OUTPUT" "three fingers up             the console"
+capture haseen toggle default-gestures on --dry-run
+assert_dry_pure "toggle default-gestures on" "$OUTPUT"
+assert_contains "the dry run shows the setting it would save" "$OUTPUT" '"defaultGestures": true'
+assert_contains "and the file it would write" "$OUTPUT" "DRYRUN: write $TOGGLE"
+assert_eq "and writes nothing" "" "$(compgen -G "$XDG_STATE_HOME/haseen/*" || true)$(compgen -G "$XDG_CONFIG_HOME/haseen/*" || true)"
+
+mkdir -p "$(dirname "$CFG")"
+echo '{"bar":{"position":"bottom"},"plugins":{"haseen.gestures":{"settings":{"g4Up":"close_window"}}}}' >"$CFG"
+export HYPRLAND_INSTANCE_SIGNATURE=test
+capture haseen toggle default-gestures on
+assert_status "toggle default-gestures on" 0 "$STATUS"
+assert_contains "it says so" "$OUTPUT" "Omarchy's default gestures on"
+assert_eq "the setting is saved" true "$(jq '.plugins["haseen.gestures"].settings.defaultGestures' "$CFG")"
+assert_eq "unrelated config survives" "bottom" "$(jq -r .bar.position "$CFG")"
+assert_contains "the file maps the console" "$(cat "$TOGGLE")" "haseen.console.toggle()()"
+assert_contains "and keeps the user's own slot" "$(cat "$TOGGLE")" 'hl.gesture({ fingers = 4, direction = "up", action = "close" })'
+assert_eq "Hyprland reloads" 1 "$(reloads)"
+capture haseen toggle default-gestures status
+assert_eq "status reads it back" on "$OUTPUT"
+capture haseen toggle default-gestures on
+assert_contains "on again changes nothing" "$OUTPUT" "already current"
+assert_eq "and does not reload" 1 "$(reloads)"
+capture haseen toggle default-gestures
+assert_contains "a bare toggle turns it off" "$OUTPUT" "Omarchy's default gestures off"
+assert_eq "the setting is saved off" false "$(jq '.plugins["haseen.gestures"].settings.defaultGestures' "$CFG")"
+assert_not_contains "the file drops the set" "$(cat "$TOGGLE")" "haseen.console"
+assert_contains "haseen's defaults are back" "$(cat "$TOGGLE")" 'hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })'
+assert_eq "and Hyprland reloads" 2 "$(reloads)"
+capture haseen toggle default-gestures sideways
+assert_status "an unknown word is refused" 2 "$STATUS"
+unset HYPRLAND_INSTANCE_SIGNATURE
 
 # --- the hardware quirk ------------------------------------------------------
 sandbox gestures-quirk
@@ -311,6 +484,13 @@ ShellRoot {
                 probe.result.panelHeight = probe.panel.implicitHeight;
                 probe.panel.save({ g3Up: "menu", g3Down: "menu" });
                 probe.result.immediate = probe.panel.settings.g3Up;
+                probe.result.ownBefore = probe.panel.mapping.g4Left;
+                // Omarchy 4.6's set (plan 215): the slots left open follow
+                // it, the ones just picked keep the pick.
+                probe.panel.save({ defaultGestures: true });
+                probe.result.setLeft = probe.panel.mapping.g4Left;
+                probe.result.setUp = probe.panel.mapping.g3Up;
+                probe.result.setPinch = probe.panel.mapping.g4PinchIn;
                 probe.phase = 2;
             } else if (probe.phase === 2 && !checker.running) {
                 // The CLI runs detached: wait for its file. (A FileView
@@ -367,6 +547,10 @@ QML
     assert_eq "and shows once the flag is set" true "$(jq -r '.widgetWidthAfter > 0' <<<"$result")"
     assert_eq "the panel has content" true "$(jq -r '.panelHeight > 0' <<<"$result")"
     assert_eq "a pick shows at once" menu "$(jq -r .immediate <<<"$result")"
+    assert_eq "without the set the panel shows haseen's defaults" resize_window "$(jq -r .ownBefore <<<"$result")"
+    assert_eq "with it an open slot shows Omarchy's gesture" send_window "$(jq -r .setLeft <<<"$result")"
+    assert_eq "a slot the user picked keeps the pick" menu "$(jq -r .setUp <<<"$result")"
+    assert_eq "and the rest are free" none "$(jq -r .setPinch <<<"$result")"
     assert_eq "and reaches gestures.lua through the CLI" true "$(jq -r .rendered <<<"$result")"
     assert_eq "the pick is saved in shell.json" menu "$(jq -r '.plugins["haseen.gestures"].settings.g3Up' "$XDG_CONFIG_HOME/haseen/shell.json" 2>/dev/null)"
     assert_eq "a right click on the widget opens its panel" true "$(jq -r .opened <<<"$result")"
