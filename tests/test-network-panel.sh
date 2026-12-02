@@ -67,6 +67,14 @@ Window {
     function run() {
         eq("weak wifi", "\u{F092F}", N.wifiIconFor(5));
         eq("full wifi", "\u{F0928}", N.wifiIconFor(100));
+        // NetworkManager's two dBm-to-strength formulas (scan results, the
+        // connected access point's station refresh) give the same bars for
+        // one link, and -50 dBm is full either way (Omarchy #18091, plan 216).
+        const scanStrength = dbm => Math.round(100 - (Math.abs(Math.min(Math.max(dbm, -100), -40) + 40) * 100) / 60);
+        const stationStrength = dbm => Math.min(Math.max(dbm, -90), -20) + 120;
+        for (const dbm of [-44, -50, -56, -66, -70, -74, -82, -88])
+            eq("same wifi bars for " + dbm + " dBm from either formula", N.wifiIconFor(scanStrength(dbm)), N.wifiIconFor(stationStrength(dbm)));
+        eq("a -50 dBm link shows full bars", N.wifiIconFor(100), N.wifiIconFor(stationStrength(-50)));
         eq("wired wins over wifi", "ethernet", N.connectionKind(true, true));
         eq("wifi only", "wifi", N.connectionKind(false, true));
         eq("ethernet glyph", "\u{F0200}", N.connectionIcon("ethernet", -1));
@@ -181,7 +189,7 @@ if [[ -x $QML ]]; then
     while read -r line; do
         assert_eq "js: ${line#*UNIT-FAIL }" "" "fail"
     done < <(grep 'UNIT-FAIL' <<<"$units" || true)
-    assert_eq "js unit count" "80" "$(grep -c 'UNIT-PASS' <<<"$units")"
+    assert_eq "js unit count" "89" "$(grep -c 'UNIT-PASS' <<<"$units")"
 else
     _fail "qml runner missing: $QML"
 fi

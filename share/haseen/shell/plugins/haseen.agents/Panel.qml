@@ -36,8 +36,9 @@ import "Agents.js" as Agents
 //                haseen's state, read as files (plans 108, 124, 146).
 //
 // Nothing runs until the panel opens, and nothing polls: one list and one
-// scan when it opens, one more per `r` or change; the picker lists once each
-// time it opens.
+// scan when it opens, one more per `r` or change (a list that a later change
+// overtook is dropped and runs again); the picker lists once each time it
+// opens.
 Column {
     id: root
 
@@ -63,6 +64,12 @@ Column {
     // The agents list, from `haseen agent list --json`.
     property var agents: []
     property bool listed: false
+    // Every change bumps the generation. A list started before the latest
+    // change answers for the old order or star, so it is dropped and the
+    // list runs again; so is one that a refresh asked for while it ran.
+    property int generation: 0
+    property int listGeneration: 0
+    property bool relist: false
     // The keyboard's row in the list, -1 for none.
     property int cursor: -1
     // The account row being renamed (its key), or "".
@@ -83,8 +90,18 @@ Column {
     function refresh(): void {
         if (!scanProc.running)
             scanProc.running = true;
-        if (!listProc.running)
-            listProc.running = true;
+        if (listProc.running)
+            root.relist = true;
+        else
+            root.list();
+    }
+
+    function list(): void {
+        if (listProc.running)
+            return;
+        root.listGeneration = root.generation;
+        root.relist = false;
+        listProc.running = true;
     }
 
     // One change through haseen's CLI (the star, a reorder, a switch, a
@@ -92,6 +109,7 @@ Column {
     function change(argv): void {
         if (!argv || argv.length === 0 || changeProc.running)
             return;
+        root.generation++;
         changeProc.command = argv;
         changeProc.running = true;
     }
@@ -175,7 +193,7 @@ Column {
 
     Component.onCompleted: {
         scanProc.running = true;
-        listProc.running = true;
+        root.list();
         forceActiveFocus();
     }
 
@@ -191,6 +209,10 @@ Column {
 
         function picker(): void {
             root.openPicker();
+        }
+
+        function move(index: int, delta: int): void {
+            root.move(index, delta);
         }
 
         function state(): string {
@@ -237,6 +259,12 @@ Column {
         }
         stderr: StdioCollector {}
         onExited: code => {
+            if (root.relist || root.listGeneration !== root.generation || changeProc.running) {
+                // A change still saving lists again when it exits.
+                if (!changeProc.running)
+                    Qt.callLater(root.list);
+                return;
+            }
             root.agents = code === 0 ? Agents.agents(listOut.text) : [];
             root.cursor = Math.min(root.cursor, root.agents.length - 1);
             root.listed = true;

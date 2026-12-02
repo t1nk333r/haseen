@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # haseen:summary Pick a legible text colour for the transparent bar from the wallpaper under it
-# haseen:args <top|bottom|left|right> <bar-size> <text-hex> <background-hex> [--background FILE] [--screen WxH]
+# haseen:args <top|bottom|left|right> <bar-size> <text-hex> <background-hex> [--background FILE] [--screen WxH] [--mist]
 # haseen:hidden
 #
 # Adapted from Omarchy bin/omarchy-bar-text-color (MIT, Copyright (c) David
-# Heinemeier Hansson). Changes: haseen paths and helpers, --help, and the
-# sample path is $HASEEN_USER_STATE/current/background (Omarchy:
-# ~/.local/state/omarchy/current/background). Read-only: prints one colour.
+# Heinemeier Hansson), v4.6.0-rc2. Changes: haseen paths and helpers, --help,
+# portable awk (no gawk strtonum/asort), the mist answer only behind --mist,
+# and the sample path is $HASEEN_USER_STATE/current/background (Omarchy:
+# ~/.local/state/omarchy/current/background). Read-only: prints one answer.
 set -Eeuo pipefail
 # shellcheck source=../share/haseen/lib/common.sh
 source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
@@ -14,15 +15,20 @@ source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/com
 usage() {
     cat <<EOF
 Usage: haseen bar text-color <top|bottom|left|right> <bar-size> <text-hex> <background-hex>
-                             [--background FILE] [--screen WxH]
+                             [--background FILE] [--screen WxH] [--mist]
 
-Prints <background-hex> when it contrasts more with the wallpaper strip under
-the bar than <text-hex> does (WCAG contrast ratio), else <text-hex>. Any
-missing input (no ImageMagick, no wallpaper, bad arguments) prints <text-hex>.
+Point-samples the wallpaper strip under the bar and prints whichever of
+<text-hex> and <background-hex> holds the better contrast (WCAG ratio) on its
+worst tenth. With --mist it prints "mist" instead when neither colour can
+carry the strip alone: under 2.2:1 on the worst tenth, or under 3.2:1 there
+and under 4.5:1 across half of it. The shell then lays a soft mist behind the
+bar and keeps the theme text. Any missing input (no ImageMagick, no
+wallpaper, bad arguments, a sample that cannot finish in 5 s) prints
+<text-hex>.
 
 The wallpaper defaults to \$HASEEN_USER_STATE/current/background (first frame
 of a video or animation), scaled to cover the screen like a wallpaper is.
-The screen defaults to the first monitor in hyprctl.
+The screen defaults to the first monitor in hyprctl, in logical pixels.
 EOF
 }
 
@@ -39,6 +45,7 @@ text_color=${3:-}
 background_color=${4:-}
 background_path=""
 screen_size=""
+mist=false
 
 shift 4 2>/dev/null || shift $#
 while (($# > 0)); do
@@ -51,6 +58,10 @@ while (($# > 0)); do
         screen_size=${2:-}
         shift $(($# >= 2 ? 2 : 1))
         ;;
+    --mist)
+        mist=true
+        shift
+        ;;
     *) shift ;;
     esac
 done
@@ -60,31 +71,6 @@ valid_hex() { [[ $1 =~ ^#[0-9A-Fa-f]{6}$ ]]; }
 fallback() {
     printf '%s\n' "$text_color"
     exit 0
-}
-
-# contrast FG BG — WCAG 2 contrast ratio of two #rrggbb colours.
-contrast() {
-    awk -v fg="$1" -v bg="$2" '
-        function hexval(s,   i, n, c) {
-            n = 0
-            s = tolower(s)
-            for (i = 1; i <= length(s); i++) {
-                c = index("0123456789abcdef", substr(s, i, 1)) - 1
-                n = n * 16 + c
-            }
-            return n
-        }
-        function channel(hex, start) { return hexval(substr(hex, start, 2)) / 255 }
-        function linear(c) { return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ^ 2.4 }
-        function luminance(hex) {
-            return 0.2126 * linear(channel(hex, 2)) + 0.7152 * linear(channel(hex, 4)) + 0.0722 * linear(channel(hex, 6))
-        }
-        BEGIN {
-            l1 = luminance(fg)
-            l2 = luminance(bg)
-            if (l1 < l2) { t = l1; l1 = l2; l2 = t }
-            printf "%.6f\n", (l1 + 0.05) / (l2 + 0.05)
-        }'
 }
 
 valid_hex "$text_color" || fallback
@@ -98,8 +84,15 @@ if [[ -z $background_path ]]; then
 fi
 [[ -n $background_path && -f $background_path ]] || fallback
 
+# The bar's size is in logical pixels, so the screen is too: a rotated
+# monitor swaps its sides and a scaled one divides them.
 if [[ -z $screen_size ]] && have hyprctl && have jq; then
-    screen_size=$(hyprctl monitors -j 2>/dev/null | jq -r '.[0] | "\(.width)x\(.height)"' 2>/dev/null || true)
+    screen_size=$(hyprctl monitors -j 2>/dev/null | jq -r '
+        .[0]
+        | (if ((.transform // 0) % 2) == 1 then [.height, .width] else [.width, .height] end) as $dims
+        | (.scale // 1) as $scale
+        | "\(($dims[0] / $scale) | round)x\(($dims[1] / $scale) | round)"
+    ' 2>/dev/null || true)
 fi
 [[ $screen_size =~ ^([0-9]+)x([0-9]+)$ ]] || fallback
 
@@ -107,37 +100,149 @@ screen_width=${BASH_REMATCH[1]}
 screen_height=${BASH_REMATCH[2]}
 ((screen_width > 0 && screen_height > 0 && bar_size > 0)) || fallback
 
+# Sample on a canvas no wider than 1920 px; a 6K or 8K screen would otherwise
+# add a full-size intermediate image.
+if ((screen_width > 1920)); then
+    screen_height=$(((screen_height * 1920 + screen_width - 1) / screen_width))
+    bar_size=$(((bar_size * 1920 + screen_width - 1) / screen_width))
+    screen_width=1920
+fi
+
+# Prime sample counts coprime to the strip's sides, so fine periodic stripes
+# (1 px or 2 px alternating columns or rows) cannot alias onto one phase.
+coprime_major() {
+    if (($1 <= 239)); then
+        echo "$1"
+    elif (($1 % 239 != 0)); then
+        echo 239
+    else
+        echo 241
+    fi
+}
+
+coprime_minor() {
+    if (($1 <= 7)); then
+        echo "$1"
+    elif (($1 % 7 != 0)); then
+        echo 7
+    elif (($1 % 11 != 0)); then
+        echo 11
+    else
+        echo 5
+    fi
+}
+
 case "$position" in
-top) crop="${screen_width}x${bar_size}+0+0" ;;
+top)
+    crop="${screen_width}x${bar_size}+0+0"
+    grid="$(coprime_major "$screen_width")x$(coprime_minor "$bar_size")!"
+    ;;
 bottom)
     crop_y=$((screen_height - bar_size))
     ((crop_y >= 0)) || fallback
     crop="${screen_width}x${bar_size}+0+${crop_y}"
+    grid="$(coprime_major "$screen_width")x$(coprime_minor "$bar_size")!"
     ;;
-left) crop="${bar_size}x${screen_height}+0+0" ;;
+left)
+    crop="${bar_size}x${screen_height}+0+0"
+    grid="$(coprime_minor "$bar_size")x$(coprime_major "$screen_height")!"
+    ;;
 right)
     crop_x=$((screen_width - bar_size))
     ((crop_x >= 0)) || fallback
     crop="${bar_size}x${screen_height}+${crop_x}+0"
+    grid="$(coprime_minor "$bar_size")x$(coprime_major "$screen_height")!"
     ;;
 esac
 
-# Sample the first frame only. Without the selector a video background makes
-# ImageMagick decode the whole file and emit one value per frame, and the match
-# below then fails into the fallback colour.
-pixel=$(magick "${background_path}[0]" -auto-orient \
-    -resize "${screen_width}x${screen_height}^" \
+# Sample the first frame only: without the selector a video background makes
+# ImageMagick decode the whole file. Let JPEG decode at about canvas size and
+# box-scale to the canvas, so a 6K or 8K photo needs no second full-size
+# buffer. The limits keep an oversized image from spilling its pixel cache
+# into a memory map or /tmp (a tmpfs here); past them, or past 5 s, the
+# answer is the theme text.
+#
+# Point-sample rather than average: averaging smears stipple and crosshatch
+# (dark ink beside bright paper) into a false mid-tone that reads well on
+# paper and buries glyphs in the live bar.
+samples=$(MAGICK_MEMORY_LIMIT=512MiB \
+    MAGICK_MAP_LIMIT=0 \
+    MAGICK_DISK_LIMIT=0 \
+    MAGICK_TIME_LIMIT=5 \
+    MAGICK_THREAD_LIMIT=2 \
+    timeout --kill-after=1s 5s magick -define jpeg:size="${screen_width}x${screen_height}" "${background_path}[0]" -auto-orient \
+    -scale "${screen_width}x${screen_height}^" \
     -gravity center -extent "${screen_width}x${screen_height}" \
     -gravity NorthWest -crop "$crop" +repage \
-    -resize '1x1!' -format '%[fx:int(255*r)],%[fx:int(255*g)],%[fx:int(255*b)]' info:- 2>/dev/null || true)
-[[ $pixel =~ ^([0-9]+),([0-9]+),([0-9]+)$ ]] || fallback
+    -alpha off -colorspace sRGB -sample "$grid" -depth 8 -compress none ppm:- 2>/dev/null || true)
+[[ -n $samples ]] || fallback
 
-sample=$(printf '#%02x%02x%02x' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}")
-text_contrast=$(contrast "$text_color" "$sample")
-background_contrast=$(contrast "$background_color" "$sample")
+# The worst tenth (p10) and the median (p50) of each colour's contrast over
+# the samples. The better p10 wins, the larger sum breaking a tie.
+result=$(awk -v fg="$text_color" -v bg="$background_color" -v mist="$mist" '
+    function hexval(s,   i, n) {
+        n = 0
+        s = tolower(s)
+        for (i = 1; i <= length(s); i++)
+            n = n * 16 + index("0123456789abcdef", substr(s, i, 1)) - 1
+        return n
+    }
+    function linear(c) { return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ^ 2.4 }
+    function hex_luminance(hex) {
+        return 0.2126 * linear(hexval(substr(hex, 2, 2)) / 255) + 0.7152 * linear(hexval(substr(hex, 4, 2)) / 255) + 0.0722 * linear(hexval(substr(hex, 6, 2)) / 255)
+    }
+    function ratio(l1, l2,   t) {
+        if (l1 < l2) { t = l1; l1 = l2; l2 = t }
+        return (l1 + 0.05) / (l2 + 0.05)
+    }
+    # Shell sort, ascending, of a[1..n] (POSIX awk has no asort).
+    function sort(a, n,   gap, i, j, t) {
+        for (gap = int(n / 2); gap > 0; gap = int(gap / 2))
+            for (i = gap + 1; i <= n; i++) {
+                t = a[i]
+                for (j = i; j > gap && a[j - gap] > t; j -= gap)
+                    a[j] = a[j - gap]
+                a[j] = t
+            }
+    }
+    {
+        sub(/#.*/, "")
+        for (i = 1; i <= NF; i++)
+            tokens[++count] = $i
+    }
+    END {
+        if (count < 7 || tokens[1] != "P3") exit 1
+        n = tokens[2] * tokens[3]
+        maxval = tokens[4] + 0
+        if (n <= 0 || maxval <= 0 || count < 4 + n * 3) exit 1
+        fg_lum = hex_luminance(fg)
+        bg_lum = hex_luminance(bg)
+        for (i = 1; i <= n; i++) {
+            k = 4 + (i - 1) * 3
+            l = 0.2126 * linear(tokens[k + 1] / maxval) + 0.7152 * linear(tokens[k + 2] / maxval) + 0.0722 * linear(tokens[k + 3] / maxval)
+            fg_cr[i] = ratio(fg_lum, l)
+            bg_cr[i] = ratio(bg_lum, l)
+            fg_sum += fg_cr[i]
+            bg_sum += bg_cr[i]
+        }
+        sort(fg_cr, n)
+        sort(bg_cr, n)
+        p10 = int(n * 0.10) + 1
+        p50 = int(n * 0.50) + 1
+        if (bg_cr[p10] > fg_cr[p10] || (bg_cr[p10] == fg_cr[p10] && bg_sum > fg_sum)) {
+            best_p10 = bg_cr[p10]; best_p50 = bg_cr[p50]; best = bg
+        } else {
+            best_p10 = fg_cr[p10]; best_p50 = fg_cr[p50]; best = fg
+        }
+        if (mist == "true" && (best_p10 < 2.2 || (best_p10 < 3.2 && best_p50 < 4.5)))
+            print "mist"
+        else
+            print best
+    }
+' <<<"$samples" 2>/dev/null || true)
 
-if awk -v t="$text_contrast" -v b="$background_contrast" 'BEGIN { exit !(b > t) }'; then
-    printf '%s\n' "$background_color"
+if [[ $result == mist ]] || valid_hex "$result"; then
+    printf '%s\n' "$result"
 else
-    printf '%s\n' "$text_color"
+    fallback
 fi

@@ -37,8 +37,46 @@ var ACTIONS = [
     { value: "close_window", label: N_("Close window") },
     { value: "zoom", label: N_("Zoom screen") },
     // Upstream's "Omarchy menu"; haseen's command menu is the same role.
-    { value: "menu", label: N_("Command menu") }
+    { value: "menu", label: N_("Command menu") },
+    // Omarchy 4.6's gestures (plan 215): the SUPER + GRAVE console, and the
+    // window taken along to the previous or next workspace by the direction.
+    { value: "console", label: N_("Console") },
+    { value: "send_window", label: N_("Window to next workspace") }
 ];
+
+// Omarchy 4.6's default gestures in haseen's actions, the defaultGestures
+// setting (`haseen toggle default-gestures`). The same table as
+// GESTURES_OMARCHY46 in lib/gestures.sh, which renders it; test-gestures.sh
+// checks they agree.
+var OMARCHY_46 = {
+    g3Left: "workspace",
+    g3Right: "workspace",
+    g3Up: "console",
+    g3Down: "menu",
+    g4Left: "send_window",
+    g4Right: "send_window",
+    g4Down: "fullscreen"
+};
+
+// The mapping the renderer writes: `settings` (the manifest defaults merged
+// with shell.json) with, while defaultGestures is on, OMARCHY_46 in every
+// gesture slot `own` (shell.json's settings alone) does not set. A slot the
+// user set keeps it; the other slots are free. The renderer also leaves the
+// set out while ~/.config/hypr registers gestures of its own, which the panel
+// cannot see.
+function effective(settings, own) {
+    if (settings.defaultGestures !== true)
+        return settings;
+    var mine = own && typeof own === "object" ? own : {};
+    var out = {};
+    for (var k in settings) {
+        if (/^g[234]/.test(k) && !Object.prototype.hasOwnProperty.call(mine, k))
+            out[k] = OMARCHY_46[k] !== undefined ? OMARCHY_46[k] : "none";
+        else
+            out[k] = settings[k];
+    }
+    return out;
+}
 
 var CLICK_METHODS = [
     { value: "clickfinger", label: N_("Two fingers = right click") },

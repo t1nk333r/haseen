@@ -14,7 +14,8 @@ import qs.Haseen.Widgets
 // StatusNotifier items in a drawer behind a chevron. Collapsed, only the
 // chevron shows; hovering it slides the icons out, clicking it pins them.
 // Item clicks: left activates (or opens a menu-only item's menu), middle is
-// the secondary action, right opens the item's menu, the wheel scrolls it.
+// the secondary action, right opens the item's menu (an app's own, through
+// haseen-bar-tray-menu, when it publishes none), the wheel scrolls it.
 Item {
     id: root
 
@@ -37,6 +38,7 @@ Item {
     property real reveal: open ? 1 : 0
     readonly property real iconsExtent: (vertical ? icons.implicitHeight : icons.implicitWidth) * reveal
     readonly property string cli: Paths.haseenPath + "/../../bin/haseen"
+    readonly property string trayMenuCommand: Paths.haseenPath + "/../../bin/haseen-bar-tray-menu"
 
     property var menuItem: null
     property Item menuAnchor: null
@@ -96,13 +98,18 @@ Item {
     }
 
     function openMenu(item: var, anchor: Item, x: real, y: real): void {
+        // Apps that draw their own context menu (Windows apps under Wine)
+        // publish no D-Bus menu, and Quickshell shows only D-Bus menus: ask
+        // the app for its own (Omarchy #18597, plan 216).
+        if (!item.hasMenu) {
+            Quickshell.execDetached([trayMenuCommand, item.id]);
+            return;
+        }
         // Items without a DBus menu model fall back to their own platform
         // menu (the shell runs in QApplication mode for this).
         if (!item.menu) {
-            if (item.hasMenu) {
-                const p = anchor.mapToItem(QsWindow.window.contentItem, x, y);
-                item.display(QsWindow.window, p.x, p.y);
-            }
+            const p = anchor.mapToItem(QsWindow.window.contentItem, x, y);
+            item.display(QsWindow.window, p.x, p.y);
             return;
         }
         // Close first: the menu resets its submenu stack before the opener's

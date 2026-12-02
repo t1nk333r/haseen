@@ -374,6 +374,7 @@ sys pactl 'get-default-sink) cat "$SANDBOX/default-sink"; exit 0 ;;
 list\ sinks\ short) printf "3\talsa_output.speaker\n6\thaseen_speaker_tuning\n8\talsa_output.hdmi\n"; exit 0 ;;
 list\ sink-inputs) printf "Sink Input #11\n\tSink: 3\n\t\tnode.name = \"haseen_speaker_tuning.output\"\n"; exit 0 ;;
 list\ sinks) cat "$SANDBOX/sinks.txt"; exit 0 ;;
+list\ sources) [ "${LC_ALL:-}" = C ] && cat "$SANDBOX/sources.txt" || echo "Quelle #1"; exit 0 ;;
 "-f json list sinks") cat "$SANDBOX/sinks.json"; exit 0 ;;
 get-sink-volume*) echo "Volume: front-left: 32768 /  $(cat "$SANDBOX/volume")% / -18.06 dB"; exit 0 ;;
 get-sink-mute*) echo "Mute: no"; exit 0 ;;'
@@ -386,6 +387,15 @@ assert_eq "the speaker behind a tuning and an unplugged port are unavailable" \
     "alsa_output.speaker	0
 alsa_output.hdmi	0
 haseen_speaker_tuning	1" "$(fk omarchy-audio-sink-availability)"
+# Sources too, so the panel can leave an empty headset jack out; pactl is
+# read in the C locale, whose words the parser knows (Omarchy #18725, plan 216).
+printf 'Source #1\n\tName: alsa_input.headset\n\tPorts:\n\t\theadset-mic: Headset Microphone (type: Headset, priority: 100, not available)\n\tActive Port: headset-mic\nSource #2\n\tName: alsa_input.internal\n\tPorts:\n\t\tinternal-mic: Internal Microphone (type: Mic, priority: 90, available)\n\tActive Port: internal-mic\nSource #3\n\tName: alsa_output.speaker.monitor\n' >"$SANDBOX/sources.txt"
+assert_eq "an unplugged input is unavailable, an input without ports is not" \
+    "alsa_input.headset	0
+alsa_input.internal	1
+alsa_output.speaker.monitor	1" "$(LC_ALL=de_DE.UTF-8 fk omarchy-audio-sink-availability sources)"
+capture fk omarchy-audio-sink-availability speakers
+assert_status "an unknown kind is refused" 1 "$STATUS"
 assert_eq "the tuning's fronted sink comes from haseen audio tuning" "alsa_output.speaker" "$(fk omarchy-audio-tuning fronted-sink)"
 : >"$CALLS"
 fk omarchy-audio-tuning on --force --dry-run >/dev/null
@@ -531,6 +541,28 @@ assert_eq "a region pick prints slurp's geometry" "10,20 300x200" "$(fk omarchy-
 : >"$SANDBOX/slurp.txt"
 capture fk omarchy-capture-region region
 assert_status "a cancelled pick fails" 1 "$STATUS"
+# A bare click snaps to the monitor under it, focused or not, and the picker
+# hints the windows of every visible workspace; a mirroring monitor adds no
+# rectangle (Omarchy #19030, plan 216).
+echo '[{"id":0,"name":"eDP-1","focused":false,"x":0,"y":0,"width":1920,"height":1080,"scale":1,"transform":0,"activeWorkspace":{"id":1}},
+{"id":1,"name":"DP-1","focused":true,"x":1920,"y":0,"width":2560,"height":1440,"scale":1,"transform":0,"activeWorkspace":{"id":2}},
+{"id":2,"name":"HDMI-A-1","focused":false,"x":0,"y":0,"width":1920,"height":1080,"scale":1,"transform":0,"mirrorOf":"eDP-1","activeWorkspace":{"id":1}}]' >"$SANDBOX/monitors.json"
+echo '[{"workspace":{"id":1},"at":[10,10],"size":[900,1000]},{"workspace":{"id":2},"at":[1930,10],"size":[1200,1400]},
+{"workspace":{"id":3},"at":[10,10],"size":[300,300]}]' >"$SANDBOX/clients.json"
+echo "100,100 1x1" >"$SANDBOX/slurp.txt"
+assert_eq "a bare click on an unfocused monitor snaps to that monitor" "0,0 1920x1080" "$(fk omarchy-capture-region smart)"
+assert_eq "which --match-monitor names" "monitor:eDP-1" "$(fk omarchy-capture-region smart --match-monitor)"
+echo "2000,100 1x1" >"$SANDBOX/slurp.txt"
+assert_eq "a bare click on the focused monitor still snaps to it" "1920,0 2560x1440" "$(fk omarchy-capture-region smart)"
+stub slurp 'cat >"$SANDBOX/rects.txt"; cat "$SANDBOX/slurp.txt" 2>/dev/null'
+fk omarchy-capture-region windows >/dev/null
+assert_eq "every laid-out monitor and its visible windows are offered, no mirror or hidden workspace" "0,0 1920x1080
+1920,0 2560x1440
+10,10 900x1000
+1930,10 1200x1400" "$(<"$SANDBOX/rects.txt")"
+stub slurp 'cat "$SANDBOX/slurp.txt" 2>/dev/null'
+echo '[{"id":0,"name":"eDP-1","focused":true,"disabled":false,"x":0,"y":0,"width":1920,"height":1080,"scale":1,"transform":0,"activeWorkspace":{"id":1}}]' >"$SANDBOX/monitors.json"
+rm -f "$SANDBOX/clients.json"
 : >"$CALLS"
 capture fk omarchy-capture-screenshot fullscreen copy --dry-run
 capture fk omarchy-capture-screenshot region save --dry-run

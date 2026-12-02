@@ -340,6 +340,16 @@ assert_contains "time sync: restart" "$OUTPUT" "DRYRUN: sudo systemctl restart s
 capture haseen time timezone Europe/Berlin --dry-run
 all+="$OUTPUT"
 assert_contains "timezone: set" "$OUTPUT" "DRYRUN: sudo timedatectl set-timezone Europe/Berlin"
+# Set for real (sudo and the shell stand-ins), the bar clock is told at once
+# (plan 216).
+tz_bin="$SANDBOX/tz-bin"
+mkdir -p "$tz_bin"
+printf '#!/bin/sh\necho "sudo $*" >>"%s"\n' "$SANDBOX/tz.log" >"$tz_bin/sudo"
+printf '#!/bin/sh\necho "haseen $*" >>"%s"\n' "$SANDBOX/tz.log" >"$tz_bin/haseen"
+chmod +x "$tz_bin/sudo" "$tz_bin/haseen"
+capture env PATH="$tz_bin:$PATH" HASEEN_INLINE=1 "$REPO/bin/haseen-time" timezone Europe/Berlin
+assert_eq "timezone: set, then the bar clock resyncs" "sudo timedatectl set-timezone Europe/Berlin
+haseen shell ipc clock resync" "$(cat "$SANDBOX/tz.log")"
 capture haseen time timezone ../../etc/passwd --dry-run
 assert_status "timezone: path climb refused" 1 "$STATUS"
 capture haseen time timezone Mars/Olympus --dry-run

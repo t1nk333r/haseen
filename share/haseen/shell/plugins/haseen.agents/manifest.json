@@ -24,7 +24,7 @@
     "accounts": {
       "type": "boolean",
       "default": false,
-      "description": "Give Claude, Codex and Grok one line per account in the list once a provider has two (haseen agent list --accounts); clicking one makes new sessions start as it, and its pencil renames it"
+      "description": "Give Claude, Codex and Grok one line per account in the list once someone is signed in or there are two (haseen agent list --accounts); clicking one makes new sessions start as it, and its pencil renames it"
     },
     "usage": {
       "type": "boolean",

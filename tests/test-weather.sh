@@ -360,6 +360,9 @@ ShellRoot {
 
     property var svc: null
     property bool saved: false
+    property real firstUpdate: 0
+    property real quietUpdate: 0
+    property real quietSince: 0
 
     function state(): var {
         return { source: svc.locationSource, query: svc.locationQuery, location: svc.reportLocation, note: svc.geoclueNote,
@@ -438,6 +441,24 @@ ShellRoot {
                 return;
             if (refused ? probe.svc.label === "" : !probe.svc.dailyForecastReport)
                 return;
+            // WEATHER_ONLINE: once the start's answers have been quiet for
+            // 1.5 s (a start may fetch twice), the network drops and comes
+            // back; the result waits for an answer after that.
+            if (Quickshell.env("WEATHER_ONLINE") === "1" && probe.firstUpdate === 0) {
+                if (probe.svc.updated !== probe.quietUpdate) {
+                    probe.quietUpdate = probe.svc.updated;
+                    probe.quietSince = Date.now();
+                    return;
+                }
+                if (Date.now() - probe.quietSince < 1500)
+                    return;
+                probe.firstUpdate = probe.svc.updated;
+                probe.svc.online = false;
+                probe.svc.online = true;
+                return;
+            }
+            if (probe.firstUpdate > 0 && probe.svc.updated === probe.firstUpdate)
+                return;
             if (Quickshell.env("WEATHER_SAVE") === "1" && !probe.saved) {
                 probe.saved = true;
                 probe.svc.setLocation("Paris", 48.8566, 2.3522);
@@ -452,7 +473,7 @@ EOF
     run_service() { # MODE SETTINGS [SAVE]
         : >"$CURL_LOG"
         jq -n --argjson s "$2" '{plugins: {"haseen.weather": {settings: $s}}}' >"$CFG"
-        capture env WAI_MODE="$1" WEATHER_SAVE="${3:-0}" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' \
+        capture env WAI_MODE="$1" WEATHER_SAVE="${3:-0}" WEATHER_ONLINE="${WEATHER_ONLINE:-0}" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' \
             QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
             timeout 40 dbus-run-session --config-file="$REPO/tools/smoke-session.conf" -- "$QS_BIN" -p "$harness"
         result="$(sed -n 's/^.*RESULT //p' <<<"$OUTPUT" | tail -n1)"
@@ -540,6 +561,15 @@ EOF
     assert_eq "wttr.in refused: no hours" "0" "$(sr .hours)"
     assert_eq "wttr.in refused: the panel has only Now and no curve" "1|false" "$(sr '"\(.panel.slots)|\(.panel.hasHours)"')"
     assert_eq "wttr.in refused: Open-Meteo's days" "3" "$(sr .days)"
+
+    # The network coming back fetches at once, without waiting out the
+    # 15-minute refresh (Omarchy #18083, plan 216).
+    # The harness answers only once a report newer than the quiet start's
+    # has arrived, so a result is the proof.
+    WEATHER_ONLINE=1 run_service ok '{"location":"Paris"}'
+    fetches="$(grep -c 'format=j1' "$CURL_LOG")"
+    assert_eq "network back: fetched again at once" "yes" "$( ((fetches >= 2)) && echo yes || echo "no ($fetches)")"
+    assert_eq "network back: the report is current" "Paris" "$(sr .location)"
 
     # The panel's pick: Config.setRuntime at once, shell.json via --set.
     run_service ok '{}' 1

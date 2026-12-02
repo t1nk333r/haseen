@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import Quickshell.Networking
 import qs.Haseen
 import "Model.js" as Model
 
@@ -19,6 +20,9 @@ import "Model.js" as Model
 // locationName labels coordinates), else a GeoClue position from
 // `haseen-weather-location --detect`, else the IP lookup; edits persist
 // through `haseen-weather-location --set/--clear` into shell.json.
+// The fetch also runs the moment NetworkManager reports full connectivity
+// (Omarchy 7bec2a589, #18083, plan 216): a slow Wi-Fi join at boot or wake
+// used to leave the bar blank until the next 15-minute refresh.
 Scope {
     id: root
 
@@ -90,6 +94,16 @@ Scope {
     readonly property string reportWind: current ? (useImperial ? (current.windspeedMiles + " mph") : (current.windspeedKmph + " km/h")) : ""
     readonly property string reportHumidity: current ? (current.humidity + "%") : ""
     readonly property string statusLine: Model.statusLine(reportLocation, reportTempNum === "" ? "" : reportTempNum + tempUnit, reportWind, I18n.tr)
+
+    // Full internet connectivity by NetworkManager's check; turning true is
+    // the cue to fetch at once. Restarting the refresh timer fetches now
+    // (triggeredOnStart) and counts the next scheduled refresh from here.
+    // Writable so the test harness can play the network coming back.
+    property bool online: Networking.connectivity === NetworkConnectivity.Full
+    onOnlineChanged: {
+        if (online && autoFetch)
+            refreshTimer.restart();
+    }
 
     // Keep the previous report visible while the new location loads.
     onLocationQueryChanged: {
@@ -379,6 +393,8 @@ Scope {
     // Omarchy's refresh cadence (15 minutes); the first run is at start.
     // haseen:sample
     Timer {
+        id: refreshTimer
+
         interval: 900000
         repeat: true
         running: root.autoFetch

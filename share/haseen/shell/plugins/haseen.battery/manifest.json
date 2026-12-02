@@ -3,7 +3,7 @@
   "id": "haseen.battery",
   "name": "Battery",
   "version": "2.0.0",
-  "description": "Battery level via UPower (hidden without a battery), low and critical battery notifications with an optional critical action, and a power panel: charge, time left, power draw, health, power profile and charge limit",
+  "description": "Battery level via UPower (hidden without a battery), low and critical battery notifications with an optional critical action, and a power panel: charge, time left, power draw, health, the last 24 hours and the last sleep, power profile and charge limit",
   "kinds": [
     "bar-widget",
     "service",

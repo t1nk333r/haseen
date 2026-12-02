@@ -5,7 +5,8 @@
 # Heinemeier Hansson): the packages and paths are Omarchy's; omarchy-pkg-drop
 # -> haseen remove; Omarchy deletes the data without asking, haseen asks
 # (default no; --yes keeps it, --purge or a yes at a terminal deletes it,
-# remove-lib.sh); --dry-run prints the plan (plan 102). Not
+# remove-lib.sh); --dry-run prints the plan (plan 102). The running app is
+# quit first, as in 4.6 (plan 216). Not
 # ~/.cache/codex-runtimes: the Codex CLI, a package of its own, resolves its
 # runtime there.
 set -Eeuo pipefail
@@ -29,6 +30,10 @@ take_purge
     exit 2
 }
 require_not_root
+# The app rewrites ~/.config/Codex for as long as it runs, so a removal that
+# left it running deleted the directory and watched it come straight back
+# (Omarchy e5fb78ae7, #18799, plan 216).
+quiet pkill -x ChatGPT || true
 remove_pkgs openai-codex-desktop
 delete_asked "Also delete its settings and caches" purge \
     "$HOME/.config/Codex" "$HOME/.cache/Codex" || true

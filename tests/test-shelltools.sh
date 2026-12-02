@@ -515,6 +515,35 @@ assert_contains "the herdr pane changes into that directory" "$OUTPUT" "LAYOUT d
 run_typed "$LAYOUT/plain" "${typed[1]}"
 assert_contains "the next directory gets a herdr tab running the layout" "$OUTPUT" "LAYOUT dl claude in $LAYOUT/plain"
 
+# tsl/hsl type the whole command into every pane, not only its first word
+# (Omarchy #18818, plan 216): words after the count arrive quoted, one string
+# arrives as written.
+run_sl() { # LINE — run a typed line with a stub agent that prints its words
+    capture env -i PATH="$BARE" bash --noprofile --norc -c \
+        'function claude { printf "<%s>" "$@"; echo; }; eval "$1"' _ "$1"
+}
+: >"$TYPED"
+capture env -i HOME="$HOME" PATH="$LAYOUTPATH" TYPED="$TYPED" TMUX=/nonexistent,1,0 TMUX_PANE=%1 \
+    bash --noprofile --norc -c ". '$SHELLDIR/init.sh'; tsl 2 claude --model 'big one'"
+assert_status "tsl drives tmux" 0 "$STATUS"
+mapfile -t typed <"$TYPED"
+assert_eq "tsl types into each of its panes" "2" "${#typed[@]}"
+run_sl "${typed[1]}"
+assert_eq "every tsl pane gets the whole command" "<--model><big one>" "$OUTPUT"
+: >"$TYPED"
+capture env -i HOME="$HOME" PATH="$LAYOUTPATH" TYPED="$TYPED" TMUX=/nonexistent,1,0 TMUX_PANE=%1 \
+    bash --noprofile --norc -c ". '$SHELLDIR/init.sh'; tsl 2 'claude --resume'"
+mapfile -t typed <"$TYPED"
+assert_eq "a one-string tsl command is typed as written" "claude --resume" "${typed[0]}"
+: >"$TYPED"
+capture env -i HOME="$HOME" PATH="$LAYOUTPATH" TYPED="$TYPED" HERDR_PANE_ID=p1 HERDR_WORKSPACE_ID=w1 \
+    bash --noprofile --norc -c ". '$SHELLDIR/init.sh'; hsl 2 claude --model 'big one'"
+assert_status "hsl drives herdr" 0 "$STATUS"
+mapfile -t typed <"$TYPED"
+assert_eq "hsl runs in each of its panes" "2" "${#typed[@]}"
+run_sl "${typed[1]}"
+assert_eq "every hsl pane gets the whole command" "<--model><big one>" "$OUTPUT"
+
 # --- several agent accounts: a plain claude follows the switch (plan 129) ----
 # Omarchy 4.5 routes claude/codex/grok through a system mise wrapper; haseen
 # defines the same indirection as a function, and only where an account

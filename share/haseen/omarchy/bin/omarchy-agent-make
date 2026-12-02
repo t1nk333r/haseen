@@ -1,12 +1,48 @@
 #!/usr/bin/env bash
-# omarchy-agent-make — have an agent make a new theme, plugin, app or game.
-# Runs Omarchy's own copy (bin/omarchy-agent-make@v4.6.0-rc2; MIT, Copyright (c) David
-# Heinemeier Hansson) where Omarchy is installed, through
-# omarchy_passthrough: its state stays where Omarchy keeps it, and its calls
-# to other omarchy-* names reach haseen's answers. Without Omarchy it refuses
-# and says the haseen way (plan 204).
+# omarchy-agent-make — have a coding agent make a new theme or shell plugin:
+# haseen agent make, never Omarchy's own copy. Omarchy's
+# (bin/omarchy-agent-make@v4.6.0-rc2; MIT, Copyright (c) David Heinemeier
+# Hansson) prompts its agent for an Omarchy theme or plugin, which haseen's
+# themes and plugins are not. --agent and --provider map across; --local-model
+# waits for local models (plan 206), and app and game for a Studio and Game
+# Vibes, which haseen does not ship (plans 205 and 208).
 set -Eeuo pipefail
 # shellcheck source=../lib.sh
 source "$(dirname "$(readlink -f "$0")")/../lib.sh"
-omarchy_passthrough_row "none: haseen agent account (accounts) and the agents panel, plan 205" \
-    "haseen has no answer of its own for this yet (the agents panel, plan 205, takes the agent commands over), so it runs Omarchy's own copy, and Omarchy is not installed." "$@"
+USAGE="Usage: omarchy-agent-make [--agent <id> | --provider <id>] <theme|plugin> [--dry-run]"
+omarchy_help "$USAGE
+
+haseen's answer to Omarchy's command (haseen agent make): the default agent,
+or the agent or pay-as-you-go provider it names, makes a new haseen theme
+or shell plugin. --local-model, app and game are refused." "$@"
+target=() args=() kind=""
+while (($#)); do
+    case $1 in
+    --dry-run) args+=("$1") ;;
+    --agent | --provider)
+        (($# >= 2)) || {
+            echo "$1 needs a value" >&2
+            exit 1
+        }
+        target=("$1" "$2")
+        shift
+        ;;
+    --local-model)
+        echo "omarchy-agent-make: haseen runs no local model yet (plan 206 adds them); name an agent with --agent instead" >&2
+        exit 1
+        ;;
+    theme | plugin) [[ -z $kind ]] && kind=$1 || kind=bad ;;
+    app | game)
+        printf '%s\n' "omarchy-agent-make: haseen has no $1 starter: Omarchy's needs its Studio and Game Vibes, which haseen does not ship." \
+            "The haseen way: haseen agent make theme, or haseen agent make plugin" >&2
+        exit 1
+        ;;
+    *) kind=bad ;;
+    esac
+    shift
+done
+[[ $kind == theme || $kind == plugin ]] || {
+    echo "$USAGE" >&2
+    exit 1
+}
+haseen_exec agent-make "${target[@]}" "$kind" "${args[@]}"

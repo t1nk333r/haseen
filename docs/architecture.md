@@ -285,7 +285,7 @@ shell's own helpers: `qs ipc`, `wl-copy`, `haseen` CLI writes, probes.
 
 ```json
 {
-  "bar": { "position": "top|bottom|left|right", "height": 28, "transparent": false,
+  "bar": { "position": "top|bottom|left|right", "height": 28, "transparent": false, "mist": false,
            "left": ["haseen.workspaces"], "center": ["haseen.clock", "haseen.media"], "right": ["haseen.tray", "…"],
            "overflow": [], "pinned": [] },
   "frame": { "enabled": false, "thickness": 6 },
@@ -311,7 +311,14 @@ over the bar, so the widget still gets both clicks), but not on the overflow
 chevron or in arrange mode. The text colour then comes from
 `Theme.barForeground`, which is set at runtime from the wallpaper under the
 bar (`bin/haseen-bar-text-color`) and is not a theme key. Every bar widget's
-normal-state text uses `Theme.barForeground`.
+normal-state text uses `Theme.barForeground`. The script point-samples the
+strip and runs only when transparency, `bar.mist`, the bar's edge or size, the
+theme colours, the screen or the wallpaper link's target changes, never on a
+timer; one run is a bounded ImageMagick pass (a 1920 px canvas, 512 MiB, no
+disk or map spill, 5 s). With `bar.mist` on (off by default, `haseen bar
+mist`, plan 211), a strip neither theme colour can carry gets
+`BarMist.qml`, a gradient of `Theme.bar.background` on the bottom layer
+behind a transparent bar (no blur), and keeps the theme's text.
 
 A bar widget that is invisible (`visible: false`, also inside an Omarchy or
 DMS host) or reports `implicitWidth` 0 gets a zero-size slot: no room, no
@@ -431,7 +438,12 @@ existing means on. The names are `dnd`, `idle-off`, `screensaver-off`,
 them only through the `qs.Haseen.Flags` singleton. `gestures` is written by the
 `gestures` hardware quirk on a machine with a touchpad; the `haseen.gestures`
 widget is listed in the default `bar.right` and takes no room without it, so
-enabling it never rewrites the user's `shell.json`.
+enabling it never rewrites the user's `shell.json`. Omarchy 4.6's default
+gestures are its `defaultGestures` setting, off until
+`haseen toggle default-gestures on` or the panel's switch: every gesture slot
+`shell.json` leaves unset then takes Omarchy's action in haseen's terms, and
+`haseen gestures apply` leaves the set out while a file in `~/.config/hypr`
+calls `hl.gesture` itself (plan 215).
 
 Settings live in **six** stores, and `share/haseen/lib/settings.sh` is the map
 over all of them (`haseen settings list`, `haseen settings set <key> [value]`,
@@ -555,7 +567,7 @@ already there), and refuses the reserved `haseen.*` namespace (plan 187).
   - `inert`: nothing to do under haseen; one line on stderr, exit 0;
   - `apple`: recorded, not provided.
 
-  `lib.sh` finds haseen from the script's own location (they run from `/usr/local/bin` with no `HASEEN_PATH`) and sources `lib/common.sh`, so every change honours `--dry-run`. `bin/omarchy` routes `omarchy a b` to the longest `omarchy-a-b…`, with Omarchy's aliases, and `omarchy commands` lists what each does here. `install.sh` links every `bin/<name>` into `PREFIX/bin` as `../share/haseen/omarchy/bin/<name>`, ahead of an installed Omarchy's `/usr/bin` copies; a file there that is not that link is never replaced, and `--uninstall-tree` removes only the links. An Omarchy-seeded `~/.config/uwsm/env` can prepend `$OMARCHY_PATH/bin` to the session's `PATH`, so the desktop layer's `~/.config/uwsm/env.d/10-haseen` (sourced after it) and the shell init (`default/shell/init.sh`) put `share/haseen/omarchy/bin` first; `haseen doctor` checks the compositor's `PATH` (from Hyprland's `/proc/<pid>/environ`) and the terminal's, and fails when another directory's `omarchy-launch-shell` comes first. Shell restarts never start Omarchy's shell: `omarchy-launch-shell` (where Omarchy's own `omarchy-restart-shell` ends, through `hyprctl dispatch exec_cmd`) and `omarchy-restart-shell` stop any Quickshell instance of `$OMARCHY_PATH/shell` and start or restart the desktop shell haseen uses (`haseen-shell.service`, or `dms.service` after `haseen shell use dms`); `omarchy-update` is `haseen update`. `omarchy-battery-status [--shell]` → `haseen battery status` (plan 060): the charge-limit window comes from `charge_control_*_threshold`, not UPower's fixed 75-80% default. `haseen battery limit set|off|save|restore` writes and records it in `/etc/haseen/charge-limit`; `haseen setup battery-limit on` (opt-in, laptops only) installs `haseen-charge-limit.service` and a system-sleep hook to restore it. Absolute-path calls (`/usr/bin/omarchy-*`, `$OMARCHY_PATH/bin/…`, Omarchy's own units) still run Omarchy's copies; their inner calls by name reach haseen. `haseen doctor` reports whose commands come first on `PATH` and an Omarchy shell running beside haseen's.
+  `lib.sh` finds haseen from the script's own location (they run from `/usr/local/bin` with no `HASEEN_PATH`) and sources `lib/common.sh`, so every change honours `--dry-run`. `bin/omarchy` routes `omarchy a b` to the longest `omarchy-a-b…`, with Omarchy's aliases, and `omarchy commands` lists what each does here. `install.sh` links every `bin/<name>` into `PREFIX/bin` as `../share/haseen/omarchy/bin/<name>`, ahead of an installed Omarchy's `/usr/bin` copies; a file there that is not that link is never replaced, and `--uninstall-tree` removes only the links. An Omarchy-seeded `~/.config/uwsm/env` can prepend `$OMARCHY_PATH/bin` to the session's `PATH`, so the desktop layer's `~/.config/uwsm/env.d/10-haseen` (sourced after it) and the shell init (`default/shell/init.sh`) put `share/haseen/omarchy/bin` first; `haseen doctor` checks the compositor's `PATH` (from Hyprland's `/proc/<pid>/environ`) and the terminal's, and fails when another directory's `omarchy-launch-shell` comes first. Shell restarts never start Omarchy's shell: `omarchy-launch-shell` (where Omarchy's own `omarchy-restart-shell` ends, through `hyprctl dispatch exec_cmd`) and `omarchy-restart-shell` stop any Quickshell instance of `$OMARCHY_PATH/shell` and start or restart the desktop shell haseen uses (`haseen-shell.service`, or `dms.service` after `haseen shell use dms`); `omarchy-update` is `haseen update`. `omarchy-battery-status [--shell]` → `haseen battery status` (plan 060): the charge-limit window comes from `charge_control_*_threshold`, not UPower's fixed 75-80% default. `haseen battery limit set|off|save|restore` writes and records it in `/etc/haseen/charge-limit`; `haseen setup battery-limit on` (opt-in, laptops only) installs `haseen-charge-limit.service` and a system-sleep hook to restore it, and a udev rule (plan 213) that runs `haseen battery limit rearm` when a charger goes offline or the battery reports Full, which ends `haseen battery limit once` (charge to 100% one time; `omarchy-battery-limit once`). The power panel's 24-hour chart reads UPower's own history (`haseen battery history`, `GetHistory`, when the panel opens); its Last sleep row reads `/run/haseen/last-sleep`, which `haseen battery sleep record` writes from the opt-in hook `haseen setup sleep-stats on` installs. Absolute-path calls (`/usr/bin/omarchy-*`, `$OMARCHY_PATH/bin/…`, Omarchy's own units) still run Omarchy's copies; their inner calls by name reach haseen. `haseen doctor` reports whose commands come first on `PATH` and an Omarchy shell running beside haseen's.
 - **Omarchy's own packages** (plan 101, `share/haseen/lib/omarchy-guard.sh`). On a machine that keeps `omarchy` and `omarchy-settings`, two absolute paths matter: `/usr/bin/omarchy-migrate` and Omarchy's own `/usr/bin/omarchy-update` (which runs it right after its pacman transaction) run Omarchy's migrations, which edit Limine, the owner's plugin directory, fcitx5 and haseen's packages; and `omarchy-settings`' install scriptlet copies `Theme=omarchy` over `/etc/plymouth/plymouthd.conf`. So:
   - every migration the package ships is recorded as done in Omarchy's own ledger (`~/.local/state/omarchy/migrations/<name>.sh`, or `$OMARCHY_MIGRATION_STATE`): `haseen migrate omarchy` for the user, the migration `1792605416-seal-omarchy-migrations.sh` once, and the base layer's pacman hook `50-haseen-omarchy.hook` after every transaction that installs or upgrades either package, which runs `haseen omarchy guard` as root: the seal for each login account with `~/.local/state/haseen`, through `runuser` as that user, and `plymouth-set-default-theme haseen` when haseen's splash is installed and the file names Omarchy's. The hook sorts before the initramfs and Limine hooks, so an initramfs built in the same transaction embeds haseen's splash. Its Exec names `PREFIX/bin/haseen`, so `install.sh --uninstall-tree` removes it with the tree when it names that prefix's haseen; a hook naming another one stays (plan 186);
   - the ledger is Omarchy's own state, never a file haseen seeded, so writing it is not editing a user's file: haseen only adds a marker for a migration that has none, never changes or removes one Omarchy wrote, and never touches a ledger entry that is not a regular file (it names it and seals the rest);
@@ -580,8 +592,8 @@ When `~/.local/state/haseen/active-shell` contains `dms`, it hands the call to
 | `menu` | `toggle(path)`; `haseen menu [path]` wraps it. `select(request): string`: the card as a pick list (plan 071) on a JSON request file `{prompt, options, selectionFile, doneFile, width, height}`; the choice goes to `selectionFile`, then one line to the caller's FIFO `doneFile`, also when nothing was chosen; answers the shell's PID, or `unavailable` when no menu plugin is on (a menu that is on but does not take the request gets the FIFO line instead, plan 196). `haseen menu select` wraps it and exits 1 on `unavailable` |
 | `lock` | `lock(): string`: `ok` once the plugin that provides `lock` has the request, `unavailable` when none does (off, failed to load, not loaded yet); `haseen system lock` then asks logind, and the sleep lock warns (plan 196) |
 | `notifications` | `clear()`, `toggleDnd()` (also writes the `dnd` flag) |
-| `bar` | `toggle()`, `transparent(mode)`, `position(pos)`, `tray(mode)`, `overflow(verb, id)`, `move(id, to, before, pin)`, `arrange(mode)` (focused screen, session only), `status()` (with each screen's `overflow` panel and `arranging`) |
-| `screensaver` | `start(style)` (`ttfx`, `native` or `default`) |
+| `bar` | `toggle()`, `transparent(mode)`, `mist(mode)`, `position(pos)`, `tray(mode)`, `overflow(verb, id)`, `move(id, to, before, pin)`, `arrange(mode)` (focused screen, session only), `status()` (with each screen's `overflow` panel and `arranging`) |
+| `screensaver` | `start(style)` (`ttfx`, `omarchy`, `native` or `default`; `omarchy` is Omarchy 4.6's native screensaver binary, plan 214) |
 | `nightlight` | `on()`, `off()`, `toggle()`, `refresh()`, `status(): string` |
 | `pager` | `count()`, `probe()`, `cards()`, `clear()`, `dnd()`, `expand()`, `snooze(minutes)`, `snoozeAll(minutes)`, `unsnooze(key)`, `snoozes()`, `codes(state)`, `open(deckKey)`, `act(identifier)`, `reply(text)`, `dismissOne()`, `dismissAll()`, `dismissShown()`, `invokeLast()`, `showHistory()`, `forgetHistory()`, `dismiss(summary)`, `recent(action)`, … (plan 025) |
 | `haseen.prayers` | `refresh()`, `status()` (plan 026) |
