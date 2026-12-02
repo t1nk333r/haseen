@@ -26,7 +26,14 @@ import "Agents.js" as Agents
 //                (`haseen agent make`);
 //   Add an agent the + swaps the page for the agents haseen can install
 //                from a binary repo and sign in to (`haseen agent add`), in
-//                the floating terminal;
+//                the floating terminal, then the local models that fit this
+//                computer (plan 206);
+//   local models a line per coding model the omarchy-local-ai engine has set
+//                up here (plan 206), keyed local:<recipe>: its download,
+//                loading or error, read from the engine's status.json while
+//                the panel is open (watched, never polled), and play, pause,
+//                update, remove and the terminal (Pi on it), each through
+//                `haseen agent local` or `haseen agent start`;
 //   instructions the file button: the shared ~/.agents/AGENTS.md, created
 //                or linked only where nothing is (`haseen agent
 //                instructions --edit`);
@@ -37,8 +44,8 @@ import "Agents.js" as Agents
 //
 // Nothing runs until the panel opens, and nothing polls: one list and one
 // scan when it opens, one more per `r` or change (a list that a later change
-// overtook is dropped and runs again); the picker lists once each time it
-// opens.
+// overtook is dropped and runs again), and one when the set of local models
+// changes; the picker lists once each time it opens.
 Column {
     id: root
 
@@ -78,9 +85,19 @@ Column {
     property bool picking: false
     property var offers: ({
             subscription: [],
-            payg: []
+            payg: [],
+            local: []
         })
     property bool offered: false
+    // The local models, as the engine's status.json last said (the last
+    // whole copy), which set of coding models that is, and the button just
+    // pressed on each ("start", "stop", "update") until the engine answers.
+    property var localStatus: ({
+            models: {}
+        })
+    property string localKey: ""
+    property bool localSeen: false
+    property var pending: ({})
     // I18n's translators for Agents.js, which stays English on its own.
     readonly property var tx: ({
             tr: (text, ...args) => I18n.tr(text, ...args),
@@ -148,6 +165,48 @@ Column {
         root.forceActiveFocus();
     }
 
+    // A local model's play, pause or update: in its own scope, so it carries
+    // on when the panel closes; the line follows status.json meanwhile.
+    function act(recipe, verb): void {
+        const argv = Agents.localCommand(root.cli, verb, recipe);
+        if (argv.length === 0)
+            return;
+        const next = Object.assign({}, root.pending);
+        next[recipe] = verb;
+        root.pending = next;
+        Apps.launch(argv);
+    }
+
+    // A whole status.json: drawn at once. A button's pending state ends
+    // when its model's state changes, and a new set of models lists again.
+    function takeStatus(text): void {
+        const status = Agents.localStatus(text);
+        if (!status)
+            return;
+        const next = {};
+        for (const recipe in root.pending) {
+            const before = Agents.localModel(root.localStatus, recipe);
+            const now = Agents.localModel(status, recipe);
+            if (now && before && now.unit === before.unit && now.updating === before.updating)
+                next[recipe] = root.pending[recipe];
+        }
+        root.pending = next;
+        root.localStatus = status;
+        const key = Agents.localKey(status);
+        // The first copy is the one the opening list read too.
+        const first = !root.localSeen;
+        root.localSeen = true;
+        if (key === root.localKey || first) {
+            root.localKey = key;
+            return;
+        }
+        root.localKey = key;
+        if (listProc.running)
+            root.relist = true;
+        else if (root.listed)
+            root.list();
+    }
+
     function closePicker(): void {
         root.picking = false;
         root.forceActiveFocus();
@@ -183,6 +242,13 @@ Column {
             root.cursor = Math.max(root.agents.length > 0 ? 0 : -1, root.cursor - 1);
         } else if (row && (event.key === Qt.Key_S || event.key === Qt.Key_Space)) {
             root.change(Agents.starCommand(root.cli, row));
+        } else if (row && row.kind === "local" && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
+            // A stopped model starts first; one running opens in Pi.
+            const buttons = Agents.localButtons(Agents.localModel(root.localStatus, row.recipe), root.pending[row.recipe]);
+            if (buttons.open)
+                root.launch(Agents.startCommand(root.cli, row));
+            else if (buttons.play)
+                root.act(row.recipe, "start");
         } else if (row && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
             root.launch(Agents.startCommand(root.cli, row));
         } else {
@@ -223,7 +289,13 @@ Column {
                 count: root.rows.length,
                 agents: root.agents.map(a => a.key + (a.default ? ":default" : "")),
                 running: root.rows.map(r => r.name + ":" + r.pid + ":" + r.project),
-                offers: root.offers.subscription.concat(root.offers.payg).map(o => o.id)
+                offers: root.offers.subscription.concat(root.offers.payg).map(o => o.id),
+                local: root.offers.local.map(o => o.id + (o.short ? ":short" : "") + (o.reason !== "" ? ":unavailable" : "")),
+                models: root.agents.filter(a => a.kind === "local").map(a => {
+                    const m = Agents.localModel(root.localStatus, a.recipe);
+                    const meter = Agents.localMeter(m, root.pending[a.recipe]);
+                    return a.recipe + ":" + (m ? m.unit : "none") + ":" + (meter ? meter.title : "");
+                })
             });
         }
     }
@@ -296,7 +368,8 @@ Column {
         onExited: code => {
             root.offers = code === 0 ? Agents.offers(offerOut.text) : {
                 subscription: [],
-                payg: []
+                payg: [],
+                local: []
             };
             root.offered = true;
         }
@@ -304,6 +377,17 @@ Column {
             if (!running)
                 root.offered = true;
         }
+    }
+
+    // The engine's status.json, followed while the panel is open: it rewrites
+    // the file as a model downloads, loads or stops, and the watch reloads
+    // it. A missing file (no engine, or none set up) is no local model.
+    FileView {
+        path: Paths.omarchyState + "/agent-local/status.json"
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: root.takeStatus(text())
     }
 
     // --- the header ------------------------------------------------------------
@@ -342,7 +426,7 @@ Column {
 
             Text {
                 width: parent.width
-                text: root.picking ? I18n.tr("Subscription or pay as you go") : I18n.tr("Let's make something cool")
+                text: root.picking ? I18n.tr("Subscription, pay as you go, or local") : I18n.tr("Let's make something cool")
                 color: Theme.muted
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily
@@ -393,6 +477,11 @@ Column {
             required property int index
             readonly property bool hot: root.cursor === index
             readonly property bool editing: root.renaming !== "" && root.renaming === modelData.key
+            // A local model's state, as status.json has it now (plan 206).
+            readonly property bool isLocal: modelData.kind === "local"
+            readonly property var engineModel: isLocal ? Agents.localModel(root.localStatus, modelData.recipe) : null
+            readonly property var meter: isLocal ? Agents.localMeter(engineModel, root.pending[modelData.recipe], root.tx) : null
+            readonly property var buttons: Agents.localButtons(engineModel, isLocal ? root.pending[modelData.recipe] : "")
 
             width: root.width
             height: root.agentHeight
@@ -429,7 +518,7 @@ Column {
                 anchors.topMargin: Theme.gap / 2
                 visible: !agentRow.editing
                 text: Agents.title(agentRow.modelData)
-                color: agentRow.modelData.installed ? Theme.foreground : Theme.muted
+                color: agentRow.modelData.installed && !Agents.localStopped(agentRow.engineModel) ? Theme.foreground : Theme.muted
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
                 font.family: Theme.fontFamily
@@ -438,17 +527,45 @@ Column {
             }
 
             Text {
+                id: detail
+
                 anchors.left: mark.right
                 anchors.right: controls.left
                 anchors.rightMargin: Theme.gap
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: Theme.gap / 2
-                text: Agents.detailText(agentRow.modelData, root.tx)
-                color: agentRow.modelData.active ? Theme.accent : Theme.muted
+                text: agentRow.meter ? [agentRow.meter.title, agentRow.meter.value >= 0 ? Math.round(agentRow.meter.value * 100) + "%" : "", agentRow.meter.rate].filter(p => p !== "").join(" · ") : Agents.detailText(agentRow.modelData, root.tx)
+                color: agentRow.meter && agentRow.meter.error ? Theme.urgent : (agentRow.modelData.active ? Theme.accent : Theme.muted)
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
                 font.family: Theme.fontMono
                 font.pixelSize: Theme.font.caption
+
+                // A failed model's error opens its logs, which forgets the
+                // failure (docs/local-models.md@v4.6.0-rc2).
+                MouseArea {
+                    anchors.fill: parent
+                    enabled: !!agentRow.meter && agentRow.meter.logs
+                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    onClicked: root.launch(Agents.localTerminalCommand(root.cli, "logs", agentRow.modelData.recipe))
+                }
+            }
+
+            // How far a download is: a thin bar along the line's foot.
+            Rectangle {
+                anchors.left: mark.right
+                anchors.right: controls.left
+                anchors.rightMargin: Theme.gap
+                anchors.bottom: parent.bottom
+                height: 2
+                visible: !!agentRow.meter && agentRow.meter.value >= 0
+                color: Theme.surfaceAlt
+
+                Rectangle {
+                    width: parent.width * (agentRow.meter ? Math.max(0, agentRow.meter.value) : 0)
+                    height: parent.height
+                    color: Theme.accent
+                }
             }
 
             // The row's controls: the star always on the default, the rest
@@ -479,14 +596,36 @@ Column {
                             shown: agentRow.hot && agentRow.modelData.account !== ""
                         },
                         {
+                            id: "remove",
+                            glyph: "\uf1f8",
+                            shown: agentRow.hot && agentRow.buttons.remove
+                        },
+                        {
+                            id: "update",
+                            glyph: "\uf021",
+                            shown: agentRow.hot && agentRow.buttons.update
+                        },
+                        {
                             id: "star",
                             glyph: agentRow.modelData.default ? "\uf005" : "\uf006",
                             shown: agentRow.modelData.default || agentRow.hot
                         },
+                        // A local model's play or pause shows at all times,
+                        // as Omarchy's lines do.
+                        {
+                            id: "play",
+                            glyph: "\uf04b",
+                            shown: agentRow.buttons.play
+                        },
+                        {
+                            id: "pause",
+                            glyph: "\uf04c",
+                            shown: agentRow.buttons.pause
+                        },
                         {
                             id: "start",
                             glyph: "\uf120",
-                            shown: agentRow.hot && agentRow.modelData.installed
+                            shown: agentRow.hot && agentRow.modelData.installed && (!agentRow.isLocal || agentRow.buttons.open)
                         }
                     ]
 
@@ -515,6 +654,14 @@ Column {
                                     root.renaming = row.key;
                                 else if (control.modelData.id === "star")
                                     root.change(Agents.starCommand(root.cli, row));
+                                else if (control.modelData.id === "play")
+                                    root.act(row.recipe, "start");
+                                else if (control.modelData.id === "pause")
+                                    root.act(row.recipe, "stop");
+                                else if (control.modelData.id === "update")
+                                    root.act(row.recipe, "update");
+                                else if (control.modelData.id === "remove")
+                                    root.launch(Agents.localTerminalCommand(root.cli, "remove", row.recipe));
                                 else
                                     root.launch(Agents.startCommand(root.cli, row));
                             }
@@ -585,7 +732,7 @@ Column {
     // --- add an agent --------------------------------------------------------------
     Text {
         width: parent.width
-        visible: root.picking && root.offers.subscription.length + root.offers.payg.length === 0
+        visible: root.picking && root.offers.subscription.length + root.offers.payg.length + root.offers.local.length === 0
         text: root.offered ? I18n.tr("No agent haseen can install here: none is in an enabled repository.") : I18n.tr("Looking…")
         color: Theme.muted
         wrapMode: Text.Wrap
@@ -669,6 +816,81 @@ Column {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    // --- add an agent: use a local model (plan 206) ----------------------------------
+    // The recommended model first, marked so when there are others, then
+    // every other one that fits this computer; one the memory free now
+    // cannot start is dimmed, says what it needs, and cannot be chosen, so
+    // nothing that could not run is downloaded. Without the engine and no
+    // binary repo to install it from, one line says why.
+    PanelSectionHeader {
+        visible: root.picking && root.offers.local.length > 0
+        text: I18n.tr("Use a local model")
+    }
+
+    Repeater {
+        model: root.picking ? root.offers.local : []
+
+        delegate: CursorSurface {
+            id: offer
+
+            required property var modelData
+            readonly property bool choosable: modelData.reason === "" && !modelData.short
+
+            width: root.width
+            height: root.agentHeight
+            hasCursor: offerHover.containsMouse && choosable
+
+            Glyph {
+                id: offerMark
+
+                anchors.left: parent.left
+                anchors.leftMargin: Theme.gap / 2
+                anchors.verticalCenter: parent.verticalCenter
+                width: Theme.fontSize * 2
+                glyph: Agents.glyph("local")
+                color: offer.choosable ? Theme.foreground : Theme.muted
+            }
+
+            Text {
+                anchors.left: offerMark.right
+                anchors.right: parent.right
+                anchors.rightMargin: Theme.gap
+                anchors.top: parent.top
+                anchors.topMargin: Theme.gap / 2
+                text: offer.modelData.best && root.offers.local.length > 1 ? I18n.tr("%1 · Recommended", offer.modelData.name) : offer.modelData.name
+                color: offer.choosable ? Theme.foreground : Theme.muted
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.font.body
+                font.bold: true
+            }
+
+            Text {
+                anchors.left: offerMark.right
+                anchors.right: parent.right
+                anchors.rightMargin: Theme.gap
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: Theme.gap / 2
+                text: offer.modelData.reason !== "" ? I18n.tr("Unavailable: %1", offer.modelData.reason) : offer.modelData.short ? Agents.shortText(offer.modelData.short, root.tx) : offer.modelData.detail
+                color: Theme.muted
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
+                font.family: Theme.fontMono
+                font.pixelSize: Theme.font.caption
+            }
+
+            MouseArea {
+                id: offerHover
+
+                anchors.fill: parent
+                hoverEnabled: true
+                enabled: offer.choosable
+                onClicked: root.launch(Agents.pickCommand(root.cli, offer.modelData.id))
             }
         }
     }

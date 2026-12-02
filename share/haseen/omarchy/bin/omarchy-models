@@ -1,12 +1,93 @@
 #!/usr/bin/env bash
-# omarchy-models — run open models on this machine for your agents.
-# Runs Omarchy's own copy (bin/omarchy-models@v4.6.0-rc2; MIT, Copyright (c) David
-# Heinemeier Hansson) where Omarchy is installed, through
-# omarchy_passthrough: its state stays where Omarchy keeps it, and its calls
-# to other omarchy-* names reach haseen's answers. Without Omarchy it refuses
-# and says the haseen way (plan 204).
+# omarchy-models — run open models on this machine for your agents (plan 206).
+# Adapted from Omarchy bin/omarchy-models@v4.6.0-rc2 (MIT, Copyright (c) David
+# Heinemeier Hansson): the work is the omarchy-local-ai package's engine,
+# which this runs with the same arguments, as Omarchy's does (:27). Before a
+# model is set up (`use`), Podman and crun, plus nvidia-container-toolkit on
+# a machine with an NVIDIA GPU, are installed when missing (:29-55), here
+# through haseen's pkg_install in a terminal. haseen's differences:
+#   - the engine is not a base package here: haseen agent add local installs
+#     it when you pick a local model, and without it this says so;
+#   - a setup with no terminal to ask for the password in (Omarchy's polkit
+#     path for `use --detach`, :35-51) is refused while packages are missing:
+#     the agents panel sets models up in the floating terminal;
+#   - sharing a model needs the SSH server the other machines pair over
+#     (:61-67); where Omarchy sets it up first, this says how (haseen setup
+#     sshd) and shares nothing;
+#   - no launcher is written per model (:69-76, omarchy-models-launchers):
+#     a model opens from the agents panel or with omarchy-agent --local-model;
+#   - --dry-run (before --) prints the engine call, and the package installs,
+#     for every command that changes something.
 set -Eeuo pipefail
 # shellcheck source=../lib.sh
 source "$(dirname "$(readlink -f "$0")")/../lib.sh"
-omarchy_passthrough_row "none: haseen's local models are a later plan" \
-    "haseen has no answer of its own for this yet (a later plan brings local models), so it runs Omarchy's own copy, and Omarchy is not installed." "$@"
+# shellcheck source=../../lib/packages.sh
+source "$HASEEN_PATH/lib/packages.sh"
+# shellcheck source=../../lib/hardware.sh
+source "$HASEEN_PATH/lib/hardware.sh"
+
+ENGINE="omarchy-local-ai"
+usage() {
+    cat <<EOF
+Usage: omarchy-models <command> [arguments...] [--dry-run]
+
+haseen's answer to Omarchy's command: runs omarchy-local-ai, the engine that
+runs open models on this machine for your coding agents, with the same
+commands (use, list, status, start, stop, update, remove, logs, ...; see
+$ENGINE --help). use installs Podman and crun first when they are missing,
+and nvidia-container-toolkit with an NVIDIA GPU. --dry-run prints what a
+command that changes something would run.
+Install the engine with: haseen agent add local
+EOF
+}
+
+args=() ended=false
+for a in "$@"; do
+    if ! $ended && [[ $a == --dry-run ]]; then
+        DRY_RUN=true
+        continue
+    fi
+    [[ $a == -- ]] && ended=true
+    args+=("$a")
+done
+case ${args[0]:-} in
+-h | --help | help | "")
+    usage
+    [[ -n ${args[0]:-} ]]
+    exit
+    ;;
+esac
+verb=${args[0]}
+
+if ! have "$ENGINE"; then
+    $DRY_RUN && [[ $verb == use ]] || die "local models need the $ENGINE engine, which is not installed: haseen agent add local"
+fi
+
+if [[ $verb == use ]]; then
+    packages=(podman crun)
+    hw_probe_nvidia && packages+=(nvidia-container-toolkit)
+    missing=()
+    for p in "${packages[@]}"; do
+        pkg_installed "$p" || missing+=("$p")
+    done
+    if ((${#missing[@]} > 0)); then
+        [[ -t 0 ]] || $DRY_RUN ||
+            die "setting up a model first installs ${missing[*]}, which needs a terminal to ask for your password in: run omarchy-models ${args[*]} in one, or pick the model in the agents panel's Add an agent"
+        pkg_install "${missing[@]}"
+    fi
+fi
+
+if [[ $verb == share && " ${args[*]} " != *" --off "* && ${args[1]:-} != -* && -n ${args[1]:-} ]] &&
+    ! systemctl is-active --quiet sshd.service; then
+    die "other machines use a shared model over SSH, and the SSH server is not running: set it up with haseen setup sshd, then share again"
+fi
+
+# What only reads runs under --dry-run too; the rest is printed.
+case $verb in
+list | status | network | logs | memory | overlay | link) [[ $verb == link && ${args[1]:-} == setup ]] || exec "$ENGINE" "${args[@]}" ;;
+esac
+if $DRY_RUN; then
+    echo "DRYRUN: $ENGINE ${args[*]}"
+    exit 0
+fi
+exec "$ENGINE" "${args[@]}"

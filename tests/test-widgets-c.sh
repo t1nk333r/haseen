@@ -326,8 +326,8 @@ EOF
     assert_eq "Agents: the instructions open in the floating terminal" \
         '["h","config","terminal","--","h","agent","instructions","--edit"]' "$(r instructions)"
     assert_eq "Agents: the picker's two blocks, harness and nameless entries left out" \
-        '{"subscription":[{"id":"claude","name":"Claude","source":"installed","installed":true},{"id":"codex","name":"Codex","source":"repo:extra","installed":false}],"payg":[{"id":"opencode","name":"OpenCode","source":"repo:extra","installed":false}]}' "$(r offers)"
-    assert_eq "Agents: an unreadable picker list offers nothing" '{"subscription":[],"payg":[]}' "$(r offersBad)"
+        '{"subscription":[{"id":"claude","name":"Claude","source":"installed","installed":true},{"id":"codex","name":"Codex","source":"repo:extra","installed":false}],"payg":[{"id":"opencode","name":"OpenCode","source":"repo:extra","installed":false}],"local":[]}' "$(r offers)"
+    assert_eq "Agents: an unreadable picker list offers nothing" '{"subscription":[],"payg":[],"local":[]}' "$(r offersBad)"
     assert_eq "Agents: a picker entry runs haseen agent add in the floating terminal" \
         '["/opt/haseen/bin/haseen","config","terminal","--","/opt/haseen/bin/haseen","agent","add","codex"]' "$(r pick)"
     assert_eq "Agents: a rename trims the name; blank, unchanged or not an account asks for nothing" \

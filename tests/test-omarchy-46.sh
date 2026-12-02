@@ -174,7 +174,7 @@ assert_eq "no fastfetch answer prints nothing" "" "$(about name)"
 box omarchy46-passthrough
 mapfile -t PASS < <(rows_where '$2 == "translate"' | while read -r n; do
     grep -q '^omarchy_passthrough_row ' "$OMA/$n" && echo "$n"; done)
-assert_eq "50 of 4.6's commands run Omarchy's own copy" 50 "${#PASS[@]}"
+assert_eq "48 of 4.6's commands run Omarchy's own copy" 48 "${#PASS[@]}"
 bad="" bad_note=""
 for name in "${PASS[@]}"; do
     capture "$OMA/$name" --anything
@@ -204,8 +204,8 @@ done
 assert_eq "with Omarchy each one runs its copy with the arguments, -- and after untouched" "" "$bad"
 assert_eq "--dry-run before -- prints the call and runs nothing" "" "$bad_dry"
 # A copy that is haseen's own (a link into haseen's tree) is never run.
-ln -sf "$OMA/omarchy-models" "$ROOT/usr/bin/omarchy-models"
-capture "$OMA/omarchy-models"
+ln -sf "$OMA/omarchy-models-launchers" "$ROOT/usr/bin/omarchy-models-launchers"
+capture "$OMA/omarchy-models-launchers"
 assert_status "haseen's own link is not Omarchy's copy" 1 "$STATUS"
 capture "$OMA/omarchy-agent-usage-agy" --help
 assert_contains "--help reads the row" "$OUTPUT" "haseen's answer to Omarchy's command: runs Omarchy's"
@@ -273,9 +273,10 @@ assert_contains "in the agent it names" "$OUTPUT" "claude --permission-mode auto
 capture "$OMA/omarchy-agent-make" --provider fireworks plugin --dry-run
 assert_contains "--provider maps across: a plugin, in OpenCode" "$OUTPUT" "opencode --auto"
 assert_contains "with haseen's plugin prompt" "$OUTPUT" "haseen plugin new"
-capture "$OMA/omarchy-agent-make" --local-model qwen3.8-27b theme
-assert_status "--local-model is refused until plan 206" 1 "$STATUS"
-assert_contains "and says so" "$OUTPUT" "plan 206"
+stub pi 'echo pi'
+capture "$OMA/omarchy-agent-make" --dry-run --local-model qwen3.8-27b theme
+assert_not_contains "--local-model maps across (plan 206)" "$OUTPUT" "plan 206"
+assert_contains "to Pi on that model, which needs the engine" "$OUTPUT" "No local model is ready to open (qwen3.8-27b)"
 for kind in app game; do
     capture "$OMA/omarchy-agent-make" "$kind"
     assert_status "$kind is refused" 1 "$STATUS"

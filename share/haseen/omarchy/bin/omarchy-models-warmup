@@ -1,12 +1,65 @@
 #!/usr/bin/env bash
-# omarchy-models-warmup — start a local model that is set up, with a show while it loads.
-# Runs Omarchy's own copy (bin/omarchy-models-warmup@v4.6.0-rc2; MIT, Copyright (c) David
-# Heinemeier Hansson) where Omarchy is installed, through
-# omarchy_passthrough: its state stays where Omarchy keeps it, and its calls
-# to other omarchy-* names reach haseen's answers. Without Omarchy it refuses
-# and says the haseen way (plan 204).
+# omarchy-models-warmup — start a local model that is set up, and wait in the
+# terminal while it loads (plan 206). Adapted from Omarchy
+# bin/omarchy-models-warmup@v4.6.0-rc2 (MIT, Copyright (c) David Heinemeier
+# Hansson): omarchy-agent runs it in the agent's own terminal when the model
+# it opens on is not up. The model named, or the one started last (:220-225);
+# one already running returns at once (:240), one already loading is waited
+# for rather than started again (:257-267), and a failure says why (:295-307).
+# haseen prints one line while it loads instead of Omarchy's animated field
+# (:321-541), and checks the engine's status every 2 s.
 set -Eeuo pipefail
 # shellcheck source=../lib.sh
 source "$(dirname "$(readlink -f "$0")")/../lib.sh"
-omarchy_passthrough_row "none: haseen's local models are a later plan" \
-    "haseen has no answer of its own for this yet (a later plan brings local models), so it runs Omarchy's own copy, and Omarchy is not installed." "$@"
+omarchy_help "Usage: omarchy-models-warmup [recipe] [--dry-run]
+
+haseen's answer to Omarchy's command: starts a local model that is set up
+(the one started last by default) and waits while it loads." "$@"
+parse_common_flags "$@"
+set -- "${REST[@]}"
+
+models="$HASEEN_OMARCHY_DIR/bin/omarchy-models"
+status="$("$models" status --json 2>/dev/null)" || status='{}'
+recipe=${1:-$(jq -r '.last // empty' <<<"$status" 2>/dev/null || true)}
+if [[ -z $recipe ]]; then
+    echo "No local model is set up. Add one in the agents panel, or: haseen agent add local" >&2
+    exit 1
+fi
+field() { jq -r --arg recipe "$recipe" ".models[\$recipe] | $1 // empty" 2>/dev/null; }
+if [[ -z $(field '.recipe' <<<"$status") ]]; then
+    echo "$recipe is not set up. Set it up with: haseen agent add local:$recipe" >&2
+    exit 1
+fi
+state="$(field '"\(.unit)/\(.sub_state)"' <<<"$status")"
+[[ $state == active/running ]] && exit 0
+name="$(field '.name' <<<"$status")"
+name=${name:-$recipe}
+
+case $state in
+activating/* | installing/*) ;;
+*)
+    if $DRY_RUN; then
+        echo "DRYRUN: $models start $recipe"
+        exit 0
+    fi
+    echo "Starting $name. Loading takes a minute or so…"
+    "$models" start "$recipe" && exit 0
+    echo "$name didn't start. See why with: omarchy-models logs $recipe" >&2
+    exit 1
+    ;;
+esac
+$DRY_RUN && exit 0
+echo "Waiting for $name to load…"
+while :; do
+    status="$("$models" status --json 2>/dev/null)" || status='{}'
+    case "$(field '"\(.unit)/\(.sub_state)"' <<<"$status")" in
+    active/running) exit 0 ;;
+    activating/* | installing/*) sleep 2 ;;
+    *)
+        error="$(field '.error' <<<"$status")"
+        echo "$name didn't start.${error:+ $error}" >&2
+        echo "See why with: omarchy-models logs $recipe" >&2
+        exit 1
+        ;;
+    esac
+done

@@ -23,7 +23,14 @@
 #                      account) instead of the account in use
 #   --app-id=ID        the window's app id, through omarchy-launch-tui
 #   --provider ID      a pay-as-you-go provider in OpenCode, on its model
-#   --local-model M    refused until haseen runs local models (plan 206)
+#   --local-model M    Pi on local model M, which omarchy-models runs
+#   --local            Pi on the local model a default of "local" opens
+#
+# Local models (plan 206; bin/omarchy-agent@v4.6.0-rc2:103-120, 343-370): a
+# default agent of "local", --local and --local-model open Pi, pointed at the
+# model through the launch overlay the engine prints (omarchy-models overlay
+# pi), never by editing Pi's config. A model that is set up but stopped is
+# started first, in the agent's own terminal (omarchy-models-warmup).
 set -Eeuo pipefail
 # shellcheck source=../lib.sh
 source "$(dirname "$(readlink -f "$0")")/../lib.sh"
@@ -32,7 +39,8 @@ usage() {
     cat <<EOF
 Usage: omarchy-agent [--inline] [--pick] [--agent ID] [--provider ID]
                      [--session ID | --continue] [--account-home=DIR]
-                     [--app-id=ID] [--prompt TEXT] [--check] [--dry-run]
+                     [--app-id=ID] [--local | --local-model RECIPE]
+                     [--prompt TEXT] [--check] [--dry-run]
 
 Starts the default coding agent (haseen setup default agent <name>) with its
 "don't stop to ask" flags. --pick opens the agent menu when none is set.
@@ -40,14 +48,18 @@ Starts the default coding agent (haseen setup default agent <name>) with its
 on that pay-as-you-go provider's model. --session and --continue reopen a
 session (Claude, Codex, OpenCode, Antigravity, Pi). --account-home starts
 Claude, Codex or Grok in that home. --app-id names the window. --check only
-says whether the launch would work. --local-model is refused until haseen
-runs local models (plan 206).
+says whether the launch would work. --local-model opens Pi on a local model
+that omarchy-models runs (starting it first when it is stopped), and --local
+on the one a default of "local" opens: the pinned model, else the one
+started last.
 To start it with a prompt: omarchy agent prompt "..."
 EOF
 }
 
 inline=false pick=false prompt="" override="" check_only=false provider="" session=""
 continue_last=false account_home_override="" account_home_overridden=false app_id=""
+use_local=false local_model=""
+launch_args=("$@")
 while (($#)); do
     case $1 in
     --inline) inline=true ;;
@@ -96,11 +108,17 @@ while (($#)); do
         account_home_overridden=true
         ;;
     --app-id=*) app_id=${1#--app-id=} ;;
+    --local) use_local=true ;;
     --local-model)
-        # 4.6 opens the model in Pi through its own model runner
-        # (omarchy-models); haseen has none yet.
-        echo "omarchy-agent: haseen runs no local model yet (plan 206 adds them); start an agent with --agent instead" >&2
-        exit 1
+        # A recipe goes on omarchy-models' command line
+        # (bin/omarchy-models-launchers@v4.6.0-rc2:161).
+        (($# >= 2)) && [[ $2 =~ ^[a-z0-9][a-z0-9._-]*$ ]] || {
+            echo "--local-model needs a recipe id" >&2
+            exit 1
+        }
+        use_local=true
+        local_model=$2
+        shift
         ;;
     *)
         echo "Unexpected argument: $1" >&2
@@ -129,6 +147,20 @@ fi
 # A pay-as-you-go provider has no harness of its own: OpenCode runs it, with
 # the key its own sign-in saved.
 [[ -n $provider ]] && agent=opencode
+# A default of "local" is a local model, opened in Pi as --local-model is,
+# whatever the default agent: the panel opens a model whether or not a
+# default was chosen. An agent asked for by name opens as asked.
+if [[ $agent == local ]]; then
+    use_local=true
+    agent=pi
+elif $use_local; then
+    agent=pi
+fi
+if $use_local && [[ -z $local_model ]]; then
+    # shellcheck source=../../lib/agents.sh
+    source "$HASEEN_PATH/lib/agents.sh"
+    local_model="$(agents_local_target)"
+fi
 if [[ -z $agent ]]; then
     $pick && ! $check_only && haseen_exec menu setup.default.agent
     echo "Choose default agent with: haseen setup default agent <name>" >&2
@@ -263,6 +295,33 @@ if [[ -n $session ]] || $continue_last; then
     }
 fi
 $check_only && exit 0
+
+# A model that is set up but not running is started first, in the terminal
+# the agent will have (omarchy-models-warmup): loading takes a minute or so.
+# A launch from outside a terminal runs itself again inside one.
+if $use_local; then
+    models="$HASEEN_OMARCHY_DIR/bin/omarchy-models"
+    local_state="$("$models" status --json 2>/dev/null | jq -r --arg recipe "$local_model" \
+        '.models[$recipe] // empty | "\(.unit)/\(.sub_state)"' 2>/dev/null)" || local_state=""
+    if [[ -n $local_state && $local_state != active/running ]]; then
+        if $inline; then
+            "$HASEEN_OMARCHY_DIR/bin/omarchy-models-warmup" "$local_model" || exit 1
+        else
+            again=("$HASEEN_OMARCHY_DIR/bin/omarchy-agent" --inline "${launch_args[@]}")
+            [[ -z $app_id ]] || exec "$HASEEN_OMARCHY_DIR/bin/omarchy-launch-tui" "--app-id=$app_id" "${again[@]}"
+            haseen_exec terminal-run "${again[@]}"
+        fi
+    fi
+    # Pi is pointed at the model through the overlay the engine prints: an
+    # extension, a provider and a model, one per line.
+    overlay=()
+    mapfile -t overlay < <("$models" overlay pi ${local_model:+"$local_model"} 2>/dev/null)
+    if ((${#overlay[@]} != 3)); then
+        echo "No local model is ready to open${local_model:+ ($local_model)}. Add one in the agents panel, or: haseen agent add local" >&2
+        exit 1
+    fi
+    command=("${command[0]}" --extension "${overlay[0]}" --provider "${overlay[1]}" --model "${overlay[2]}" "${command[@]:1}")
+fi
 
 # --provider starts OpenCode on one of the provider's models, passed at launch
 # rather than written to OpenCode's config: the one OpenCode last used there,

@@ -149,6 +149,9 @@ agents_list_json() {
                         else "" end)}]
               end)' <<<"$rows")"
     done
+    # The local models set up here follow the catalogue (plan 206).
+    rows="$(jq -c --argjson local "$(agents_local_rows_json "$default")" \
+        '. + ($local | to_entries | map(.value + {rank: (100 + .key)}))' <<<"$rows")"
     # A row ranks by its own key, then its agent's (an account row whose
     # agent was saved unsplit), then its first saved account (an unsplit row
     # whose accounts were saved: signed out, or settings.accounts off), then
@@ -164,7 +167,8 @@ agents_list_json() {
 # agents_offer_json — the picker's entries as a JSON array: every subscription
 # and pay-as-you-go agent whose CLI is installed or comes from a binary
 # repository, with where it would come from (installed, repo:REPO, chaotic,
-# omarchy). An agent only the AUR builds is left out.
+# omarchy), then the local models (agents_local_offer_json). An agent only the
+# AUR builds is left out.
 agents_offer_json() {
     local row from out='[]'
     for row in "${AGENT_CATALOG[@]}"; do
@@ -181,5 +185,154 @@ agents_offer_json() {
             '. + [{id: $id, name: $name, section: $section, package: $package, source: $source,
                    login: (if $login == "account" or $login == "first-run" then $login else "command" end)}]' <<<"$out")"
     done
-    printf '%s\n' "$out"
+    # "Use a local model", after the two blocks (plan 206).
+    jq -c --argjson local "$(agents_local_offer_json)" '. + $local' <<<"$out"
+}
+
+# --- local models (plan 206) ----------------------------------------------------
+# Omarchy 4.6's local coding models (docs/local-models.md@v4.6.0-rc2): the
+# engine is the separate omarchy-local-ai package, which runs open models in
+# rootless Podman containers and writes what it runs, atomically, to
+# status.json and list.json under ~/.local/state/omarchy/agent-local/. haseen
+# reads those two files and acts only through omarchy-models (haseen's answer,
+# share/haseen/omarchy/bin/omarchy-models), never reimplementing the engine.
+# A line's key is local:<recipe>; the default agent is "local", and which
+# model it opens is pinned in $HASEEN_USER_STATE/agents/local-model (Omarchy
+# keeps it in ~/.config/omarchy/defaults/local-model, a user config haseen
+# does not write).
+
+AGENTS_LOCAL_STATE="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy/agent-local"
+AGENTS_LOCAL_PIN="$HASEEN_USER_STATE/agents/local-model"
+AGENTS_LOCAL_ENGINE=omarchy-local-ai
+# A recipe goes on a command line: Omarchy's own rule for it
+# (bin/omarchy-models-launchers@v4.6.0-rc2:161).
+AGENTS_LOCAL_RECIPE_RE='^[a-z0-9][a-z0-9._-]*$'
+# The states the engine writes a model in (Models.qml@v4.6.0-rc2:20); a file
+# with any other is half written.
+AGENTS_LOCAL_UNITS='["installing","active","activating","inactive","failed","deactivating","removing"]'
+
+# agents_local_recipe_ok RECIPE — RECIPE may go on omarchy-models' command line.
+agents_local_recipe_ok() {
+    [[ $1 =~ $AGENTS_LOCAL_RECIPE_RE ]]
+}
+
+# agents_local_status — status.json as the engine last wrote it, or
+# {"models":{}} when it is missing or not whole (the same test Models.qml's
+# parseLocalModel applies: an object of models keyed by their recipe, each in
+# a state the engine writes).
+agents_local_status() {
+    local file="$AGENTS_LOCAL_STATE/status.json"
+    [[ -r $file ]] && jq -ce --argjson units "$AGENTS_LOCAL_UNITS" '
+        if type == "object" and (.models | type == "object")
+           and all(.models | to_entries[]; (.value | type == "object") and .key != ""
+                   and .value.recipe == .key and ((.value.unit // "") as $u | $units | index($u)) != null)
+        then . else error("not whole") end' "$file" 2>/dev/null || echo '{"models":{}}'
+}
+
+# agents_local_recipes — list.json, the catalogue's recipes as this machine
+# sees them (available, installed, best, memory_gib, context, decode_tok_s),
+# or [] when it is missing or not an array.
+agents_local_recipes() {
+    local file="$AGENTS_LOCAL_STATE/list.json"
+    [[ -r $file ]] && jq -ce 'if type == "array" then map(select(type == "object" and (.id | type == "string"))) else error("no list") end' \
+        "$file" 2>/dev/null || echo '[]'
+}
+
+# agents_local_pin — the model a default of "local" opens, empty for the one
+# started last.
+agents_local_pin() {
+    local pin=""
+    [[ -r $AGENTS_LOCAL_PIN ]] && read -r pin <"$AGENTS_LOCAL_PIN" || true
+    agents_local_recipe_ok "$pin" && printf '%s\n' "$pin"
+    return 0
+}
+
+# agents_local_target — the model a default of "local" opens now: the pinned
+# one while it is still set up here, else the one started last (Omarchy's
+# localDefaultTarget, agents/Panel.qml@v4.6.0-rc2:918-924).
+agents_local_target() {
+    local status pin
+    status="$(agents_local_status)"
+    pin="$(agents_local_pin)"
+    jq -r --arg pin "$pin" 'if $pin != "" and .models[$pin] then $pin else (.last // "") end' <<<"$status"
+}
+
+# agents_local_free_gib — the memory free for a model to start in, as the
+# engine judges it: MemAvailable plus the GPU memory the driver can reclaim
+# (Models.qml@v4.6.0-rc2:424-433), in GiB; -1 when /proc/meminfo says nothing.
+agents_local_free_gib() {
+    local meminfo
+    meminfo="$(sysroot_path /proc/meminfo)"
+    awk '$1 == "MemAvailable:" { a = $2; seen = 1 } $1 == "GPUReclaim:" { g = $2 }
+        END { if (seen) print int((a + g) / 104857.6 + 0.5) / 10; else print -1 }' "$meminfo" 2>/dev/null || echo -1
+}
+
+# agents_local_rows_json DEFAULT — a line per coding model set up here, in any
+# state (agents/README.md@v4.6.0-rc2:43-48): key local:<recipe>, its name and
+# maker, and its memory, speed and context as one detail. Image, video and
+# music models get none. The state itself (downloading, loading, stopped,
+# failed) the panel reads from status.json as it changes.
+agents_local_rows_json() {
+    local default="$1" target=""
+    [[ $default == local ]] && target="$(agents_local_target)"
+    jq -c --argjson recipes "$(agents_local_recipes)" --arg target "$target" --arg re "$AGENTS_LOCAL_RECIPE_RE" '
+        def gib(n): (n | floor | tostring) + " GiB memory";
+        ($recipes | map({key: .id, value: .}) | from_entries) as $byId
+        | [.models | to_entries[] | .value
+           | select((.kind // "text") == "text" and (.recipe | test($re)))
+           | . as $m | ($byId[$m.recipe] // {}) as $r
+           | {key: ("local:" + $m.recipe), id: "local", kind: "local", name: ($m.name // $m.recipe),
+              recipe: $m.recipe, vendor: ($m.vendor // $r.vendor // "local"), installed: true,
+              provider: "", account: "", label: "", plan: "", active: false, signedIn: false,
+              default: ($m.recipe == $target),
+              detail: ([(if $r.memory_gib != null then gib($r.memory_gib) else empty end),
+                        (($m.decode_tok_s // $r.decode_tok_s) | if . != null then (round | tostring) + " tok/s" else empty end),
+                        (($m.ctx // $r.context) | if . != null then ((. / 1024) | round | tostring) + "K context" else empty end)]
+                       | join(" · "))}]
+        | sort_by(.key)' <<<"$(agents_local_status)"
+}
+
+# agents_local_engine_source — where omarchy-local-ai would come from:
+# installed, repo:REPO, chaotic or omarchy (pkg_source's order), or aur when
+# no binary repository here carries it: haseen builds no engine from the AUR.
+agents_local_engine_source() {
+    if have "$AGENTS_LOCAL_ENGINE"; then
+        echo installed
+    else
+        pkg_source "$AGENTS_LOCAL_ENGINE"
+    fi
+}
+
+# agents_local_offer_json — "Use a local model": the recommended coding model
+# first, then every other one that fits this computer and is not set up here
+# (agents/README.md@v4.6.0-rc2:115-123), each {id: local:<recipe>, name,
+# section: local, source, best, detail, short}; short holds what it needs
+# and what is free when the memory free now cannot start it. Without the
+# engine, one entry sets up the best model for this computer once the engine
+# is installed, or, when no binary repository carries it, one entry that says
+# why (reason) and cannot be chosen. The engine writes list.json when it first
+# runs, so an engine that has not run yet offers the best model too.
+agents_local_offer_json() {
+    local from free listed
+    from="$(agents_local_engine_source)"
+    if [[ $from == aur ]]; then
+        jq -nc --arg engine "$AGENTS_LOCAL_ENGINE" '[{id: "local", name: "Local models", section: "local", source: "none",
+            reason: ("no enabled binary repository carries " + $engine + " yet (Omarchy publishes it in [omarchy]), and haseen builds no engine from the AUR")}]'
+        return 0
+    fi
+    free="$(agents_local_free_gib)"
+    listed=false
+    [[ -r $AGENTS_LOCAL_STATE/list.json ]] && listed=true
+    jq -c --argjson listed "$listed" --argjson status "$(agents_local_status)" --arg source "$from" --argjson free "$free" --arg re "$AGENTS_LOCAL_RECIPE_RE" '
+        def facts: [(if .memory_gib != null then (.memory_gib | floor | tostring) + " GiB memory" else empty end),
+                    (if .decode_tok_s != null then (.decode_tok_s | round | tostring) + " tok/s" else empty end),
+                    (if .context != null then ((.context / 1024) | round | tostring) + "K context" else empty end)] | join(" · ");
+        [.[] | select((.kind // "text") == "text" and .available == true and (.id | test($re)) and ($status.models[.id] | not))
+         | {id: ("local:" + .id), name: (.name // .id), section: "local", source: $source, best: (.best == true),
+            vendor: (.vendor // "local"), detail: facts,
+            short: (if .memory_gib != null and $free >= 0 and .memory_gib > $free then {needs: .memory_gib, free: $free} else null end)}]
+        | (map(select(.best)) + map(select(.best | not)))
+        | if length > 0 or $listed then . else
+            [{id: "local:best", name: "The best model for this computer", section: "local", source: $source, best: true,
+              vendor: "local", detail: "", short: null}] end' <<<"$(agents_local_recipes)"
 }

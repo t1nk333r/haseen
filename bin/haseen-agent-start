@@ -15,8 +15,9 @@ Without a key, starts the default coding agent (haseen agent default), as
 SUPER + SHIFT + CTRL + A does; --pick opens the agent menu when none is set.
 With a key, starts that agent: an id (codex), or an account (claude:work),
 which new sessions then start as (haseen agent account use), as the agents
-panel's terminal button does. The agent runs unattended, with omarchy-agent's
-flags, in a terminal of its own. Adapted from Omarchy bin/omarchy-agent
+panel's terminal button does. local:RECIPE opens Pi on that local model,
+starting it first when it is stopped (plan 206). The agent runs unattended,
+with omarchy-agent's flags, in a terminal of its own. Adapted from Omarchy bin/omarchy-agent
 --agent (MIT, Copyright (c) David Heinemeier Hansson).
 EOF
 }
@@ -45,6 +46,10 @@ if ((${#keys[@]} == 1)); then
     key="${keys[0]}"
     agent_key_ok "$key" || die "not an agent key: $key (see haseen agent list --json)"
     id="${key%%:*}"
+    if [[ $id == local ]]; then
+        [[ $key == local:* ]] && flags+=(--local-model "${key#local:}") || flags+=(--local)
+        exec "$HASEEN_PATH/omarchy/bin/omarchy-agent" "${flags[@]}"
+    fi
     agent_entry "$id" || die "unknown agent: $id (see haseen agent list)"
     if [[ $key == *:* ]]; then
         case $id in
