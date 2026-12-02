@@ -245,15 +245,15 @@ omarchy-hyprland-monitor-config-upgrade	refuse	haseen hardware monitor	It rewrit
 omarchy-hyprland-monitor-external-active	port	-	true when Hyprland has an enabled monitor other than the laptop panel
 omarchy-hyprland-monitor-focused	port	-	prints the focused monitor's name
 omarchy-hyprland-monitor-focused-apple	apple	-	true only when the focused monitor is an Apple Studio or Pro Display XDR
-omarchy-hyprland-monitor-identity	port	-	prints the make, model and serial of the monitor on a connector, else the connector
+omarchy-hyprland-monitor-identity	shim	haseen-hardware-monitor identity	prints the physical monitor on a connector: make, model and serial as per-monitor workspaces name it ("… #2" for the second of a pair), else the connector (haseen hardware monitor identity)
 omarchy-hyprland-monitor-internal	translate	haseen-hardware-laptop-display	turns the laptop display on, off or over, or recovers it
 omarchy-hyprland-monitor-internal-mirror	translate	haseen-hardware-mirror-display	mirrors the laptop display, extends again, or recovers
 omarchy-hyprland-monitor-laptop	port	-	prints the built-in laptop display's name
-omarchy-hyprland-monitor-layout	refuse	haseen hardware monitor set OUTPUT --position XxY	It saves monitor positions in Omarchy's monitors.lua.
+omarchy-hyprland-monitor-layout	shim	haseen-hardware-monitor layout	places monitors in one step and keeps each position for its physical monitor, or moves the neighbours of one that changed size (haseen hardware monitor layout)
 omarchy-hyprland-monitor-modeless	port	-	exit 0 when an enabled monitor has no mode (0x0)
-omarchy-hyprland-monitor-persist	refuse	haseen hardware monitor set OUTPUT --scale S	It saves a monitor's settings in Omarchy's monitors.lua.
-omarchy-hyprland-monitor-resolution	refuse	haseen hardware monitor set OUTPUT --mode WxH@HZ	It sets and saves a monitor's mode in Omarchy's monitors.lua.
-omarchy-hyprland-monitor-rotate	refuse	haseen hardware monitor set OUTPUT --transform N	It sets and saves a monitor's rotation in Omarchy's monitors.lua.
+omarchy-hyprland-monitor-persist	translate	haseen-hardware-monitor	keeps a monitor's scale, mode, position and rotation for its physical monitor without applying them (haseen hardware monitor save)
+omarchy-hyprland-monitor-resolution	translate	haseen-hardware-monitor	shows or sets a monitor's resolution from the ones it lists, kept for its physical monitor (haseen hardware monitor set OUTPUT --mode)
+omarchy-hyprland-monitor-rotate	translate	haseen-hardware-monitor	shows or sets a monitor's quarter turn, kept for its physical monitor (haseen hardware monitor set OUTPUT --transform)
 omarchy-hyprland-monitor-scaling	port	-	shows, sets or steps the focused monitor's scale and keeps it
 omarchy-hyprland-monitor-watch	port	-	follows monitor changes and keeps the laptop panel in step with the lid
 omarchy-hyprland-reload-guard	port	-	pauses or resumes Hyprland's config auto-reload during updates

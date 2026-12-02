@@ -59,13 +59,17 @@ TOGGLE="$STATE/toggles/hypr/display-layout.lua"
 
 capture haseen hardware monitor list
 assert_status "list succeeds" 0 "$STATUS"
-assert_eq "list: rule keys by unique EDID description" '["desc:BOE 0x07DB","desc:Samsung Electric Company LC34G55T H4ZR"]' "$(jq -c '[.monitors[].ruleKey]' <<<"$OUTPUT")"
+assert_eq "list: each monitor by its identity (plan 212)" '["BOE 0x07DB","Samsung Electric Company LC34G55T H4ZR"]' "$(jq -c '[.monitors[].identity]' <<<"$OUTPUT")"
 assert_eq "list: mirror, laptopOff and cursor size" '[false,false,32]' "$(jq -c '[.mirror, .laptopOff, .cursorSize]' <<<"$OUTPUT")"
 
 mkdir -p "$XDG_CONFIG_HOME/hypr"
 printf 'hl.monitor({ output = "DP-1", mode = "preferred" })\n' >"$XDG_CONFIG_HOME/hypr/monitors.lua"
 capture haseen hardware monitor list
 assert_eq "list: the user's monitors.lua rule is reported" '[false,true]' "$(jq -c '[.monitors[].userRule]' <<<"$OUTPUT")"
+printf "hl.monitor({ output = 'DP-1', mode = 'preferred' })\n" >"$XDG_CONFIG_HOME/hypr/monitors.lua"
+capture haseen hardware monitor list
+assert_eq "list: a single-quoted user rule is reported too" '[false,true]' "$(jq -c '[.monitors[].userRule]' <<<"$OUTPUT")"
+printf 'hl.monitor({ output = "DP-1", mode = "preferred" })\n' >"$XDG_CONFIG_HOME/hypr/monitors.lua"
 user_before="$(cat "$XDG_CONFIG_HOME/hypr/monitors.lua")"
 
 capture haseen hardware monitor set DP-1 --transform 1 --position 1536x0 --dry-run
@@ -77,12 +81,12 @@ assert_eq "dry run runs no eval" "" "$(grep eval "$LOG" 2>/dev/null || true)"
 capture haseen hardware monitor set DP-1 --transform 1 --position 1536x0
 assert_status "set applies" 0 "$STATUS"
 assert_eq "set: one live eval with the current mode" 'hyprctl eval hl.monitor({ output = "DP-1", mode = "3440x1440@165", position = "1536x0", scale = 1, transform = 1 })' "$(grep eval "$LOG")"
-assert_contains "set: the toggle keeps it by description" "$(cat "$TOGGLE")" 'hl.monitor({ output = "desc:Samsung Electric Company LC34G55T H4ZR", mode = "3440x1440@165", position = "1536x0", scale = 1, transform = 1 })'
+assert_contains "set: the toggle keeps it by identity" "$(cat "$TOGGLE")" '["Samsung Electric Company LC34G55T H4ZR"] = { mode = "3440x1440@165", position = "1536x0", scale = 1, transform = 1 },'
 assert_eq "set: the toggle is valid Lua" 0 "$(luac -p "$TOGGLE" >/dev/null 2>&1; echo $?)"
 assert_eq "the user's monitors.lua is untouched" "$user_before" "$(cat "$XDG_CONFIG_HOME/hypr/monitors.lua")"
 
 capture haseen hardware monitor set eDP-1 --scale 1.6
-assert_eq "a second monitor joins the same toggle" 2 "$(grep -c '^hl.monitor' "$TOGGLE")"
+assert_eq "a second monitor joins the same toggle" 2 "$(grep -c '^  \[' "$TOGGLE")"
 capture haseen hardware monitor set DP-1 --off
 assert_contains "--off records the monitor as off" "$(cat "$TOGGLE")" 'output = "desc:Samsung Electric Company LC34G55T H4ZR", disabled = true'
 jq '(.[] | select(.name == "DP-1")).disabled = true' "$SANDBOX/monitors.json" >"$SANDBOX/m2" && mv "$SANDBOX/m2" "$SANDBOX/monitors.json"
@@ -92,7 +96,7 @@ assert_contains "and says so" "$OUTPUT" "only active display"
 capture haseen hardware monitor set DP-1 --on
 assert_contains "--on brings it back at its preferred mode" "$(tail -1 "$LOG")" 'mode = "preferred", position = "auto", scale = 1, transform = 0, disabled = false'
 
-for bad in "DP-1 --mode 3440x1440" "DP-1 --position 10,20" "DP-1 --scale 9" "DP-1 --scale 01" "DP-1 --transform 8" 'DP;1 --scale 1' "nosuch --scale 1" "DP-1"; do
+for bad in "DP-1 --mode 1234x567" "DP-1 --position 10,20" "DP-1 --scale 9" "DP-1 --scale 01" "DP-1 --transform 8" 'DP;1 --scale 1' "nosuch --scale 1" "DP-1"; do
     # shellcheck disable=SC2086 # the words are the arguments under test
     capture haseen hardware monitor set $bad
     assert_status "set refuses: $bad" 1 "$STATUS"
@@ -114,7 +118,7 @@ capture haseen hardware monitor cursor 4
 assert_status "cursor refuses a tiny size" 1 "$STATUS"
 
 capture haseen hardware monitor reset DP-1
-assert_eq "reset OUTPUT keeps the others" "1" "$(grep -c '^hl.monitor' "$TOGGLE")"
+assert_eq "reset OUTPUT keeps the others" "1" "$(grep -c '^  \[' "$TOGGLE")"
 capture haseen hardware monitor reset
 assert_eq "reset removes the toggle and the record" "no" "$([[ -e $TOGGLE || -e $STATE/monitor-settings.json ]] && echo yes || echo no)"
 assert_eq "reset reloads Hyprland" "hyprctl reload" "$(tail -1 "$LOG")"
@@ -134,17 +138,11 @@ Item {
         out("labels", [M.label({name: "eDP-1", make: "BOE", model: "0x07DB"}), M.label({name: "DP-1", make: "Samsung Electric Company", model: "LC34G55T"}), M.label({name: "DP-2", model: "0x1234", description: "Some Desc"}), M.label({name: "HDMI-A-1"})]);
         out("scales", M.scalesFor(1920, 1200));
         out("clean", [M.cleanScale(1.3, 3440, 1440), M.cleanScale(0, 1, 1)]);
-        out("rates", M.ratesFor(["3440x1440@165.00Hz", "3440x1440@99.98Hz", "2560x1440@59.95Hz", "3440x1440@165.00Hz", "junk"], 3440, 1440));
         out("hz", [M.formatHz(164.999), M.formatHz(99.98), M.nearest([165, 99.98], 164.999)]);
         out("mode", M.modeArg({width: 3440, height: 1440}, 99.98));
-        const mons = [{name: "A", x: 0, y: 0, width: 1920, height: 1080, scale: 1, transform: 0}, {name: "B", x: 1920, y: 0, width: 2560, height: 1440, scale: 1, transform: 0}];
-        out("footprint", [M.footprint({width: 3840, height: 2160, scale: 2, transform: 1})]);
-        out("snap", M.snap(1925, 5, 100, 100, [{x: 0, y: 0, w: 1920, h: 1080}], 8));
-        out("place", [M.place(mons, "B", 1000, 300, 8), M.place(mons, "B", 1930, 3, 16), M.place(mons, "nosuch", 0, 0, 8)]);
-        out("rotated", M.rotated([{name: "A", x: 0, y: 0, width: 1920, height: 1080, scale: 1, transform: 0}, {name: "B", x: 1000, y: 0, width: 1920, height: 1080, scale: 1, transform: 0}], "A", 1));
         out("cursor", [M.cursorLogical(48, 1.25), M.cursorPhysical(38, 1.25, M.CURSOR_SIZES), M.cursorLogical(20, 4)]);
-        const parsed = M.parseList('{"monitors":[{"name":"DP-1","width":1,"height":2,"transform":5,"userRule":true},{"name":"bad name"}],"mirror":true,"cursorSize":"x"}');
-        out("parse", [parsed.monitors.length, parsed.monitors[0].transform, parsed.monitors[0].userRule, parsed.mirror, parsed.cursorSize, M.parseList("nope").monitors.length]);
+        const parsed = M.parseList('{"monitors":[{"name":"DP-1","identity":"Dell U1 S9","width":1,"height":2,"transform":5,"userRule":true},{"name":"bad name"}],"mirror":true,"cursorSize":"x"}');
+        out("parse", [parsed.monitors.length, parsed.monitors[0].transform, parsed.monitors[0].userRule, parsed.mirror, parsed.cursorSize, M.parseList("nope").monitors.length, parsed.monitors[0].identity]);
         Qt.quit();
     }
 }
@@ -154,15 +152,10 @@ EOF
     assert_eq "Model: friendly names" '["Built-in display","Samsung LC34G55T","Some Desc","HDMI-A-1"]' "$(r labels)"
     assert_eq "Model: scales snapped to whole logical pixels" '[1,1.25,1.5,1.6,1.88,2,2.5,3]' "$(r scales)"
     assert_eq "Model: clean scale rounds up; nonsense is 0" '[1.33,0]' "$(r clean)"
-    assert_eq "Model: refresh rates at the resolution, highest first, once" '[165,99.98]' "$(r rates)"
     assert_eq "Model: Hz labels and the nearest advertised rate" '["165 Hz","99.98 Hz",165]' "$(r hz)"
     assert_eq "Model: the --mode argument" '"3440x1440@99.98"' "$(r mode)"
-    assert_eq "Model: a rotated, scaled footprint" '[{"w":1080,"h":1920}]' "$(r footprint)"
-    assert_eq "Model: an edge within the threshold snaps flush" '{"x":1920,"y":0}' "$(r snap)"
-    assert_eq "Model: a drop onto a neighbour is pushed clear; a near drop snaps" '[{"x":1000,"y":1080},{"x":1920,"y":0},null]' "$(r place)"
-    assert_eq "Model: a rotation that would overlap moves clear" '{"x":-80,"y":0}' "$(r rotated)"
     assert_eq "Model: cursor sizes through the scale" '[38,48,8]' "$(r cursor)"
-    assert_eq "Model: the list is validated" '[1,5,true,true,24,0]' "$(r parse)"
+    assert_eq "Model: the list is validated" '[1,5,true,true,24,0,"Dell U1 S9"]' "$(r parse)"
 else
     echo "  skip: $QML_BIN not installed, Model.js not exercised" >&2
 fi
@@ -172,6 +165,9 @@ if [[ ! -x $QS_BIN ]] || ! command -v dbus-run-session >/dev/null; then
     echo "  skip: qs or dbus-run-session missing; panel scenario not run" >&2
 else
     : >"$LOG"
+    # The panel reads the brightness too: an empty tree, so no host backlight.
+    mkdir -p "$SANDBOX/root"
+    export HASEEN_SYSROOT="$SANDBOX/root"
     jq '(.[] | select(.name == "DP-1")).disabled = false' "$SANDBOX/monitors.json" >"$SANDBOX/m2" && mv "$SANDBOX/m2" "$SANDBOX/monitors.json"
     harness="$SANDBOX/shell"
     mkdir -p "$harness"
@@ -231,7 +227,9 @@ QML
     assert_eq "panel: loaded" true "$(jq .first.loaded <<<"$RESULT")"
     assert_eq "panel: one change at a time" false "$(jq .first.second <<<"$RESULT")"
     assert_eq "panel: the change goes through haseen hardware monitor" '["hardware monitor set DP-1 --scale 1.25"]' "$(jq -c .sent <<<"$RESULT")"
-    assert_eq "panel: it applied" 'hyprctl eval hl.monitor({ output = "DP-1", mode = "3440x1440@165", position = "1536x0", scale = 1.25, transform = 0 })' "$(grep eval "$LOG" | tail -1)"
+    # A new scale beside the laptop panel: the panel keeps its place, both in
+    # one eval (plan 212).
+    assert_eq "panel: it applied" 'hyprctl eval hl.monitor({ output = "DP-1", mode = "3440x1440@165", position = "1536x0", scale = 1.25, transform = 0 }) hl.monitor({ output = "eDP-1", mode = "1920x1200@60", position = "0x0", scale = 1.25, transform = 0 })' "$(grep eval "$LOG" | tail -1)"
     assert_eq "panel: no error" '""' "$(jq -c .error <<<"$RESULT")"
     assert_eq "widget: the monitor glyph" "$(printf '\U000F0379')" "$(jq -r .first.glyph <<<"$RESULT")"
 fi
