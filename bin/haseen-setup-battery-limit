@@ -92,12 +92,14 @@ off() {
     local conf start end
     conf="$(sysroot_path /etc/haseen/charge-limit)"
     if [[ -e $(sysroot_path /etc/haseen/charge-once) && -r $conf ]]; then
-        start="$(sed -n 's/^start=\([0-9]*\)$/\1/p' "$conf")"
-        end="$(sed -n 's/^end=\([0-9]*\)$/\1/p' "$conf")"
+        start="$(sed -n 's/^start=\([0-9]*\)$/\1/p' "$conf" | head -n 1)"
+        end="$(sed -n 's/^end=\([0-9]*\)$/\1/p' "$conf" | head -n 1)"
         if [[ -n $start && -n $end ]]; then
             local set=(set "$end" "$start")
             $DRY_RUN && set+=(--dry-run)
-            haseen-battery-limit "${set[@]}"
+            # A record edited by hand into nonsense must not keep the rule.
+            haseen-battery-limit "${set[@]}" ||
+                warn "could not put the recorded limit back ($start-$end); set one with 'haseen battery limit set END'"
         fi
     fi
     unit_enabled "$UNIT" && run_root systemctl disable --now "$UNIT"

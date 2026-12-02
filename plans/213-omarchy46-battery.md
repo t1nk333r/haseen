@@ -293,3 +293,14 @@ or restore acts on, never an untracked battery at 100%. A duplicated test
 helper and assertion are gone. Left as recorded: a battery that sits at 100%
 still reporting "Charging" with the charger in raises no rearm event until
 it is unplugged or reports Full; the limit then comes back on unplug.
+
+The delta review of those fixes approved them and found that a record
+edited by hand into nonsense (`end=0`, or two `end=` lines) made `setup
+battery-limit off` stop before removing the rule. The restore now reads the
+first value of each and only warns when it fails, so `off` always removes
+the rule (test: "a record edited into nonsense does not stop off"); the test
+also checks the restored end and that the limit comes back before the rule
+goes. Left as recorded: when `once` fails to lift the limit, its mark stays
+and `status` says "charging to 100%" while the battery stays limited, the
+safe direction, until the next unplug or Full clears it.
+

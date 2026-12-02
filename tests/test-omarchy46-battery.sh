@@ -199,6 +199,16 @@ printf 'start=75\nend=80\n' >"$HASEEN_SYSROOT/etc/haseen/charge-limit"
 capture haseen setup battery-limit off --dry-run --yes
 assert_contains "off during a charge once puts the recorded limit back first" "$OUTPUT" "charge_control_end_threshold"
 assert_contains "and ends the charge once" "$OUTPUT" "charge-once"
+end_at="$(grep -n 'charge_control_end_threshold' <<<"$OUTPUT" | head -n 1 | cut -d: -f1)"
+rule_at="$(grep -n 'rm -f .*90-haseen-charge-limit.rules' <<<"$OUTPUT" | head -n 1 | cut -d: -f1)"
+assert_eq "the limit comes back before the rule goes" yes "$([[ -n $end_at && -n $rule_at && $end_at -lt $rule_at ]] && echo yes || echo no)"
+assert_contains "at the recorded end" "$OUTPUT" "80"
+printf 'start=75\nend=0\n' >"$HASEEN_SYSROOT/etc/haseen/charge-limit"
+capture haseen setup battery-limit off --dry-run --yes
+assert_status "a record edited into nonsense does not stop off" 0 "$STATUS"
+assert_contains "it warns" "$OUTPUT" "could not put the recorded limit back"
+assert_contains "and still removes the rule" "$OUTPUT" "90-haseen-charge-limit.rules"
+printf 'start=75\nend=80\n' >"$HASEEN_SYSROOT/etc/haseen/charge-limit"
 rm -f "$HASEEN_SYSROOT/etc/haseen/charge-once"
 rm -f "$HASEEN_SYSROOT/etc/systemd/system/multi-user.target.wants/haseen-charge-limit.service" \
     "$HASEEN_SYSROOT/etc/systemd/system/haseen-charge-limit.service"
