@@ -162,7 +162,10 @@ assert_eq "no half-made home stays" "" "$(find "$STATE/claude/.pending" -mindept
 assert_eq "the registry still has two accounts" "2" "$(jq '.accounts | length' "$STATE/claude.json")"
 
 # --- switching ----------------------------------------------------------------
-capture haseen agent account use claude day-job
+# A sysroot without Omarchy 4.5's mise wrapper, so the message does not
+# depend on the host's /etc (plan 210); the wrapper's case is below.
+mkdir -p "$SANDBOX/no-mise/etc"
+capture env HASEEN_SYSROOT="$SANDBOX/no-mise" haseen agent account use claude day-job
 assert_contains "use switches new sessions" "$OUTPUT" "New Claude sessions now use Day Job (Max 20x). Running sessions stay on Main."
 assert_contains "and says where a plain CLI follows it" "$OUTPUT" \
     "The agent key, the menu, haseen agent account exec and plain claude in a haseen shell follow it; elsewhere (a script, a GUI launch) use haseen agent account exec."

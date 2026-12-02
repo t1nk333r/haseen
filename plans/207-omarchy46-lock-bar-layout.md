@@ -102,8 +102,10 @@ dock, no titlebars (plan 105 left Omarchy's out).
 - `haseen.lock/Service.qml` counts `failedAttempts` (`:125`): reset by
   `lock()` (`:135`), raised only when PAM completes with a failure (`:346`),
   never by a cancel, an error or an unsupported prompt; the preview IPC
-  `state()` reports it (`:446`). Both views get it (`:471`,
-  `PreviewWindow.qml`).
+  `state()` reports it (`:446`). Both views get it through
+  `ServiceLockView.qml:20`, which the lock surface (`Service.qml:464-466`)
+  and `PreviewWindow.qml:29` build (moved there by plan 210, so the binding
+  can be tested; it was `Service.qml:471` and `PreviewWindow.qml:37`).
 - `LockView.qml` takes `failedAttempts` (`:34`) and shakes on each new one
   (`:79`): Omarchy's five steps (-14, 12, -8, 4, 0 px over 45, 65, 55, 45,
   40 ms) on a `Translate` of the field (`:157-192`), through
@@ -139,7 +141,7 @@ dock, no titlebars (plan 105 left Omarchy's out).
   does not throw away where its windows were moved. Plan 105's rules stay:
   apply before saving (`:97`), refuse a named or special workspace (`:76`).
 - `share/haseen/default/hypr/workspace-modes.lua`: when a whole workspace
-  floats (`haseen.workspace_mode`, `M.apply`: `arrange(..., true)`, `:354,373`),
+  floats (`haseen.workspace_mode`, `M.apply`: `arrange(..., true)`, `:357,373`),
   `float_for_mode()` reads each window's tiled spot before floating any
   (`:223`); `place()` (`:161`) floats a window wholly in view (1 px of slack
   for a scaled monitor's floored size, `EDGE_SLACK`, `:50,167`) and not
