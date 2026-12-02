@@ -142,6 +142,10 @@ above.
 (Plan 102's table said 79 shims and 288 ports; plan 166 (4a908ed6) made
 `omarchy-network-qr` a shim. The "before" column is `main` at eaa2718e.)
 
+The counts are as this plan left them. Plan 212 later answered five monitor
+rows (identity and layout as shims; persist, resolution and rotate as
+translations), and the rows below show their kinds now.
+
 `share/haseen/omarchy/bin/` holds 689 entries (every row but the six Apple
 ones). The 18 names 4.6 removed keep their rows: 4.5 callers still exist.
 
@@ -384,11 +388,11 @@ The 155 rows added (`share/haseen/omarchy/commands.tsv`):
 | `omarchy-hw-wait-soundwire` | inert | — | it waits at login for SoundWire codecs for Omarchy's WirePlumber drop-in, which haseen does not install |
 | `omarchy-hyprland-animations-off` | translate | own script | exit 0 when Hyprland's animations are off |
 | `omarchy-hyprland-monitor-config-upgrade` | refuse | `haseen hardware monitor` | It rewrites your ~/.config/hypr/monitors.lua onto Omarchy's template. |
-| `omarchy-hyprland-monitor-identity` | port | own script | prints the make, model and serial of the monitor on a connector, else the connector |
-| `omarchy-hyprland-monitor-layout` | refuse | `haseen hardware monitor set OUTPUT --position XxY` | It saves monitor positions in Omarchy's monitors.lua. |
-| `omarchy-hyprland-monitor-persist` | refuse | `haseen hardware monitor set OUTPUT --scale S` | It saves a monitor's settings in Omarchy's monitors.lua. |
-| `omarchy-hyprland-monitor-resolution` | refuse | `haseen hardware monitor set OUTPUT --mode WxH@HZ` | It sets and saves a monitor's mode in Omarchy's monitors.lua. |
-| `omarchy-hyprland-monitor-rotate` | refuse | `haseen hardware monitor set OUTPUT --transform N` | It sets and saves a monitor's rotation in Omarchy's monitors.lua. |
+| `omarchy-hyprland-monitor-identity` | shim | `haseen-hardware-monitor identity` | plan 212: prints the physical monitor on a connector, as per-monitor workspaces name it, else the connector |
+| `omarchy-hyprland-monitor-layout` | shim | `haseen-hardware-monitor layout` | plan 212: places monitors in one step and keeps each position for its physical monitor |
+| `omarchy-hyprland-monitor-persist` | translate | own script | plan 212: keeps a monitor's settings for its physical monitor without applying them (haseen hardware monitor save) |
+| `omarchy-hyprland-monitor-resolution` | translate | own script | plan 212: shows or sets a listed resolution (haseen hardware monitor set OUTPUT --mode) |
+| `omarchy-hyprland-monitor-rotate` | translate | own script | plan 212: shows or sets a quarter turn (haseen hardware monitor set OUTPUT --transform) |
 | `omarchy-hyprland-software-rendering` | inert | — | it turns off blur, shadows and animations for a session drawn on the CPU; haseen draws no blur |
 | `omarchy-hyprland-window-tile` | port | own script | tiles a floating window, the active one by default |
 | `omarchy-icons-current` | translate | own script | prints Original: haseen's launcher shows each app's own icon |
