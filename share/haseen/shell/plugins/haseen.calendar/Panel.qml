@@ -82,11 +82,23 @@ Column {
     // never reaches this item and the keys above went nowhere.
     Component.onCompleted: forceActiveFocus()
 
-    // The today marker moves at midnight; hourly ticks are enough.
+    // The today marker moves at midnight; hourly ticks are enough. A resync
+    // (ClockSync, after a resume that crossed midnight) re-reads it at once.
+    property bool resyncing: false
+
     SystemClock {
         id: clock
-        enabled: root.visible
+        enabled: root.visible && !root.resyncing
         precision: SystemClock.Hours
+    }
+
+    Connections {
+        target: ClockSync
+
+        function onResyncRequested(): void {
+            root.resyncing = true;
+            root.resyncing = false;
+        }
     }
 
     component NavButton: Text {

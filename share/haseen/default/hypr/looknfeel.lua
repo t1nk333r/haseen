@@ -1,8 +1,9 @@
 -- haseen look and feel: Omarchy 4.5's windows (plan 114). Gaps, border,
 -- corners, groupbar, curves, animations and the layout and misc settings are
 -- Omarchy's default/hypr/looknfeel.lua at v4.5.0-rc1, value for value; the
--- xwayland and ecosystem keys are its default/hypr/envs.lua. Omarchy is MIT
--- licensed, Copyright (c) David Heinemeier Hansson.
+-- xwayland and ecosystem keys are its default/hypr/envs.lua; the muted bell
+-- is Omarchy 4.6's (plan 216). Omarchy is MIT licensed, Copyright (c) David
+-- Heinemeier Hansson.
 --
 -- No blur and no shadows, as in Omarchy's default. Corners are square here:
 -- the theme's own hyprland.lua sets decoration.rounding when it rounds them
@@ -129,6 +130,11 @@ hl.config({
     -- A crashed lock client must not leave the session wide open or stuck:
     -- let the restarted shell take the lock back.
     allow_session_lock_restore = true,
+    -- Hyprland 0.57 plays a sound for every xdg-system-bell ring, and
+    -- terminals forward each BEL there (a missed tab completion, a TUI
+    -- alert). Omarchy 4.6 mutes it (c019850d7 #17152, 598e4ebc5 #18047); a
+    -- Hyprland that predates the option, as 0.56 does, is left unasked.
+    bell_sound = hl.get_config("misc.bell_sound") ~= nil and "none" or nil,
   },
 
   cursor = {

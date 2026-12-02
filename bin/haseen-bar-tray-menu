@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+# haseen:summary Open a tray item's own context menu at the pointer (Windows apps under Wine)
+# haseen:args <item-id>
+# haseen:hidden
+#
+# haseen.tray runs this on a right click on an item that publishes no D-Bus
+# menu, such as a Windows app under Wine: Quickshell shows only D-Bus menus,
+# so the app is asked over StatusNotifierItem.ContextMenu to draw its own.
+# Adapted from Omarchy bin/omarchy-tray-context-menu@v4.6.0-rc2 (e1266465d,
+# #18597; MIT, Copyright (c) David Heinemeier Hansson): errexit and nounset,
+# a scratch directory under haseen's runtime dir, and without xrandr (which
+# haseen does not install) the menu opens at the pointer's layout position,
+# right on a monitor at scale 1, instead of the screen's corner (plan 216).
+# It asks an app to draw a menu and changes nothing, so it takes no
+# --dry-run.
+set -Eeuo pipefail
+# shellcheck source=../share/haseen/lib/common.sh
+source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
+
+usage() {
+    cat <<EOF
+Usage: haseen bar tray menu <item-id>
+
+Asks the tray item with this StatusNotifierItem Id to open its own context
+menu at the pointer. Opens nothing when two items share the Id.
+EOF
+}
+
+case "${1:-}" in
+-h | --help)
+    usage
+    exit 0
+    ;;
+"" | -*)
+    usage >&2
+    exit 2
+    ;;
+esac
+want=$1
+require_cmds busctl jq hyprctl
+
+# Find the item's bus name and object path by its Id. Every item is asked at
+# once, and each call gives up after a second, so apps that stopped answering
+# delay the menu by a second at most, not a second each.
+lookups="$(mktemp -d "${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}/haseen-tray-menu.XXXXXX")"
+trap 'rm -rf -- "$lookups"' EXIT
+
+items=()
+while IFS= read -r item; do
+    [[ -n $item ]] || continue
+    if [[ $item == */* ]]; then
+        items+=("${item%%/*} /${item#*/}")
+    else
+        items+=("$item /StatusNotifierItem")
+    fi
+done < <(busctl --user --timeout=1 --json=short get-property org.kde.StatusNotifierWatcher /StatusNotifierWatcher \
+    org.kde.StatusNotifierWatcher RegisteredStatusNotifierItems 2>/dev/null | jq -r '.data[]' 2>/dev/null || true)
+
+for i in "${!items[@]}"; do
+    read -r service path <<<"${items[i]}"
+    busctl --user --timeout=1 --json=short call -- "$service" "$path" \
+        org.freedesktop.DBus.Properties GetAll s org.kde.StatusNotifierItem >"$lookups/$i" 2>/dev/null &
+done
+wait || true
+
+# Wine builds Ids from window handles, so apps in two prefixes can share one,
+# and Quickshell gives no bus name to tell them apart. Don't guess: open
+# nothing when two items match, or when an item that didn't answer might be
+# another Wine app with this Id. Wine apps run Wine's loader (or an x86
+# emulator running it) whatever the Windows program is called, so only a
+# silent app proven to run something else is ruled out.
+matches=()
+silent_wine_apps=0
+for i in "${!items[@]}"; do
+    read -r service path <<<"${items[i]}"
+    if [[ -s $lookups/$i ]]; then
+        if [[ $(jq -r '.data[0].Id.data // empty' "$lookups/$i" 2>/dev/null) == "$want" ]]; then
+            matches+=("$service $path")
+        fi
+    elif [[ $want == wine-* ]]; then
+        pid="$(busctl --user --timeout=1 call -- org.freedesktop.DBus /org/freedesktop/DBus \
+            org.freedesktop.DBus GetConnectionUnixProcessID s "$service" 2>/dev/null | awk '{ print $2 }' || true)"
+        exe=""
+        [[ -z $pid ]] || exe="$(readlink "/proc/$pid/exe" 2>/dev/null || true)"
+        # A binary replaced by an update since the app started reads "... (deleted)".
+        exe=${exe% (deleted)}
+        case ${exe##*/} in
+        "" | wine | wine64 | wine-preloader | wine64-preloader | FEX* | box64 | box86)
+            silent_wine_apps=$((silent_wine_apps + 1))
+            ;;
+        esac
+    fi
+done
+
+if ((${#matches[@]} != 1 || silent_wine_apps > 0)); then
+    die "${#matches[@]} tray items have Id $want, $silent_wine_apps possible Wine apps didn't answer"
+fi
+read -r service path <<<"${matches[0]}"
+
+# Wine places the menu at the point it is given, in X11 root coordinates.
+# Convert the pointer from Hyprland's layout to the Xwayland output it is on.
+read -r cx cy < <(hyprctl cursorpos -j | jq -r '"\(.x | floor) \(.y | floor)"')
+x=$cx y=$cy
+# Hyprland reports a mode's size before rotation, so a quarter turn (an odd
+# transform) swaps the width and height on screen.
+monitor="$(hyprctl monitors -j | jq -c --argjson cx "$cx" --argjson cy "$cy" '
+  first(.[]
+    | (if .transform % 2 == 1 then [.height, .width] else [.width, .height] end) as [$w, $h]
+    | .w = $w / .scale | .h = $h / .scale
+    | select($cx >= .x and $cy >= .y and $cx < .x + .w and $cy < .y + .h))' 2>/dev/null || true)"
+if [[ -n $monitor ]] && command -v xrandr >/dev/null; then
+    read -r name mx my mw <<<"$(jq -r '"\(.name) \(.x) \(.y) \(.w)"' <<<"$monitor")"
+    # xrandr lists outputs as "0: +NAME W/mmxH/mm+X+Y NAME".
+    geometry="$(xrandr --listmonitors 2>/dev/null | awk -v n="$name" '$NF == n { print $3 }' || true)"
+    if [[ $geometry =~ ^([0-9]+)/[0-9]+x([0-9]+)/[0-9]+\+([0-9]+)\+([0-9]+)$ ]]; then
+        read -r x y < <(awk -v cx="$cx" -v cy="$cy" -v mx="$mx" -v my="$my" -v mw="$mw" \
+            -v xw="${BASH_REMATCH[1]}" -v xx="${BASH_REMATCH[3]}" -v xy="${BASH_REMATCH[4]}" \
+            'BEGIN { s = xw / mw; printf "%d %d\n", xx + (cx - mx) * s, xy + (cy - my) * s }')
+    fi
+fi
+
+busctl --user --timeout=1 call -- "$service" "$path" org.kde.StatusNotifierItem ContextMenu ii "$x" "$y"

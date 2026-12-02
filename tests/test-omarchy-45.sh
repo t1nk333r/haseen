@@ -584,6 +584,20 @@ assert_eq "--yes removes the package and keeps the data" "yes" "$([[ -d $HOME/.c
 capture fk omarchy-remove-ai-claude --purge --yes </dev/null
 assert_eq "--purge deletes it" "no" "$([[ -d $HOME/.config/Claude || -d $HOME/.cache/Claude ]] && echo yes || echo no)"
 assert_eq "and leaves Claude Code's" "yes" "$([[ -d $HOME/.claude ]] && echo yes || echo no)"
+# The ChatGPT app rewrites ~/.config/Codex while it runs, so it is quit
+# before anything is removed (Omarchy #18799, plan 216).
+mkdir -p "$HOME/.config/Codex" "$ROOT/var/lib/pacman/local/openai-codex-desktop-1.0-1"
+printf '%%NAME%%\nopenai-codex-desktop\n' >"$ROOT/var/lib/pacman/local/openai-codex-desktop-1.0-1/desc"
+capture fk omarchy-remove-ai-chatgpt --dry-run
+assert_dry_pure "remove-ai-chatgpt" "$OUTPUT"
+assert_contains "the ChatGPT app is stopped first" "$OUTPUT" "DRYRUN: pkill -x ChatGPT"
+: >"$LOG"
+rec pkill
+capture fk omarchy-remove-ai-chatgpt --purge --yes </dev/null
+assert_eq "it is quit before its package goes" "pkill [-x] [ChatGPT]
+haseen-remove [package] [openai-codex-desktop] [--yes]" "$(calls)"
+assert_eq "and its settings stay deleted" "no" "$([[ -d $HOME/.config/Codex ]] && echo yes || echo no)"
+stub pkill 'exit 0'
 : >"$LOG"
 mkdir -p "$HOME/.ollama"
 capture fk omarchy-remove-ai-ollama --dry-run

@@ -1,14 +1,16 @@
 // Adapted from Omarchy shell/plugins/bar/widgets/Tray.qml (TrayItem).
 // MIT, Copyright (c) David Heinemeier Hansson.
-// haseen: own file, theme tokens, haseen's popup tooltip.
+// haseen: own file, theme tokens, haseen's popup tooltip. The double-click
+// for Wine items is Omarchy 4.6's (e1266465d, plan 216).
 import QtQuick
 import Quickshell
 import Quickshell.Services.SystemTray
 import qs.Haseen
+import "Items.js" as Items
 
 // One StatusNotifier item. Left click activates it (or opens the menu of a
-// menu-only item), middle click is its secondary action, right press opens
-// its menu, the wheel scrolls it.
+// menu-only item), a double-click activates a Wine item again, middle click
+// is its secondary action, right press opens its menu, the wheel scrolls it.
 Item {
     id: root
 
@@ -56,6 +58,12 @@ Item {
             else if (root.modelData.onlyMenu)
                 root.menuRequested(root.modelData, root, event.x, event.y);
             else
+                root.modelData.activate();
+        }
+        // A double-click's second click lands here, not in onClicked; Wine
+        // needs it to see a double-click (Omarchy #18597, plan 216).
+        onDoubleClicked: event => {
+            if (event.button === Qt.LeftButton && Items.activatesOnDoubleClick(root.modelData))
                 root.modelData.activate();
         }
         onWheel: event => root.modelData.scroll(event.angleDelta.y, false)

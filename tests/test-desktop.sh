@@ -262,6 +262,14 @@ EOF
     assert_contains "lua: workspace binds" "$OUTPUT" "BIND SUPER + code:19 -> dsp.focus"
     assert_contains "lua: autostart on hyprland.start only" "$OUTPUT" "ON hyprland.start"
     assert_contains "lua: no blur" "$OUTPUT" "CONFIG decoration.blur.enabled=false"
+    # The system bell is muted where Hyprland has the option (0.57) and left
+    # unset where it does not (Omarchy #17152 and #18047, plan 216).
+    assert_not_contains "lua: an older Hyprland is not given the bell option" "$OUTPUT" "CONFIG misc.bell_sound="
+    capture lua -e "dofile('$stub_lua')" \
+        -e 'hl.get_config = function(key) if key == "misc.bell_sound" then return "" end end' \
+        "$HOME/.config/hypr/hyprland.lua"
+    assert_contains "lua: Hyprland's system bell is muted" "$OUTPUT" "CONFIG misc.bell_sound=none"$'\n'
+    lua_run
 
     # Omarchy 4.5's window look, value for value (plan 114):
     # default/hypr/looknfeel.lua@v4.5.0-rc1, the line each value is on.

@@ -207,6 +207,70 @@ assert_contains "menu entries trigger" "$menu" "entry.modelData.triggered();"
 assert_contains "menu settle is a marked UI timeout" "$menu" $'// haseen:ui-timeout\n    Timer {'
 assert_contains "menu closes on outside click, not under a screenshot (plan 184)" "$menu" "CaptureFocusGrab {"
 
+# Wine tray items (Omarchy #18597, plan 216): a double-click activates a Wine
+# item again, never a native one; an item with no D-Bus menu is asked for its
+# own over StatusNotifierItem.ContextMenu, at the pointer.
+cat >"$H/Items.qml" <<EOF
+import QtQuick
+import "file://$tray_dir/Items.js" as I
+
+Item {
+    Component.onCompleted: {
+        console.warn("ITEMS wine=" + I.activatesOnDoubleClick({ id: "wine-0x200d4-0" })
+            + " native=" + I.activatesOnDoubleClick({ id: "qbittorrent" })
+            + " menuOnly=" + I.activatesOnDoubleClick({ id: "wine-0x200d4-0", onlyMenu: true })
+            + " none=" + I.activatesOnDoubleClick(null));
+        Qt.exit(0);
+    }
+}
+EOF
+items="$(QT_QPA_PLATFORM=offscreen QT_FORCE_STDERR_LOGGING=1 timeout 60 "${QML_BIN:-/usr/lib/qt6/bin/qml}" "$H/Items.qml" 2>&1 | grep -o 'ITEMS .*' || true)"
+assert_eq "a double-click activates a Wine item again, not a native or menu-only one" \
+    "ITEMS wine=true native=false menuOnly=false none=false" "$items"
+assert_contains "the item wires the double-click" "$(cat "$tray_dir/TrayItem.qml")" "Items.activatesOnDoubleClick(root.modelData)"
+assert_contains "a menu-less item asks the app for its own menu" "$tray" "Quickshell.execDetached([trayMenuCommand, item.id]);"
+BL="$SANDBOX/busctl.log"
+: >"$BL"
+stub busctl 'echo "busctl $*" >>"'"$BL"'"
+case "$*" in
+*RegisteredStatusNotifierItems*) echo "{\"data\":[\":1.40/StatusNotifierItem\",\":1.41\"]}" ;;
+*":1.40 /StatusNotifierItem org.freedesktop.DBus.Properties GetAll"*) echo "{\"data\":[{\"Id\":{\"data\":\"wine-0x200d4-0\"}}]}" ;;
+*":1.41 /StatusNotifierItem org.freedesktop.DBus.Properties GetAll"*) echo "{\"data\":[{\"Id\":{\"data\":\"qbittorrent\"}}]}" ;;
+esac
+exit 0'
+stub hyprctl 'case "$*" in
+"cursorpos -j") echo "{\"x\": 2100, \"y\": 40}" ;;
+"monitors -j") echo "[{\"name\":\"eDP-1\",\"x\":0,\"y\":0,\"width\":1920,\"height\":1080,\"scale\":1,\"transform\":0},{\"name\":\"DP-1\",\"x\":1920,\"y\":0,\"width\":5120,\"height\":2880,\"scale\":2,\"transform\":0}]" ;;
+esac'
+tray_menu_path="$(dirname "$(command -v busctl)"):/usr/bin:/bin"
+capture env PATH="$tray_menu_path" "$REPO/bin/haseen-bar-tray-menu" wine-0x200d4-0
+assert_status "the Wine item is found" 0 "$STATUS"
+assert_contains "and asked for its own menu at the pointer, without xrandr in layout terms" "$(cat "$BL")" \
+    "call -- :1.40 /StatusNotifierItem org.kde.StatusNotifierItem ContextMenu ii 2100 40"
+# busctl reads anything after `call` that starts with a dash as an option: a
+# negative coordinate failed with "unrecognized option '-5'", and a name such
+# as --host=... would be taken as one. Every call ends its options with --.
+assert_eq "every busctl call ends its options before the bus name" "" "$(grep ' call ' "$BL" | grep -v ' call -- ' || true)"
+: >"$BL"
+stub xrandr 'echo "Monitors: 2"; echo " 0: +*eDP-1 1920/344x1080/194+0+0  eDP-1"; echo " 1: +DP-1 5120/600x2880/340+1920+0  DP-1"'
+capture env PATH="$tray_menu_path" "$REPO/bin/haseen-bar-tray-menu" wine-0x200d4-0
+assert_contains "with xrandr, in the Xwayland output's pixels" "$(cat "$BL")" "ContextMenu ii 2280 80"
+: >"$BL"
+stub hyprctl 'case "$*" in
+"cursorpos -j") echo "{\"x\": -100, \"y\": 40}" ;;
+"monitors -j") echo "[{\"name\":\"DP-2\",\"x\":-1920,\"y\":0,\"width\":1920,\"height\":1080,\"scale\":1,\"transform\":0}]" ;;
+esac'
+stub xrandr 'exit 1'
+capture env PATH="$tray_menu_path" "$REPO/bin/haseen-bar-tray-menu" wine-0x200d4-0
+assert_contains "a pointer left of the origin passes its negative coordinate after --" "$(cat "$BL")" \
+    "call -- :1.40 /StatusNotifierItem org.kde.StatusNotifierItem ContextMenu ii -100 40"
+: >"$BL"
+capture env PATH="$tray_menu_path" "$REPO/bin/haseen-bar-tray-menu" wine-0x999-0
+assert_status "an Id no item has opens nothing" 1 "$STATUS"
+assert_not_contains "and asks no app" "$(cat "$BL")" "ContextMenu"
+capture "$REPO/bin/haseen-bar-tray-menu"
+assert_status "the Id is required" 2 "$STATUS"
+
 # --- toggle (session only) --------------------------------------------------
 sandbox frame-toggle
 capture haseen bar toggle --dry-run

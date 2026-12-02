@@ -5,7 +5,8 @@
 // Quickshell.Networking, the band section names the band itself).
 // Captive-portal state (connectivityState, the restricted hero line and row
 // status, ping read as "--" while restricted) from Omarchy 41a40ccc7 (#8859)
-// and 3357f9059 (#16186), plan 106.
+// and 3357f9059 (#16186), plan 106. Wi-Fi bar cut-offs from Omarchy
+// 9305a184f (#18091), plan 216.
 
 // Pure helpers for the haseen.network bar widget and panel. Nothing here
 // touches QML types, so tests/test-network-panel.sh runs it headless.
@@ -14,9 +15,16 @@
 // them (I18n.tr); N_ marks them for tools/i18n.py (plan 109).
 function N_(text) { return text; }
 
+// NetworkManager turns dBm into its 0-100 strength with two formulas: scan
+// results map -100..-40 dBm linearly onto 0..100, and the connected access
+// point's station refresh uses dBm + 120 (floor 30 at -90 dBm). The same link
+// reads 83 after a scan and 70 between scans at -50 dBm, so 20 % buckets showed
+// it as three bars or four in turn. These cut-offs, Omarchy's (9305a184f,
+// #18091), land both formulas on the same bars outside a band of about 4 dB:
+// full from -60 dBm, three from -70, two from about -80, one down to -90.
 function wifiIconFor(strength) {
     const icons = ["\u{F092F}", "\u{F091F}", "\u{F0922}", "\u{F0925}", "\u{F0928}"];
-    const index = Math.max(0, Math.min(4, Math.ceil(strength / 20) - 1));
+    const index = strength >= 60 ? 4 : strength >= 50 ? 3 : strength >= 40 ? 2 : strength >= 15 ? 1 : 0;
     return icons[index];
 }
 
