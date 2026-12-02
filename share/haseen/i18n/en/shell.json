@@ -901,6 +901,7 @@
     "other": "Offer a rule after %1 picks"
   },
   "Offer servers hosted outside the country they present": "Offer servers hosted outside the country they present",
+  "Omarchy's gestures": "Omarchy's gestures",
   "Omarchy/DMS": "Omarchy/DMS",
   "On": "On",
   "On battery": "On battery",
@@ -1386,6 +1387,7 @@
   "This plugin declares no settings.": "This plugin declares no settings.",
   "This profile needs credentials — opening a terminal to enter them.": "This profile needs credentials — opening a terminal to enter them.",
   "Three fingers": "Three fingers",
+  "Three fingers: workspaces, console up, menu down. Four: window to the next workspace, fullscreen down. Swipes you set keep your choice.": "Three fingers: workspaces, console up, menu down. Four: window to the next workspace, fullscreen down. Swipes you set keep your choice.",
   "Thunderstorm": "Thunderstorm",
   "Tighter fleet rows": "Tighter fleet rows",
   "Timed out connecting": "Timed out connecting",
@@ -1529,6 +1531,7 @@
   "Width  %1 px": "Width  %1 px",
   "Wind %1": "Wind %1",
   "Window": "Window",
+  "Window to next workspace": "Window to next workspace",
   "Windows": "Windows",
   "Windows: type part of a title or class": "Windows: type part of a title or class",
   "Windscribe command failed": "Windscribe command failed",

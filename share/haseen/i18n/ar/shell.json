@@ -1041,6 +1041,7 @@
     "zero": "اقتراح قاعدة دون اختيارات سابقة"
   },
   "Offer servers hosted outside the country they present": "عرض خوادم مستضافة خارج الدولة التي تظهر بها",
+  "Omarchy's gestures": "إيماءات Omarchy",
   "Omarchy/DMS": "Omarchy/DMS",
   "On": "تشغيل",
   "On battery": "على البطارية",
@@ -1550,6 +1551,7 @@
   "This plugin declares no settings.": "لا تُعلن هذه الإضافة أي إعدادات.",
   "This profile needs credentials — opening a terminal to enter them.": "يحتاج ملف التعريف هذا إلى بيانات اعتماد — جارٍ فتح طرفية لإدخالها.",
   "Three fingers": "ثلاثة أصابع",
+  "Three fingers: workspaces, console up, menu down. Four: window to the next workspace, fullscreen down. Swipes you set keep your choice.": "ثلاثة أصابع: مساحات العمل، ولأعلى وحدة التحكم، ولأسفل القائمة. أربعة: النافذة إلى مساحة العمل التالية، ولأسفل ملء الشاشة. الإيماءات التي ضبطتها تبقى على اختيارك.",
   "Thunderstorm": "عاصفة رعدية",
   "Tighter fleet rows": "صفوف خدمات أكثر تقاربًا",
   "Timed out connecting": "انتهت مهلة الاتصال",
@@ -1701,6 +1703,7 @@
   "Width  %1 px": "العرض  %1 px",
   "Wind %1": "الرياح %1",
   "Window": "نافذة",
+  "Window to next workspace": "النافذة إلى مساحة العمل التالية",
   "Windows": "النوافذ",
   "Windows: type part of a title or class": "النوافذ: اكتب جزءًا من العنوان أو الفئة",
   "Windscribe command failed": "فشل أمر Windscribe",

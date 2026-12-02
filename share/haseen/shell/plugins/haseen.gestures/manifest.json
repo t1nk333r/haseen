@@ -48,75 +48,80 @@
       "default": false,
       "description": "Keep swiping without lifting: one continuous motion crosses several workspaces."
     },
+    "defaultGestures": {
+      "type": "boolean",
+      "default": false,
+      "description": "Omarchy 4.6's default gestures for every swipe and pinch not set here: three fingers sideways switch workspaces, up opens the console, down the menu; four fingers sideways take the window to the next workspace, down makes it fullscreen. Off by default (haseen toggle default-gestures). A file in ~/.config/hypr that registers its own gestures keeps them out."
+    },
     "g2PinchIn": {
       "type": "string",
       "default": "none",
-      "description": "Two fingers, pinch in (one of: none, workspace, special, fullscreen, maximize, float, move_window, resize_window, close_window, zoom, menu). Two-finger swipes are scroll and are never mapped; a mapped two-finger pinch is taken from applications (browser pinch-to-zoom)."
+      "description": "Two fingers, pinch in (one of: none, workspace, special, fullscreen, maximize, float, move_window, resize_window, close_window, zoom, menu, console, send_window). Two-finger swipes are scroll and are never mapped; a mapped two-finger pinch is taken from applications (browser pinch-to-zoom)."
     },
     "g2PinchOut": {
       "type": "string",
       "default": "none",
-      "description": "Two fingers, pinch out (one of: none, workspace, special, fullscreen, maximize, float, move_window, resize_window, close_window, zoom, menu). Two-finger swipes are scroll and are never mapped; a mapped two-finger pinch is taken from applications (browser pinch-to-zoom)."
+      "description": "Two fingers, pinch out (one of: none, workspace, special, fullscreen, maximize, float, move_window, resize_window, close_window, zoom, menu, console, send_window). Two-finger swipes are scroll and are never mapped; a mapped two-finger pinch is taken from applications (browser pinch-to-zoom)."
     },
     "g3Left": {
       "type": "string",
       "default": "workspace",
-      "description": "Three fingers, swipe left (one of: none, workspace, special, fullscreen, maximize, float, move_window, resize_window, close_window, zoom, menu)."
+      "description": "Three fingers, swipe left (one of: none, workspace, special, fullscreen, maximize, float, move_window, resize_window, close_window, zoom, menu, console, send_window)."
     },
     "g3Right": {
       "type": "string",
       "default": "workspace",
-      "description": "Three fingers, swipe right (one of: none, workspace, special, fullscreen, maximize, float, move_window, resize_window, close_window, zoom, menu)."
+      "description": "Three fingers, swipe right (one of: none, workspace, special, fullscreen, maximize, float, move_window, resize_window, close_window, zoom, menu, console, send_window)."
     },
     "g3Up": {
       "type": "string",
       "default": "none",
-      "description": "Three fingers, swipe up (one of: none, workspace, special, fullscreen, maximize, float, move_window, resize_window, close_window, zoom, menu)."
+      "description": "Three fingers, swipe up (one of: none, workspace, special, fullscreen, maximize, float, move_window, resize_window, close_window, zoom, menu, console, send_window)."
     },
     "g3Down": {
       "type": "string",
       "default": "none",
-      "description": "Three fingers, swipe down (one of: none, workspace, special, fullscreen, maximize, float, move_window, resize_window, close_window, zoom, menu)."
+      "description": "Three fingers, swipe down (one of: none, workspace, special, fullscreen, maximize, float, move_window, resize_window, close_window, zoom, menu, console, send_window)."
     },
     "g3PinchIn": {
       "type": "string",
       "default": "none",
-      "description": "Three fingers, pinch in (one of: none, workspace, special, fullscreen, maximize, float, move_window, resize_window, close_window, zoom, menu)."
+      "description": "Three fingers, pinch in (one of: none, workspace, special, fullscreen, maximize, float, move_window, resize_window, close_window, zoom, menu, console, send_window)."
     },
     "g3PinchOut": {
       "type": "string",
       "default": "none",
-      "description": "Three fingers, pinch out (one of: none, workspace, special, fullscreen, maximize, float, move_window, resize_window, close_window, zoom, menu)."
+      "description": "Three fingers, pinch out (one of: none, workspace, special, fullscreen, maximize, float, move_window, resize_window, close_window, zoom, menu, console, send_window)."
     },
     "g4Left": {
       "type": "string",
       "default": "resize_window",
-      "description": "Four fingers, swipe left (one of: none, workspace, special, fullscreen, maximize, float, move_window, resize_window, close_window, zoom, menu)."
+      "description": "Four fingers, swipe left (one of: none, workspace, special, fullscreen, maximize, float, move_window, resize_window, close_window, zoom, menu, console, send_window)."
     },
     "g4Right": {
       "type": "string",
       "default": "resize_window",
-      "description": "Four fingers, swipe right (one of: none, workspace, special, fullscreen, maximize, float, move_window, resize_window, close_window, zoom, menu)."
+      "description": "Four fingers, swipe right (one of: none, workspace, special, fullscreen, maximize, float, move_window, resize_window, close_window, zoom, menu, console, send_window)."
     },
     "g4Up": {
       "type": "string",
       "default": "resize_window",
-      "description": "Four fingers, swipe up (one of: none, workspace, special, fullscreen, maximize, float, move_window, resize_window, close_window, zoom, menu)."
+      "description": "Four fingers, swipe up (one of: none, workspace, special, fullscreen, maximize, float, move_window, resize_window, close_window, zoom, menu, console, send_window)."
     },
     "g4Down": {
       "type": "string",
       "default": "resize_window",
-      "description": "Four fingers, swipe down (one of: none, workspace, special, fullscreen, maximize, float, move_window, resize_window, close_window, zoom, menu)."
+      "description": "Four fingers, swipe down (one of: none, workspace, special, fullscreen, maximize, float, move_window, resize_window, close_window, zoom, menu, console, send_window)."
     },
     "g4PinchIn": {
       "type": "string",
       "default": "none",
-      "description": "Four fingers, pinch in (one of: none, workspace, special, fullscreen, maximize, float, move_window, resize_window, close_window, zoom, menu)."
+      "description": "Four fingers, pinch in (one of: none, workspace, special, fullscreen, maximize, float, move_window, resize_window, close_window, zoom, menu, console, send_window)."
     },
     "g4PinchOut": {
       "type": "string",
       "default": "none",
-      "description": "Four fingers, pinch out (one of: none, workspace, special, fullscreen, maximize, float, move_window, resize_window, close_window, zoom, menu)."
+      "description": "Four fingers, pinch out (one of: none, workspace, special, fullscreen, maximize, float, move_window, resize_window, close_window, zoom, menu, console, send_window)."
     }
   },
   "permissions": [
