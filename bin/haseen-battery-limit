@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # haseen:summary Set, record and restore the battery charge limit (charge_control thresholds)
-# haseen:args [status|set END [START]|off|save|restore] [--dry-run]
+# haseen:args [status|set END [START]|off|once|save|restore|rearm] [--dry-run]
 #
 # The limit lives in the battery controller, which can forget it: on io a
 # drained battery (upowerd's suspend-then-hibernate, 2026-10-06) came back at
@@ -8,7 +8,11 @@
 # and records the window in /etc/haseen/charge-limit. haseen-charge-limit.service
 # and the system-sleep hook, both installed by `haseen setup battery-limit on`
 # (off by default), run `restore` at boot and after resume and `save` at
-# shutdown (plan 060).
+# shutdown (plan 060). `once` lifts the limit for one charge to 100%, and
+# the udev rule the same setup installs puts it back when the battery is
+# full or the charger goes (`rearm`; plan 213, after Omarchy
+# bin/omarchy-battery-limit@v4.6.0-rc2, MIT, Copyright (c) David Heinemeier
+# Hansson, which re-arms from its shell instead).
 set -Eeuo pipefail
 # shellcheck source=../share/haseen/lib/common.sh
 source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
@@ -19,10 +23,14 @@ source "$HASEEN_PATH/layers/base/lib.sh"
 
 CONF=/etc/haseen/charge-limit
 UNIT=haseen-charge-limit.service
+RULE=/etc/udev/rules.d/90-haseen-charge-limit.rules
+# Plan 213: present while a charge to 100% once is under way. The udev rule
+# tests for it, so it runs nothing at all the rest of the time.
+ONCE=/etc/haseen/charge-once
 
 usage() {
     cat <<EOF
-Usage: haseen battery limit [status|set END [START]|off|save|restore] [--dry-run]
+Usage: haseen battery limit [status|set END [START]|off|once|save|restore|rearm] [--dry-run]
 
   status       the window the battery holds now, the recorded one and
                whether it is restored at boot (default)
@@ -30,11 +38,17 @@ Usage: haseen battery limit [status|set END [START]|off|save|restore] [--dry-run
   [START]      (default END-5; 0 when END is 100). Writes the thresholds
                as root and records them in $CONF.
   off          charge to 100% (thresholds 0-100), recorded the same way.
+  once         charge to 100% this once: the limit comes back when the
+               battery is full or the charger is unplugged. Needs
+               'haseen setup battery-limit on', whose udev rule does that.
   save         record the thresholds the battery holds now, e.g. a limit a
                power panel set itself.
   restore      apply $CONF to the battery; nothing when there is no record
                or no battery with thresholds. Run as root by $UNIT
-               and the system-sleep hook.
+               and the system-sleep hook. During a charge to 100% once it
+               only ends that charge, as rearm does.
+  rearm        end a charge to 100% once when the battery is full or
+               unplugged; nothing otherwise. Run as root by the udev rule.
 
 Recording alone restores nothing: 'haseen setup battery-limit on' installs
 the boot and resume restore. Off by default.
@@ -82,6 +96,29 @@ recorded() {
     printf '%s %s\n' "${s:-0}" "$e"
 }
 
+# once_pending — a charge to 100% once is under way.
+once_pending() { [[ -e $(sysroot_path "$ONCE") ]]; }
+
+# plugged — a charger (a Mains or USB power supply) is online.
+plugged() {
+    local d
+    for d in "$(sysroot_path /sys/class/power_supply)"/*; do
+        case "$(cat "$d/type" 2>/dev/null)" in
+        Mains | USB) [[ $(cat "$d/online" 2>/dev/null) == 1 ]] && return 0 ;;
+        esac
+    done
+    return 1
+}
+
+# full — the battery says Full, or reads 99% or more and is not charging.
+full() {
+    local status capacity
+    status="$(cat "$BAT/status" 2>/dev/null || true)"
+    capacity="$(cat "$BAT/capacity" 2>/dev/null || true)"
+    [[ $status == Full ]] && return 0
+    [[ $capacity =~ ^[0-9]+$ && $status != Charging ]] && ((10#$capacity >= 99))
+}
+
 # valid END START — 1 <= END <= 100, 0 <= START <= END.
 valid() {
     [[ $1 =~ ^[0-9]+$ && $2 =~ ^[0-9]+$ ]] || return 1
@@ -117,16 +154,47 @@ apply() {
     fi
 }
 
-record() { # START END
+# record START END [once] — the window in $CONF; with once, the battery
+# charges to 100% this once and $ONCE says so until rearm puts START-END
+# back (plan 213). Without once, a pending charge once ends.
+record() {
     local f
     f="$(sysroot_path "$CONF")"
-    [[ $(recorded) == "$1 $2" ]] && return 0
-    write_root_file "$f" 0644 <<EOF
+    if [[ $(recorded) != "$1 $2" ]]; then
+        write_root_file "$f" 0644 <<EOF
 # haseen battery limit (plan 060): restored at boot and after resume by
 # $UNIT when 'haseen setup battery-limit' is on.
 start=$1
 end=$2
 EOF
+    fi
+    if [[ ${3:-} == once ]]; then
+        once_pending || write_root_file "$(sysroot_path "$ONCE")" 0644 <<EOF
+# haseen battery limit once (plan 213): the battery charges to 100% this
+# once; the udev rule's rearm removes this and restores $CONF.
+EOF
+    elif once_pending; then
+        run_root rm -f "$(sysroot_path "$ONCE")"
+    fi
+}
+
+# rearm_if_done — during a charge to 100% once, put the recorded limit back
+# when the battery is full or no charger is online. A charger can drop out
+# for a moment while USB-C renegotiates its power role, so an unplug counts
+# only when it still holds HASEEN_REARM_SETTLE seconds (2) later.
+rearm_if_done() {
+    local rec start end
+    rec="$(recorded)"
+    [[ -n $rec ]] || return 0
+    read -r start end <<<"$rec"
+    if ! full; then
+        plugged && return 0
+        sleep "${HASEEN_REARM_SETTLE:-2}"
+        plugged && ! full && return 0
+    fi
+    apply "$start" "$end"
+    record "$start" "$end"
+    info "charge limit back: $(window "$start" "$end")"
 }
 
 window() { # START END
@@ -146,6 +214,10 @@ status() {
     # shellcheck disable=SC2086
     printf 'battery:   %s\nnow:       %s\nrecorded:  %s\nrestore:   %s (haseen setup battery-limit)\n' \
         "${BAT##*/}" "$(window $now)" "$([[ -n $rec ]] && window $rec || echo none)" "$persist"
+    if [[ -n $rec ]] && once_pending; then
+        # shellcheck disable=SC2086
+        printf 'once:      charging to 100%%; back to %s when full or unplugged\n' "$(window $rec)"
+    fi
 }
 
 parse_common_flags "$@"
@@ -190,12 +262,47 @@ set | off)
     info "charge limit: $(window "$start" "$end")"
     unit_enabled "$UNIT" || info "not restored after a reboot until 'haseen setup battery-limit on'"
     ;;
+once)
+    ((${#REST[@]} == 1)) || {
+        usage >&2
+        exit 2
+    }
+    need_battery
+    # The limit to come back to: the one held now, else the recorded one.
+    read -r start end < <(current)
+    if ! valid "$end" "$start" || ((10#$end >= 100)); then
+        rec="$(recorded)"
+        [[ -z $rec ]] || read -r start end <<<"$rec"
+    fi
+    valid "$end" "$start" && ((10#$end < 100)) ||
+        die "no charge limit to lift: set one first with 'haseen battery limit set END'"
+    [[ -e $(sysroot_path "$RULE") ]] && unit_enabled "$UNIT" ||
+        die "charging to 100% once needs 'haseen setup battery-limit on', which puts the limit back when the battery is full or unplugged"
+    start=$((10#$start)) end=$((10#$end))
+    [[ $EUID -eq 0 ]] || in_floating_terminal "$@"
+    # The mark first: a crash after it leaves a mark the next rearm or restore
+    # puts the limit back from, never a battery at 100% that nothing tracks.
+    record "$start" "$end" once
+    apply 0 100
+    info "charging to 100% once: back to $(window "$start" "$end") when full or unplugged"
+    ;;
+rearm)
+    ((${#REST[@]} == 1)) || {
+        usage >&2
+        exit 2
+    }
+    [[ -n $BAT ]] && once_pending || exit 0
+    rearm_if_done
+    ;;
 save)
     ((${#REST[@]} == 1)) || {
         usage >&2
         exit 2
     }
     need_battery
+    # At shutdown during a charge to 100% once the battery holds 0-100; the
+    # record keeps the limit to come back to.
+    once_pending && exit 0
     [[ $EUID -eq 0 ]] || in_floating_terminal "$@"
     read -r start end < <(current)
     valid "$end" "$start" || die "the battery reports an invalid window: $start-$end"
@@ -210,6 +317,10 @@ restore)
     [[ -n $BAT ]] || exit 0
     rec="$(recorded)"
     [[ -n $rec ]] || exit 0
+    if once_pending; then
+        rearm_if_done
+        exit 0
+    fi
     read -r start end <<<"$rec"
     [[ $(current) == "$start $end" ]] && exit 0
     apply "$start" "$end"

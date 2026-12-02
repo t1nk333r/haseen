@@ -14,6 +14,10 @@ UNIT_DEST=/etc/systemd/system/$UNIT
 HOOK_DEST=/usr/lib/systemd/system-sleep/haseen-charge-limit
 UNIT_SRC="$HASEEN_PATH/systemd/system/$UNIT"
 HOOK_SRC="$HASEEN_PATH/systemd/system-sleep/haseen-charge-limit"
+# Plan 213: ends `haseen battery limit once` when the battery is full or
+# unplugged.
+RULE_DEST=/etc/udev/rules.d/90-haseen-charge-limit.rules
+RULE_SRC="$HASEEN_PATH/default/udev/90-haseen-charge-limit.rules"
 
 usage() {
     cat <<EOF
@@ -22,10 +26,13 @@ Usage: haseen setup battery-limit [on|off|status] [--dry-run] [--yes]
   on      install $UNIT (restores /etc/haseen/charge-limit at
           boot, records the battery's thresholds at shutdown) and the
           system-sleep hook $HOOK_DEST
-          (restores after resume and thaw), record the current window and
-          enable the unit. Laptops with charge_control thresholds only.
-  off     disable the unit and remove it and the hook. The battery keeps
-          its current window and the record stays.
+          (restores after resume and thaw) and the udev rule
+          $RULE_DEST
+          (ends 'haseen battery limit once' when the battery is full or
+          unplugged), record the current window and enable the unit.
+          Laptops with charge_control thresholds only.
+  off     disable the unit and remove it, the hook and the rule. The
+          battery keeps its current window and the record stays.
   status  installed, enabled and the limit (default).
 
 Off by default. Set the limit with 'haseen battery limit set END'.
@@ -36,7 +43,15 @@ has_thresholds() {
     compgen -G "$(sysroot_path /sys/class/power_supply)/*/charge_control_end_threshold" >/dev/null
 }
 
-installed() { [[ -e $(sysroot_path "$UNIT_DEST") && -e $(sysroot_path "$HOOK_DEST") ]]; }
+installed() {
+    [[ -e $(sysroot_path "$UNIT_DEST") && -e $(sysroot_path "$HOOK_DEST") && -e $(sysroot_path "$RULE_DEST") ]]
+}
+
+# any_installed — some of it is there (an install from before plan 213 has
+# no rule).
+any_installed() {
+    [[ -e $(sysroot_path "$UNIT_DEST") || -e $(sysroot_path "$HOOK_DEST") || -e $(sysroot_path "$RULE_DEST") ]]
+}
 
 status() {
     local inst=no enabled=no
@@ -55,24 +70,42 @@ on() {
     confirm "Restore the battery charge limit at boot and after resume?" || exit 1
     install_root_file "$UNIT_SRC" "$UNIT_DEST" 0644
     install_root_file "$HOOK_SRC" "$HOOK_DEST" 0755
+    install_root_file "$RULE_SRC" "$RULE_DEST" 0644
     # Record what the battery holds now, so the first boot restores it.
     local save=(save)
     $DRY_RUN && save+=(--dry-run)
     haseen-battery-limit "${save[@]}"
     run_root systemctl daemon-reload
+    run_root udevadm control --reload
     run_root systemctl enable --now "$UNIT"
     info "battery limit restore on: set it with 'haseen battery limit set END'"
 }
 
 off() {
-    if ! installed && ! unit_enabled "$UNIT"; then
+    if ! any_installed && ! unit_enabled "$UNIT"; then
         info "battery limit restore is already off"
         return 0
     fi
     confirm "Stop restoring the battery charge limit?" || exit 1
+    # Nothing would put the limit back after a pending charge to 100% once
+    # the rule is gone, so it comes back now.
+    local conf start end
+    conf="$(sysroot_path /etc/haseen/charge-limit)"
+    if [[ -e $(sysroot_path /etc/haseen/charge-once) && -r $conf ]]; then
+        start="$(sed -n 's/^start=\([0-9]*\)$/\1/p' "$conf" | head -n 1)"
+        end="$(sed -n 's/^end=\([0-9]*\)$/\1/p' "$conf" | head -n 1)"
+        if [[ -n $start && -n $end ]]; then
+            local set=(set "$end" "$start")
+            $DRY_RUN && set+=(--dry-run)
+            # A record edited by hand into nonsense must not keep the rule.
+            haseen-battery-limit "${set[@]}" ||
+                warn "could not put the recorded limit back ($start-$end); set one with 'haseen battery limit set END'"
+        fi
+    fi
     unit_enabled "$UNIT" && run_root systemctl disable --now "$UNIT"
-    run_root rm -f "$UNIT_DEST" "$HOOK_DEST"
+    run_root rm -f "$UNIT_DEST" "$HOOK_DEST" "$RULE_DEST"
     run_root systemctl daemon-reload
+    run_root udevadm control --reload
     info "battery limit restore off (the battery keeps its window; /etc/haseen/charge-limit stays)"
 }
 

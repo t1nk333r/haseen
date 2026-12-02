@@ -19,6 +19,13 @@ import "Model.js" as Model
 // state or the profile changes. The host loads the panel only while it is
 // open. Open with a click on the bar battery or
 // `haseen shell ipc panel toggle haseen.battery`.
+// Plan 213 (Omarchy 4.6's power panel, shell/plugins/panels/power/Panel.qml@v4.6.0-rc2,
+// MIT, Copyright (c) David Heinemeier Hansson; haseen's own layout): the
+// last 24 hours of charge from UPower's own history (`haseen battery
+// history`, read once when the panel opens and again on a state change,
+// never sampled), the last sleep's drain when `haseen setup sleep-stats on`
+// records it, the health from sysfs when UPower has none, and a "100% once"
+// pill where `haseen setup battery-limit on` installed the rule that ends it.
 Column {
     id: root
 
@@ -44,13 +51,23 @@ Column {
     property var profiles: []
     property string pendingProfile: ""
     readonly property string activeProfile: Model.profileName(PowerProfiles.profile)
-    readonly property int limit: Model.limitEnd(status.threshold)
+    readonly property int limit: Model.limitShown(status)
+    readonly property bool once: Model.limitOnce(status)
     readonly property var details: [
         { label: I18n.mark("Power draw"), value: present ? Model.rate(device.changeRate) : "" },
         { label: I18n.mark("Energy"), value: present ? Model.energy(device.energy, device.energyCapacity) : "" },
-        { label: I18n.mark("Health"), value: present ? Model.health(device.healthPercentage, device.healthSupported) : "" },
-        { label: I18n.mark("Cycles"), value: status.cycles && status.cycles !== "0" ? status.cycles : "" }
+        { label: I18n.mark("Health"), value: present ? (Model.health(device.healthPercentage, device.healthSupported) || status.health || "") : "" },
+        { label: I18n.mark("Cycles"), value: status.cycles && status.cycles !== "0" ? status.cycles : "" },
+        { label: I18n.mark("Last sleep"), value: present ? Model.sleepLine(status, I18n.tr) : "", warn: Model.sleepShallow(status) }
     ].filter(d => d.value !== "")
+    // UPower's charge history and the time it was read (seconds).
+    property var historyPoints: []
+    property real historyNow: 0
+    property bool _historyAgain: false
+    readonly property var chart: Model.historyChart(historyPoints, historyNow, 24)
+    readonly property bool chartShown: present && chart.columns.some(c => c.level >= 0)
+    // The column under the pointer; -1 shows the day's summary instead.
+    property int hoveredHour: -1
 
     width: Theme.fontSize * 24
     spacing: Theme.gap
@@ -60,6 +77,10 @@ Column {
             _statusAgain = true;
         else
             statusProc.running = true;
+        if (historyProc.running)
+            _historyAgain = true;
+        else
+            historyProc.running = true;
     }
     onActiveProfileChanged: pendingProfile = ""
 
@@ -74,9 +95,16 @@ Column {
     // The limit needs root: the command opens its own floating terminal for
     // the password, so the panel gets out of its way.
     function setLimit(end: int): void {
-        if (end === limit)
+        if (end === limit && !once)
             return;
         Apps.launch([binDir + "/haseen-battery-limit"].concat(Model.limitArgs(end)));
+        Quickshell.execDetached(["qs", "ipc", "--pid", pid, "call", "panel", "close"]);
+    }
+
+    // A second press on "100% once" ends it: the limit it was to return to
+    // comes back now.
+    function chargeOnce(): void {
+        Apps.launch([binDir + "/haseen-battery-limit"].concat(once ? Model.limitArgs(limit) : ["once"]));
         Quickshell.execDetached(["qs", "ipc", "--pid", pid, "call", "panel", "close"]);
     }
 
@@ -108,6 +136,26 @@ Column {
         onExited: {
             if (root._statusAgain) {
                 root._statusAgain = false;
+                running = true;
+            }
+        }
+    }
+
+    Process {
+        id: historyProc
+
+        running: true
+        command: [root.binDir + "/haseen-battery-history"]
+        stdout: StdioCollector {
+            waitForEnd: true
+            onStreamFinished: {
+                root.historyNow = Math.floor(Date.now() / 1000);
+                root.historyPoints = Model.historyPoints(text);
+            }
+        }
+        onExited: {
+            if (root._historyAgain) {
+                root._historyAgain = false;
                 running = true;
             }
         }
@@ -232,11 +280,80 @@ Column {
                 anchors.verticalCenter: parent.verticalCenter
                 textFormat: Text.PlainText
                 text: parent.modelData.value
-                color: Theme.foreground
+                color: parent.modelData.warn ? Theme.warning : Theme.foreground
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.font.body
             }
         }
+    }
+
+    SectionLabel {
+        visible: root.chartShown
+        text: I18n.tr("Last 24 hours")
+    }
+
+    // One bar per hour, its height the charge at the hour's end: success
+    // where the hour spent time on external power, accent on battery, faint
+    // where UPower recorded no change. Rectangles, not a Canvas, which the
+    // software renderer draws wrong at fractional scales.
+    Item {
+        id: chartBox
+
+        objectName: "historyChart"
+        width: parent.width
+        height: Math.round(Theme.fontSize * 3)
+        visible: root.chartShown
+
+        readonly property real step: width / Math.max(1, root.chart.columns.length)
+
+        Repeater {
+            model: root.chart.columns
+
+            delegate: Item {
+                required property var modelData
+                required property int index
+
+                x: index * chartBox.step
+                width: chartBox.step
+                height: chartBox.height
+
+                Rectangle {
+                    anchors.bottom: parent.bottom
+                    anchors.horizontalCenter: parent.horizontalCenter
+                    width: Math.max(1, parent.width - Math.max(1, Math.round(chartBox.step * 0.25)))
+                    height: parent.modelData.level < 0 ? 0 : Math.max(1, Math.round(chartBox.height * parent.modelData.level / 100))
+                    radius: Math.min(width / 2, Theme.radius / 2)
+                    color: parent.modelData.plugged > 0 ? Theme.success : Theme.accent
+                    opacity: root.hoveredHour === parent.index ? 1 : (parent.modelData.measured ? 0.85 : 0.4)
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    onContainsMouseChanged: {
+                        if (containsMouse)
+                            root.hoveredHour = parent.index;
+                        else if (root.hoveredHour === parent.index)
+                            root.hoveredHour = -1;
+                    }
+                }
+            }
+        }
+    }
+
+    Text {
+        objectName: "historyCaption"
+        width: parent.width
+        visible: root.chartShown
+        elide: Text.ElideRight
+        textFormat: Text.PlainText
+        text: {
+            const col = root.hoveredHour >= 0 ? root.chart.columns[root.hoveredHour] : null;
+            return col ? Model.historyCaption(col, Qt.formatTime(new Date(col.start * 1000), "HH:mm"), I18n.tr) : Model.historySummary(root.chart, I18n.tr);
+        }
+        color: Theme.subtle(Theme.surface)
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.font.bodySmall
     }
 
     SectionLabel {
@@ -282,9 +399,17 @@ Column {
                 required property int modelData
 
                 text: I18n.tr(Model.limitLabel(modelData))
-                active: modelData === root.limit
+                active: modelData === root.limit && !root.once
                 onClicked: root.setLimit(modelData)
             }
+        }
+
+        Pill {
+            objectName: "chargeOnce"
+            visible: Model.onceOffered(root.status)
+            text: I18n.tr("100% once")
+            active: root.once
+            onClicked: root.chargeOnce()
         }
     }
 

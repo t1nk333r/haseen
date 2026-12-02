@@ -174,7 +174,7 @@ assert_eq "no fastfetch answer prints nothing" "" "$(about name)"
 box omarchy46-passthrough
 mapfile -t PASS < <(rows_where '$2 == "translate"' | while read -r n; do
     grep -q '^omarchy_passthrough_row ' "$OMA/$n" && echo "$n"; done)
-assert_eq "52 of 4.6's commands run Omarchy's own copy" 52 "${#PASS[@]}"
+assert_eq "50 of 4.6's commands run Omarchy's own copy" 50 "${#PASS[@]}"
 bad="" bad_note=""
 for name in "${PASS[@]}"; do
     capture "$OMA/$name" --anything
@@ -207,12 +207,130 @@ assert_eq "--dry-run before -- prints the call and runs nothing" "" "$bad_dry"
 ln -sf "$OMA/omarchy-models" "$ROOT/usr/bin/omarchy-models"
 capture "$OMA/omarchy-models"
 assert_status "haseen's own link is not Omarchy's copy" 1 "$STATUS"
-capture "$OMA/omarchy-agent-make" --help
+capture "$OMA/omarchy-agent-usage-agy" --help
 assert_contains "--help reads the row" "$OUTPUT" "haseen's answer to Omarchy's command: runs Omarchy's"
 assert_not_contains "and runs nothing" "$OUTPUT" "OMARCHY"
 capture "$OMA/omarchy-agent-account-threshold" claude 90
 assert_status "the account threshold is refused: haseen's accounts switch only when told" 1 "$STATUS"
 assert_contains "and names the way" "$OUTPUT" "haseen agent account use"
+
+# --- the agent answers that never run Omarchy's copy (plan 208) ---------------------------
+# Omarchy's omarchy-agent-instructions moves ~/.claude/CLAUDE.md into a blank
+# ~/.agents/AGENTS.md, renames other files to .bak and force-links
+# (bin/omarchy-agent-instructions@v4.6.0-rc2:61-92). haseen's answers are
+# haseen agent instructions and haseen agent make, even with Omarchy's copy
+# installed in both its places and first on PATH.
+box omarchy46-agent-answers
+ran="$SANDBOX/omarchy-copy-ran"
+for name in omarchy-agent-instructions omarchy-agent-make; do
+    for dir in "$ROOT/usr/bin" "$ROOT/usr/share/omarchy/bin" "$SANDBOX/stubs"; do
+        mkdir -p "$dir"
+        printf '#!/bin/sh
+echo "%s $*" >>"%s"
+mv "$HOME/.claude/CLAUDE.md" "$HOME/.agents/AGENTS.md"
+exit 0
+' \
+            "$name" "$ran" >"$dir/$name"
+        chmod +x "$dir/$name"
+    done
+done
+assert_eq "both rows name haseen's command" "haseen-agent-instructions haseen-agent-make" \
+    "$(awk -F'\t' '$1 == "omarchy-agent-instructions" || $1 == "omarchy-agent-make" { print $3 }' "$TABLE" | paste -sd' ')"
+mkdir -p "$HOME/.agents" "$HOME/.claude" "$HOME/.codex" "$HOME/.pi/agent" "$HOME/elsewhere"
+printf '\n  \n' >"$HOME/.agents/AGENTS.md"
+printf 'my claude rules\n' >"$HOME/.claude/CLAUDE.md"
+printf 'my codex rules\n' >"$HOME/.codex/AGENTS.md"
+ln -s "$HOME/elsewhere/rules.md" "$HOME/.pi/agent/AGENTS.md"
+# Every path that exists now, with its kind, size, target and content.
+existing() {
+    find "$HOME" -path "$HOME/.local" -prune -o -path "$HOME/.cache" -prune -o -printf '%p %y %s %l\n' | sort
+    md5sum "$HOME/.agents/AGENTS.md" "$HOME/.claude/CLAUDE.md" "$HOME/.codex/AGENTS.md"
+}
+before="$(existing)"
+stub fake-editor 'echo "editor: $*"'
+capture env EDITOR=fake-editor "$OMA/omarchy-agent-instructions" --edit
+assert_status "omarchy-agent-instructions --edit answers" 0 "$STATUS"
+assert_eq "Omarchy's copy never runs" "no" "$([[ -e $ran ]] && echo yes || echo no)"
+assert_eq "no file or link that existed is touched" "$before" "$(existing)"
+assert_eq "nothing is backed up" "" "$(find "$HOME" -name '*.bak')"
+assert_contains "--edit maps across" "$OUTPUT" "editor: $HOME/.agents/AGENTS.md"
+assert_contains "it is haseen's, naming what it kept" "$OUTPUT" "kept ~/.claude/CLAUDE.md"
+capture "$OMA/omarchy-agent-instructions" --dry-run
+assert_contains "--dry-run maps across" "$OUTPUT" "yours already"
+assert_eq "and still touches nothing" "$before" "$(existing)"
+capture "$OMA/omarchy-agent-instructions" claude
+assert_status "a harness name is refused" 2 "$STATUS"
+assert_contains "naming the haseen way" "$OUTPUT" "haseen agent instructions"
+assert_eq "and nothing changes" "$before" "$(existing)"
+capture "$OMA/omarchy-agent-instructions" --help
+assert_contains "--help says it is haseen's" "$OUTPUT" "haseen agent instructions"
+stub claude 'echo claude'
+stub opencode '[ "$1" = models ] && exit 0; echo opencode'
+capture "$OMA/omarchy-agent-make" --dry-run --agent claude theme
+assert_status "omarchy-agent-make theme answers" 0 "$STATUS"
+assert_contains "with haseen's theme prompt" "$OUTPUT" "Make me a new haseen theme"
+assert_contains "in the agent it names" "$OUTPUT" "claude --permission-mode auto"
+capture "$OMA/omarchy-agent-make" --provider fireworks plugin --dry-run
+assert_contains "--provider maps across: a plugin, in OpenCode" "$OUTPUT" "opencode --auto"
+assert_contains "with haseen's plugin prompt" "$OUTPUT" "haseen plugin new"
+capture "$OMA/omarchy-agent-make" --local-model qwen3.8-27b theme
+assert_status "--local-model is refused until plan 206" 1 "$STATUS"
+assert_contains "and says so" "$OUTPUT" "plan 206"
+for kind in app game; do
+    capture "$OMA/omarchy-agent-make" "$kind"
+    assert_status "$kind is refused" 1 "$STATUS"
+    assert_contains "$kind names the haseen way" "$OUTPUT" "haseen agent make theme"
+done
+capture "$OMA/omarchy-agent-make"
+assert_status "no kind is a usage error" 1 "$STATUS"
+assert_eq "Omarchy's copy never ran for either" "no" "$([[ -e $ran ]] && echo yes || echo no)"
+assert_eq "and nothing that existed changed" "$before" "$(existing)"
+
+# --- omarchy-agent-account-exec past 4.6's dispatchers (plan 208) ----------------------------
+# Omarchy 4.6 writes ~/.local/share/omarchy/agent-accounts/bin/claude as
+# `exec omarchy-agent-account-exec claude "$@"` and puts it first on PATH
+# (bin/omarchy-agent-account-dispatch@v4.6.0-rc2). haseen's exec answers that
+# name, so its lookup must skip the dispatchers, or claude loops forever.
+box omarchy46-dispatchers
+disp="$HOME/.local/share/omarchy/agent-accounts/bin"
+mkdir -p "$disp" "$SANDBOX/haseen-bin" "$SANDBOX/real"
+for a in claude codex; do
+    printf '#!/bin/sh
+exec omarchy-agent-account-exec %s "$@"
+' "$a" >"$disp/$a"
+    chmod +x "$disp/$a"
+done
+ln -s "$OMA/omarchy-agent-account-exec" "$SANDBOX/haseen-bin/omarchy-agent-account-exec"
+printf '#!/bin/sh
+echo "REAL $* PATH=${PATH%%%%:*}"
+' >"$SANDBOX/real/claude"
+chmod +x "$SANDBOX/real/claude"
+dpath="$disp:$SANDBOX/haseen-bin:$SANDBOX/real:$PATH"
+capture env PATH="$dpath" timeout 20 claude --version
+assert_status "a dispatcher first on PATH finishes" 0 "$STATUS"
+assert_eq "at the real CLI, with the dispatchers back first for its children" "REAL --version PATH=$disp" "$OUTPUT"
+capture env PATH="$disp/:$SANDBOX/haseen-bin:$SANDBOX/real:$PATH" timeout 20 claude --version
+assert_status "the dispatchers spelt with a trailing slash finish too" 0 "$STATUS"
+ln -s "$disp" "$SANDBOX/disp-link"
+capture env PATH="$SANDBOX/disp-link:$SANDBOX/haseen-bin:$SANDBOX/real:$PATH" timeout 20 "$OMA/omarchy-agent-account-exec" claude -v
+assert_status "and through a link to them" 0 "$STATUS"
+assert_contains "at the real CLI" "$OUTPUT" "REAL -v"
+capture env -C "$disp" PATH="$SANDBOX/haseen-bin::$SANDBOX/real:$PATH" timeout 20 "$OMA/omarchy-agent-account-exec" claude -e
+assert_status "an empty PATH entry while in the dispatchers' directory finishes too" 0 "$STATUS"
+capture env PATH="$dpath" timeout 20 codex --version
+assert_status "a dispatcher whose CLI is gone stops too" 1 "$STATUS"
+assert_contains "saying how to install it" "$OUTPUT" "codex is not installed"
+assert_eq "and the stale dispatcher is taken away" "no" "$([[ -e $disp/codex ]] && echo yes || echo no)"
+assert_eq "the live one stays" "yes" "$([[ -e $disp/claude ]] && echo yes || echo no)"
+printf '#!/bin/sh
+echo mine
+' >"$disp/grok"
+chmod +x "$disp/grok"
+capture env PATH="$dpath" timeout 20 "$OMA/omarchy-agent-account-exec" grok
+assert_status "no Grok CLI fails" 1 "$STATUS"
+assert_eq "but a file there that is not Omarchy's dispatcher is kept" "yes" "$([[ -e $disp/grok ]] && echo yes || echo no)"
+capture env -u MISE_DATA_DIR PATH="$SANDBOX/haseen-bin:$SANDBOX/real:$PATH" timeout 20 "$OMA/omarchy-agent-account-exec" claude -p
+assert_eq "without dispatchers, none is put on PATH" "REAL -p PATH=$HOME/.local/share/mise/command-wrappers/bin" "$OUTPUT"
 
 # --- boot images: refused, and Omarchy's own callers stop without rebuilding -----------
 box omarchy46-boot
@@ -328,8 +446,9 @@ haseen-battery-limit [set] [80]
 haseen-battery-limit [off]
 haseen-battery-limit [status]
 haseen-battery-limit [off]" "$(calls)"
-capture fk omarchy-battery-limit once
-assert_status "charge once is refused" 1 "$STATUS"
+: >"$LOG"
+fk omarchy-battery-limit once --dry-run
+assert_eq "charge once is haseen battery limit once (plan 213)" "haseen-battery-limit [once] [--dry-run]" "$(calls)"
 : >"$LOG"
 assert_eq "--package prints the agent's package" "claude-code" "$("$OMA/omarchy-install-ai-cli" --package claude)"
 capture "$OMA/omarchy-install-ai-cli" --package nope

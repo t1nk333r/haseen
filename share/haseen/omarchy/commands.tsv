@@ -20,7 +20,7 @@ omarchy-agent-account-threshold	refuse	haseen agent account use	Omarchy offers t
 omarchy-agent-account-transfer	refuse	none: sign in on the other machine with the agent's own CLI (haseen agent account add there)	It exports and imports agent login credentials for account copy; haseen never ships agent credentials to another host (plan 108).
 omarchy-agent-account-use	translate	haseen-agent-account-use	chooses which account new sessions use (haseen agent account use)
 omarchy-agent-crash	shim	haseen-agent-crash	asks the default coding agent to diagnose a crashed process
-omarchy-agent-instructions	translate	-	plan 205: runs Omarchy's own instructions linker when Omarchy is installed
+omarchy-agent-instructions	translate	haseen-agent-instructions	shares ~/.agents/AGENTS.md, creating or linking only where nothing is (haseen agent instructions); never Omarchy's copy, which moves and relinks your files; a harness name is refused (plan 208)
 omarchy-agent-integrate-herdr	translate	-	plan 205: runs Omarchy's own herdr agent integration when Omarchy is installed
 omarchy-agent-launcher	translate	-	plan 205: runs Omarchy's own agent launcher writer when Omarchy is installed
 omarchy-agent-logo	translate	-	plan 205: prints the path of Omarchy's agents-panel logo when Omarchy is installed
@@ -28,7 +28,7 @@ omarchy-agent-look-app	translate	-	plan 205: runs Omarchy's own app screenshotte
 omarchy-agent-look-page	translate	-	plan 205: runs Omarchy's own page screenshotter for agents when Omarchy is installed
 omarchy-agent-look-plugin	translate	-	plan 205: runs Omarchy's own plugin screenshotter for agents when Omarchy is installed
 omarchy-agent-look-theme	translate	-	plan 205: runs Omarchy's own theme preview for agents when Omarchy is installed
-omarchy-agent-make	translate	-	plan 205: runs Omarchy's "Make something cool" when Omarchy is installed
+omarchy-agent-make	translate	haseen-agent-make	has an agent make a haseen theme or plugin (haseen agent make); --agent and --provider map, --local-model, app and game are refused (plan 208)
 omarchy-agent-pi-defaults	translate	-	plan 205: runs Omarchy's own Pi defaults when Omarchy is installed
 omarchy-agent-prompt	port	-	starts the default coding agent with a prompt
 omarchy-agent-resume	translate	-	plan 205: runs Omarchy's own session resume when Omarchy is installed
@@ -78,7 +78,7 @@ omarchy-audio-source-switch	port	-	moves the media keys to the next or previous 
 omarchy-audio-tuning	translate	haseen-audio-tuning	Omarchy's speaker-tuning verbs on haseen audio tuning
 omarchy-bar	translate	-	Omarchy's bar verbs on haseen bar position, transparent, add and move, and plugin settings
 omarchy-bar-text-color	shim	haseen-bar-text-color	prints the bar text colour that reads best on the wallpaper
-omarchy-battery-limit	translate	haseen-battery-limit	status, on (80%), off and toggle through haseen battery limit; once is refused
+omarchy-battery-limit	translate	haseen-battery-limit	status, on (80%), off, once and toggle through haseen battery limit; once caps again when full or unplugged (plan 213)
 omarchy-battery-low	port	haseen-notification-send	warns of a low battery and runs the battery-low hooks
 omarchy-battery-present	port	-	exits 0 when a battery is present
 omarchy-battery-status	shim	haseen-battery-status	prints the battery line or TSV Omarchy's bar plugins read

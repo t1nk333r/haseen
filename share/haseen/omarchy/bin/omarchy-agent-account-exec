@@ -12,6 +12,16 @@
 # leaves the user's own config alone; otherwise the run fails with how to
 # install it, instead of Omarchy's `mise use -g`, which would write the user's
 # global mise config unasked.
+#
+# Omarchy 4.6 reaches it through dispatchers instead
+# (bin/omarchy-agent-account-dispatch@v4.6.0-rc2 writes
+# ~/.local/share/omarchy/agent-accounts/bin/{claude,codex,grok}, each
+# `exec omarchy-agent-account-exec <agent>`, and puts that directory first on
+# PATH). The CLI is looked up past them, as
+# bin/omarchy-agent-account-exec@v4.6.0-rc2:32-50 does, or the dispatcher
+# would find itself again and loop forever; one left by a removed CLI is
+# taken away. The run still fails as haseen's always has (status 1, how to
+# install it), not with 4.6's shell-like 127 (plan 208).
 set -Eeuo pipefail
 # shellcheck source=../lib.sh
 source "$(dirname "$(readlink -f "$0")")/../lib.sh"
@@ -37,11 +47,33 @@ if [[ -z ${!account_env:-} ]]; then
 fi
 # mise takes its wrapper directories off PATH before calling this, so the
 # lookup finds the real CLI; they go back on for the agent's own children.
+# Omarchy 4.6's dispatchers come off here, and go back on too.
+dispatchers="$HOME/.local/share/omarchy/agent-accounts/bin"
+# Compared resolved, so "$dispatchers/", "//" or a link to it come off too;
+# a spelling that slipped through would make claude loop forever.
+dispatchers_real=$(readlink -m -- "$dispatchers")
+cli_path="" dispatched=false
+IFS=: read -r -a dirs <<<"$PATH"
+for dir in "${dirs[@]}"; do
+    # An empty entry is the working directory, as for exec.
+    if [[ $(readlink -m -- "${dir:-.}") == "$dispatchers_real" ]]; then
+        dispatched=true
+    else
+        cli_path+="${cli_path:+:}$dir"
+    fi
+done
+PATH=$cli_path
 if ! agent_binary=$(type -P "$provider"); then
     if "$HASEEN_OMARCHY_DIR/bin/omarchy-mise-default-tools" declares "$provider"; then
         MISE_MINIMUM_RELEASE_AGE=0 mise install --quiet "$provider"
         agent_binary=$(mise which "$provider")
     else
+        # A dispatcher exists only while its CLI is installed; one that
+        # outlived it goes. Only Omarchy's own dispatcher is removed.
+        stale="$dispatchers/$provider"
+        if [[ -f $stale && ! -L $stale ]] && grep -q 'omarchy-agent-account-exec' "$stale"; then
+            run rm -f -- "$stale"
+        fi
         die "$provider is not installed: install it with 'mise use -g $provider' or its own installer"
     fi
 fi
@@ -50,6 +82,7 @@ fi
 # (Omarchy v4.5.0-rc2, e59c675c #16593; plan 146).
 mise_data_dir=${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}
 PATH="$mise_data_dir/command-wrappers/bin:$PATH"
+$dispatched && PATH="$dispatchers:$PATH"
 [[ :$PATH: == *":$mise_data_dir/shims:"* ]] || PATH="$PATH:$mise_data_dir/shims"
 export PATH
 exec "$agent_binary" "$@"

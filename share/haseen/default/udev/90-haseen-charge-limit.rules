@@ -1,0 +1,13 @@
+# haseen: setup battery-limit (plan 213)
+#
+# `haseen setup battery-limit on` installs this as
+# /etc/udev/rules.d/90-haseen-charge-limit.rules. `haseen battery limit once`
+# lets the battery charge to 100% one time; when a charger goes offline or
+# the battery reports Full (or Not charging, which some report at 100%),
+# `haseen battery limit rearm` puts the recorded limit back. The rules match
+# only while /etc/haseen/charge-once marks such a charge as under way, so the
+# rest of the time no power_supply change runs anything. Omarchy 4.6 re-arms
+# from its shell, which would need the password here; udev runs the command
+# as root.
+ACTION=="change", SUBSYSTEM=="power_supply", TEST=="/etc/haseen/charge-once", ATTR{type}=="Mains|USB", ATTR{online}=="0", RUN+="/usr/bin/env HOME=/root PATH=/usr/local/bin:/usr/bin:/bin haseen battery limit rearm"
+ACTION=="change", SUBSYSTEM=="power_supply", TEST=="/etc/haseen/charge-once", ATTR{type}=="Battery", ATTR{status}=="Full|Not charging", RUN+="/usr/bin/env HOME=/root PATH=/usr/local/bin:/usr/bin:/bin haseen battery limit rearm"

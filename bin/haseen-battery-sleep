@@ -1,0 +1,195 @@
+#!/usr/bin/env bash
+# haseen:summary Show how much battery the last sleep used; record it around each sleep
+# haseen:args [status|record pre|post [ACTION]] [--dry-run]
+#
+# Plan 213, after Omarchy default/systemd/system-sleep/omarchy-sleep-stats@v4.6.0-rc2
+# (MIT, Copyright (c) David Heinemeier Hansson): the system-sleep hook that
+# `haseen setup sleep-stats on` installs (off by default) runs `record pre`
+# before a suspend or hibernation and `record post` after it, as root. The
+# two read the battery's energy and the hardware sleep residency and leave
+# the last sleep's drain in /run/haseen/last-sleep, which `haseen battery
+# status --shell` and the power panel read. The code is haseen's.
+set -Eeuo pipefail
+# shellcheck source=../share/haseen/lib/common.sh
+source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
+
+RUN_DIR=/run/haseen
+PRE="$RUN_DIR/sleep-pre"
+LAST="$RUN_DIR/last-sleep"
+
+usage() {
+    cat <<EOF
+Usage: haseen battery sleep [status|record pre|post [ACTION]] [--dry-run]
+
+  status      the last sleep on battery: how long, the charge it used, per
+              hour and in watts, and for s2idle the share of it the
+              hardware spent in its deepest state (default). Nothing until
+              'haseen setup sleep-stats on' and a sleep of 5 minutes or more.
+  record      run as root by the system-sleep hook: pre before a sleep, post
+              after it, ACTION systemd-sleep's (suspend, hibernate,
+              hybrid-sleep, suspend-then-hibernate). Writes $LAST.
+EOF
+}
+
+# The unit's hook runs this as root: the root helpers' sudo is then a plain
+# call.
+if [[ $EUID -eq 0 ]]; then
+    sudo() { "$@"; }
+fi
+
+supplies="$(sysroot_path /sys/class/power_supply)"
+
+int() { # FILE — an integer attribute, or failure
+    local v
+    v="$(cat "$1" 2>/dev/null)" || return 1
+    [[ $v =~ ^-?[0-9]+$ ]] || return 1
+    printf '%s\n' "$v"
+}
+
+# energy — "NOW FULL" in µWh over the system batteries (not a mouse's: scope
+# Device). Charge-based batteries scale µAh by the design voltage, not the
+# voltage now, which recovers during sleep and would hide the drain.
+energy() {
+    local d now=0 full=0 n=0 en ef cn cf v
+    for d in "$supplies"/*; do
+        [[ $(cat "$d/type" 2>/dev/null) == Battery ]] || continue
+        [[ $(cat "$d/scope" 2>/dev/null) == Device ]] && continue
+        [[ $(cat "$d/present" 2>/dev/null) == 0 ]] && continue
+        if en="$(int "$d/energy_now")" && ef="$(int "$d/energy_full")" && ((ef > 0)); then
+            now=$((now + en)) full=$((full + ef)) n=$((n + 1))
+        elif cn="$(int "$d/charge_now")" && cf="$(int "$d/charge_full")" && ((cf > 0)); then
+            v="$(int "$d/voltage_min_design" || int "$d/voltage_now" || echo 0)"
+            ((v > 0)) || continue
+            now=$((now + cn * v / 1000000)) full=$((full + cf * v / 1000000)) n=$((n + 1))
+        fi
+    done
+    ((n > 0 && full > 0)) || return 1
+    printf '%s %s\n' "$now" "$full"
+}
+
+ac_online() {
+    local d
+    for d in "$supplies"/*; do
+        case "$(cat "$d/type" 2>/dev/null)" in
+        Mains | USB) [[ $(cat "$d/online" 2>/dev/null) == 1 ]] && { echo 1; return 0; } ;;
+        esac
+    done
+    echo 0
+}
+
+# mode ACTION — hibernate and hybrid-sleep as named; a suspend as the kernel
+# does it (/sys/power/mem_sleep's bracketed choice: s2idle or deep).
+mode() {
+    case "$1" in
+    hibernate | hybrid-sleep)
+        echo "$1"
+        return 0
+        ;;
+    esac
+    local m
+    m="$(sed -n 's/.*\[\([^]]*\)\].*/\1/p' "$(sysroot_path /sys/power/mem_sleep)" 2>/dev/null || true)"
+    echo "${m:-${1:-suspend}}"
+}
+
+# The platform's low-power-idle residency in µs, a counter (Intel and AMD
+# s2idle).
+lpi() { int "$(sysroot_path /sys/devices/system/cpu/cpuidle/low_power_idle_system_residency_us)" || true; }
+
+record_pre() {
+    local e now full
+    e="$(energy)" || return 0
+    read -r now full <<<"$e"
+    write_root_file "$(sysroot_path "$PRE")" 0644 <<EOF
+at	$(date +%s)
+energy_uwh	$now
+full_uwh	$full
+ac_plugged	$(ac_online)
+lpi_us	$(lpi)
+EOF
+}
+
+record_post() {
+    local pre at e_pre full ac lpi_pre e now _ end dur hw lpi_post
+    pre="$(sysroot_path "$PRE")"
+    [[ -r $pre ]] || return 0
+    at="$(awk -F'\t' '$1 == "at" { print $2 }' "$pre")"
+    e_pre="$(awk -F'\t' '$1 == "energy_uwh" { print $2 }' "$pre")"
+    full="$(awk -F'\t' '$1 == "full_uwh" { print $2 }' "$pre")"
+    ac="$(awk -F'\t' '$1 == "ac_plugged" { print $2 }' "$pre")"
+    lpi_pre="$(awk -F'\t' '$1 == "lpi_us" { print $2 }' "$pre")"
+    run_root rm -f "$pre"
+    [[ $at =~ ^[0-9]+$ && $e_pre =~ ^[0-9]+$ && $full =~ ^[0-9]+$ ]] && ((full > 0)) || return 0
+    e="$(energy)" || return 0
+    read -r now _ <<<"$e"
+    end="$(date +%s)"
+    dur=$((end - at))
+    ((dur > 0)) || return 0
+    # A charger at either end means the drain is not the sleep's own.
+    [[ $ac == 1 || $(ac_online) == 1 ]] && ac=1 || ac=0
+    # The hardware's own time in its deepest sleep: the kernel's last
+    # suspend figure when it has one, else the low-power-idle counter.
+    hw="$(int "$(sysroot_path /sys/power/suspend_stats/last_hw_sleep)" || true)"
+    if [[ -z $hw && $lpi_pre =~ ^[0-9]+$ ]]; then
+        lpi_post="$(lpi)"
+        [[ $lpi_post =~ ^[0-9]+$ ]] && ((lpi_post >= lpi_pre)) && hw=$((lpi_post - lpi_pre))
+    fi
+    awk -v at="$at" -v end="$end" -v dur="$dur" -v pre="$e_pre" -v now="$now" -v full="$full" \
+        -v ac="$ac" -v mode="$(mode "${1:-}")" -v hw="$hw" '
+        function trim(x,   s) { s = sprintf("%.1f", x); sub(/\.0$/, "", s); return s }
+        BEGIN {
+            used = pre - now; if (used < 0) used = 0
+            hours = dur / 3600
+            printf "start\t%d\nend\t%d\nmode\t%s\nduration_s\t%d\nac_plugged\t%d\n", at, end, mode, dur, ac
+            printf "delta_pct\t%s\n", trim(used / full * 100)
+            printf "drain_pct_hr\t%s\n", trim(used / full * 100 / hours)
+            printf "drain_w\t%s\n", trim(used / 1e6 / hours)
+            if (mode == "s2idle" && hw != "") {
+                p = hw / 1e6 / dur * 100; if (p > 100) p = 100
+                printf "s0ix_pct\t%d\n", int(p + 0.5)
+            }
+        }' | write_root_file "$(sysroot_path "$LAST")" 0644
+}
+
+status() {
+    local f
+    f="$(sysroot_path "$LAST")"
+    [[ -r $f ]] || return 0
+    awk -F'\t' '{ v[$1] = $2 } END {
+        if (v["ac_plugged"] != "0" || v["duration_s"] !~ /^[0-9]+$/ || v["duration_s"] < 300) exit
+        m = int((v["duration_s"] + 30) / 60)
+        d = (m < 60) ? m "m" : (m % 60 == 0 ? int(m / 60) "h" : int(m / 60) "h " (m % 60) "m")
+        line = "Last sleep " d " (" v["mode"] "): -" v["delta_pct"] "%, " v["drain_pct_hr"] "%/h, " v["drain_w"] "W"
+        if (v["s0ix_pct"] != "") line = line ", deepest state " v["s0ix_pct"] "%"
+        print line
+    }' "$f"
+}
+
+parse_common_flags "$@"
+verb="${REST[0]:-status}"
+case "$verb" in
+status)
+    ((${#REST[@]} <= 1)) || {
+        usage >&2
+        exit 2
+    }
+    status
+    ;;
+record)
+    ((${#REST[@]} == 2 || ${#REST[@]} == 3)) || {
+        usage >&2
+        exit 2
+    }
+    case "${REST[1]}" in
+    pre) record_pre ;;
+    post) record_post "${REST[2]:-}" ;;
+    *)
+        usage >&2
+        exit 2
+        ;;
+    esac
+    ;;
+*)
+    usage >&2
+    exit 2
+    ;;
+esac
