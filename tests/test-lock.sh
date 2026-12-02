@@ -47,8 +47,10 @@ lock_harness() {
         ln -sfn "$HASEEN_PATH/shell/$module" "$harness/$module"
     done
     printf '%s\n' "$2" >"$harness/shell.qml"
+    # A loaded CI runner once took over 30 s to answer one PAM round (plan
+    # 217), so the harnesses wait on a condition with a long ceiling.
     capture env XDG_RUNTIME_DIR="$SANDBOX/run" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
-        timeout 60 dbus-run-session --config-file="$REPO/tools/smoke-session.conf" -- "$QS_BIN" -p "$harness"
+        timeout 150 dbus-run-session --config-file="$REPO/tools/smoke-session.conf" -- "$QS_BIN" -p "$harness"
     RESULT="$(sed -n 's/^.*RESULT //p' <<<"$OUTPUT" | tail -n 1)"
     [[ -n $RESULT ]] || RESULT='{"error":"no result"}'
 }
@@ -475,7 +477,7 @@ ShellRoot {
                 probe.r.reducedShook = probe.shook || probe.v.shaking;
                 console.log("RESULT " + JSON.stringify(probe.r));
                 Qt.quit();
-            } else if (probe.tick > 300) {
+            } else if (probe.tick > 1200) {
                 console.log("RESULT " + JSON.stringify({ error: "no answer from PAM", r: probe.r }));
                 Qt.quit();
             }
