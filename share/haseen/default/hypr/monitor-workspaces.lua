@@ -229,6 +229,13 @@ local function identities_of(monitors)
   return identities
 end
 
+-- Connector -> identity for the monitors plugged in now, without assigning
+-- blocks or writing the state file, so it serves with per-monitor workspaces
+-- off: monitor-settings.lua keys each monitor's saved mode by it (plan 212).
+function M.identities()
+  return identities_of(connected())
+end
+
 local function free_block()
   local taken = {}
   for _, block in pairs(blocks) do
@@ -362,18 +369,22 @@ end
 -- Bring a workspace of this monitor's block back from wherever an unplug left
 -- it. Moving it explicitly, rather than focusing it on the current monitor,
 -- keeps Hyprland from swapping the two monitors' workspaces when it is visible
--- over there.
+-- over there. A disabled display can leave a workspace with no monitor at all;
+-- it comes over too, and there is no monitor it left to settle (Omarchy
+-- 2dfb187fa, #20185; plan 212).
 local function reclaim(monitor, id)
   local workspace = hl.get_workspace(id)
-  if not workspace or not workspace.monitor or workspace.monitor.name == monitor.name then
+  if not workspace or (workspace.monitor and workspace.monitor.name == monitor.name) then
     return
   end
 
   local away = workspace.monitor
   hl.dispatch(hl.dsp.workspace.move({ workspace = tostring(id), monitor = monitor.name }))
 
-  local monitors = connected()
-  settle(away, monitors, assign(monitors))
+  if away then
+    local monitors = connected()
+    settle(away, monitors, assign(monitors))
+  end
 end
 
 -- Renumber a workspace into a block, keeping its slot when that one is free and

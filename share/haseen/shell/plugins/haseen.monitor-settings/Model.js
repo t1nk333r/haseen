@@ -4,11 +4,16 @@
 //
 // Adapted from juliusmork-sys's Omarchy Monitor Settings Extender, Model.js
 // and Panel.qml (MIT, Copyright (c) 2026 Julius Getz Mørk): the clean-scale
-// rule, friendly EDID names, refresh rates per resolution, rotated
-// footprints, edge snapping and the overlap push-out. haseen changes: the
-// monitors come from `haseen hardware monitor list`, the snapping is one
-// function instead of a drag handler, and scales are a fixed list filtered
+// rule and friendly EDID names. haseen changes: the monitors come from
+// `haseen hardware monitor list`, and scales are a fixed list filtered
 // through the clean-scale rule.
+//
+// Plan 212: the resolutions, refresh rates, the specs line, the layout map's
+// drop (against a side of another monitor, its start, centre or end within
+// the snap) and its placing to one side are adapted from Omarchy 4.6's
+// display panel, shell/plugins/panels/monitor/Model.js@v4.6.0-rc2 (MIT,
+// Copyright (c) David Heinemeier Hansson), 5K2K label (6169f05c8, PR 20026)
+// included. They replace the extender's edge snap and overlap push-out.
 
 // Interface strings stay English here and are translated where QML shows
 // them (I18n.tr); N_ marks them for tools/i18n.py (plan 109).
@@ -131,7 +136,11 @@ function parseList(text) {
             y: Math.round(num(m.y, 0)),
             width: Math.round(num(m.width, 0)),
             height: Math.round(num(m.height, 0)),
+            identity: typeof m.identity === "string" && m.identity !== "" ? m.identity : m.name,
             refreshRate: num(m.refreshRate, 0),
+            physicalWidth: num(m.physicalWidth, 0),
+            physicalHeight: num(m.physicalHeight, 0),
+            mirrorOf: typeof m.mirrorOf === "string" ? m.mirrorOf : "none",
             scale: num(m.scale, 1) > 0 ? num(m.scale, 1) : 1,
             transform: Math.round(num(m.transform, 0)) & 7,
             disabled: m.disabled === true,
@@ -148,19 +157,80 @@ function parseList(text) {
     };
 }
 
-// ratesFor(modes, width, height): the refresh rates offered at exactly this
-// resolution, highest first, each once.
-function ratesFor(modes, width, height) {
-    const out = [];
+// The obvious resolutions for a monitor, smallest first so the row reads
+// like a slider: its native one, then the smaller modes with the same shape
+// down to 1080p, so nothing comes out stretched, at most a handful. The
+// current resolution always shows, so the row can mark it.
+const RESOLUTION_LIMIT = 5;
+const RESOLUTION_MIN_HEIGHT = 1080;
+
+function resolutionOptions(modes, width, height) {
+    const sizes = {};
     for (const mode of modes || []) {
-        const m = /^([0-9]+)x([0-9]+)@([0-9.]+)Hz$/.exec(String(mode).trim());
-        if (!m || Number(m[1]) !== Number(width) || Number(m[2]) !== Number(height))
+        const m = /^(\d+)x(\d+)@/.exec(String(mode));
+        if (!m)
             continue;
-        const rate = Number(m[3]);
-        if (isFinite(rate) && out.indexOf(rate) < 0)
-            out.push(rate);
+        const w = Number(m[1]), h = Number(m[2]);
+        if (w > 0 && h > 0)
+            sizes[w + "x" + h] = { w: w, h: h };
     }
-    return out.sort((a, b) => b - a);
+    const all = Object.keys(sizes).map(k => sizes[k]);
+    if (all.length === 0)
+        return [];
+    all.sort((a, b) => b.w * b.h - a.w * a.h || b.w - a.w);
+    const aspect = all[0].w / all[0].h;
+    const options = all.filter(s => s.h >= RESOLUTION_MIN_HEIGHT && Math.abs(s.w / s.h - aspect) < 0.01)
+        .slice(0, RESOLUTION_LIMIT).map(s => s.w + "x" + s.h);
+    const current = Number(width) + "x" + Number(height);
+    if (sizes[current] && options.indexOf(current) < 0) {
+        options.push(current);
+        options.sort((a, b) => sizes[b].w * sizes[b].h - sizes[a].w * sizes[a].h);
+    }
+    return options.reverse();
+}
+
+// A short label: the names people know (4K, 5K2K, 1440p), else the height.
+function resolutionLabel(resolution) {
+    const m = /^(\d+)x(\d+)$/.exec(String(resolution));
+    if (!m)
+        return String(resolution);
+    const w = Number(m[1]), h = Number(m[2]);
+    if (h >= 4320)
+        return "8K";
+    if (w >= 6000)
+        return "6K";
+    if (w >= 5120 && h >= 2880)
+        return "5K";
+    if (w >= 5120 && h >= 2160)
+        return "5K2K";
+    if (w >= 3840 && h >= 2160)
+        return "4K";
+    return h + "p";
+}
+
+// The refresh rates at the current resolution, slowest first: one per whole
+// rate, since a 59.94 and a 60 are the same choice, keeping the exact rate
+// the mode lists, from 60 Hz up. Offered only when one is faster than 60 Hz.
+const REFRESH_MIN = 59.5;
+
+function refreshOptions(modes, width, height) {
+    const prefix = Number(width) + "x" + Number(height) + "@";
+    const rates = {};
+    for (const mode of modes || []) {
+        const text = String(mode);
+        if (text.indexOf(prefix) !== 0)
+            continue;
+        const rate = parseFloat(text.slice(prefix.length));
+        if (!(rate >= REFRESH_MIN))
+            continue;
+        const whole = Math.round(rate);
+        if (!rates[whole] || rate > rates[whole])
+            rates[whole] = rate;
+    }
+    const wholes = Object.keys(rates).map(Number).sort((a, b) => a - b);
+    if (wholes.length < 2 || wholes[wholes.length - 1] <= 60)
+        return [];
+    return wholes.map(w => ({ label: w + " Hz", rate: Math.round(rates[w] * 100) / 100 }));
 }
 
 function formatHz(rate) {
@@ -188,105 +258,79 @@ function modeArg(m, rate) {
     return m.width + "x" + m.height + "@" + (Math.round(Number(rate) * 100) / 100);
 }
 
-// footprint(monitor): its size in the layout, logical pixels; a 90° or 270°
-// rotation swaps width and height.
-function footprint(m) {
-    const s = m.scale > 0 ? m.scale : 1;
-    const w = m.width / s, h = m.height / s;
-    return (m.transform & 1) === 1 ? { w: h, h: w } : { w: w, h: h };
+// What the monitor is: "1920×1200 · 60 Hz · 161 ppi". The density comes from
+// the physical size its EDID reports, and is left out when that size can't
+// be trusted: none (projectors, VMs), a shape that doesn't match the mode's,
+// or a TV's made-up figure (outside 50-600 ppi).
+function pixelDensity(width, height, physicalWidth, physicalHeight) {
+    if (!(width > 0 && height > 0 && physicalWidth > 0 && physicalHeight > 0))
+        return 0;
+    const across = width / (physicalWidth / 25.4), down = height / (physicalHeight / 25.4);
+    if (Math.abs(across - down) / Math.max(across, down) > 0.1)
+        return 0;
+    const ppi = Math.round((across + down) / 2);
+    return ppi >= 50 && ppi <= 600 ? ppi : 0;
 }
 
-// rects(monitors, except): the enabled monitors' layout rectangles.
-function rects(monitors, except) {
-    const out = [];
-    for (const m of monitors || []) {
-        if (m.disabled || m.name === except)
-            continue;
-        const f = footprint(m);
-        out.push({ name: m.name, x: m.x, y: m.y, w: f.w, h: f.h });
+function specs(m) {
+    if (!m)
+        return "";
+    const parts = [];
+    if (m.width > 0 && m.height > 0)
+        parts.push(m.width + "×" + m.height);
+    const hz = Math.round(Number(m.refreshRate));
+    if (hz > 0)
+        parts.push(hz + " Hz");
+    const ppi = pixelDensity(m.width, m.height, m.physicalWidth, m.physicalHeight);
+    if (ppi > 0)
+        parts.push(ppi + " ppi");
+    return parts.join(" · ");
+}
+
+// ---- The layout map ----
+// Rects are { name, x, y, w, h } in Hyprland's layout space: logical pixels,
+// after each monitor's scale, as `haseen hardware monitor` reckons them.
+
+// A monitor's footprint: its mode over its scale, on its side when turned a
+// quarter.
+function logicalRect(m) {
+    const s = Number(m.scale) > 0 ? Number(m.scale) : 1;
+    let w = Math.round(Number(m.width) / s), h = Math.round(Number(m.height) / s);
+    if ((Number(m.transform) & 1) === 1) {
+        const t = w;
+        w = h;
+        h = t;
     }
+    return { name: String(m.name), x: Number(m.x) || 0, y: Number(m.y) || 0, w: w, h: h };
+}
+
+// rects(monitors): the monitors that are on and show their own picture.
+function rects(monitors) {
+    const out = [];
+    for (const m of monitors || [])
+        if (!m.disabled && (m.mirrorOf || "none") === "none")
+            out.push(logicalRect(m));
+    return out;
+}
+
+// A plain copy: an array handed through a QML property is no longer one the
+// array methods accept.
+function copyRects(list) {
+    const out = [];
+    for (let i = 0; list && i < list.length; i++)
+        out.push({ name: list[i].name, x: list[i].x, y: list[i].y, w: list[i].w, h: list[i].h });
     return out;
 }
 
 // Touching edges do not overlap, so a flush layout is never a collision.
 function overlaps(a, b) {
-    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+    return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 }
 
-// pushOut(target, other): `target` moved out of `other` along the axis that
-// needs the smaller move.
-function pushOut(t, o) {
-    if (!overlaps(t, o))
-        return { x: t.x, y: t.y };
-    const px = Math.min(t.x + t.w, o.x + o.w) - Math.max(t.x, o.x);
-    const py = Math.min(t.y + t.h, o.y + o.h) - Math.max(t.y, o.y);
-    if (px < py)
-        return { x: t.x + (t.x < o.x ? -px : px), y: t.y };
-    return { x: t.x, y: t.y + (t.y < o.y ? -py : py) };
-}
-
-// resolve(target, others): a few passes, as clearing one neighbour can graze
-// another; whole logical pixels, as Hyprland positions are.
-function resolve(target, others) {
-    let x = target.x, y = target.y;
-    for (let pass = 0; pass < 4; pass++) {
-        let moved = false;
-        for (const o of others || []) {
-            const box = { x: x, y: y, w: target.w, h: target.h };
-            if (overlaps(box, o)) {
-                const p = pushOut(box, o);
-                x = p.x;
-                y = p.y;
-                moved = true;
-            }
-        }
-        if (!moved)
-            break;
-    }
-    return { x: Math.round(x), y: Math.round(y) };
-}
-
-// snap(x, y, w, h, others, threshold): a dragged box's edges and its
-// neighbours' edges within `threshold` (layout pixels) are made to meet.
-function snap(x, y, w, h, others, threshold) {
-    let bx = null, by = null;
-    for (const o of others || []) {
-        for (const d of [o.x - x, o.x + o.w - (x + w), o.x - (x + w), o.x + o.w - x])
-            if (Math.abs(d) <= threshold && (bx === null || Math.abs(d) < Math.abs(bx)))
-                bx = d;
-        for (const d of [o.y - y, o.y + o.h - (y + h), o.y - (y + h), o.y + o.h - y])
-            if (Math.abs(d) <= threshold && (by === null || Math.abs(d) < Math.abs(by)))
-                by = d;
-    }
-    return { x: Math.round(x + (bx === null ? 0 : bx)), y: Math.round(y + (by === null ? 0 : by)) };
-}
-
-// place(monitors, name, x, y, threshold): where a drop of `name` at x, y
-// lands: snapped to its neighbours, then pushed clear of them.
-function place(monitors, name, x, y, threshold) {
-    const m = (monitors || []).find(v => v.name === name);
-    if (!m)
-        return null;
-    const f = footprint(m);
-    const others = rects(monitors, name);
-    const s = snap(x, y, f.w, f.h, others, threshold);
-    return resolve({ x: s.x, y: s.y, w: f.w, h: f.h }, others);
-}
-
-// rotated(monitors, name, transform): the position a rotation keeps the
-// monitor clear of its neighbours at (the footprint changes shape in place).
-function rotated(monitors, name, transform) {
-    const m = (monitors || []).find(v => v.name === name);
-    if (!m)
-        return null;
-    const f = footprint(Object.assign({}, m, { transform: transform }));
-    return resolve({ x: m.x, y: m.y, w: f.w, h: f.h }, rects(monitors, name));
-}
-
-// bounds(rects): the box around them all, for the diagram's scale.
+// bounds(rects): the box around them all, for the map's scale.
 function bounds(list) {
     if (!list || list.length === 0)
-        return { x: 0, y: 0, w: 1, h: 1 };
+        return { x: 0, y: 0, w: 1, h: 1, right: 1, bottom: 1 };
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const r of list) {
         x0 = Math.min(x0, r.x);
@@ -294,7 +338,124 @@ function bounds(list) {
         x1 = Math.max(x1, r.x + r.w);
         y1 = Math.max(y1, r.y + r.h);
     }
-    return { x: x0, y: y0, w: Math.max(1, x1 - x0), h: Math.max(1, y1 - y0) };
+    return { x: x0, y: y0, w: Math.max(1, x1 - x0), h: Math.max(1, y1 - y0), right: x1, bottom: y1 };
+}
+
+// Shift the layout so it starts at 0x0, as Hyprland's own does.
+function normalizeLayout(list) {
+    const b = bounds(list);
+    return list.map(r => ({ name: r.name, x: r.x - b.x, y: r.y - b.y, w: r.w, h: r.h }));
+}
+
+// Along an edge shared with another monitor: keep at least a pixel of it
+// shared, and take the other's start, centre or end when within `snap`.
+function alignAlong(pos, size, start, length, snap) {
+    const aligned = Math.round(Math.max(start - size + 1, Math.min(start + length - 1, pos)));
+    const targets = [start, start + (length - size) / 2, start + length - size];
+    let best = aligned, bestDistance = snap;
+    for (const t of targets) {
+        const d = Math.abs(aligned - t);
+        if (d <= bestDistance) {
+            best = Math.round(t);
+            bestDistance = d;
+        }
+    }
+    return best;
+}
+
+// dropDisplay(rects, name, x, y, snap): where `name` dropped with its corner
+// at x, y lands: against a side of one of the others, at the spot nearest the
+// drop that overlaps nothing. The whole layout, normalized, or null when
+// nothing fits or there is nothing to place it against.
+function dropDisplay(list, name, x, y, snap) {
+    const all = copyRects(list);
+    const moving = all.find(r => r.name === name);
+    const others = all.filter(r => r.name !== name);
+    if (!moving || others.length === 0)
+        return null;
+    let best = null, bestDistance = Infinity;
+    for (const o of others) {
+        const alongY = alignAlong(y, moving.h, o.y, o.h, snap);
+        const alongX = alignAlong(x, moving.w, o.x, o.w, snap);
+        const candidates = [
+            { x: o.x - moving.w, y: alongY },
+            { x: o.x + o.w, y: alongY },
+            { x: alongX, y: o.y - moving.h },
+            { x: alongX, y: o.y + o.h }
+        ];
+        for (const c of candidates) {
+            const placed = { name: name, x: c.x, y: c.y, w: moving.w, h: moving.h };
+            if (others.some(r => overlaps(placed, r)))
+                continue;
+            const d = Math.hypot(placed.x - x, placed.y - y);
+            if (d < bestDistance) {
+                best = placed;
+                bestDistance = d;
+            }
+        }
+    }
+    if (!best)
+        return null;
+    return normalizeLayout(all.map(r => r.name === name ? best : r));
+}
+
+// placeDisplay(rects, name, side): `name` to one side ("left", "right",
+// "above", "below") of all the others, centred along it.
+function placeDisplay(list, name, side) {
+    const all = copyRects(list);
+    const moving = all.find(r => r.name === name);
+    const others = all.filter(r => r.name !== name);
+    if (!moving || others.length === 0)
+        return null;
+    const b = bounds(others);
+    const cx = Math.round(b.x + (b.w - moving.w) / 2), cy = Math.round(b.y + (b.h - moving.h) / 2);
+    const p = side === "left" ? { x: b.x - moving.w, y: cy }
+        : side === "right" ? { x: b.right, y: cy }
+        : side === "above" ? { x: cx, y: b.y - moving.h }
+        : { x: cx, y: b.bottom };
+    return dropDisplay(all, name, p.x, p.y, Infinity);
+}
+
+// sameLayout(a, b): every monitor in the same place.
+function sameLayout(a, b) {
+    if (!a || !b || a.length !== b.length)
+        return false;
+    for (const r of a) {
+        const m = b.find(v => v.name === r.name);
+        if (!m || m.x !== r.x || m.y !== r.y)
+            return false;
+    }
+    return true;
+}
+
+// layoutArgs(rects): the `haseen hardware monitor layout` arguments.
+function layoutArgs(list) {
+    return (list || []).map(r => r.name + "=" + Math.round(r.x) + "x" + Math.round(r.y));
+}
+
+// ---- Brightness ----
+// parseBrightness(text): `haseen brightness list` lines (ID KIND PERCENT …,
+// tab-separated) as { id, kind, percent } for backlights and DDC monitors.
+function parseBrightness(text) {
+    const out = [];
+    for (const line of String(text || "").split("\n")) {
+        const f = line.split("\t");
+        if (f.length < 3 || (f[1] !== "backlight" && f[1] !== "ddc") || !/^[0-9]+$/.test(f[2]))
+            continue;
+        out.push({ id: f[0], kind: f[1], percent: Math.min(100, parseInt(f[2], 10)) });
+    }
+    return out;
+}
+
+// brightnessFor(monitor, devices): the built-in panel's is the first
+// backlight; an external monitor's is the DDC one on its connector.
+function brightnessFor(m, devices) {
+    if (!m)
+        return null;
+    for (const d of devices || [])
+        if (m.internal ? d.kind === "backlight" : d.id === "ddc:" + m.name)
+            return d;
+    return null;
 }
 
 // cursorLogical(physical, scale): the logical size that draws `physical`
