@@ -431,7 +431,12 @@ existing means on. The names are `dnd`, `idle-off`, `screensaver-off`,
 them only through the `qs.Haseen.Flags` singleton. `gestures` is written by the
 `gestures` hardware quirk on a machine with a touchpad; the `haseen.gestures`
 widget is listed in the default `bar.right` and takes no room without it, so
-enabling it never rewrites the user's `shell.json`.
+enabling it never rewrites the user's `shell.json`. Omarchy 4.6's default
+gestures are its `defaultGestures` setting, off until
+`haseen toggle default-gestures on` or the panel's switch: every gesture slot
+`shell.json` leaves unset then takes Omarchy's action in haseen's terms, and
+`haseen gestures apply` leaves the set out while a file in `~/.config/hypr`
+calls `hl.gesture` itself (plan 215).
 
 Settings live in **six** stores, and `share/haseen/lib/settings.sh` is the map
 over all of them (`haseen settings list`, `haseen settings set <key> [value]`,
