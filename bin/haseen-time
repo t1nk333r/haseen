@@ -54,6 +54,9 @@ timezone)
     [[ $zone =~ ^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$ && -f $(zoneinfo)/$zone ]] ||
         die "unknown timezone '$zone' (see: timedatectl list-timezones)"
     run_root timedatectl set-timezone "$zone"
+    # The bar clock moves only on its next tick; tell it now. A shell that is
+    # not running, or shows no clock, has nothing to catch up (plan 216).
+    $DRY_RUN || haseen shell ipc clock resync >/dev/null 2>&1 || true
     info "timezone: $zone"
     ;;
 *)

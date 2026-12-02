@@ -251,6 +251,20 @@ function _haseen_layout {
     "_haseen_${mux}_${kind}" "$@"
 }
 
+# _haseen_sl_command WORD... — the command tsl/hsl type into every pane. One
+# argument is a command line as written (`tsl 3 "claude --resume"`); several
+# are words, quoted so each pane gets all of them (`tsl 3 claude --resume`
+# used to start a bare claude everywhere). After Omarchy aed3b574f (#18818).
+function _haseen_sl_command {
+    local cmd
+    if [ "$#" -eq 1 ]; then
+        printf '%s\n' "$1"
+    else
+        printf -v cmd '%q ' "$@"
+        printf '%s\n' "${cmd% }"
+    fi
+}
+
 # The agent the layouts start: `haseen setup default agent` sets $HASEEN_AGENT.
 # Local models (plan 206) are no command of their own: `local` is Pi on the
 # pinned model or the one started last, and `local:<recipe>` Pi on that one,
@@ -376,7 +390,9 @@ function _haseen_tmux_sl {
         echo "Usage: tsl <pane_count> <command>" >&2
         return 1
     fi
-    local count="$1" cmd="$2" dir="$PWD" last new_pane pane
+    local count="$1" cmd dir="$PWD" last new_pane pane
+    shift
+    cmd="$(_haseen_sl_command "$@")"
     local -a panes
     tmux rename-window -t "$TMUX_PANE" "$(basename "$dir")"
     panes=("$TMUX_PANE")
@@ -475,7 +491,9 @@ function _haseen_herdr_sl {
         echo "Usage: hsl <pane_count> <command>" >&2
         return 1
     fi
-    local count="$1" cmd="$2" dir="$PWD" cols=1 k last col index rows j pane
+    local count="$1" cmd dir="$PWD" cols=1 k last col index rows j pane
+    shift
+    cmd="$(_haseen_sl_command "$@")"
     local -a columns panes
     # ceil(sqrt(count)) columns, the rows spread across them.
     while [ $((cols * cols)) -lt "$count" ]; do cols=$((cols + 1)); done

@@ -20,6 +20,11 @@
       "default": 750,
       "description": "Entries cliphist keeps (cliphist -max-items); applies when the service starts"
     },
+    "persist": {
+      "type": "boolean",
+      "default": false,
+      "description": "Offer the last copy again when the app it came from closes and the clipboard goes empty; applies when the service starts. wl-copy --clear looks the same as an app closing, so a script that wants a secret gone copies it with wl-copy --sensitive"
+    },
     "maxRows": {
       "type": "integer",
       "default": 10,

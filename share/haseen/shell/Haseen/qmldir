@@ -12,6 +12,7 @@ singleton Apps 1.0 Apps.qml
 singleton Keyboard 1.0 Keyboard.qml
 singleton ClockDayName 1.0 ClockDayName.qml
 singleton ClockSettings 1.0 ClockSettings.qml
+singleton ClockSync 1.0 ClockSync.qml
 singleton SecurityRoute 1.0 SecurityRoute.qml
 singleton I18n 1.0 I18n.qml
 singleton Capture 1.0 Capture.qml

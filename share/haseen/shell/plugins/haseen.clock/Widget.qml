@@ -4,7 +4,8 @@ import qs.Haseen
 import qs.Haseen.Widgets
 
 // SystemClock ticks on the minute boundary (or the second, only when the
-// format shows seconds), and only while the bar is visible. A left click
+// format shows seconds), and only while the bar is visible. ClockSync's
+// resync re-reads the time at once after a resume or a timezone change. A left click
 // toggles the calendar panel (settings.calendar, default haseen.calendar).
 BarButton {
     id: root
@@ -31,9 +32,22 @@ BarButton {
             Quickshell.execDetached(["qs", "-p", Quickshell.shellDir, "ipc", "call", "panel", "toggle", calendar]);
     }
 
+    // Briefly true on a resync: turning the clock off and on is the only way
+    // SystemClock offers to re-read the time and re-arm its tick (plan 216).
+    property bool resyncing: false
+
     SystemClock {
         id: clock
-        enabled: root.visible
+        enabled: root.visible && !root.resyncing
         precision: /s/.test(root.format.replace(/'[^']*'/g, "")) ? SystemClock.Seconds : SystemClock.Minutes
+    }
+
+    Connections {
+        target: ClockSync
+
+        function onResyncRequested(): void {
+            root.resyncing = true;
+            root.resyncing = false;
+        }
     }
 }

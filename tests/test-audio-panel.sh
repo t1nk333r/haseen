@@ -90,6 +90,16 @@ Window {
         eq("full", "Concert hall", A.outputVolumeName(1, false));
         eq("clamp high", 1, A.clampVolume(1.4));
         eq("clamp junk", 0, A.clampVolume("x"));
+
+        // Unplugged devices leave the lists, inputs as well as outputs; the
+        // current one stays (Omarchy #18725, plan 216).
+        const headset = node("alsa_input.headset", { audio: vol, description: "Headset Microphone" });
+        const avail = A.parseAvailability("alsa_input.mic\t1\nalsa_input.headset\t0\nalsa_output.hdmi\t0\n\njunk\n");
+        eq("availability parsed", { "alsa_input.mic": true, "alsa_input.headset": false, "alsa_output.hdmi": false }, avail);
+        eq("an unplugged input is left out", ["Microphone"], A.availableDevices(A.sources([mic, headset]), avail, mic).map(A.nodeLabel));
+        eq("an unplugged output is left out", ["Pixel Buds", "Speaker"], A.availableDevices(A.sinks(all), avail, speaker).map(A.nodeLabel));
+        eq("the current device stays though unplugged", ["Headset Microphone", "Microphone"], A.availableDevices(A.sources([mic, headset]), avail, headset).map(A.nodeLabel));
+        eq("nothing known yet: every device shows", ["Headset Microphone", "Microphone"], A.availableDevices(A.sources([mic, headset]), {}, null).map(A.nodeLabel));
     }
 }
 EOF
@@ -102,7 +112,22 @@ if [[ -x $QML ]]; then
     while read -r line; do
         assert_eq "js: ${line#*UNIT-FAIL }" "" "fail"
     done < <(grep 'UNIT-FAIL' <<<"$units" || true)
-    assert_eq "js unit count" "20" "$(grep -c 'UNIT-PASS' <<<"$units")"
+    assert_eq "js unit count" "25" "$(grep -c 'UNIT-PASS' <<<"$units")"
 else
     _fail "qml runner missing: $QML"
 fi
+
+# Panel wiring (plan 216 review). No engine test: the panel's nodes are bound
+# to Quickshell.Services.Pipewire, which has no way to inject fake nodes
+# without a PipeWire daemon, so an offscreen run lists no devices at all.
+# These checks pin the wiring the unit tests above cannot reach.
+panel="$(cat "$PLUGIN/Panel.qml")"
+assert_eq "the device lists show only available devices" \
+    "model: root.shownSinks.length > 1 ? root.shownSinks : []|model: root.shownSources.length > 1 ? root.shownSources : []" \
+    "$(grep -oE 'model: root\.(shown)?(sinks|sources|Sinks|Sources)[^/]*' "$PLUGIN/Panel.qml" | sed 's/ *$//' | paste -sd '|')"
+assert_contains "outputs are filtered keeping the current one" "$panel" "shownSinks: Model.availableDevices(sinks, sinkAvailability, sink)"
+assert_contains "inputs are filtered keeping the current one" "$panel" "shownSources: Model.availableDevices(sources, sourceAvailability, source)"
+assert_contains "output availability comes from the command" "$panel" "onStreamFinished: root.sinkAvailability = Model.parseAvailability(text)"
+assert_contains "input availability comes from its sources mode" "$panel" 'command: [root.availabilityCommand, "sources"]'
+assert_contains "and is parsed into the input map" "$panel" "onStreamFinished: root.sourceAvailability = Model.parseAvailability(text)"
+assert_contains "it is read only while the panel shows" "$panel" "running: root.visible"
