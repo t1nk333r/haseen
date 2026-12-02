@@ -1,1 +1,29 @@
-../dispatch
+#!/usr/bin/env bash
+# omarchy-hyprland-monitor-persist — keep a monitor's scale, and optionally its
+# mode, position and rotation, for the physical monitor on OUTPUT, without
+# applying them: haseen hardware monitor save (plan 212). Adapted from Omarchy
+# bin/omarchy-hyprland-monitor-persist@v4.6.0-rc2 (MIT, Copyright (c) David
+# Heinemeier Hansson): the same arguments, and an empty MODE, POSITION or
+# TRANSFORM keeps the one saved. Omarchy keeps the record in
+# ~/.local/state/omarchy/monitors/settings; haseen keeps it in its own
+# monitor-settings.json and toggle, by the same make, model and serial.
+set -Eeuo pipefail
+# shellcheck source=../lib.sh
+source "$(dirname "$(readlink -f "$0")")/../lib.sh"
+omarchy_help "Usage: omarchy-hyprland-monitor-persist OUTPUT SCALE [MODE] [POSITION] [TRANSFORM]
+
+haseen's answer to Omarchy's command: haseen hardware monitor save OUTPUT
+--scale SCALE [--mode MODE] [--position POSITION] [--transform TRANSFORM]." "$@"
+dry=() argv=()
+for arg in "$@"; do
+    if [[ $arg == --dry-run ]]; then dry=(--dry-run); else argv+=("$arg"); fi
+done
+if ((${#argv[@]} < 2 || ${#argv[@]} > 5)) || [[ -z ${argv[0]} || -z ${argv[1]} ]]; then
+    echo "Usage: omarchy-hyprland-monitor-persist OUTPUT SCALE [MODE] [POSITION] [TRANSFORM]" >&2
+    exit 1
+fi
+args=(save "${argv[0]}" --scale "${argv[1]}")
+[[ -z ${argv[2]:-} ]] || args+=(--mode "${argv[2]}")
+[[ -z ${argv[3]:-} ]] || args+=(--position "${argv[3]}")
+[[ -z ${argv[4]:-} ]] || args+=(--transform "${argv[4]}")
+haseen_exec hardware-monitor "${args[@]}" "${dry[@]}"
