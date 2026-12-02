@@ -23,6 +23,7 @@
 --   haseen.bind_expressions           function -> the Lua expression `hyprctl dispatch`
 --                                     replays it with (the keybind sheet reads it)
 --   haseen.workspaces                 per-monitor workspaces (monitor-workspaces.lua)
+--   haseen.monitor_settings           saved monitor settings (monitor-settings.lua)
 --   haseen.workspace_mode(spec)       a workspace's layout or floating mode
 --                                     (workspace-modes.lua)
 --   haseen.console                    the SUPER + GRAVE console (qconsole.lua)
@@ -255,10 +256,12 @@ function haseen.theme_hl(real)
   }, { __index = real })
 end
 
--- monitor-workspaces, workspace-modes and qconsole define what binds.lua and
--- the toggles below call; qconsole follows looknfeel, whose curves it uses.
+-- monitor-workspaces, monitor-settings, workspace-modes and qconsole define
+-- what binds.lua and the toggles below call; monitor-settings names monitors
+-- through monitor-workspaces, and qconsole follows looknfeel, whose curves it
+-- uses.
 local here = haseen.path .. "/default/hypr/"
-for _, module in ipairs({ "input", "looknfeel", "monitor-workspaces", "workspace-modes", "qconsole", "binds", "windowrules", "autostart" }) do
+for _, module in ipairs({ "input", "looknfeel", "monitor-workspaces", "monitor-settings", "workspace-modes", "qconsole", "binds", "windowrules", "autostart" }) do
   dofile(here .. module .. ".lua")
 end
 
