@@ -135,6 +135,10 @@ settings_rows() {
     _settings_row bar.transparent shell.json "$shell_json" \
         "$([[ $(_settings_json .bar.transparent false) == true ]] && echo on || echo off)" \
         "haseen bar transparent" on-off
+    # Only a transparent bar shows it (plan 211); off by default.
+    _settings_row bar.mist shell.json "$shell_json" \
+        "$([[ $(_settings_json .bar.mist false) == true ]] && echo on || echo off)" \
+        "haseen bar mist" on-off
     _settings_row frame.enabled shell.json "$shell_json" \
         "$(_settings_json .frame.enabled false)" "haseen config edit $shell_json" none
     _settings_row frame.thickness shell.json "$shell_json" \
