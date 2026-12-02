@@ -107,7 +107,10 @@ seeding them, so `~/.config/hypr/monitors.lua` is not migrated.
   `share/haseen/default/hypr/monitor-workspaces.lua:191` does: the name the
   state file gave the connector while it still describes that monitor, else
   the description, else the connector, with " #2" for the second of a pair
-  in connector order. `M.identities()` (`:235`) exposes it to the config
+  in connector order. That " #2" stays with the same monitor across replugs
+  only while per-monitor workspaces' state file records the pair; without it,
+  an identical pair replugged on swapped connectors swaps settings, as in
+  Omarchy. `M.identities()` (`:235`) exposes it to the config
   without assigning blocks or writing the state file, as 4.6's does
   (`default/hypr/monitor-workspaces.lua@v4.6.0-rc2:221`). `haseen hardware
   monitor identity OUTPUT` prints it.
@@ -214,3 +217,18 @@ seeding them, so `~/.config/hypr/monitors.lua` is not migrated.
   load as before until the next change rewrites the toggle by identity.
 - After the merge on IO and luna: `haseen update`, then reload Hyprland. A
   monitor with saved settings keeps them on any dock port.
+
+## Review
+
+Claude Sonnet 5.5 approved the first head of pull request #166 with one
+should-fix, now made: a user rule naming the connector in single quotes or
+long brackets (`output = 'DP-1'`) was not recognised, so on a later plug-in
+haseen's saved rule overrode it and `list` reported `userRule: false`. Both
+`user_names` in `default/hypr/monitor-settings.lua` and `user_rule` in
+`bin/haseen-hardware-monitor` now match `"name"`, `'name'` and `[[name]]`
+(tests: "a connector the user's monitors.lua names in single quotes is left
+to it too", "list: a single-quoted user rule is reported too"). Nits taken:
+the reflow comment no longer claims no intermediate step overlaps (one
+eval means none is shown; a 344-case fuzz found one transient overlap and no
+final one), and the identical-pair limit is stated above. The NOTICE.md row
+cites Omarchy's upstream paths in its upstream column, as every row does.

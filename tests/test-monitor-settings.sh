@@ -66,6 +66,10 @@ mkdir -p "$XDG_CONFIG_HOME/hypr"
 printf 'hl.monitor({ output = "DP-1", mode = "preferred" })\n' >"$XDG_CONFIG_HOME/hypr/monitors.lua"
 capture haseen hardware monitor list
 assert_eq "list: the user's monitors.lua rule is reported" '[false,true]' "$(jq -c '[.monitors[].userRule]' <<<"$OUTPUT")"
+printf "hl.monitor({ output = 'DP-1', mode = 'preferred' })\n" >"$XDG_CONFIG_HOME/hypr/monitors.lua"
+capture haseen hardware monitor list
+assert_eq "list: a single-quoted user rule is reported too" '[false,true]' "$(jq -c '[.monitors[].userRule]' <<<"$OUTPUT")"
+printf 'hl.monitor({ output = "DP-1", mode = "preferred" })\n' >"$XDG_CONFIG_HOME/hypr/monitors.lua"
 user_before="$(cat "$XDG_CONFIG_HOME/hypr/monitors.lua")"
 
 capture haseen hardware monitor set DP-1 --transform 1 --position 1536x0 --dry-run

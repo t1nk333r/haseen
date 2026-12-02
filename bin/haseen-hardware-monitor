@@ -19,7 +19,7 @@
 # monitor is on, at every load and when it is plugged in. A change of mode,
 # scale or rotation beside other monitors keeps its corner and moves the
 # monitors right of it or below it by as much as it grew or shrank, all in
-# one eval, so none passes through an overlap (`layout --resized`, adapted
+# one eval, so no overlap is ever shown (`layout --resized`, adapted
 # from Omarchy bin/omarchy-hyprland-monitor-layout@v4.6.0-rc2, MIT, Copyright
 # (c) David Heinemeier Hansson). Records from before plan 212 were keyed by
 # "desc:<description>" or the connector; they are read as identities.
@@ -251,7 +251,8 @@ user_rule() {
     local name=$1 desc=$2 f
     for f in "$HYPR_USER/monitors.lua" "$HYPR_USER/hyprland-gui.lua"; do
         [[ -r $f ]] || continue
-        grep -qF -- "\"$name\"" "$f" && return 0
+        # Lua strings may use either quote or long brackets.
+        grep -qF -e "\"$name\"" -e "'$name'" -e "[[$name]]" -- "$f" && return 0
         [[ -n $desc ]] && grep -qF -- "desc:$desc" "$f" && return 0
     done
     return 1

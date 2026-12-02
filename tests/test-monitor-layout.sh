@@ -340,6 +340,13 @@ monitor("DP-3", "Samsung Electric Company LC34G55T H4ZR", { width = 3440, height
 handlers["monitor.added"]({ name = "DP-3" })
 check(#calls == 0, "set over the user rule")
 '
+    printf "hl.monitor({ output = 'DP-3', scale = 2 })\n" >"$XDG_CONFIG_HOME/hypr/monitors.lua"
+    lua_case "a connector the user's monitors.lua names in single quotes is left to it too" '
+load_config(os.getenv("TOGGLE"))
+monitor("DP-3", "Samsung Electric Company LC34G55T H4ZR", { width = 3440, height = 1440 })
+handlers["monitor.added"]({ name = "DP-3" })
+check(#calls == 0, "set over a single-quoted user rule")
+'
     rm -f "$XDG_CONFIG_HOME/hypr/monitors.lua"
     forget
 

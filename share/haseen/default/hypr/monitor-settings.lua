@@ -39,7 +39,10 @@ local function user_names(monitor)
     if file then
       local text = file:read("a") or ""
       file:close()
+      -- Lua strings may use either quote or long brackets.
       if text:find('"' .. monitor.name .. '"', 1, true)
+        or text:find("'" .. monitor.name .. "'", 1, true)
+        or text:find("[[" .. monitor.name .. "]]", 1, true)
         or (description ~= "" and text:find("desc:" .. description, 1, true)) then
         return true
       end
