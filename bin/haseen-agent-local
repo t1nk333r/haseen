@@ -1,0 +1,97 @@
+#!/usr/bin/env bash
+# haseen:summary Show the local models set up here, or start, stop, update or remove one
+# haseen:args [--json] | <start|stop|update|remove|logs> <recipe> [--dry-run] [--yes]
+set -Eeuo pipefail
+# shellcheck source=../share/haseen/lib/common.sh
+source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
+# shellcheck source=../share/haseen/lib/agents.sh
+source "$HASEEN_PATH/lib/agents.sh"
+
+usage() {
+    cat <<EOF
+Usage: haseen agent local [--json]
+       haseen agent local <start|stop|update|remove|logs> <recipe> [--dry-run] [--yes]
+
+The local coding models set up on this machine (plan 206), which the
+omarchy-local-ai engine runs. Without a command, prints each one and its
+state (--json: the engine's status.json as it last wrote it). The commands
+are the agents panel's buttons on a model's line, each through
+omarchy-models, as Omarchy's panel does:
+  start    starts it (play)
+  stop     stops it (pause)
+  update   brings it up to the catalogue's runtime, weights and settings, in
+           the background
+  remove   removes it, download and all, after asking (--yes does not ask)
+  logs     shows its logs, then forgets a failure, so its error leaves the
+           line
+Set a model up with: haseen agent add local:<recipe>. Adapted from Omarchy
+shell/plugins/agents/Panel.qml (MIT, Copyright (c) David Heinemeier Hansson).
+EOF
+}
+parse_common_flags "$@"
+json=false
+args=()
+for arg in "${REST[@]}"; do
+    case $arg in
+    --json) json=true ;;
+    -*)
+        usage >&2
+        exit 2
+        ;;
+    *) args+=("$arg") ;;
+    esac
+done
+
+status="$(agents_local_status)"
+if ((${#args[@]} == 0)); then
+    if $json; then
+        printf '%s\n' "$status"
+        exit 0
+    fi
+    if [[ $(jq '.models | length' <<<"$status") == 0 ]]; then
+        echo "No local model is set up. Add one: haseen agent add --list"
+        exit 0
+    fi
+    jq -r '.models[] | [.recipe, (.name // .recipe), .unit, (.error // "")] | @tsv' <<<"$status" |
+        while IFS=$'\t' read -r recipe name unit error; do
+            printf '%-32s %-24s %s\n' "$recipe" "$name" "$unit${error:+ ($error)}"
+        done
+    exit 0
+fi
+
+((${#args[@]} == 2)) && ! $json || {
+    usage >&2
+    exit 2
+}
+verb="${args[0]}" recipe="${args[1]}"
+agents_local_recipe_ok "$recipe" || die "not a local model: $recipe"
+[[ $(jq -r --arg r "$recipe" 'if .models[$r] then "yes" else "no" end' <<<"$status") == yes ]] ||
+    die "$recipe is not set up here (haseen agent local lists them)"
+models="$HASEEN_PATH/omarchy/bin/omarchy-models"
+flags=()
+$DRY_RUN && flags+=(--dry-run)
+name="$(jq -r --arg r "$recipe" '.models[$r].name // $r' <<<"$status")"
+
+case $verb in
+start | stop) exec "$models" "${flags[@]}" "$verb" "$recipe" ;;
+update) exec "$models" "${flags[@]}" update --detach "$recipe" ;;
+remove)
+    confirm "Remove $name, its download and all?" || exit 1
+    exec "$models" "${flags[@]}" remove "$recipe"
+    ;;
+logs)
+    # Opening a failed model's logs forgets the failure
+    # (docs/local-models.md@v4.6.0-rc2, the panel's logs then dismiss).
+    if [[ -t 1 ]] && ! $DRY_RUN; then
+        read -ra pager <<<"${PAGER:-less}"
+        "$models" logs "$recipe" | "${pager[@]}" || true
+    else
+        "$models" logs "$recipe" || true
+    fi
+    exec "$models" "${flags[@]}" dismiss "$recipe"
+    ;;
+*)
+    usage >&2
+    exit 2
+    ;;
+esac

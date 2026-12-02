@@ -419,9 +419,9 @@ The 155 rows added (`share/haseen/omarchy/commands.tsv`):
 | `omarchy-launch-versions` | translate | own script | runs Omarchy's own launcher version list when Omarchy is installed |
 | `omarchy-locale-session` | refuse | `haseen language` | It is Omarchy's library for generating locales and handing them to the session; haseen's language is its own. |
 | `omarchy-menu-region-formats` | refuse | `haseen language` | It writes date and number formats into ~/.config/uwsm/env.d for Omarchy's region menu. |
-| `omarchy-models` | translate | own script | local models: runs Omarchy's own local model setup when Omarchy is installed |
+| `omarchy-models` | port | own script | local models: runs the omarchy-local-ai engine with the same commands; use installs Podman and crun first (plan 206; plan 204 had it run Omarchy's own copy) |
 | `omarchy-models-launchers` | translate | own script | local models: runs Omarchy's own local model launcher writer when Omarchy is installed |
-| `omarchy-models-warmup` | translate | own script | local models: runs Omarchy's own local model warmup when Omarchy is installed |
+| `omarchy-models-warmup` | port | own script | local models: starts a local model that is set up and waits while it loads (plan 206; plan 204 had it run Omarchy's own copy) |
 | `omarchy-network-captive-portal` | translate | `haseen-network-portal` | opens a captive portal's sign-in page and re-checks until online |
 | `omarchy-network-ethernet` | translate | own script | runs Omarchy's own wired network control CLI when Omarchy is installed |
 | `omarchy-network-wifi` | translate | own script | runs Omarchy's own Wi-Fi control CLI when Omarchy is installed |

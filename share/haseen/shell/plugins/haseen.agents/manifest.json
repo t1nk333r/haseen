@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "id": "haseen.agents",
   "name": "Agents",
-  "version": "1.3.0",
-  "description": "Every coding agent you use on one page: one list in the order you keep it, a star for the default agent, an \"Add an agent\" picker that installs a CLI from a binary repo and signs in, \"Make something cool\" starters, the shared AGENTS.md, then the agents running right now; optional per-account lines for Claude, Codex and Grok and their last-collected usage",
+  "version": "1.4.0",
+  "description": "Every coding agent you use on one page: one list in the order you keep it, a star for the default agent, an \"Add an agent\" picker that installs a CLI from a binary repo and signs in, \"Make something cool\" starters, the shared AGENTS.md, then the agents running right now; local models the omarchy-local-ai engine runs get a line each with their download, loading or error, and play, pause and Pi buttons, and \"Add an agent\" offers the ones that fit (plan 206); optional per-account lines for Claude, Codex and Grok and their last-collected usage",
   "kinds": [
     "panel"
   ],

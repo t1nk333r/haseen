@@ -99,7 +99,7 @@ assert_contains "the text list marks it" "$(haseen agent list)" "* opencode"
 capture haseen agent default nonesuch
 assert_status "an unknown agent is refused" 1 "$STATUS"
 capture haseen agent default local:qwen
-assert_status "a local model is refused until plan 206" 1 "$STATUS"
+assert_status "a local model that is not set up here is refused (plan 206)" 1 "$STATUS"
 capture haseen agent default pi:work
 assert_status "an account of an agent without accounts is refused" 1 "$STATUS"
 assert_eq "and the default is unchanged" "opencode" "$(haseen agent default)"
@@ -152,7 +152,10 @@ printf 'claude-code\ngithub-copilot-cli\n' >"$root/var/lib/pacman/sync/chaotic-a
 printf 'claude-code\ncursor-cli\n' >"$root/var/lib/pacman/sync/omarchy.pkgs"
 export HASEEN_SYSROOT="$root"
 fake_agent opencode
-offers="$(haseen agent add --list --json)"
+all_offers="$(haseen agent add --list --json)"
+offers="$(jq -c 'map(select(.section != "local"))' <<<"$all_offers")"
+assert_eq "then the local block (plan 206): no repo here carries the engine, so one line says why" "local:none" \
+    "$(jq -r '[.[] | select(.section == "local") | "\(.id):\(.source)"] | join(" ")' <<<"$all_offers")"
 assert_eq "the picker offers what a binary repo carries or is installed, in order" \
     "claude:chaotic codex:repo:extra gemini:repo:extra cursor-agent:omarchy copilot:chaotic opencode:installed" \
     "$(jq -r '[.[] | "\(.id):\(.source)"] | join(" ")' <<<"$offers")"
@@ -167,7 +170,7 @@ capture haseen agent add --list
 assert_contains "the text list names the source" "$OUTPUT" "cursor-agent   Cursor     subscription  omarchy"
 printf '[options]\n[core]\n[extra]\n' >"$root/etc/pacman.conf"
 assert_eq "without Chaotic-AUR and [omarchy], only the official repos and installed" "codex gemini opencode" \
-    "$(haseen agent add --list --json | jq -r '[.[].id] | join(" ")')"
+    "$(haseen agent add --list --json | jq -r '[.[] | select(.section != "local") | .id] | join(" ")')"
 printf '[options]\n[core]\n[extra]\n[chaotic-aur]\n[omarchy]\n' >"$root/etc/pacman.conf"
 
 # Adding: the package from its source, then the sign-in; dry runs only.
@@ -296,8 +299,8 @@ capture "$OA" --dry-run --agent claude --app-id=org.omarchy.agent --session s1 "
 assert_status "resume's launch line is accepted" 0 "$STATUS"
 assert_contains "and runs as asked" "$OUTPUT" "CLAUDE_CONFIG_DIR=$HOME/homes/side claude --permission-mode auto --resume s1 -- go on"
 capture "$OA" --local-model qwen3.8-27b --app-id=org.omarchy.local
-assert_status "--local-model waits for plan 206" 1 "$STATUS"
-assert_contains "and says so" "$OUTPUT" "plan 206"
+assert_status "--local-model is accepted, and fails with no local model set up (plan 206)" 1 "$STATUS"
+assert_not_contains "no longer waiting for a plan" "$OUTPUT" "plan 206"
 # --provider: OpenCode on the provider's model; a fixture OpenCode lists them.
 cat >"$SANDBOX/fake/opencode" <<'SH'
 #!/bin/sh

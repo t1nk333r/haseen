@@ -176,7 +176,9 @@ function agents(text) {
             provider: String(r.provider || ""),
             account: String(r.account || ""),
             active: r.active === true,
-            signedIn: r.signedIn === true
+            signedIn: r.signedIn === true,
+            recipe: String(r.recipe || ""),
+            vendor: String(r.vendor || "")
         });
     }
     return rows;
@@ -298,8 +300,11 @@ function instructionsCommand(cli) {
     return [String(cli), "config", "terminal", "--", String(cli), "agent", "instructions", "--edit"];
 }
 
-// offers(text) — `haseen agent add --list --json` as the picker's two
-// blocks: {subscription: [...], payg: [...]}, each entry {id, name, source}.
+// offers(text) — `haseen agent add --list --json` as the picker's blocks:
+// {subscription: [...], payg: [...], local: [...]}, each entry {id, name,
+// source, installed}; a local one also {best, detail, short, reason}, where
+// short is {needs, free} (GiB) when the memory free now cannot start it, and
+// reason says why local models cannot be set up here at all (plan 206).
 function offers(text) {
     let data = [];
     try {
@@ -307,16 +312,24 @@ function offers(text) {
     } catch (e) {
         data = [];
     }
-    const out = {subscription: [], payg: []};
+    const out = {subscription: [], payg: [], local: []};
     for (const o of Array.isArray(data) ? data : []) {
         if (!o || String(o.id || "") === "" || !(o.section in out))
             continue;
-        out[o.section].push({
+        const entry = {
             id: String(o.id),
             name: String(o.name || o.id),
             source: String(o.source || ""),
             installed: o.source === "installed"
-        });
+        };
+        if (o.section === "local")
+            Object.assign(entry, {
+                best: o.best === true,
+                detail: String(o.detail || ""),
+                short: o.short && typeof o.short === "object" ? {needs: Number(o.short.needs), free: Number(o.short.free)} : null,
+                reason: String(o.reason || "")
+            });
+        out[o.section].push(entry);
     }
     return out;
 }
@@ -336,4 +349,146 @@ function renameCommand(cli, row, name) {
     if (!row || String(row.account || "") === "" || label === "" || label === String(row.label || ""))
         return [];
     return [String(cli), "agent", "account", "rename", String(row.provider), String(row.account), label];
+}
+
+// --- local models (plan 206) ---------------------------------------------------
+// The panel follows the engine's status.json (omarchy-local-ai writes it
+// under ~/.local/state/omarchy/agent-local/) while it is open, and draws each
+// local model's state from it. Adapted from Omarchy
+// shell/plugins/local-models/Models.qml and agents/Panel.qml@v4.6.0-rc2 (MIT,
+// Copyright (c) David Heinemeier Hansson).
+
+// The states the engine writes a model in (Models.qml@v4.6.0-rc2:20).
+const LOCAL_UNITS = ["installing", "active", "activating", "inactive", "failed", "deactivating", "removing"];
+
+// localStatus(text) — status.json when it is whole, else null: the caller
+// keeps the last good copy, since a rewrite can leave it half written
+// (Models.qml@v4.6.0-rc2:318-336).
+function localStatus(text) {
+    let parsed;
+    try {
+        parsed = JSON.parse(String(text || ""));
+    } catch (e) {
+        return null;
+    }
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+        return null;
+    const models = parsed.models;
+    if (!models || typeof models !== "object" || Array.isArray(models))
+        return null;
+    for (const id in models) {
+        const m = models[id];
+        if (!m || typeof m !== "object" || m.recipe !== id || id === "" || LOCAL_UNITS.indexOf(m.unit) < 0)
+            return null;
+    }
+    return parsed;
+}
+
+// localKey(status) — which coding models are set up: when it changes, the
+// list runs again for their lines; a model only changing state does not.
+function localKey(status) {
+    const models = status && status.models ? status.models : {};
+    return Object.keys(models).filter(id => String(models[id].kind || "text") === "text").sort().join("\n");
+}
+
+// localModel(status, recipe) — that model as status.json has it, or null.
+function localModel(status, recipe) {
+    const models = status && status.models ? status.models : {};
+    return recipe && Object.prototype.hasOwnProperty.call(models, recipe) ? models[recipe] : null;
+}
+
+// rate(bytes) — a download's speed: "112 MB/s", "850 KB/s"; nothing for a
+// speed that is not a finite number (1e999 parses to Infinity).
+function rate(bytes) {
+    const b = Number(bytes) || 0;
+    if (!isFinite(b) || b <= 0)
+        return "";
+    if (b >= 1e9)
+        return (b / 1e9).toFixed(1) + " GB/s";
+    if (b >= 1e6)
+        return Math.round(b / 1e6) + " MB/s";
+    return Math.max(1, Math.round(b / 1e3)) + " KB/s";
+}
+
+// localMeter(model, pending, tx) — what a local model's line says under its
+// name while something happens, or null when it is running or at rest
+// (Omarchy's localMeter, agents/Panel.qml@v4.6.0-rc2:729-751):
+//   {title, value, rate, error, logs}
+// value is how far a download is (0..1), or -1 for none. pending is the
+// button just pressed ("start", "stop", "update"), until the engine says
+// what it is doing.
+function localMeter(model, pending, tx) {
+    const t = tx || ENGLISH;
+    if (!model)
+        return null;
+    const install = model.install && typeof model.install === "object" ? model.install : {};
+    const unit = String(model.unit || "");
+    const meter = (title, extra) => Object.assign({title: title, value: -1, rate: "", error: false, logs: false}, extra || {});
+    if (unit === "removing")
+        return meter(t.tr(N_("Removing")));
+    const error = String(model.error || "");
+    if ((unit === "installing" && install.phase === "failed") || (["active", "activating", "deactivating"].indexOf(unit) < 0 && error !== ""))
+        return meter(error !== "" ? error : t.tr(N_("Setting it up failed")), {error: true, logs: true});
+    if ((unit === "inactive" || unit === "failed") && model.fits === false)
+        return meter(t.tr(N_("Not enough memory to start it")), {error: true});
+    if (unit === "installing" && install.phase === "dependencies")
+        return meter(t.tr(N_("Installing Podman")));
+    if (unit === "installing") {
+        const total = Number(install.total_bytes) || 0;
+        return meter(t.tr(N_("Downloading")), {value: total > 0 ? Math.min(1, (Number(install.done_bytes) || 0) / total) : 0, rate: rate(install.rate_bytes_s)});
+    }
+    if (model.updating === true || pending === "update")
+        return meter(t.tr(N_("Updating")));
+    if (unit === "activating" || (pending === "start" && unit !== "active"))
+        return meter(t.tr(N_("Loading")));
+    if (unit === "deactivating" || (pending === "stop" && unit === "active"))
+        return meter(t.tr(N_("Stopping")));
+    return null;
+}
+
+// localButtons(model, pending) — which of a local model's buttons apply now:
+// play while it is stopped and fits, pause while it runs or loads, the
+// terminal once it runs (agents/README.md@v4.6.0-rc2:49-52), update when the
+// catalogue has a newer one, remove unless it is still being set up.
+function localButtons(model, pending) {
+    const unit = model ? String(model.unit || "") : "";
+    const busy = pending !== undefined && pending !== null && pending !== "";
+    const stopped = unit === "inactive" || unit === "failed";
+    return {
+        play: stopped && model.fits !== false && !busy,
+        pause: (unit === "active" || unit === "activating") && !busy,
+        open: unit === "active" && !busy,
+        update: !!model && !!model.update && model.updating !== true && (stopped || unit === "active") && !busy,
+        remove: !!model && unit !== "installing" && unit !== "removing"
+    };
+}
+
+// localStopped(model) — a model at rest steps back: its name is muted.
+function localStopped(model) {
+    return !!model && (model.unit === "inactive" || model.unit === "failed");
+}
+
+// localCommand(cli, verb, recipe) — a local model's button: `haseen agent
+// local start|stop|update RECIPE`, which acts through omarchy-models.
+function localCommand(cli, verb, recipe) {
+    if (["start", "stop", "update"].indexOf(verb) < 0 || String(recipe || "") === "")
+        return [];
+    return [String(cli), "agent", "local", String(verb), String(recipe)];
+}
+
+// localTerminalCommand(cli, verb, recipe) — remove (it asks first) and logs
+// (then the failure is forgotten), in haseen's floating terminal.
+function localTerminalCommand(cli, verb, recipe) {
+    if (["remove", "logs"].indexOf(verb) < 0 || String(recipe || "") === "")
+        return [];
+    return [String(cli), "config", "terminal", "--", String(cli), "agent", "local", String(verb), String(recipe)];
+}
+
+// shortText(short, tx) — why a local model cannot be chosen: what it needs
+// and what is free (agents/Panel.qml@v4.6.0-rc2:632-636).
+function shortText(short, tx) {
+    const t = tx || ENGLISH;
+    if (!short || !(short.needs > short.free) || !(short.free >= 0))
+        return t.tr(N_("Not enough memory to start it"));
+    return t.tr(N_("Needs %1 GB of memory, %2 GB free"), Math.round(short.needs), short.free < 10 ? short.free.toFixed(1) : Math.round(short.free));
 }

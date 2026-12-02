@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # haseen:summary Add a coding agent: install its CLI from a binary repo, then sign in
-# haseen:args [--list [--json]] [agent] [--dry-run] [--yes]
+# haseen:args [--list [--json]] [agent | local[:recipe]] [--dry-run] [--yes]
 set -Eeuo pipefail
 # shellcheck source=../share/haseen/lib/common.sh
 source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
@@ -11,7 +11,7 @@ source "$HASEEN_PATH/lib/agents.sh"
 
 usage() {
     cat <<EOF
-Usage: haseen agent add [--list [--json]] [agent] [--dry-run] [--yes]
+Usage: haseen agent add [--list [--json]] [agent | local[:recipe]] [--dry-run] [--yes]
 
 The agents panel's "Add an agent". With an agent (claude, codex, grok,
 gemini, muse, cursor-agent, copilot, opencode), installs its CLI when it is
@@ -24,8 +24,15 @@ missing, as a package from an official or CachyOS repo, Chaotic-AUR or
                       OpenRouter or any other provider, with its key
   gemini copilot      the CLI asks for its sign-in when it first starts
 With no default agent yet, the new one becomes it.
+local:RECIPE sets up a local model (plan 206): installs the omarchy-local-ai
+engine when it is missing (from a binary repo, [omarchy] in practice, never
+the AUR), then omarchy-models use, which installs Podman and crun when they
+are missing, downloads the model and starts it in the background; the agents
+panel shows the download. local alone sets up the best model for this
+computer.
 --list prints the agents that can be added here, and where each would come
-from (installed, repo:REPO, chaotic, omarchy); --json for the panel.
+from (installed, repo:REPO, chaotic, omarchy), then the local models that fit
+this computer; --json for the panel.
 Adapted from Omarchy bin/omarchy-install-ai-cli and the agents panel's add
 screen (MIT, Copyright (c) David Heinemeier Hansson).
 EOF
@@ -67,13 +74,53 @@ fi
     exit 2
 }
 id="${args[0]}"
-agent_entry "$id" || die "unknown agent: $id (see haseen agent add --list)"
-[[ $A_SECTION == subscription || $A_SECTION == payg ]] ||
-    die "haseen does not add $A_NAME: install it yourself, then make it the default with haseen agent default $id"
-
 flags=()
 $DRY_RUN && flags+=(--dry-run)
 $ASSUME_YES && flags+=(--yes)
+
+if [[ $id == local || $id == local:* ]]; then
+    recipe="${id#local}"
+    recipe="${recipe#:}"
+    [[ -n $recipe ]] || recipe=best
+    agents_local_recipe_ok "$recipe" || die "not a local model: $recipe (see haseen agent add --list)"
+    if have "$AGENTS_LOCAL_ENGINE"; then
+        info "the local model engine is installed ($(command -v "$AGENTS_LOCAL_ENGINE"))"
+    else
+        from="$(pkg_source "$AGENTS_LOCAL_ENGINE")"
+        case $from in
+        repo:*) pkg_install "$AGENTS_LOCAL_ENGINE" ;;
+        chaotic | omarchy) pkg_install_aur "$AGENTS_LOCAL_ENGINE" ;;
+        *) die "no binary repository here carries $AGENTS_LOCAL_ENGINE (Omarchy publishes it in [omarchy]), and haseen builds no engine from the AUR" ;;
+        esac
+        have "$AGENTS_LOCAL_ENGINE" || $DRY_RUN || die "$AGENTS_LOCAL_ENGINE installed, but it is not on PATH"
+    fi
+    models="$HASEEN_PATH/omarchy/bin/omarchy-models"
+    # The best coding model for this computer, as the engine's listing marks
+    # it; a fresh engine writes the listing on its first refresh.
+    if [[ $recipe == best ]]; then
+        [[ -r $AGENTS_LOCAL_STATE/list.json ]] || run "$AGENTS_LOCAL_ENGINE" refresh --quiet || true
+        best="$(jq -r 'first(.[] | select((.kind // "text") == "text" and .available == true and .best == true) | .id) // empty' \
+            <<<"$(agents_local_recipes)")"
+        if agents_local_recipe_ok "$best"; then
+            recipe=$best
+        elif ! $DRY_RUN; then
+            die "the engine recommends no coding model that fits this computer (omarchy-models list)"
+        fi
+    fi
+    # With no default yet, local models become it, unpinned: the default
+    # opens the model started last, which this one is once it runs.
+    if [[ -z $(agents_default) ]]; then
+        "$AGENTS_BIN/haseen-agent-default" "${flags[@]}" local
+    fi
+    # In the background, so closing this terminal does not stop the download.
+    "$models" "${flags[@]}" use --detach "$recipe"
+    $DRY_RUN || info "$recipe is downloading in the background; the agents panel shows how far it is, and its terminal button opens Pi on it once it runs"
+    exit 0
+fi
+
+agent_entry "$id" || die "unknown agent: $id (see haseen agent add --list)"
+[[ $A_SECTION == subscription || $A_SECTION == payg ]] ||
+    die "haseen does not add $A_NAME: install it yourself, then make it the default with haseen agent default $id"
 
 if have "$A_COMMAND"; then
     info "$A_NAME is installed ($(command -v "$A_COMMAND"))"

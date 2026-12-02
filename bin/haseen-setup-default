@@ -24,7 +24,10 @@ declare -A EDITORS=([nvim]=nvim [helix]=helix [vim]=vim [code]=code [cursor]=cur
     [sublime]=sublime_text [emacs]=emacs)
 declare -A AGENTS=([agy]=agy [claude]=claude [codex]=codex [copilot]=copilot [crush]=crush
     [cursor-agent]=cursor-agent [gemini]=gemini [grok]=grok [hermes]=hermes [kimi]=kimi [muse]=muse [omp]=omp
-    [openclaw]=openclaw [opencode]=opencode [ori]=ori [pi]=pi)
+    [openclaw]=openclaw [opencode]=opencode [ori]=ori [pi]=pi
+    # Local models (plan 206): omarchy-agent opens Pi on the model the
+    # agents panel's star pinned, or the one started last.
+    [local]=local)
 declare -A VARS=([browser]=BROWSER [terminal]=TERMINAL [editor]=EDITOR [agent]=HASEEN_AGENT)
 
 # --- file handlers ------------------------------------------------------------
@@ -184,6 +187,7 @@ the next login) and into the running systemd user manager for apps started now:
   editor    nvim helix vim code zed emacs       (\$EDITOR; also the text/* handlers)
   agent     agy claude codex copilot crush cursor-agent gemini grok hermes
             kimi muse omp openclaw opencode ori pi  (\$HASEEN_AGENT)
+            local (Pi on a local model: haseen agent default local:<recipe>)
 
 File handlers, written with xdg-mime into ~/.config/mimeapps.list, which
 outranks haseen's vendor defaults in PREFIX/share/applications/mimeapps.list:
@@ -314,7 +318,7 @@ if [[ $kind == browser ]]; then
     done
     write_env BROWSER "${value%.desktop}"
 else
-    have "$value" || $DRY_RUN || warn "$value is not installed yet"
+    have "$value" || $DRY_RUN || [[ $kind == agent && $value == local ]] || warn "$value is not installed yet"
     write_env "$var" "$value"
 fi
 run systemctl --user set-environment "$var=${value%.desktop}"

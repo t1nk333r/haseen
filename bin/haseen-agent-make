@@ -1,20 +1,22 @@
 #!/usr/bin/env bash
 # haseen:summary Have the default coding agent make you a new theme or shell plugin
-# haseen:args [--agent ID | --provider ID] <theme|plugin> [--dry-run]
+# haseen:args [--agent ID | --provider ID | --local-model RECIPE] <theme|plugin> [--dry-run]
 set -Eeuo pipefail
 # shellcheck source=../share/haseen/lib/common.sh
 source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
 
 usage() {
     cat <<EOF
-Usage: haseen agent make [--agent ID | --provider ID] <theme|plugin> [--dry-run]
+Usage: haseen agent make [--agent ID | --provider ID | --local-model RECIPE]
+                         <theme|plugin> [--dry-run]
 
 "Make something cool" from the agents panel: starts the default coding agent
 (haseen agent default) on making a new haseen theme or shell plugin, with the
 haseen skill's guide for it (haseen ai skill install links the skill into
 each agent). The agent asks what you have in mind first. --agent names
-another agent; --provider a pay-as-you-go provider, in OpenCode
-(omarchy-agent's flags, as Omarchy 4.6's omarchy-agent-make passes them).
+another agent; --provider a pay-as-you-go provider, in OpenCode;
+--local-model a local model, in Pi (plan 206) (omarchy-agent's flags, as
+Omarchy 4.6's omarchy-agent-make passes them).
 Adapted from Omarchy bin/omarchy-agent-make (MIT, Copyright (c) David
 Heinemeier Hansson); Omarchy's app and game starters need its Studio and
 Game Vibes, which haseen does not ship (plan 205).
@@ -24,7 +26,7 @@ parse_common_flags "$@"
 set -- "${REST[@]}"
 target=()
 case ${1:-} in
---agent | --provider)
+--agent | --provider | --local-model)
     (($# >= 2)) || {
         usage >&2
         exit 2

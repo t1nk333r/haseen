@@ -5,7 +5,7 @@
 # do under haseen, exits 0), apple (Apple hardware only, not provided).
 # share/haseen/omarchy/bin/<name> links to ../dispatch for shim, refuse and inert.
 omarchy	port	-	Omarchy's router: omarchy a b runs haseen's omarchy-a-b
-omarchy-agent	port	haseen-terminal-run	starts the default coding agent unattended, in a terminal of its own or inline
+omarchy-agent	port	haseen-terminal-run	starts the default coding agent unattended, in a terminal of its own or inline; --local and --local-model open Pi on a local model (plan 206)
 omarchy-agent-account-add	translate	haseen-agent-account-add	signs in to another subscription in a home of its own (haseen agent account add); Omarchy's --events panel protocol is dropped
 omarchy-agent-account-copy	refuse	none: sign in on the other machine with the agent's own CLI (haseen agent account add there)	It sends your Claude, Codex and Grok logins to another machine over SSH, with code that runs there; haseen never ships agent credentials to another host (plan 108).
 omarchy-agent-account-dispatch	translate	-	plan 205: runs Omarchy's own dispatcher writer when Omarchy is installed; its dispatchers call haseen's omarchy-agent-account-exec
@@ -28,7 +28,7 @@ omarchy-agent-look-app	translate	-	plan 205: runs Omarchy's own app screenshotte
 omarchy-agent-look-page	translate	-	plan 205: runs Omarchy's own page screenshotter for agents when Omarchy is installed
 omarchy-agent-look-plugin	translate	-	plan 205: runs Omarchy's own plugin screenshotter for agents when Omarchy is installed
 omarchy-agent-look-theme	translate	-	plan 205: runs Omarchy's own theme preview for agents when Omarchy is installed
-omarchy-agent-make	translate	haseen-agent-make	has an agent make a haseen theme or plugin (haseen agent make); --agent and --provider map, --local-model, app and game are refused (plan 208)
+omarchy-agent-make	translate	haseen-agent-make	has an agent make a haseen theme or plugin (haseen agent make); --agent, --provider and --local-model map (plans 208, 206), app and game are refused
 omarchy-agent-pi-defaults	translate	-	plan 205: runs Omarchy's own Pi defaults when Omarchy is installed
 omarchy-agent-prompt	port	-	starts the default coding agent with a prompt
 omarchy-agent-resume	translate	-	plan 205: runs Omarchy's own session resume when Omarchy is installed
@@ -396,9 +396,9 @@ omarchy-migrate	shim	haseen-migrate	runs haseen's pending migrations
 omarchy-migrate-notify	shim	haseen-migrate-notify	one toast when haseen migrations are pending; a click runs them
 omarchy-mise-default-tools	port	-	lists Omarchy's default mise tools, or opts you out of them or back in
 omarchy-mise-install	port	-	writes a ~/.local/bin wrapper that installs and runs a tool through mise
-omarchy-models	translate	-	local models: runs Omarchy's own local model setup when Omarchy is installed
-omarchy-models-launchers	translate	-	local models: runs Omarchy's own local model launcher writer when Omarchy is installed
-omarchy-models-warmup	translate	-	local models: runs Omarchy's own local model warmup when Omarchy is installed
+omarchy-models	port	-	local models: runs the omarchy-local-ai engine with the same commands; use installs Podman and crun first (plan 206)
+omarchy-models-launchers	translate	-	local models: runs Omarchy's own local model launcher writer when Omarchy is installed; haseen writes no launcher per model (plan 206)
+omarchy-models-warmup	port	-	local models: starts a local model that is set up and waits while it loads (plan 206)
 omarchy-monitor-state	port	-	prints the monitor panel's state lines from hyprctl
 omarchy-n1x-probe	port	-	records N1x hardware and boot evidence to /var/log/haseen-n1x-probe.log
 omarchy-network-band	shim	haseen-network-band	reports or sets the Wi-Fi band (auto, 2.4, 5, 6)

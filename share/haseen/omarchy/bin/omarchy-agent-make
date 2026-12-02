@@ -3,33 +3,29 @@
 # haseen agent make, never Omarchy's own copy. Omarchy's
 # (bin/omarchy-agent-make@v4.6.0-rc2; MIT, Copyright (c) David Heinemeier
 # Hansson) prompts its agent for an Omarchy theme or plugin, which haseen's
-# themes and plugins are not. --agent and --provider map across; --local-model
-# waits for local models (plan 206), and app and game for a Studio and Game
-# Vibes, which haseen does not ship (plans 205 and 208).
+# themes and plugins are not. --agent, --provider and --local-model (plan
+# 206) map across; app and game need a Studio and Game Vibes, which haseen
+# does not ship (plans 205 and 208).
 set -Eeuo pipefail
 # shellcheck source=../lib.sh
 source "$(dirname "$(readlink -f "$0")")/../lib.sh"
-USAGE="Usage: omarchy-agent-make [--agent <id> | --provider <id>] <theme|plugin> [--dry-run]"
+USAGE="Usage: omarchy-agent-make [--agent <id> | --provider <id> | --local-model <recipe>] <theme|plugin> [--dry-run]"
 omarchy_help "$USAGE
 
 haseen's answer to Omarchy's command (haseen agent make): the default agent,
-or the agent or pay-as-you-go provider it names, makes a new haseen theme
-or shell plugin. --local-model, app and game are refused." "$@"
+or the agent, pay-as-you-go provider or local model it names, makes a new
+haseen theme or shell plugin. app and game are refused." "$@"
 target=() args=() kind=""
 while (($#)); do
     case $1 in
     --dry-run) args+=("$1") ;;
-    --agent | --provider)
+    --agent | --provider | --local-model)
         (($# >= 2)) || {
             echo "$1 needs a value" >&2
             exit 1
         }
         target=("$1" "$2")
         shift
-        ;;
-    --local-model)
-        echo "omarchy-agent-make: haseen runs no local model yet (plan 206 adds them); name an agent with --agent instead" >&2
-        exit 1
         ;;
     theme | plugin) [[ -z $kind ]] && kind=$1 || kind=bad ;;
     app | game)

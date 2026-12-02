@@ -515,6 +515,36 @@ assert_contains "the herdr pane changes into that directory" "$OUTPUT" "LAYOUT d
 run_typed "$LAYOUT/plain" "${typed[1]}"
 assert_contains "the next directory gets a herdr tab running the layout" "$OUTPUT" "LAYOUT dl claude in $LAYOUT/plain"
 
+# A default agent of local models (plan 206) is no command: the panes run Pi
+# through omarchy-agent, on the pinned model or the one named.
+: >"$TYPED"
+capture env -i HOME="$HOME" PATH="$LAYOUTPATH" TYPED="$TYPED" TMUX=/nonexistent,1,0 TMUX_PANE=%1 HASEEN_AGENT=local \
+    bash --noprofile --norc -c ". '$SHELLDIR/init.sh'; builtin cd '$LAYOUT/plain' && tdl"
+assert_status "tdl with local models as the default" 0 "$STATUS"
+assert_contains "the agent pane runs omarchy-agent on the local model" "$(cat "$TYPED")" "omarchy-agent --inline --local"
+assert_eq "never the bare word local" "0" "$(grep -cx 'local' "$TYPED")"
+: >"$TYPED"
+capture env -i HOME="$HOME" PATH="$LAYOUTPATH" TYPED="$TYPED" TMUX=/nonexistent,1,0 TMUX_PANE=%1 HASEEN_AGENT=local:qwen3.8-27b \
+    bash --noprofile --norc -c ". '$SHELLDIR/init.sh'; builtin cd '$LAYOUT/plain' && tds && tdl claude local"
+assert_contains "local:<recipe> runs that model" "$(cat "$TYPED")" "omarchy-agent --inline --local-model qwen3.8-27b"
+assert_contains "and a second agent of local maps too" "$(cat "$TYPED")" "omarchy-agent --inline --local"
+: >"$TYPED"
+capture env -i HOME="$HOME" PATH="$LAYOUTPATH" TYPED="$TYPED" HERDR_PANE_ID=p1 HERDR_TAB_ID=t1 HERDR_WORKSPACE_ID=w1 HASEEN_AGENT=local \
+    bash --noprofile --norc -c ". '$SHELLDIR/init.sh'; builtin cd '$LAYOUT/plain' && hds"
+assert_contains "herdr's panes run it the same way" "$(cat "$TYPED")" "omarchy-agent --inline --local"
+: >"$TYPED"
+capture env -i HOME="$HOME" PATH="$LAYOUTPATH" TYPED="$TYPED" TMUX=/nonexistent,1,0 TMUX_PANE=%1 \
+    bash --noprofile --norc -c ". '$SHELLDIR/init.sh'; builtin cd '$LAYOUT/plain' && tdl 'local:x; echo pwned'"
+assert_status "a recipe that may not go on a command line is refused" 1 "$STATUS"
+assert_contains "saying so" "$OUTPUT" "not a local model"
+assert_eq "and nothing is typed" "" "$(cat "$TYPED")"
+if command -v zsh >/dev/null 2>&1; then
+    capture env -i HOME="$HOME" PATH="$LAYOUTPATH" HASEEN_AGENT=local:glm-5.3-flash \
+        "$(command -v zsh)" -f -c "builtin cd '$LAYOUT/plain' && . '$SHELLDIR/functions.sh'; _haseen_agent; _haseen_agent 'local:Bad'"
+    assert_contains "zsh maps it too" "$OUTPUT" "omarchy-agent --inline --local-model glm-5.3-flash"
+    assert_contains "and refuses the same" "$OUTPUT" "not a local model: Bad"
+fi
+
 # tsl/hsl type the whole command into every pane, not only its first word
 # (Omarchy #18818, plan 216): words after the count arrive quoted, one string
 # arrives as written.
