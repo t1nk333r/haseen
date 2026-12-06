@@ -150,7 +150,7 @@ Window {
         if (step === 3) {
             eq("preview launches nothing", 0, Apps.launches.length);
             eq("preview uses dry-run only", true, FixtureState.reads[FixtureState.reads.length - 1].indexOf("--dry-run") >= 0);
-            eq("real preview heading renders", true, rendered(panel, "Preview — no changes made"));
+            eq("real preview heading renders", true, rendered(panel, "Preview (no changes)"));
             panel.view = "review"; next(); return;
         }
         if (step === 4) {
@@ -159,7 +159,7 @@ Window {
             eq("explicit launch uses Apps", 1, Apps.launches.length);
             eq("launch does not pass yes", false, Apps.launches[0].indexOf("--yes") >= 0);
             eq("terminal launch does not execute selected tool", cli, Apps.launches[0][4]);
-            eq("completion remains unchecked", true, panel.notice.indexOf("completion has not been checked") >= 0);
+            eq("completion remains unchecked", true, panel.notice.indexOf("haseen does not check whether it finished") >= 0);
             // A read started by launch would be pending now and recorded by
             // the time the next step runs.
             eq("launch starts no read", 0, FixtureState.pending);

@@ -23,10 +23,10 @@ function test(name, fn) {
 const NOW = 1_800_000_000
 
 const ENTRIES = [
-  { id: "google-chrome-stable:Default", label: "🌐  Chrome — Acme", browser: "Chrome", family: "chromium", bin: "google-chrome-stable", profile: "Default" },
-  { id: "google-chrome-stable:Profile 17", label: "🌐  Chrome — Design Studio", browser: "Chrome", family: "chromium", bin: "google-chrome-stable", profile: "Profile 17" },
-  { id: "chromium:Profile 19", label: "🧪  Chromium — Work", browser: "Chromium", family: "chromium", bin: "chromium", profile: "Profile 19" },
-  { id: "firefox:dev", label: "🦊  Firefox — dev", browser: "Firefox", family: "firefox", bin: "firefox", profile: "dev" }
+  { id: "google-chrome-stable:Default", label: "Chrome (Acme)", browser: "Chrome", family: "chromium", bin: "google-chrome-stable", profile: "Default" },
+  { id: "google-chrome-stable:Profile 17", label: "Chrome (Design Studio)", browser: "Chrome", family: "chromium", bin: "google-chrome-stable", profile: "Profile 17" },
+  { id: "chromium:Profile 19", label: "Chromium (Work)", browser: "Chromium", family: "chromium", bin: "chromium", profile: "Profile 19" },
+  { id: "firefox:dev", label: "Firefox (dev)", browser: "Firefox", family: "firefox", bin: "firefox", profile: "dev" }
 ]
 
 // ------------------------------------------------------------------ hostOf
@@ -150,13 +150,13 @@ test("no offer for a host that already has a rule", () => {
 // ------------------------------------------------------------------ search
 
 test("an fzf-style subsequence finds the profile", () => {
-  assert.ok(M.fuzzyScore("🌐  Chrome — Design Studio", "chdes") >= 0)
-  assert.ok(M.fuzzyScore("🌐  Chrome — Design Studio", "zzz") < 0)
+  assert.ok(M.fuzzyScore("Chrome (Design Studio)", "chdes") >= 0)
+  assert.ok(M.fuzzyScore("Chrome (Design Studio)", "zzz") < 0)
 })
 
 test("a word-start match outranks a scattered one", () => {
-  const wordStart = M.fuzzyScore("🌐  Chrome — Design", "des")
-  const scattered = M.fuzzyScore("🧪  Chromium — Faded Rose", "des")
+  const wordStart = M.fuzzyScore("Chrome (Design)", "des")
+  const scattered = M.fuzzyScore("Chromium (Faded Rose)", "des")
   assert.ok(wordStart > scattered, `${wordStart} should beat ${scattered}`)
 })
 
@@ -177,8 +177,8 @@ test("a browser you actually use outranks a pinned generic row", () => {
   // for claude.ai). The pre-selected row - what Enter opens - was the wrong
   // browser.
   const entries = [
-    { id: "helium:Default", label: "🎈  Helium — You", family: "chromium", bin: "helium", profile: "Default", generic: true },
-    { id: "zen-browser:t1ig2skk.Default (release)", label: "🧘  Zen — Default (release)", family: "firefox", bin: "zen", profile: "Default (release)", generic: false, default: true }
+    { id: "helium:Default", label: "Helium (You)", family: "chromium", bin: "helium", profile: "Default", generic: true },
+    { id: "zen-browser:t1ig2skk.Default (release)", label: "Zen (Default (release))", family: "firefox", bin: "zen", profile: "Default (release)", generic: false, default: true }
   ]
   const taught = M.parseState(JSON.stringify({
     entries: { "helium:Default": { count: 2, last: NOW }, "zen-browser:t1ig2skk.Default (release)": { count: 24, last: NOW } },
@@ -202,8 +202,8 @@ test("a query filters the list without losing the match", () => {
 // that sorts first by name: ids are the profile directories, labels are the
 // names, and "Default (release)" loses an alphabetical race it should win.
 const ZEN = [
-  { id: "zen-browser:2z0zn07a.Default Profile", label: "🧘  Zen — Aaa Profile", browser: "Zen", family: "firefox", bin: "zen", profile: "Aaa Profile", generic: false, default: false },
-  { id: "zen-browser:t1ig2skk.Default (release)", label: "🧘  Zen — Zzz Default", browser: "Zen", family: "firefox", bin: "zen", profile: "Zzz Default", generic: false, default: true }
+  { id: "zen-browser:2z0zn07a.Default Profile", label: "Zen (Aaa Profile)", browser: "Zen", family: "firefox", bin: "zen", profile: "Aaa Profile", generic: false, default: false },
+  { id: "zen-browser:t1ig2skk.Default (release)", label: "Zen (Zzz Default)", browser: "Zen", family: "firefox", bin: "zen", profile: "Zzz Default", generic: false, default: true }
 ]
 
 test("the profile a browser opens by itself leads that browser's profiles", () => {
@@ -222,8 +222,8 @@ test("the default flag never reorders one browser against another", () => {
   // Nothing learned, so both rows tie on score. A default-first layer applied
   // across browsers would pull Zen above Chrome for no reason the user gave.
   const mixed = [
-    { id: "google-chrome-stable:Default", label: "🌐  Chrome — Acme", browser: "Chrome", family: "chromium", bin: "google-chrome-stable", profile: "Default", generic: false, default: false },
-    { id: "google-chrome-stable:Profile 7", label: "🌐  Chrome — Work", browser: "Chrome", family: "chromium", bin: "google-chrome-stable", profile: "Profile 7", generic: false, default: true },
+    { id: "google-chrome-stable:Default", label: "Chrome (Acme)", browser: "Chrome", family: "chromium", bin: "google-chrome-stable", profile: "Default", generic: false, default: false },
+    { id: "google-chrome-stable:Profile 7", label: "Chrome (Work)", browser: "Chrome", family: "chromium", bin: "google-chrome-stable", profile: "Profile 7", generic: false, default: true },
     ZEN[1],
     ZEN[0]
   ]
@@ -264,25 +264,25 @@ test("--incognito becomes --private-window for the Firefox family", () => {
 // than a binary, a Chromium-family browser whose binary name says nothing
 // about its family, and a browser whose family could not be established.
 const FLATPAK_BRAVE = {
-  id: "com.brave.Browser:Profile 2", label: "🦁  Brave (Flatpak) — Work",
+  id: "com.brave.Browser:Profile 2", label: "Brave (Flatpak) (Work)",
   browser: "Brave (Flatpak)", family: "chromium", bin: "/usr/bin/flatpak",
   exec: ["/usr/bin/flatpak", "run", "--branch=stable", "--arch=x86_64",
          "--command=brave", "--file-forwarding", "com.brave.Browser"],
   profile: "Profile 2", generic: false
 }
 const FLATPAK_ZEN = {
-  id: "app.zen_browser.zen:", label: "🧘  Zen (Flatpak)",
+  id: "app.zen_browser.zen:", label: "Zen (Flatpak)",
   browser: "Zen (Flatpak)", family: "firefox", bin: "/usr/bin/flatpak",
   exec: ["/usr/bin/flatpak", "run", "--branch=stable", "app.zen_browser.zen"],
   profile: "", generic: true
 }
 const HELIUM = {
-  id: "helium:Default", label: "🎈  Helium — You", browser: "Helium",
+  id: "helium:Default", label: "Helium (You)", browser: "Helium",
   family: "chromium", bin: "helium-browser", exec: ["helium-browser"],
   profile: "Default", generic: true
 }
 const UNKNOWN = {
-  id: "nomad-browser:", label: "🧭  Nomad", browser: "Nomad", family: "other",
+  id: "nomad-browser:", label: "Nomad", browser: "Nomad", family: "other",
   bin: "nomad-browser", exec: ["nomad-browser"], profile: "",
   generic: true
 }
@@ -366,8 +366,8 @@ test("the v2 bash rules file imports by label substring", () => {
 
 test("a browser with no separate profiles leads the list", () => {
   const entries = [
-    { id: "google-chrome-stable:Default", label: "🌐  Chrome — Aaa", family: "chromium", bin: "google-chrome-stable", profile: "Default", generic: false },
-    { id: "firefox:", label: "🦊  Firefox", family: "firefox", bin: "firefox", profile: "", generic: true }
+    { id: "google-chrome-stable:Default", label: "Chrome (Aaa)", family: "chromium", bin: "google-chrome-stable", profile: "Default", generic: false },
+    { id: "firefox:", label: "Firefox", family: "firefox", bin: "firefox", profile: "", generic: true }
   ]
   const ranked = M.rankEntries(entries, M.parseState(""), M.parseConfig(""), "", "", NOW)
   assert.equal(ranked[0].id, "firefox:", "the generic band leads the list")
@@ -375,8 +375,8 @@ test("a browser with no separate profiles leads the list", () => {
 
 test("genericFirst false puts it back in alphabetical order", () => {
   const entries = [
-    { id: "google-chrome-stable:Default", label: "🌐  Chrome — Aaa", family: "chromium", bin: "google-chrome-stable", profile: "Default", generic: false },
-    { id: "firefox:", label: "🦊  Firefox", family: "firefox", bin: "firefox", profile: "", generic: true }
+    { id: "google-chrome-stable:Default", label: "Chrome (Aaa)", family: "chromium", bin: "google-chrome-stable", profile: "Default", generic: false },
+    { id: "firefox:", label: "Firefox", family: "firefox", bin: "firefox", profile: "", generic: true }
   ]
   const config = M.parseConfig(JSON.stringify({ settings: { genericFirst: false } }))
   const ranked = M.rankEntries(entries, M.parseState(""), config, "", "", NOW)
@@ -385,8 +385,8 @@ test("genericFirst false puts it back in alphabetical order", () => {
 
 test("a typed query outranks the generic pin", () => {
   const entries = [
-    { id: "chromium:Profile 19", label: "🧪  Chromium — Work", family: "chromium", bin: "chromium", profile: "Profile 19", generic: false },
-    { id: "firefox:", label: "🦊  Firefox", family: "firefox", bin: "firefox", profile: "", generic: true }
+    { id: "chromium:Profile 19", label: "Chromium (Work)", family: "chromium", bin: "chromium", profile: "Profile 19", generic: false },
+    { id: "firefox:", label: "Firefox", family: "firefox", bin: "firefox", profile: "", generic: true }
   ]
   const ranked = M.rankEntries(entries, M.parseState(""), M.parseConfig(""), "", "work", NOW)
   assert.equal(ranked[0].id, "chromium:Profile 19", "search relevance must win while typing")
@@ -395,9 +395,9 @@ test("a typed query outranks the generic pin", () => {
 // ----------------------------------------------- learned ranking across a rename
 
 const RENAMED = [
-  { id: "zen-browser:t1ig2skk.Default (release)", label: "🧘  Zen — Default (release)", family: "firefox", bin: "zen", profile: "Default (release)", default: true },
-  { id: "zen-browser:2z0zn07a.Default Profile", label: "🧘  Zen — Default Profile", family: "firefox", bin: "zen", profile: "Default Profile", default: false },
-  { id: "helium:Default", label: "🎈  Helium — You", family: "chromium", bin: "helium", profile: "Default", default: true }
+  { id: "zen-browser:t1ig2skk.Default (release)", label: "Zen (Default (release))", family: "firefox", bin: "zen", profile: "Default (release)", default: true },
+  { id: "zen-browser:2z0zn07a.Default Profile", label: "Zen (Default Profile)", family: "firefox", bin: "zen", profile: "Default Profile", default: false },
+  { id: "helium:Default", label: "Helium (You)", family: "chromium", bin: "helium", profile: "Default", default: true }
 ]
 
 function stateWith(entries, domains) {
