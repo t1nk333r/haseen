@@ -228,7 +228,7 @@ ShellRoot {
     readonly property string warm: I18n.language + Commons.I18n.language + strings.language
 
     function state(): string {
-        const fill = track.children[0].children[0], knob = track.children[1];
+        const fill = track.children[0].children[0], knob = track.children.find(c => c.objectName === "trackBarKnob");
         const items = Menu.mergeMenuSources(Menu.applyTranslations([{id: "apps", label: "Apps"}, {id: "learn", label: "Learn"}], {apps: {label: "التطبيقات", description: "وصف"}}), [{id: "learn", label: "Mine"}]).items;
         return JSON.stringify({
             lang: I18n.language,
@@ -243,7 +243,7 @@ ShellRoot {
             asArg: [1].map(n => (I18n.tr)("Done"))[0],
             compat: [Commons.I18n.t("common.search", "Search!"), Commons.I18n.t("nope.key", "Fallback"), Commons.I18n.tn("x.files", 3), Commons.I18n.rightToLeft, Commons.I18n.formatNumber(13.14, 1), Commons.I18n.language].join("|"),
             plugin: [strings.t("panel.title"), strings.t("panel.only"), strings.t("panel.none", "fb")].join("|"),
-            track: [Math.round(fill.x), Math.round(fill.width), Math.round(knob.x - (track.width * 0.75 - knob.width / 2))].join(" "),
+            track: [Math.round(fill.x), Math.round(fill.width), Math.round(knob.x - (track.trackX(0.25) - knob.width / 2))].join(" "),
             menuRow: [items.apps.label, items.apps.description, items.apps.searchTerms.join(","), items.learn.label, Menu.matchesQuery(items.apps, "apps")].join("|")
         });
     }
@@ -317,7 +317,8 @@ QML
     assert_eq "engine: no menu catalog in English" "" "$(st 0 .menu)"
     assert_eq "engine: compat English from Omarchy's catalog, else the fallback" "Search|Fallback|%1 files|false|13.1|en" "$(st 0 .compat)"
     assert_eq "engine: a plugin's own English catalog" "Title|English only|fb" "$(st 0 .plugin)"
-    assert_eq "engine: a mirrored track fills and puts its knob from the right" "150 50 0" "$(st 0 .track)"
+    # The track is inset by knob/2 = 7 px each end (plan 219): 186 px long.
+    assert_eq "engine: a mirrored track fills and puts its knob from the right" "140 47 0" "$(st 0 .track)"
     assert_eq "engine: the menu catalog relabels by id; the overlay wins; English stays searchable" \
         "التطبيقات|وصف|Apps|Mine|true" "$(st 0 .menuRow)"
     assert_eq "engine: haseen language ar switches live" "ar true $(jq -r '.["Bar edge"]' "$tree/i18n/ar/shell.json")" "$(st 1 '"\(.lang) \(.rtl) \(.tr)"')"

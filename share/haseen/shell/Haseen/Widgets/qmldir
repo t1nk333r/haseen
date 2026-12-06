@@ -15,3 +15,7 @@ SkewSlice 1.0 SkewSlice.qml
 SkewCarousel 1.0 SkewCarousel.qml
 CaptureFocusGrab 1.0 CaptureFocusGrab.qml
 BarTooltip 1.0 BarTooltip.qml
+PanelHero 1.0 PanelHero.qml
+PanelActionButton 1.0 PanelActionButton.qml
+PanelToolTip 1.0 PanelToolTip.qml
+FilterInput 1.0 FilterInput.qml

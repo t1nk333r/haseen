@@ -1,8 +1,7 @@
 // Adapted from Omarchy shell/Ui/Button.qml. MIT, Copyright (c) David
 // Heinemeier Hansson.
 // haseen: theme tokens from qs.Haseen; flat borders (controls never take the
-// surfaces' gradient); no tooltip (native panels show hints in their own
-// text, as before).
+// surfaces' gradient); the tooltip is a PanelToolTip.
 import QtQuick
 import qs.Haseen
 
@@ -15,12 +14,16 @@ import qs.Haseen
 //   active                       selected fill
 //   idle                         `background`, the normal border if `bordered`
 //
+// Held down it gives a little, to 0.97 over 160 ms on Omarchy's ease-out, so
+// a click is felt as well as seen (Button.qml:141-149). `tooltipText` shows
+// a PanelToolTip under the pointer (:151-172).
 // `hovered(bool)` lets a panel with its own keyboard cursor follow the mouse.
 Rectangle {
     id: root
 
     property string text: ""
     property string iconText: ""
+    property string tooltipText: ""
 
     property bool selected: false
     property bool active: false
@@ -67,6 +70,15 @@ Rectangle {
     Behavior on color {
         ColorAnimation {
             duration: Theme.duration(120)
+        }
+    }
+
+    scale: mouseArea.pressed ? 0.97 : 1
+    Behavior on scale {
+        NumberAnimation {
+            duration: Theme.duration(160)
+            easing.type: Easing.Bezier
+            easing.bezierCurve: Theme.easeOut
         }
     }
 
@@ -125,5 +137,11 @@ Rectangle {
             else
                 root.clicked();
         }
+    }
+
+    PanelToolTip {
+        visible: root.tooltipText !== "" && mouseArea.containsMouse
+        text: root.tooltipText
+        fontFamily: root.fontFamily
     }
 }
