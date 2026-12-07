@@ -4,15 +4,20 @@
 // tests/test-panel-placement.sh runs it headless.
 //
 // An opener is the bar widget a click landed on, as Bar.qml reports it:
-// { screen, position, centre, extent, time }, with `centre` the widget's
+// { screen, position, centre, extent, time, id }, with `centre` the widget's
 // middle along the bar and `extent` the bar's length, both measured on the
-// bar's edge without the pixel it reaches under the frame at each end, and
-// `time` from Date.now().
+// bar's edge without the pixel it reaches under the frame at each end,
+// `time` from Date.now() and `id` the widget's plugin id.
 //
 // Widgets open panels through a detached `qs ipc call panel toggle`, which
 // carries no item, so the shell pairs the toggle with the last bar press.
 // A press older than OPENER_MS did not cause the toggle: that one came from
-// a key, the CLI or the menu, and the panel opens centred on the bar edge.
+// a key, the CLI or the menu. Such a panel still hangs under its own widget
+// when that widget is on the bar, as Omarchy's panels always hang under
+// their icon (KeyboardPanel.qml:240-265): the widget whose click last opened
+// it, else the widget of the same plugin (home()), measured now by the bar
+// (BarStrip.openerFor). With neither on the bar it is centred on the bar
+// edge, as before (plan 219).
 const OPENER_MS = 1500;
 
 const EDGES = ["top", "bottom", "left", "right"];
@@ -72,4 +77,54 @@ function place(position, press, width, height, margin, placement) {
         r.marginLeft = offset(press.centre, width, press.extent, margin);
     }
     return r;
+}
+
+// The bar widget a panel hangs under when no press opened it: the widget
+// whose press last opened it (`learned`, panel id -> widget id, kept for the
+// session), else the widget of the same plugin, when it is in `shown` (the
+// ids on the bar now). "" when neither is.
+function home(panelId, learned, shown) {
+    const list = shown || [];
+    const taught = learned ? learned[panelId] : undefined;
+    if (typeof taught === "string" && taught !== "" && list.indexOf(taught) >= 0)
+        return taught;
+    return list.indexOf(panelId) >= 0 ? panelId : "";
+}
+
+// The tallest a panel's card may be on a screen `screenHeight` high: the
+// screen less a top or bottom bar and gapsOut off each end (Omarchy's
+// availableCardHeight, KeyboardPanel.qml:196-198). A left or right bar takes
+// no height. 0 when the screen is unknown: no cap.
+function maxHeight(position, screenHeight, barThickness, margin) {
+    if (!(screenHeight > 0))
+        return 0;
+    const across = position === "left" || position === "right" ? 0 : Math.max(0, barThickness || 0);
+    return Math.max(120, Math.round(screenHeight - across - 2 * Math.max(0, margin || 0)));
+}
+
+// Where a card of width x height grows from, in its own coordinates: the
+// point on its bar-facing edge nearest the widget it hangs under (Omarchy's
+// growOrigin, KeyboardPanel.qml:267-276), the middle of that edge without an
+// opener, the card's centre for a "center" or "overlay" placement. `r` is
+// place()'s answer for the window; `inset` is how far the card sits into
+// that window along the bar (a left or right bar centres the card in a
+// taller window while its height animates).
+function growOrigin(position, press, r, width, height, placement, inset) {
+    if (placement === "center" || placement === "overlay")
+        return { x: width / 2, y: height / 2 };
+    const edge = EDGES.indexOf(position) >= 0 ? position : "top";
+    const vertical = edge === "left" || edge === "right";
+    const size = vertical ? height : width;
+    let along = size / 2;
+    if (press && press.position === edge && press.extent > 0 && r && (vertical ? r.top : r.left)) {
+        const start = (vertical ? r.marginTop : r.marginLeft) + (inset || 0);
+        along = Math.max(0, Math.min(size, press.centre - start));
+    }
+    if (edge === "top")
+        return { x: along, y: 0 };
+    if (edge === "bottom")
+        return { x: along, y: height };
+    if (edge === "left")
+        return { x: 0, y: along };
+    return { x: width, y: along };
 }

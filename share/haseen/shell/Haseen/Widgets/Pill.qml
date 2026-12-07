@@ -15,10 +15,16 @@ import qs.Haseen
 // Hover and keyboard focus take Omarchy's hover-cursor fill and border.
 // `busy` and `enabled: false` dim the pill and drop its clicks. Its width is
 // the bold label's, so turning bold never shifts the pills that follow.
+// Plan 219: held down it gives a little, to 0.97 over 160 ms on Omarchy's
+// ease-out (Button.qml:141-149); `iconText` puts a glyph before the label
+// (a power profile's icon, power/Panel.qml:466-517) and `tooltipText` shows
+// a PanelToolTip under the pointer.
 Item {
     id: root
 
     property string text
+    property string iconText: ""
+    property string tooltipText: ""
     property bool active: false
     property bool selected: active
     property bool pending: false
@@ -36,9 +42,28 @@ Item {
     signal clicked
     signal hovered(bool isHovered)
 
-    implicitWidth: Math.ceil(boldMetrics.advanceWidth) + (horizontalPadding + reservedBorder) * 2
+    readonly property real iconRoom: iconText !== "" ? Math.ceil(iconMetrics.advanceWidth) + (text !== "" ? Theme.spacing.sm : 0) : 0
+
+    implicitWidth: iconRoom + Math.ceil(boldMetrics.advanceWidth) + (horizontalPadding + reservedBorder) * 2
     implicitHeight: Math.ceil(boldMetrics.height) + (verticalPadding + reservedBorder) * 2
     opacity: busy || !enabled ? 0.5 : 1
+    scale: mouse.pressed ? 0.97 : 1
+
+    Behavior on scale {
+        NumberAnimation {
+            duration: Theme.duration(160)
+            easing.type: Easing.Bezier
+            easing.bezierCurve: Theme.easeOut
+        }
+    }
+
+    TextMetrics {
+        id: iconMetrics
+
+        text: root.iconText
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.font.bodySmall
+    }
 
     TextMetrics {
         id: boldMetrics
@@ -66,19 +91,37 @@ Item {
         }
     }
 
-    Text {
-        anchors.fill: parent
-        anchors.leftMargin: root.horizontalPadding
-        anchors.rightMargin: root.horizontalPadding
-        horizontalAlignment: Text.AlignHCenter
-        verticalAlignment: Text.AlignVCenter
-        textFormat: Text.PlainText
-        text: root.text
-        elide: Text.ElideRight
-        color: root.selected ? Theme.selectedStateColor(Theme.foreground, Theme.accent) : Theme.foreground
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.font.bodySmall
-        font.bold: root.selected || root.pending
+    Row {
+        id: content
+
+        anchors.centerIn: parent
+        spacing: Theme.spacing.sm
+
+        Text {
+            visible: root.iconText !== ""
+            anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
+            text: root.iconText
+            color: label.color
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.font.bodySmall
+        }
+
+        Text {
+            id: label
+
+            visible: root.text !== ""
+            anchors.verticalCenter: parent.verticalCenter
+            width: Math.max(0, Math.min(implicitWidth, root.width - root.horizontalPadding * 2 - root.reservedBorder * 2 - root.iconRoom))
+            horizontalAlignment: Text.AlignHCenter
+            textFormat: Text.PlainText
+            text: root.text
+            elide: Text.ElideRight
+            color: root.selected ? Theme.selectedStateColor(Theme.foreground, Theme.accent) : Theme.foreground
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.font.bodySmall
+            font.bold: root.selected || root.pending
+        }
     }
 
     MouseArea {
@@ -92,5 +135,10 @@ Item {
             if (!root.busy)
                 root.clicked();
         }
+    }
+
+    PanelToolTip {
+        visible: root.tooltipText !== "" && mouse.containsMouse
+        text: root.tooltipText
     }
 }
