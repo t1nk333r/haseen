@@ -206,7 +206,7 @@ assert_eq "the bar widget never re-checks" "" "$(grep -nE 'checkConnectivity|Tim
 sandbox network-portal
 tree="$SANDBOX/tree"
 mkdir -p "$tree/omarchy/bin"
-cp -r "$REPO/share/haseen/lib" "$tree/lib"
+cp -R "$REPO/share/haseen/lib" "$tree/lib"
 printf '#!/bin/sh\necho "browser $*" >>"%s/calls.log"\n' "$SANDBOX" >"$tree/omarchy/bin/omarchy-launch-browser"
 chmod +x "$tree/omarchy/bin/omarchy-launch-browser"
 stub sleep "echo \"sleep \$*\" >>'$SANDBOX/calls.log'"

@@ -100,7 +100,7 @@ grim "$OUT/greeter.png" && echo "shot: $OUT/greeter.png"
 # And the failure path, which is the one a tired human sees at 2am.
 qs ipc --pid "$pid" call greeter login wrong >/dev/null || true
 for _ in $(seq 20); do
-    qs ipc --pid "$pid" call greeter state | grep -q '"status":"Login incorrect' && break
+    grep -q '"status":"Login incorrect' < <(qs ipc --pid "$pid" call greeter state) && break
     sleep 0.25
 done
 echo "after a wrong password: $(qs ipc --pid "$pid" call greeter state)"

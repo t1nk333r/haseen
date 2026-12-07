@@ -41,7 +41,7 @@ match) haseen_exec audio-tuning show --quiet ;;
 fronted-sink)
     # The tuning sink is up only while the tuning is in place and WirePlumber
     # has built it; then the speaker sink haseen matched is the fronted one.
-    pactl list sinks short 2>/dev/null | awk '{print $2}' | grep -qx haseen_speaker_tuning || exit 1
+    grep -qx haseen_speaker_tuning < <(pactl list sinks short 2>/dev/null | awk '{print $2}') || exit 1
     sink="$(haseen_cmd audio-tuning show 2>/dev/null | sed -n 's/^Speaker sink: //p' | head -n1)"
     [[ -n $sink && $sink != "none matching "* ]] || exit 1
     printf '%s\n' "$sink"

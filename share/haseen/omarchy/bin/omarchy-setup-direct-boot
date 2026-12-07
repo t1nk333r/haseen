@@ -98,7 +98,7 @@ pick_uki() {
             grep -qxF -- "$uki" <<<"$names" || uki=""
         fi
         if [[ -z $uki && -n $pkgbase ]]; then
-            uki="$(grep -F -- "$pkgbase" <<<"$names" | grep -m1 -v fallback || true)"
+            uki="$(grep -m1 -v fallback < <(grep -F -- "$pkgbase" <<<"$names") || true)"
         fi
     fi
     [[ -n $uki ]] || return 1

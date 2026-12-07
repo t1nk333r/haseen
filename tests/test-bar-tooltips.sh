@@ -176,4 +176,4 @@ assert_eq "with nothing held back the bell has nothing to say" "" "$(w .pagerQui
 assert_eq "and opens no window" false "$(w .pagerQuietWindow)"
 assert_not_contains "the widgets log no QML warning" "$OUTPUT" "Widgets/BarTooltip.qml"
 assert_not_contains "nor do the idle and pager widgets" "$OUTPUT" "Widget.qml:"
-rm -f "$flags"/*
+rm -f "${flags:?}"/*
