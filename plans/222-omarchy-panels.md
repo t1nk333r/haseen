@@ -232,6 +232,8 @@ session panel, and compare them with Omarchy's.
   hero heights whole pixels the assertion rounds instead
   (`tests/test-computer.sh`), and the file passes 79/79. Its header
   assertion reads the caption upper case, as `PanelHero` draws it.
+- `tests/test-audio-panel.sh` checks `Model.outputGlyph` (three new units,
+  28 in all): 14/14.
 - `tests/run.sh --affected origin/main` (66 files; `Theme.qml` and
   `PanelHero.qml` are shared, which widens the selection): 5428/5432. One
   failure was this plan's: `test-widgets-c`'s "colours come from Theme
