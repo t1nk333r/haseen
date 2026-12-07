@@ -327,3 +327,39 @@ earlier transitions: `"plugins": {"haseen.background": {"settings":
   `tools/i18n.py check` clean (two new strings with Arabic, five stale ones
   removed), gitleaks over the branch's range "no leaks found", and the
   privacy pattern printed nothing.
+
+### Review round 2 (PR #182)
+
+The independent review of PR #182 asked for the typing decision to be
+recorded (above), and for these changes, all made in PR #182:
+- a copy and a notice where the paste or the emoji insert cannot type;
+- `omarchy-menu-emoji-insert` typing as the picker does;
+- the GPU path drawing the wipe;
+- `MenuCard` and `MenuEmptyState` in the architecture;
+- "Appearance" in `bin/haseen-theme-generate`, haseen.themegen's header and
+  haseen.menu's manifest;
+- the Arabic confirm reading "ويُبقيه";
+- the removed settings checked against an older shell.json (owner steps);
+- `docs/reference-shell-gaps.md` no longer citing plan 018's rejection.
+
+- `tests/test-menu-cards.sh`: 68/68. Added the Shift+Enter copy without a key
+  press, `cliphist wipe` once after Shift+Delete and Enter, the stale emoji
+  and clipboard settings loading without a warning, and the emoji script's
+  tail being the clipboard's. It also runs the paste and the emoji insert
+  scripts on a PATH of stubs only:
+  - no wtype, a failing wtype and an XWayland window each copy and show the
+    one notice;
+  - a hostile entry reaches cliphist and wl-copy byte for byte, wtype gets
+    only the keys, and nothing in it runs.
+- `tests/test-omarchy-menu.sh`: 183/183. It covers the same four cases for
+  `omarchy-menu-emoji-insert` with a hostile emoji, on a PATH without the
+  real wtype and hyprctl, and the dry run printing the wtype call.
+- `tests/test-bg-transition.sh`: 153/153 in the sandbox, and 256/256 with
+  `HASEEN_GL_DISPLAY=:0`, where the wipe is drawn on the rhi path at scales
+  1 and 1.25.
+- The affected selection against origin/main (1d738d5d) is 95 files. The
+  94 other than `test-compat-ipc.sh` ran in four short-path worktrees:
+  2399/2399, 2942/2942, 2363/2363 and 2044/2044, 9748/9748 in all.
+- `tools/lint.sh` with shellcheck 0.12.0, `tools/check-docs.sh`,
+  `tools/i18n.py check` (two new strings in shell.json and notify.json, with
+  Arabic) and `tools/fonts.py check` (303 files) are clean.
