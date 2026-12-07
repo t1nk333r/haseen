@@ -263,8 +263,9 @@ hl.layer_rule({
 
 -- Omarchy: the bar stays put, and the OSD, haseen's panels and the keyboard
 -- panel pop, with no layer animation (apps/omarchy-shell.lua:5,12), on
--- haseen's namespaces. The panels fade themselves in QML (plan 115), so the
--- compositor must not fade them a second time.
+-- haseen's namespaces. The panels fade and grow out of the bar themselves in
+-- QML, opening and closing (plans 115, 219; PanelPopup.qml), so the
+-- compositor must not animate them a second time.
 hl.layer_rule({
   name = "haseen_bar_layer",
   match = { namespace = "^haseen-bar$" },

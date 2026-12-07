@@ -126,7 +126,7 @@ test("parseWindscribeStatus believes only the firewall spellings it knows", () =
   const always = Windscribe.parseWindscribeStatus("Login state: Logged in\nFirewall state: Always On")
   eq(always.firewallOn, true)
   eq(always.firewallAlways, true)
-  eq(Windscribe.windscribeToggles(always)[0].detail, "Always on — change it in the Windscribe app")
+  eq(Windscribe.windscribeToggles(always)[0].detail, "Always on. Change it in the Windscribe app.")
 
   const odd = Windscribe.parseWindscribeStatus("Login state: Logged in\nFirewall state: Whatever")
   eq(odd.firewallKnown, false)

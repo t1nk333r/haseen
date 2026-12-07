@@ -70,8 +70,8 @@ interactive shell, never the selected program.
 
 `haseen vapt status --json` keeps the 0/1/2 provisioning health;
 `haseen vapt doctor --json --dry-run` observes and never repairs. Both also
-take `--verbose` for the same report as text — one section per JSON field,
-one line per tool — and it never combines with `--json`.
+take `--verbose` for the same report as text, with one section per JSON field
+and one line per tool. `--verbose` never combines with `--json`.
 `haseen vapt menu --enabled --json` reports the literal merged enable flag of
 the optional `haseen.security` panel and enables nothing. None of these runs
 an installed tool, refreshes a source or seeds settings. Never edit the
@@ -109,7 +109,7 @@ installer hook.
 `haseen.security` ships disabled and panel-only. Enable it only on the
 user's explicit request with `haseen plugin enable haseen.security`; open it
 with `haseen shell ipc panel toggle haseen.security` or Setup → Security →
-VAPT workstation. Pages: Overview, Tools, Services, Local actions. Opening and
+VAPT Workstation. Pages: Overview, Tools, Services, Local actions. Opening and
 selecting inspect; nothing runs during discovery.
 
 Actions use fixed whitelisted verbs and argv, never shell text; service

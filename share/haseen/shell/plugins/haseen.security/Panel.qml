@@ -134,7 +134,7 @@ Item {
             else { entryId = selectedTool.entrypoints.length === 1 ? selectedTool.entrypoints[0].id : ""; view = "tool"; }
         } else if (page === 2) view = "service";
         else if (page === 3) {
-            if (!selectedCapability) { notice = I18n.tr("Prerequisite evidence unavailable. Refresh local status."); return; }
+            if (!selectedCapability) { notice = I18n.tr("Prerequisites not verified. Refresh local status."); return; }
             const config = snapshots.doctor.workflow.settings;
             draft = {address: config.bindAddress, port: "", path: id === "enumeration-host" ? (config.enumerationScript || "") : ""};
             inspection = null;
@@ -150,18 +150,18 @@ Item {
         // client starts without one; a tool may share its id.
         const direct = intentSource === "client";
         Apps.launch(direct ? intentArgv : Model.terminal(cli, intentArgv), {desktopId: "haseen-security"});
-        notice = direct ? I18n.tr("Launch requested — completion has not been checked.") : I18n.tr("Opened in terminal — completion has not been checked. Helpers run until stopped with Ctrl+C.");
+        notice = direct ? I18n.tr("Launch requested. haseen does not check whether it finished.") : I18n.tr("Opened in a terminal. haseen does not check whether it finished. Helpers run until you stop them with Ctrl+C.");
         Accessible.announce(notice, Accessible.Polite);
         intentArgv = [];
         setView(returnView);
     }
     function prepare(argv: var, source: string, preview: bool): void {
-        if (refreshing || argv.length === 0) { notice = I18n.tr("Refused: current verified evidence or explicit selection is unavailable."); return; }
+        if (refreshing || argv.length === 0) { notice = I18n.tr("Refused: there is no current verified status, or nothing is selected."); return; }
         intentArgv = argv;
         intentSource = source;
         returnView = source === "client" ? "" : source;
         // Whole sentences, each translated on its own; rebuilt on every prepare.
-        intentCopy = source === "service" ? I18n.tr("May expose network ports according to local configuration. haseen does not change bindings or firewall rules and does not enable this service. The terminal asks before it starts or restarts the service.") : source === "certificate" ? I18n.tr("Machine-wide CA trust change. The terminal re-inspects current bytes and requires the full typed SHA-256 fingerprint for trust; foreign/modified removal is refused.") : source === "client" ? I18n.tr("Open the installed remote desktop client. No address, saved connection or credentials are passed.") : I18n.tr("Runs in a foreground terminal; stop with Ctrl+C.") + " " + (selectedId === "listener" ? I18n.tr("Receives bytes only. It does not execute received data.") : selectedId === "http-server" ? I18n.tr("Serves readable files within this selected directory; escapes outside it are refused.") : I18n.tr("Serves only this file as bytes at /file; does not execute it or expose its containing directory.")) + "\n" + (draft.address === "::1" || /^127\./.test(draft.address) ? I18n.tr("Loopback only — accessible from this workstation.") : I18n.tr("Network exposure — other machines may reach this endpoint. The terminal requires exposure confirmation."));
+        intentCopy = source === "service" ? I18n.tr("This service can open network ports if its local configuration says so. haseen does not change bindings or firewall rules and does not enable this service. The terminal asks before it starts or restarts the service.") : source === "certificate" ? I18n.tr("This changes which CAs the whole machine trusts. The terminal inspects the certificate's current bytes again and trusts it only after you type its full SHA-256 fingerprint. It refuses to remove an anchor that haseen did not add or that has changed.") : source === "client" ? I18n.tr("Open the installed remote desktop client. No address, saved connection or credentials are passed.") : I18n.tr("Runs in a terminal in the foreground. Stop it with Ctrl+C.") + " " + (selectedId === "listener" ? I18n.tr("Receives bytes only. It does not execute received data.") : selectedId === "http-server" ? I18n.tr("Serves the readable files in the selected directory. It refuses any path that leads outside it.") : I18n.tr("Serves only this file, as bytes, at /file. It does not run the file or expose the directory that holds it.")) + "\n" + (draft.address === "::1" || /^127\./.test(draft.address) ? I18n.tr("Loopback only. Only this computer can reach it.") : I18n.tr("Exposed to the network. Other machines can reach this endpoint, and the terminal asks you to confirm the exposure."));
         previewThenReview = source === "endpoint" && !preview;
         if (preview || previewThenReview) capturePreview();
         else if (argv[2] !== "service-stop") view = "review";
@@ -231,7 +231,7 @@ Item {
             root.previewCode = code;
             const output = previewOut.text + "\n" + previewErr.text;
             root.previewOutput = Model.output(output).slice(0, 65536);
-            if (output.length > 65536) { root.previewOutput += "\n" + I18n.tr("Output overflow — preview refused."); root.previewCode = 1; }
+            if (output.length > 65536) { root.previewOutput += "\n" + I18n.tr("haseen refused the preview because the output is too long."); root.previewCode = 1; }
             if (root.previewCode !== 0) root.Accessible.announce(I18n.tr("Preview refused or helper error. %1", root.previewOutput), Accessible.Assertive);
             if (root.previewThenReview && root.previewCode === 0 && root.view === "preview") root.view = "review";
             root.previewThenReview = false;
@@ -286,7 +286,7 @@ Item {
                     spacing: Theme.gap * 2
                     StateMessage { width: parent.width; visible: root.errors[root.section] !== undefined && root.errors[root.section] !== ""; kind: "error"; message: ({status: I18n.tr("Could not read status"), tools: I18n.tr("Could not read tools"), services: I18n.tr("Could not read services"), doctor: I18n.tr("Could not read doctor")})[root.section]; description: root.errors[root.section] || ""; action: I18n.tr("Retry"); onActivated: root.refresh() }
                     StateMessage { width: parent.width; visible: root.errors.sources !== undefined && root.errors.sources !== ""; kind: "error"; message: I18n.tr("Could not read repository sources (repo-status)"); description: root.errors.sources || ""; action: I18n.tr("Retry source read / Refresh"); onActivated: root.refresh() }
-                    StateMessage { width: parent.width; visible: root.sectionLoading; kind: root.snapshots[root.section] ? "stale" : "loading"; message: root.snapshots[root.section] ? I18n.tr("Refreshing local snapshot…") : ({status: I18n.tr("Reading status…"), tools: I18n.tr("Reading tools…"), services: I18n.tr("Reading services…"), doctor: I18n.tr("Reading doctor…")})[root.section]; description: root.snapshots[root.section] ? I18n.tr("Previous snapshot — actions disabled until refreshed.") : I18n.tr("Nothing runs during discovery.") }
+                    StateMessage { width: parent.width; visible: root.sectionLoading; kind: root.snapshots[root.section] ? "stale" : "loading"; message: root.snapshots[root.section] ? I18n.tr("Refreshing local snapshot…") : ({status: I18n.tr("Reading status…"), tools: I18n.tr("Reading tools…"), services: I18n.tr("Reading services…"), doctor: I18n.tr("Reading doctor…")})[root.section]; description: root.snapshots[root.section] ? I18n.tr("This is the previous snapshot. Actions stay off until it refreshes.") : I18n.tr("Nothing runs during discovery.") }
                     SelectableText { width: parent.width; visible: root.notice !== ""; text: root.notice; Accessible.name: I18n.tr("Security request notice or read diagnostics") }
                     Loader {
                         id: body
@@ -318,11 +318,11 @@ Item {
             Field { width: parent.width; label: I18n.tr("Search installed tools"); text: root.query; onEdited: value => root.query = value }
             GroupFilter { width: parent.width; model: root.groups.map((g, i) => i === 0 ? I18n.tr(g) : g); currentIndex: Math.max(0, root.groups.indexOf(root.group || "All groups")); onActivated: root.group = currentIndex === 0 ? "" : root.groups[currentIndex] }
             IncludeMissing { anchors.left: parent.left; checked: root.includeMissing; enabled: !toolsRead.running; onToggled: { root.includeMissing = checked; toolsRead.generation = root.generation; toolsRead.running = true; } }
-            StateMessage { id: emptyTools; width: parent.width; visible: !root.sectionLoading && root.tools.length === 0; message: root.query || root.group ? I18n.tr("No tools match this filter.") : I18n.tr("No installed VAPT tools found."); description: I18n.tr("Provisioning reports are not proof of installed entrypoints."); action: root.query || root.group ? I18n.tr("Clear filters") : I18n.tr("Show inventory"); onActivated: { const filtered = root.query !== "" || root.group !== ""; root.query = ""; root.group = ""; if (!filtered) { root.includeMissing = true; if (!toolsRead.running) toolsRead.running = true; } } }
+            StateMessage { id: emptyTools; width: parent.width; visible: !root.sectionLoading && root.tools.length === 0; message: root.query || root.group ? I18n.tr("No tools match this filter.") : I18n.tr("No installed VAPT tools found."); description: I18n.tr("A provisioning report does not prove that an entrypoint is installed."); action: root.query || root.group ? I18n.tr("Clear filters") : I18n.tr("Show inventory"); onActivated: { const filtered = root.query !== "" || root.group !== ""; root.query = ""; root.group = ""; if (!filtered) { root.includeMissing = true; if (!toolsRead.running) toolsRead.running = true; } } }
             Inventory { width: parent.width; rows: root.tools; viewportHeight: scroll.height; onInspected: itemId => root.inspect(itemId); onReveal: item => root.reveal(item); onEmptyFocused: emptyTools.focusAction() }
         }
     }
-    Component { id: serviceList; Column { spacing: Theme.gap; StateMessage { id: emptyServices; width: parent.width; visible: !root.sectionLoading && root.services.length === 0; message: I18n.tr("No supported installed service packages found."); description: I18n.tr("Supported families: SSH, PostgreSQL, Apache, Nginx, BeEF. No service is installed or enabled here."); action: I18n.tr("Refresh"); onActivated: root.refresh() } Inventory { width: parent.width; rows: root.services; services: true; viewportHeight: scroll.height; onInspected: itemId => root.inspect(itemId); onReveal: item => root.reveal(item); onEmptyFocused: emptyServices.focusAction() } } }
+    Component { id: serviceList; Column { spacing: Theme.gap; StateMessage { id: emptyServices; width: parent.width; visible: !root.sectionLoading && root.services.length === 0; message: I18n.tr("No supported installed service packages found."); description: I18n.tr("Supported families: SSH, PostgreSQL, Apache, Nginx, BeEF. This panel does not install or enable any service."); action: I18n.tr("Refresh"); onActivated: root.refresh() } Inventory { width: parent.width; rows: root.services; services: true; viewportHeight: scroll.height; onInspected: itemId => root.inspect(itemId); onReveal: item => root.reveal(item); onEmptyFocused: emptyServices.focusAction() } } }
     Component { id: localList; QuickActions { capabilities: root.capabilities; viewportHeight: scroll.height; onReveal: item => root.reveal(item); onChosen: itemId => root.inspect(itemId) } }
     Component { id: toolDetail; ToolDetail { tool: root.selectedTool || null; entryId: root.entryId; stale: root.refreshing; onPick: root.view = "picker"; onRequested: (verb, preview) => { const argv = Model.toolArgv(root.cli, root.selectedTool, root.entryId, verb); if (preview) root.prepare(argv, "tool", true); else { root.prepare(argv, "tool", false); root.launch(); } } } }
     Component { id: picker; EntryPicker { entries: root.selectedTool ? root.selectedTool.entrypoints : []; selected: root.entryId; viewportHeight: scroll.height; onReveal: item => root.reveal(item); onChosen: entryId => { root.entryId = entryId; root.view = "tool"; } } }

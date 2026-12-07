@@ -222,7 +222,7 @@ Window {
            L.message("critical", { percent: 9, timeToEmpty: 0 }, dflt));
         eq("critical message with the countdown", "9% left, about 12 min. Suspending in 60 s: plug in or press Cancel.",
            L.message("critical", { percent: 9, timeToEmpty: 720 }, sus).body);
-        eq("disarm message", "The hibernation is called off.", L.message("disarm", {}, L.config({ criticalAction: "hibernate" })).body);
+        eq("disarm message", "haseen cancelled the hibernation.", L.message("disarm", {}, L.config({ criticalAction: "hibernate" })).body);
         eq("no message for arm", null, L.message("arm", {}, sus));
 
         // panel formatting
@@ -358,7 +358,7 @@ QML
         "sleep=2 Percentage=10" "sleep=1.5 State=1"
     assert_contains "countdown: the critical notification has a Cancel button" "$CALLS" \
         "-u critical -p -A exec=Cancel -- Battery critical 10% left, about 3 h. Suspending in 60 s: plug in or press Cancel."
-    assert_contains "countdown: a charger calls it off" "$CALLS" "-u low -- Battery The suspend is called off."
+    assert_contains "countdown: a charger calls it off" "$CALLS" "-u low -- Battery haseen cancelled the suspend."
     assert_eq "countdown: disarmed" "false" "$(jq '.logic.armed' <<<"$RESULT")"
     assert_eq "countdown: nothing ran" '""' "$(jq '.lastAction' <<<"$RESULT")"
     assert_not_contains "countdown: no systemctl" "$CALLS" "systemctl"
@@ -370,7 +370,7 @@ QML
     scenario flap '{"criticalAction":"suspend"}' 8000 "Percentage=12 State=2" \
         "sleep=2 Percentage=10" "sleep=1.2 State=1" "sleep=0.8 State=2" "sleep=0.8 State=1" "sleep=0.8 State=2"
     assert_eq "flap: one critical notification for the crossing" 1 "$(grep -c '^notify-send .*Battery critical' <<<"$CALLS")"
-    assert_eq "flap: one called-off notification" 1 "$(grep -c '^notify-send .*called off' <<<"$CALLS")"
+    assert_eq "flap: one called-off notification" 1 "$(grep -c '^notify-send .*cancelled the suspend' <<<"$CALLS")"
     assert_eq "flap: three notifications in all (the warn at 12%, the critical, the called-off)" 3 "$(grep -c '^notify-send -' <<<"$CALLS")"
     assert_eq "flap: called off, not armed" "false true" "$(jq -r '"\(.logic.armed) \(.logic.cancelled)"' <<<"$RESULT")"
     assert_not_contains "flap: no systemctl" "$CALLS" "systemctl"

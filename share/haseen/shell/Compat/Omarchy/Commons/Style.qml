@@ -215,9 +215,12 @@ Singleton {
         readonly property int iconFont: Theme.barMetrics.iconFont
         readonly property int iconSize: Theme.barMetrics.iconSize
         readonly property int statusSlot: Theme.barMetrics.statusSlot
+        readonly property int notchHeight: Theme.barMetrics.notchHeight
     }
 
     function duration(ms: real): real {
         return Theme.duration(ms);
     }
+
+    readonly property var easeOut: Theme.easeOut
 }

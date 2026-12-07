@@ -76,7 +76,7 @@ if [[ $choice == autologin ]]; then
         info "autologin: off (every login asks)"
         exit 0
     fi
-    greeter_users | cut -f1 | grep -qx "$user" ||
+    grep -qx "$user" < <(greeter_users | cut -f1) ||
         die "no such user on this machine: $user (haseen setup greeter status)"
     preflight_luks
     if [[ $LUKS_DETECTED != true ]]; then

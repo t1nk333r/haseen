@@ -41,7 +41,7 @@ branch is left alone. 'haseen update' runs this first, then the packages.
   --check        report the commit to install, the installed one and whether
                  an update is available; fetches, installs nothing
   --tree-only    install bin/ and share/ only: no layers, no migrations, no
-                 package work — a fast refresh for shell and keybind changes;
+                 package work. A fast refresh for shell and keybind changes;
                  a later run without it still applies that commit's layers
   --no-reload    install and stop; the next session picks up the new tree
   --force        install even when the installed stamp names this commit or

@@ -530,7 +530,7 @@
     "label": "SSHD"
   },
   "setup.security.vapt": {
-    "description": "الحالة المثبّتة والمساعدات المحلية الصريحة؛ لا يعمل شيء عند الدخول.",
+    "description": "الحالة المثبّتة والأدوات المحلية المساعدة. لا يُشغَّل شيء عند فتحها.",
     "label": "محطة VAPT"
   },
   "setup.security.vapt.local": {

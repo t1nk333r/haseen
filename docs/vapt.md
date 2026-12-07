@@ -104,9 +104,9 @@ before source selection, so a forbidden provider cannot shadow a genuine
 package from a later tier. An unsafe or unverifiable item is reported and
 skipped, never handed to the general resolver.
 
-A source's mirror must be HTTPS. A source that publishes its *own* packages —
-BlackArch, Chaotic-AUR, CachyOS and the private source — is never mirrored by
-an Omarchy host, and the private source's host mirrors nothing else. Arch's
+A source's mirror must be HTTPS. An Omarchy host never mirrors a source that publishes its *own* packages:
+BlackArch, Chaotic-AUR, CachyOS and the private source. The private source's
+host mirrors nothing else. Arch's
 own `core`, `extra` and `multilib` are the exception (owner, 2026-10-31): they
 accept any HTTPS mirror, because their database and their packages are Arch's
 and every package still has to satisfy the Arch keyring pacman verifies
@@ -690,7 +690,7 @@ doctor maps missing and degraded to 1 and usage to 2, and repairs nothing.
 `status` and `doctor` also take `--verbose`, which prints the same report as
 text: one section per JSON field and one line per inventory item, so a report
 can be read by eye and filtered with grep. It is a rendering, not a second
-contract — the JSON stays the stable interface — and it never combines with
+contract: the JSON stays the stable interface. It never combines with
 `--json`, nor applies to `tool-list`, which already prints one line per
 entrypoint. A tool line counts a tool's entrypoints instead of listing them,
 because one inventory holds thousands. `doctor` adds the capability rows;
@@ -829,7 +829,7 @@ could activate an unchanged pending anchor.
 
 `haseen.security` is a built-in **panel only**, explicitly **off by default**.
 Enable it with `haseen plugin enable haseen.security`, then open Setup →
-Security → VAPT workstation → Open panel, or `haseen shell ipc panel toggle
+Security → VAPT Workstation → Open Panel, or `haseen shell ipc panel toggle
 haseen.security`. No bar widget, startup service, polling, installation or
 repository approval is added, and existing menu and shell files are not
 rewritten. Without literal `enabled: true` the panel closes before any read.

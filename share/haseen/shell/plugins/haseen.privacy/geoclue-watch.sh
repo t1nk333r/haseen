@@ -13,12 +13,12 @@ set -uo pipefail
 name=org.freedesktop.GeoClue2
 bus=(--system --dest org.freedesktop.DBus --object-path /org/freedesktop/DBus)
 
-if ! gdbus call "${bus[@]}" --method org.freedesktop.DBus.ListActivatableNames 2>/dev/null | grep -q "'$name'"; then
+if ! grep -q "'$name'" < <(gdbus call "${bus[@]}" --method org.freedesktop.DBus.ListActivatableNames 2>/dev/null); then
     echo unavailable
     exit 0
 fi
 
-if gdbus call "${bus[@]}" --method org.freedesktop.DBus.NameHasOwner "$name" 2>/dev/null | grep -q true; then
+if grep -q true < <(gdbus call "${bus[@]}" --method org.freedesktop.DBus.NameHasOwner "$name" 2>/dev/null); then
     in_use=$(gdbus call --system --dest "$name" --object-path /org/freedesktop/GeoClue2/Manager \
         --method org.freedesktop.DBus.Properties.Get org.freedesktop.GeoClue2.Manager InUse 2>/dev/null)
     [[ $in_use == *true* ]] && echo "'InUse': <true>" || echo "'InUse': <false>"

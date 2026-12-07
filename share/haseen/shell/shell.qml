@@ -27,13 +27,25 @@ ShellRoot {
     // Ids of the panels currently shown (one PanelWindow each). Opening a
     // panel closes the others: one popup at a time keeps the screen calm.
     property var openPanels: []
+    // The open panels and those still fading out (plan 219): a panel's
+    // window lives while its id is here, and leaves once PanelPopup says its
+    // card has gone. Kept by onOpenPanelsChanged, whoever changes openPanels.
+    property var livePanels: []
     // Screen the open panel appears on, captured at toggle time.
     property var panelScreen: null
     // The last press on a bar widget (Bar.widgetPressed), and the one the
     // open panel was toggled from: the panel opens under that widget
-    // (PanelPlacement.js). Null when a key or the CLI opened it.
+    // (PanelPlacement.js), or under its own widget when a key or the CLI
+    // opened it, or centred on the bar edge (null) without one.
     property var barPress: null
     property var panelOpener: null
+    // Panel id -> { opener, screen } at its last opening: a panel fading out
+    // keeps its place while the next one opens.
+    property var panelPlaces: ({})
+    // Panel id -> the bar widget whose press last opened it, for the session
+    // (PanelPlacement.home), and screen name -> its Bar.
+    property var panelHomes: ({})
+    property var bars: ({})
     // `bar toggle` hides the bars for this session only.
     property bool barHidden: false
     // Screen name -> { ids, open, arranging }: what each bar's overflow
@@ -86,16 +98,47 @@ ShellRoot {
         // than in its place: PRINT is there to capture it (plan 184).
         const capture = Plugins.roles.capture;
         if (capture && capture.id === id && openPanels.length > 0) {
+            panelPlaces = Object.assign({}, panelPlaces, { [id]: { opener: panelOpener, screen: panelScreen } });
             openPanels = openPanels.concat([id]);
             return;
         }
-        panelOpener = press;
-        panelScreen = press ? press.screen : focusedScreen();
+        const screen = press ? press.screen : focusedScreen();
+        let from = press;
+        if (press && typeof press.id === "string" && press.id !== "")
+            panelHomes = Object.assign({}, panelHomes, { [id]: press.id });
+        const bar = !press && screen ? bars[screen.name] : null;
+        if (bar)
+            from = bar.openerFor(Placement.home(id, panelHomes, bar.barIds()));
+        panelOpener = from;
+        panelScreen = screen;
+        panelPlaces = Object.assign({}, panelPlaces, { [id]: { opener: from, screen: screen } });
         openPanels = [id];
     }
 
     function closePanel(id: string): void {
         openPanels = openPanels.filter(p => p !== id);
+    }
+
+    // PanelPopup's card has gone: its window may go too, unless the panel
+    // opened again meanwhile.
+    function panelGone(id: string): void {
+        if (openPanels.indexOf(id) < 0)
+            livePanels = livePanels.filter(p => p !== id);
+    }
+
+    function noteBar(name: string, bar: var): void {
+        const next = Object.assign({}, bars);
+        if (bar)
+            next[name] = bar;
+        else if (next[name])
+            delete next[name];
+        bars = next;
+    }
+
+    onOpenPanelsChanged: {
+        const add = openPanels.filter(p => livePanels.indexOf(p) < 0 && !Compat.Runtime.panelSelfWindowed(p));
+        if (add.length > 0)
+            livePanels = livePanels.concat(add);
     }
 
     // launcher/lock/notifications go to the plugin that provides the role: a
@@ -241,8 +284,14 @@ ShellRoot {
                 onOverflowShownChanged: report()
                 onOverflowOpenChanged: report()
                 onArrangingChanged: report()
-                Component.onCompleted: report()
-                Component.onDestruction: shell.noteOverflow(screenScope.modelData.name, null)
+                Component.onCompleted: {
+                    report();
+                    shell.noteBar(screenScope.modelData.name, screenBar);
+                }
+                Component.onDestruction: {
+                    shell.noteOverflow(screenScope.modelData.name, null);
+                    shell.noteBar(screenScope.modelData.name, null);
+                }
 
                 Connections {
                     target: shell
@@ -283,7 +332,8 @@ ShellRoot {
     }
 
     // One LazyLoader per panel plugin: nothing is instantiated until the
-    // panel first opens, and closing it frees the window again.
+    // panel first opens, and closing it frees the window again once its card
+    // has faded (PanelPopup's closed, plan 219).
     Instantiator {
         model: ScriptModel {
             values: Plugins.panelIds.filter(id => !Compat.Runtime.panelSelfWindowed(id))
@@ -294,13 +344,15 @@ ShellRoot {
 
             required property string modelData
 
-            active: shell.openPanels.indexOf(modelData) >= 0
+            active: shell.livePanels.indexOf(modelData) >= 0
 
             PanelPopup {
                 pluginId: panelLoader.modelData
-                opener: shell.panelOpener
-                screen: shell.panelScreen
+                open: shell.openPanels.indexOf(panelLoader.modelData) >= 0
+                opener: (shell.panelPlaces[panelLoader.modelData] || {}).opener || null
+                screen: (shell.panelPlaces[panelLoader.modelData] || {}).screen || shell.panelScreen
                 onCloseRequested: shell.closePanel(panelLoader.modelData)
+                onClosed: shell.panelGone(panelLoader.modelData)
             }
         }
     }

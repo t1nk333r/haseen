@@ -18,3 +18,7 @@ BarTooltip 1.0 BarTooltip.qml
 OpticalGlyph 1.0 OpticalGlyph.qml
 BarOpenMark 1.0 BarOpenMark.qml
 singleton BarTooltipWarmth 1.0 BarTooltipWarmth.qml
+PanelHero 1.0 PanelHero.qml
+PanelActionButton 1.0 PanelActionButton.qml
+PanelToolTip 1.0 PanelToolTip.qml
+FilterInput 1.0 FilterInput.qml

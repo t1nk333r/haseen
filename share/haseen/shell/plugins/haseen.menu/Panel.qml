@@ -1257,7 +1257,7 @@ Item {
 
                     Text {
                         width: root.space(320)
-                        text: root.filterText ? I18n.tr("No matches for “%1”", root.filterText) : I18n.tr("Nothing here yet")
+                        text: root.filterText ? I18n.tr("No matches for \"%1\"", root.filterText) : I18n.tr("Nothing here yet")
                         color: root.foreground
                         opacity: Style.EMPTY_TEXT
                         horizontalAlignment: Text.AlignHCenter

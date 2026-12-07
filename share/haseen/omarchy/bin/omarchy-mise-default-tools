@@ -42,13 +42,13 @@ list_tools() {
 }
 # The path in a list the user wrote themselves counts too, but not in a comment.
 opted_out() {
-    [[ -f $miserc ]] && grep -v '^[[:space:]]*#' "$miserc" | grep -qF "$tools_path"
+    [[ -f $miserc ]] && grep -qF "$tools_path" < <(grep -v '^[[:space:]]*#' "$miserc")
 }
 
 case "${1:-}" in
 list) list_tools ;;
 declares)
-    [[ -n ${2:-} ]] && ! opted_out && list_tools | grep -qxF "$2"
+    [[ -n ${2:-} ]] && ! opted_out && grep -qxF "$2" < <(list_tools)
     ;;
 disable)
     if ! opted_out; then

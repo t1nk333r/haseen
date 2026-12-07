@@ -114,7 +114,7 @@ function mullvadSummary(status) {
   if (status.state === "connecting") return location !== "" ? Shared.compose(N_("Connecting to %1…"), location) : N_("Connecting…")
   if (status.state === "disconnecting") return N_("Disconnecting…")
   // Not a quieter kind of disconnected: nothing is leaving the machine at all.
-  if (status.state === "error") return N_("Blocked — no traffic is leaving this machine")
+  if (status.state === "error") return N_("Blocked. No traffic leaves this machine.")
   if (status.state === "disconnected") return status.lockedDown ? N_("Not connected · traffic blocked") : N_("Not connected")
   // No state yet: the first status call has not come back.
   return N_("Checking…")

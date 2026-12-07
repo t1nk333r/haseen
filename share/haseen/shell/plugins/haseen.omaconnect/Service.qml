@@ -430,7 +430,7 @@ Scope {
                     waited = true;
                 }
             if (waited)
-                root.say(I18n.mark("Pairing timed out or was rejected"), true);
+                root.say(I18n.mark("The device did not accept pairing within 30 seconds"), true);
         }
     }
 

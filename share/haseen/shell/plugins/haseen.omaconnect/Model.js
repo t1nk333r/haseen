@@ -288,17 +288,19 @@ function mediaLine(m) {
 }
 
 // What the service calls each action, with its two failure sentences
-// (refused, failed): whole sentences, so each translates on its own.
+// (invalid, failed): whole sentences, so each translates on its own. Exit
+// 64 is the helper refusing a malformed request (bin/haseen-kdeconnect),
+// before KDE Connect or the phone sees it.
 const FAILURES = {
-    ring: [N_("That ring was refused"), N_("The ring failed")],
-    clipboard: [N_("That clipboard was refused"), N_("The clipboard failed")],
-    ping: [N_("That ping was refused"), N_("The ping failed")],
-    text: [N_("That text was refused"), N_("The text failed")],
-    "file transfer": [N_("That file transfer was refused"), N_("The file transfer failed")],
-    command: [N_("That command was refused"), N_("The command failed")],
-    pairing: [N_("That pairing was refused"), N_("The pairing failed")],
-    "media control": [N_("That media control was refused"), N_("The media control failed")],
-    address: [N_("That address was refused"), N_("The address failed")]
+    ring: [N_("The ring request was invalid"), N_("The ring failed")],
+    clipboard: [N_("The clipboard request was invalid"), N_("The clipboard failed")],
+    ping: [N_("The ping request was invalid"), N_("The ping failed")],
+    text: [N_("The text request was invalid"), N_("The text failed")],
+    "file transfer": [N_("The file transfer request was invalid"), N_("The file transfer failed")],
+    command: [N_("The command request was invalid"), N_("The command failed")],
+    pairing: [N_("The pairing request was invalid"), N_("The pairing failed")],
+    "media control": [N_("The media control request was invalid"), N_("The media control failed")],
+    address: [N_("The address was invalid"), N_("The address failed")]
 };
 
 // failure(code, what): the message for a helper's exit code.
@@ -309,6 +311,6 @@ function failure(code, what) {
         return N_("KDE Connect is not answering");
     const known = Object.prototype.hasOwnProperty.call(FAILURES, what) ? FAILURES[what] : null;
     if (code === 64)
-        return known ? known[0] : "That " + what + " was refused";
+        return known ? known[0] : "The " + what + " request was invalid";
     return known ? known[1] : "The " + what + " failed";
 }

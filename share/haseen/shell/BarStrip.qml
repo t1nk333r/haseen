@@ -321,18 +321,33 @@ Item {
     // opens belongs. The overflow panel's window spans the same edge from
     // that origin (without the overlap), so a widget in it is measured the
     // same way and its own panel opens under it.
-    function reportPress(slot: Item): void {
-        const inBar = inTrack(slot);
-        if (!inBar)
-            overflowPressTime = Date.now();
+    function openerOf(slot: Item): var {
         const c = slot.mapToItem(null, slot.width / 2, slot.height / 2);
-        widgetPressed({
+        return {
             screen: screen,
             position: position,
-            centre: (vertical ? c.y : c.x) - (inBar ? overlap : 0),
+            centre: (vertical ? c.y : c.x) - (inTrack(slot) ? overlap : 0),
             extent: extent,
-            time: Date.now()
-        });
+            time: Date.now(),
+            id: slot.modelData
+        };
+    }
+
+    function reportPress(slot: Item): void {
+        if (!inTrack(slot))
+            overflowPressTime = Date.now();
+        widgetPressed(openerOf(slot));
+    }
+
+    // The ids shown on the bar itself now, not in the overflow panel.
+    function barIds(): var {
+        return hidden ? [] : Object.keys(slots).filter(id => slots[id] && slots[id].shown && inTrack(slots[id]));
+    }
+
+    // The widget `id` measured as a press on it would be, for a panel a key
+    // opened (plan 219), or null when it is not on the bar.
+    function openerFor(id: string): var {
+        return barIds().indexOf(id) >= 0 ? openerOf(slots[id]) : null;
     }
 
     function arrangeClicked(id: string): void {

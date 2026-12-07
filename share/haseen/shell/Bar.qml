@@ -74,6 +74,15 @@ PanelWindow {
         strip.unregisterCell(id, item);
     }
 
+    // For shell.qml: where a panel a key opened hangs (BarStrip.openerFor).
+    function barIds(): var {
+        return strip.barIds();
+    }
+
+    function openerFor(id: string): var {
+        return strip.openerFor(id);
+    }
+
     function toggleOverflowFrom(item: Item): void {
         strip.toggleOverflowFrom(item);
     }
