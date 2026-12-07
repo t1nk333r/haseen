@@ -292,6 +292,11 @@ Tests (`tests/run.sh`, hermetic wrapper of the batch brief):
   four files then 615/615; and test-vapt-workflow, which fails only under
   the bind, 185/185 from the real path.
 - `tools/lint.sh` "lint OK", `tools/check-docs.sh` OK.
+- After merging main with plans 218, 219 and 225 (pull requests #175,
+  #176, #178): `tests/run.sh --affected origin/main` 12429/12430 from the
+  short bind, the one failure test-vapt-workflow's, 185/185 from the real
+  path; `tools/i18n.py check`, `tools/check-docs.sh` and `tools/lint.sh`
+  pass.
 
 ## Owner steps
 
