@@ -91,6 +91,7 @@ Column {
                     required property var modelData
 
                     notification: modelData
+                    arrived: root.service ? root.service.arrivals[modelData.id] || 0 : 0
                     width: list.width
                     onActivated: root.service.invokeDefault(modelData)
                     onCloseClicked: root.service.dismiss(modelData)

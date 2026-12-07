@@ -3,7 +3,11 @@
 // haseen: no per-item pin/hide manager. Hovering the chevron or the icons
 // reveals the drawer (a short grace hides it after the pointer leaves, as
 // Omarchy did); the chevron click pins it open (settings.pinned, saved by
-// `haseen bar tray`) and a second click unpins. Theme tokens, haseen popups.
+// `haseen bar tray`), so the icons stay visible, and a second click unpins.
+// Theme tokens, haseen popups. Omarchy 4.6's sizes and motion (plan 220):
+// iconSlot cells with iconSize icons, the drawer opening over 200 ms and
+// closing over 135 ms on Theme.easeOut (Tray.qml:28,50-52,259-278,962-966),
+// and a chevron that never turns and never lights up (Tray.qml:320-326).
 import QtQuick
 import Quickshell
 import Quickshell.Services.SystemTray
@@ -29,13 +33,16 @@ Item {
     // Passive items ask not to be shown (Omarchy's filter too).
     readonly property var items: SystemTray.items.values.filter(item => item.status !== Status.Passive)
     readonly property int count: items.length
-    readonly property int cell: Theme.fontSize + Theme.gap * 2
+    readonly property int cell: Theme.barMetrics.iconSlot
     // Hover reveal; `lingering` is the grace after the pointer leaves.
     readonly property bool hovered: hover.hovered
     property bool lingering: false
     readonly property bool open: Drawer.isOpen({ pinned, hovered, menuOpen, lingering })
     // 0 collapsed .. 1 open; the reveal animates the drawer's extent.
     property real reveal: open ? 1 : 0
+    // Omarchy's drawer opens briskly and closes a little faster.
+    readonly property int expandDuration: 200
+    readonly property int collapseDuration: 135
     readonly property real iconsExtent: (vertical ? icons.implicitHeight : icons.implicitWidth) * reveal
     readonly property string cli: Paths.haseenPath + "/../../bin/haseen"
     readonly property string trayMenuCommand: Paths.haseenPath + "/../../bin/haseen-bar-tray-menu"
@@ -46,8 +53,9 @@ Item {
 
     Behavior on reveal {
         NumberAnimation {
-            duration: 300
-            easing.type: Easing.OutCubic
+            duration: Theme.duration(root.open ? root.expandDuration : root.collapseDuration)
+            easing.type: Easing.Bezier
+            easing.bezierCurve: Theme.easeOut
         }
     }
 
@@ -159,11 +167,10 @@ Item {
         y: root.vertical ? root.iconsExtent : 0
         width: root.vertical ? root.width : root.cell
         height: root.vertical ? root.cell : root.height
-        padding: 0
-        // Points where the icons would appear while collapsed, back at the
-        // rest of the bar once open; accent while pinned.
-        glyph: root.vertical ? (root.open ? "\uf078" : "\uf077") : (root.open ? "\uf054" : "\uf053")
-        color: root.pinned ? Theme.accent : Theme.barForeground
+        inBar: true
+        vertical: root.vertical
+        // Points where the icons appear, open or not, pinned or not.
+        glyph: root.vertical ? "\uf077" : "\uf053"
         onClicked: button => {
             if (button === Qt.LeftButton)
                 root.togglePinned();

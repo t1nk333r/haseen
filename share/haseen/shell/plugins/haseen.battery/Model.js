@@ -22,15 +22,20 @@ function translator(tr) {
     return typeof tr === "function" ? tr : fill;
 }
 
-// Battery glyphs (Nerd Font, Material Design): empty to full in tenths, and
-// the charging one.
+// Battery glyphs (Nerd Font, Material Design): empty to full in tenths; while
+// charging, Omarchy's ten charging glyphs, one per tenth, and the full one
+// once UPower says fully charged (shell/plugins/panels/power/Model.js:71-84,
+// v4.6.0-rc2; MIT, Copyright (c) David Heinemeier Hansson; plan 220).
 const LEVEL_GLYPHS = ["\u{F008E}", "\u{F007A}", "\u{F007B}", "\u{F007C}", "\u{F007D}", "\u{F007E}", "\u{F007F}", "\u{F0080}", "\u{F0081}", "\u{F0082}", "\u{F0079}"];
-const CHARGING_GLYPH = "\u{F0084}";
+const CHARGING_GLYPHS = ["\u{F089C}", "\u{F0086}", "\u{F0087}", "\u{F0088}", "\u{F089D}", "\u{F0089}", "\u{F089E}", "\u{F008A}", "\u{F008B}", "\u{F0085}"];
+const FULL_GLYPH = "\u{F0085}";
 
-function glyph(percent, charging) {
-    if (charging)
-        return CHARGING_GLYPH;
+function glyph(percent, charging, full) {
     const p = Number(percent) || 0;
+    if (charging && full === true)
+        return FULL_GLYPH;
+    if (charging)
+        return CHARGING_GLYPHS[Math.max(0, Math.min(9, Math.floor(p / 10)))];
     return LEVEL_GLYPHS[Math.max(0, Math.min(10, Math.round(p / 10)))];
 }
 

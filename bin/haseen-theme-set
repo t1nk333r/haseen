@@ -111,6 +111,7 @@ if $DRY_RUN; then
     theme_post_set "$src"
     if [[ ${HASEEN_THEME_HEADLESS:-0} != 1 ]]; then
         theme_background_reload
+        theme_lock_background_refresh
         theme_fetch_in_background "$name"
         haseen-plymouth-follow poke --dry-run
         run haseen-hook run theme-set "$name"
@@ -143,6 +144,8 @@ theme_post_set "$THEME_CURRENT_PATH"
 if [[ ${HASEEN_THEME_HEADLESS:-0} != 1 ]]; then
     theme_background_reload "$shown_before"
     theme_background_unkeep "$shown_before"
+    # The lock screen's blurred copy of the new background (plan 221).
+    theme_lock_background_refresh
     # Omarchy images arrive in the background; haseen-theme-fetch links the
     # first one when this theme is still current and has none.
     theme_fetch_in_background "$name"

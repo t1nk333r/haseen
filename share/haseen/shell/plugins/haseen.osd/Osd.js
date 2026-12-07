@@ -20,12 +20,24 @@ function kinds(settings) {
     };
 }
 
+// Omarchy's glyphs (shell/plugins/osd/OsdModel.js at v4.6.0-rc2, MIT,
+// Copyright (c) David Heinemeier Hansson; plan 221): Font Awesome volume
+// levels, Material Design microphone, brightness and keyboard.
+const MIC = "\u{F036C}";
+const MIC_MUTED = "\u{F036D}";
+const BRIGHTNESS = "\u{F0379}";
+const KEYBOARD = "\u{F030C}";
+
+// The widest glyph a level card shows (OsdModel.js:7): the icon column is
+// pinned to it, so the bar keeps its place as the volume crosses a step.
+const widestIcon = "\uf028";
+
 function volumeGlyph(v, muted) {
     return muted || v <= 0 ? "\ueee8" : v >= 0.67 ? "\uf028" : v >= 0.34 ? "\uf027" : "\uf026";
 }
 
 function micGlyph(muted) {
-    return muted ? "\uf131" : "\uf130";
+    return muted ? MIC_MUTED : MIC;
 }
 
 // A card is {glyph, text, label, value, dim}: a bar with a percent when
@@ -53,7 +65,7 @@ function extent(content, minimum, padding) {
 
 function layoutCard(name, code) {
     return {
-        glyph: code ? "" : "\uf11c",
+        glyph: code ? "" : KEYBOARD,
         text: code || "",
         label: name || "",
         value: 0,

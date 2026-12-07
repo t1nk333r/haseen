@@ -36,7 +36,9 @@ PanelWindow {
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
     // The widget as it was in the bar; its outline until its picture is
-    // taken, and if it never is.
+    // taken, and if it never is. Omarchy's ghost (Bar.qml, v4.6.0-rc2,
+    // lines 2280-2300; plan 220): the RoomOutline the rooms in the bar have,
+    // in the bar's colours, nearly opaque.
     Item {
         visible: overlay.ghostShown
         x: Math.round(overlay.stripItem.dragScreenAt.x - overlay.stripItem.dragGrip.x)
@@ -46,17 +48,18 @@ PanelWindow {
 
         Rectangle {
             anchors.fill: parent
-            radius: Theme.radius
-            color: Qt.rgba(Theme.background.r, Theme.background.g, Theme.background.b, 0.85)
-            border.color: Theme.accent
-            border.width: Theme.borderWidth
+            anchors.margins: Theme.space(1)
+            radius: Math.min(Theme.cornerRadius, Math.min(width, height) / 2)
+            color: overlay.stripItem.transparent ? "transparent" : Theme.bar.background
+            border.color: Theme.barForeground
+            border.width: 1
+            opacity: overlay.stripItem.transparent ? 0.45 : 0.94
         }
 
         Image {
             anchors.fill: parent
             source: overlay.stripItem.ghostUrl
             fillMode: Image.Stretch
-            opacity: 0.9
         }
     }
 

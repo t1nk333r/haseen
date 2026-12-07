@@ -13,7 +13,7 @@
   "settings": {
     "format": {
       "type": "string",
-      "default": "HH:mm",
+      "default": "dddd HH:mm",
       "description": "Qt date format"
     },
     "verticalFormat": {

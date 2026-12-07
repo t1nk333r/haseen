@@ -1116,6 +1116,153 @@ _theme_background_reload_locked() {
     fi
 }
 
+# --- the lock's blurred background (plan 221) -------------------------------
+#
+# Omarchy's lock blurs the wallpaper live (shell/plugins/lock/LockView.qml,
+# MultiEffect: blur 1.0, blurMax 128, blurMultiplier 1.25, contrast -0.08).
+# haseen's shell runs on Qt's software renderer, which has no MultiEffect, so
+# the picture is blurred once, here, whenever the background changes, and the
+# lock only shows the file (owner, 2026-12-06, plan 221; architecture §6).
+#
+# It lives in the state dir, beside current/background, because the shell
+# and the CLI already agree on HASEEN_USER_STATE (Paths.userState mirrors
+# common.sh) and because nothing renders it again until the next change: a
+# cache cleanup would leave the lock flat until then. The record beside it
+# names the image it was made from ("path<TAB>mtime"); haseen.lock shows the
+# picture only while the record matches current/background, so a stale one
+# falls back to the flat background.
+THEME_LOCK_DIR="$HASEEN_USER_STATE/lock"
+THEME_LOCK_BACKGROUND="$THEME_LOCK_DIR/background.jpg"
+THEME_LOCK_BACKGROUND_SOURCE="$THEME_LOCK_DIR/background.source"
+
+# theme_lock_background_key FILE — "path<TAB>mtime" of the image FILE
+# resolves to; fails when there is none. haseen.lock's Service.qml computes
+# the same line with the same readlink and stat, and the two must agree.
+theme_lock_background_key() {
+    local path mtime
+    path="$(readlink -f -- "$1" 2>/dev/null)" && [[ -f $path ]] || return 1
+    mtime="$(stat -c %Y -- "$path" 2>/dev/null)" || return 1
+    printf '%s\t%s\n' "$path" "$mtime"
+}
+
+# theme_lock_screen — "WIDTH HEIGHT SCALE" of the largest monitor, in device
+# pixels as the lock surface draws them, a rotated one with its sides
+# swapped; "1920 1080 1" when Hyprland does not answer.
+theme_lock_screen() {
+    local answer=""
+    if have hyprctl && have jq; then
+        answer="$(hyprctl monitors -j 2>/dev/null | jq -r '
+            map((if ((.transform // 0) % 2) == 1 then [.height, .width] else [.width, .height] end) + [(.scale // 1)])
+            | max_by(.[0] * .[1]) // empty
+            | "\(.[0]) \(.[1]) \(.[2])"' 2>/dev/null || true)"
+    fi
+    [[ $answer =~ ^[1-9][0-9]*\ [1-9][0-9]*\ [0-9.]+$ ]] || answer="1920 1080 1"
+    printf '%s\n' "$answer"
+}
+
+# theme_lock_background_render [WxH [SCALE]] — blur the image current/background
+# shows into THEME_LOCK_BACKGROUND, at the size given or the largest
+# monitor's. Nothing to do when the record already names that image; no
+# image removes the old picture, so the lock shows the flat colour.
+#
+# The blur approximates MultiEffect's: blurMax 128 times (1 + blurMultiplier
+# 1.25) reaches a radius of about 288 logical pixels, a Gaussian of sigma
+# about a third of that. It runs on an eighth of the picture (sigma 12 at
+# scale 1) and is scaled back up, which looks the same for a blur this wide
+# and takes a third of a second on a 4K image instead of seconds. Contrast
+# -0.08 pulls every channel 8 % towards the middle grey: c * 0.92 + 0.04.
+theme_lock_background_render() {
+    local key="" width height scale sigma tmp lock src ext input
+    key="$(theme_lock_background_key "$THEME_BACKGROUND_LINK")" || key=""
+    if [[ -z $key ]]; then
+        [[ -e $THEME_LOCK_BACKGROUND || -e $THEME_LOCK_BACKGROUND_SOURCE ]] || return 0
+        run rm -f -- "$THEME_LOCK_BACKGROUND" "$THEME_LOCK_BACKGROUND_SOURCE"
+        return 0
+    fi
+    if [[ -f $THEME_LOCK_BACKGROUND && -r $THEME_LOCK_BACKGROUND_SOURCE &&
+        "$(<"$THEME_LOCK_BACKGROUND_SOURCE")" == "${key%$'\n'}" ]]; then
+        return 0
+    fi
+    if [[ ${1:-} =~ ^([1-9][0-9]*)x([1-9][0-9]*)$ ]]; then
+        width=${BASH_REMATCH[1]} height=${BASH_REMATCH[2]} scale=${2:-1}
+    else
+        read -r width height scale < <(theme_lock_screen)
+    fi
+    [[ $scale =~ ^[0-9]+(\.[0-9]+)?$ ]] || scale=1
+    sigma="$(awk -v s="$scale" 'BEGIN { v = 12 * s; printf "%.1f", (v < 1 ? 1 : v) }')"
+    if $DRY_RUN; then
+        echo "DRYRUN: blur ${key%%$'\t'*} at ${width}x${height} (sigma $sigma on an eighth) -> $THEME_LOCK_BACKGROUND"
+        printf '%s' "$key" | replace_user_file "$THEME_LOCK_BACKGROUND_SOURCE"
+        return 0
+    fi
+    require_cmds magick
+    mkdir -p "$THEME_LOCK_DIR"
+    # One render at a time: two quick `bg next`s start two; the second waits
+    # and then reads the link as it is, so the last change always wins.
+    exec {lock}>"$THEME_LOCK_DIR/.render.lock"
+    flock "$lock"
+    key="$(theme_lock_background_key "$THEME_BACKGROUND_LINK")" || key=""
+    if [[ -z $key ]]; then
+        rm -f -- "$THEME_LOCK_BACKGROUND" "$THEME_LOCK_BACKGROUND_SOURCE"
+        exec {lock}>&-
+        return 0
+    fi
+    tmp="$(mktemp "$THEME_LOCK_BACKGROUND.XXXXXX")" || {
+        exec {lock}>&-
+        return 1
+    }
+    # The umask's mode, as a plain write would give, not mktemp's 0600.
+    chmod "$(printf '%04o' $((0666 & ~$(umask))))" "$tmp"
+    # magick reads a name as a pattern: "%d" is a frame number, "[...]" a
+    # selection and "png:" a format. It reads the picture through a link
+    # with a plain name instead, keeping the extension for the formats it
+    # knows only by name. The render lock makes the fixed name safe.
+    src=${key%%$'\t'*}
+    ext=${src##*/}
+    ext=${ext##*.}
+    [[ $src == */*.* && $ext =~ ^[A-Za-z0-9]{1,8}$ ]] || ext=img
+    input="$THEME_LOCK_DIR/.source.$ext"
+    ln -sfn -- "$src" "$input"
+    # The first frame of a GIF. The limits keep an oversized image from
+    # spilling its pixel cache into a memory map or /tmp, as
+    # haseen-bar-text-color does; 1 GiB holds an 8K RGBA PNG at
+    # ImageMagick's Q16-HDRI float pixels (531 MiB) with its resized copy.
+    if ! MAGICK_MEMORY_LIMIT=1GiB MAGICK_MAP_LIMIT=0 MAGICK_DISK_LIMIT=0 MAGICK_THREAD_LIMIT=2 \
+        timeout --kill-after=1s 30s magick -define jpeg:size="${width}x${height}" "${input}[0]" -auto-orient \
+        -resize "${width}x${height}^" -gravity center -extent "${width}x${height}" \
+        -resize 12.5% -virtual-pixel edge -blur "0x$sigma" -function polynomial 0.92,0.04 \
+        -resize "${width}x${height}!" -strip -quality 90 "jpg:$tmp" ||
+        ! mv -fT -- "$tmp" "$THEME_LOCK_BACKGROUND"; then
+        rm -f -- "$tmp" "$input"
+        exec {lock}>&-
+        warn "could not blur $src for the lock screen"
+        return 1
+    fi
+    rm -f -- "$input"
+    printf '%s' "$key" | replace_user_file "$THEME_LOCK_BACKGROUND_SOURCE"
+    exec {lock}>&-
+}
+
+# theme_lock_background_refresh — render the lock's picture in the
+# background after a background change, at the lowest priority, so the
+# change's own transition is never slowed. Only where a session can lock
+# (WAYLAND_DISPLAY or HYPRLAND_INSTANCE_SIGNATURE set): from a TTY, a test
+# sandbox or a migration's headless theme set, the lock shows the flat
+# colour until the next change or `haseen theme bg blur`. HASEEN_LOCK_BLUR=0
+# turns it off.
+theme_lock_background_refresh() {
+    [[ ${HASEEN_LOCK_BLUR:-1} != 0 && ${HASEEN_THEME_HEADLESS:-0} != 1 ]] || return 0
+    [[ -n ${WAYLAND_DISPLAY:-}${HYPRLAND_INSTANCE_SIGNATURE:-} ]] || return 0
+    if $DRY_RUN; then
+        echo "DRYRUN: haseen-theme-bg blur (detached, nice 19): the lock screen's picture"
+        return 0
+    fi
+    have magick || return 0
+    mkdir -p "$THEME_LOCK_DIR"
+    setsid -f nice -n 19 haseen-theme-bg blur </dev/null >"$THEME_LOCK_DIR/blur.log" 2>&1 ||
+        warn "could not start the lock screen's blur (run: haseen theme bg blur)"
+}
+
 # --- fetched images (haseen theme fetch) ------------------------------------
 
 # theme_asset_base — URL prefix of the pinned Omarchy tree. Raw URLs carry the

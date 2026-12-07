@@ -578,7 +578,10 @@ QML
                 const label = "<img src=\"https://tracker.invalid/p.png\"><b>Locked</b>";
                 const c = probe.card("https://tracker.invalid/x.png", markup, label);
                 const texts = c ? probe.textsOf(c, []) : [];
-                r.appNamePlain = texts.filter(t => t.text === markup).map(t => t.plain);
+                // The card shows only the app name's first letter, in its
+                // lettered tile (plan 221); no sender text is ever rich.
+                r.appNamePlain = texts.filter(t => t.text === markup.substring(0, 1).toUpperCase()).map(t => t.plain);
+                r.richSender = texts.filter(t => !t.plain && /tracker|<b>/.test(t.text)).length;
                 r.labelPlain = texts.filter(t => t.text === label).map(t => t.plain);
                 r.urlIcon = c ? c.iconSource : null;
                 r.fileIcon = probe.card("file:///usr/share/icons/x.png", "a", "b").iconSource;
@@ -620,6 +623,7 @@ QML
     if [[ -n $result ]]; then
         get() { jq -c "$1" <<<"$result"; }
         assert_eq "card: a sender's app name is plain text" '[true]' "$(get .appNamePlain)"
+        assert_eq "card: no sender text is drawn as rich text" 0 "$(get .richSender)"
         assert_eq "card: an action label is plain text" '[true]' "$(get .labelPlain)"
         assert_not_contains "card: an https app icon is never loaded" "$(get .urlIcon)" "tracker.invalid"
         assert_eq "card: a file:// app icon is" '"file:///usr/share/icons/x.png"' "$(get .fileIcon)"

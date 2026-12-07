@@ -47,6 +47,9 @@ Column {
     readonly property int percent: present ? Math.round(device.percentage * 100) : 0
     readonly property int deviceState: present ? device.state : 0
     readonly property bool charging: present && Model.isCharging(deviceState)
+    // UPower's fully charged state, so the hero shows the bar's full glyph
+    // (plan 220).
+    readonly property bool full: present && Model.stateKey(device.state) === "full"
 
     property var status: ({})
     // A state change while the status read runs: read again once it ends,
@@ -244,7 +247,7 @@ Column {
     // The hero: the level glyph, the title, how long to go (or the state),
     // and the charge in large type at the end (:499-565).
     PanelHero {
-        iconText: Model.glyph(root.percent, root.charging)
+        iconText: Model.glyph(root.percent, root.charging, root.full)
         title: I18n.tr("Power and Battery")
         meta: root.present ? (Model.timeLine(root.deviceState, root.device.timeToEmpty, root.device.timeToFull, I18n.tr) || Model.stateLabel(root.deviceState, root.status.state === "holding", root.status.threshold || "", I18n.tr)) : ""
         trailingControl: root.present ? bigPercent : null

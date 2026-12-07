@@ -232,7 +232,7 @@ assert_contains "override marked user*" "$(grep '^haseen.clock ' <<<"$OUTPUT")" 
 assert_contains "override name wins" "$(grep '^haseen.clock ' <<<"$OUTPUT")" "My Clock"
 capture haseen plugin info haseen.clock
 assert_contains "info: user origin" "$OUTPUT" "origin:      user ($P/haseen.clock)"
-assert_contains "info: settings default" "$OUTPUT" 'format (string) default="HH:mm"'
+assert_contains "info: settings default" "$OUTPUT" 'format (string) default="dddd HH:mm"'
 
 # --- new -> validate -------------------------------------------------------
 sandbox shell-new

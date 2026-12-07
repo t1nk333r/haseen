@@ -64,9 +64,11 @@ assert_status "add refuses a widget already in the bar" 1 "$STATUS"
 assert_contains "the refusal points at bar move" "$OUTPUT" "haseen bar move haseen.logo right"
 assert_eq "a refused add left the file alone" "$after" "$(cat "$(CFG)")"
 
-capture haseen bar add haseen.weather right --before haseen.tray
+# Bluetooth: the default bar.right it sits in is this file's own here, and
+# since plan 220 the weather is in the default bar.center, already shown.
+capture haseen bar add haseen.bluetooth right --before haseen.tray
 assert_status "add to the right" 0 "$STATUS"
-assert_eq "add: never in front of the tray" '["haseen.tray","haseen.weather","haseen.audio"]' "$(jq -c '.bar.right' "$(CFG)")"
+assert_eq "add: never in front of the tray" '["haseen.tray","haseen.bluetooth","haseen.audio"]' "$(jq -c '.bar.right' "$(CFG)")"
 capture haseen bar add haseen.menu left
 assert_status "add refuses a plugin that is not a bar widget" 1 "$STATUS"
 capture haseen bar add no.such-plugin left

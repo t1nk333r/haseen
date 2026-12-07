@@ -163,6 +163,8 @@ ShellRoot {
                 probe.mark = probe.tick;
             } else if (probe.phase === 4 && ((probe.b._fingerprintGaveUp && probe.h._fingerprintGaveUp) || t > 400) /* 5 retries 2 s apart: 40 s for a loaded CI runner */) {
                 probe.result.gaveUpOnDeadReader = probe.b._fingerprintGaveUp;
+                probe.result.unavailableAfterGiveUp = probe.b.fingerprintUnavailable;
+                probe.result.offeredAfterGiveUp = probe.b.fingerprintAvailable;
                 probe.result.gaveUpOnHungReader = probe.h._fingerprintGaveUp;
                 probe.result.disabledStillShown = probe.e.previewShown;
                 probe.e.closePreview();
@@ -191,10 +193,12 @@ QML
     assert_eq "a fingerprint success unlocks without typing" true "$(jq -r .fingerprintUnlocked <<<"$RESULT")"
     assert_eq "a failing fingerprint keeps the lock" true "$(jq -r .denyStillShown <<<"$RESULT")"
     assert_eq "and keeps offering it" true "$(jq -r .denyStillOffered <<<"$RESULT")"
-    assert_eq "a wrong password still says so" "Wrong password" "$(jq -r .wrongMessage <<<"$RESULT")"
+    assert_eq "a wrong password still says so, in Omarchy's words with the count" "Authentication failed (1)" "$(jq -r .wrongMessage <<<"$RESULT")"
     assert_eq "and keeps the lock" true "$(jq -r .shownAfterWrong <<<"$RESULT")"
     assert_eq "a wrong password is counted, for the field's shake" 1 "$(jq -r .failedAfterWrong <<<"$RESULT")"
     assert_eq "a reader that fails at once is given up on" true "$(jq -r .gaveUpOnDeadReader <<<"$RESULT")"
+    assert_eq "and the view is told it is unavailable (plan 221)" true "$(jq -r .unavailableAfterGiveUp <<<"$RESULT")"
+    assert_eq "while it is no longer offered" false "$(jq -r .offeredAfterGiveUp <<<"$RESULT")"
     if [[ -e /usr/lib/security/pam_exec.so ]]; then
         assert_contains "a conversation that stops answering is aborted" "$OUTPUT" "fingerprint conversation stopped answering"
         assert_eq "and a reader that keeps hanging is given up on" true "$(jq -r .gaveUpOnHungReader <<<"$RESULT")"
@@ -499,6 +503,76 @@ QML
         assert_contains "$f builds its view from ServiceLockView" "$(cat "$PLUGIN/$f")" "ServiceLockView {"
         assert_not_contains "and no bare LockView" "$(cat "$PLUGIN/$f")" "    LockView {"
     done
+
+    # The blurred background (plan 221): the view shows the picture only while
+    # its record names the image current/background resolves to now, in the
+    # line theme-lib.sh writes ("path<TAB>mtime"), and falls back to the flat
+    # background for a stale record or none.
+    state="$XDG_STATE_HOME/haseen"
+    mkdir -p "$state/current" "$state/lock"
+    magick -size 64x36 xc:gray50 "$SANDBOX/wall.png" 2>/dev/null || printf 'x' >"$SANDBOX/wall.png"
+    magick -size 64x36 xc:gray30 "$state/lock/background.jpg" 2>/dev/null || printf 'x' >"$state/lock/background.jpg"
+    ln -sfn "$SANDBOX/wall.png" "$state/current/background"
+    printf '%s\t%s' "$SANDBOX/wall.png" "$(stat -c %Y -- "$SANDBOX/wall.png")" >"$state/lock/background.source"
+    lock_harness background "$(
+        cat <<QML
+import QtQuick
+import Quickshell
+ShellRoot {
+    id: probe
+    property var s: null
+    property var v: null
+    property int phase: 0
+    property int tick: 0
+    property var r: ({})
+    function wallpaper() {
+        for (const c of probe.v.children)
+            if (c.objectName === "lockWallpaper")
+                return c;
+        return null;
+    }
+    Component.onCompleted: {
+        s = Qt.createComponent("file://$PLUGIN/Service.qml").createObject(probe, { pluginId: "haseen.lock", settings: { preview: true, fingerprint: false, pamConfigDirectory: "$PAM", pamConfig: "pw-deny" } });
+        v = Qt.createComponent("file://$PLUGIN/ServiceLockView.qml").createObject(probe, { service: s, width: 320, height: 180 });
+        r.atStart = s.backgroundSource;
+    }
+    Timer {
+        interval: 100
+        repeat: true
+        running: true
+        onTriggered: {
+            probe.tick += 1;
+            const w = probe.wallpaper();
+            if (probe.phase === 0 && probe.s.backgroundFresh && w && w.status === Image.Ready) {
+                probe.r.fresh = probe.s.backgroundSource;
+                probe.r.shown = w.visible;
+                probe.phase = 1;
+                Quickshell.execDetached(["sh", "-c", "printf 'elsewhere\\\\t1' >\"\$1\"", "sh", "$state/lock/background.source"]);
+            } else if (probe.phase === 1 && probe.tick % 5 === 0) {
+                probe.s.lock();
+                if (!probe.s.backgroundFresh) {
+                    probe.r.stale = probe.s.backgroundSource;
+                    probe.r.staleShown = probe.wallpaper().visible;
+                    console.log("RESULT " + JSON.stringify(probe.r));
+                    Qt.quit();
+                }
+                probe.s.closePreview();
+            } else if (probe.tick > 300) {
+                console.log("RESULT " + JSON.stringify({ error: "no answer", r: probe.r }));
+                Qt.quit();
+            }
+        }
+    }
+}
+QML
+    )"
+    assert_eq "the background harness answers" "" "$(jq -r '.error // empty' <<<"$RESULT")"
+    assert_eq "nothing is shown before the check answers" "" "$(jq -r .atStart <<<"$RESULT")"
+    assert_eq "a record naming the current background shows the blurred picture" \
+        "file://$(jq -rn --arg p "$state/lock/background.jpg" '$p | split("/") | map(@uri) | join("/")')" "$(jq -r .fresh <<<"$RESULT")"
+    assert_eq "drawn behind the field" true "$(jq -r .shown <<<"$RESULT")"
+    assert_eq "a stale record falls back to the flat background" "" "$(jq -r .stale <<<"$RESULT")"
+    assert_eq "and draws no picture" false "$(jq -r .staleShown <<<"$RESULT")"
 else
     echo "  skip: quickshell or pam_permit not installed; the lock service is not loaded" >&2
 fi

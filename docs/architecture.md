@@ -216,7 +216,7 @@ shell's own helpers: `qs ipc`, `wl-copy`, `haseen` CLI writes, probes.
   - `ClockDayName`: pure date-format handling shared by the `haseen.clock` widget and calendar panel.
   - `I18n`: the interface language (§5.8): `tr`, `tn`, `mark`, `formatDate`, `formatNumber`, `rightToLeft`, `locale`, `menuEntry`; its catalogs and `~/.config/haseen/language` are watched.
   - `SecurityRoute`: the one-shot page/item hand-off from the menu's Security rows to the optional `haseen.security` panel (plan 088); `shell/Haseen/SecurityEvidence.js` validates the VAPT CLI's JSON for both, so neither plugin imports the other's files.
-- `qs.Haseen.Widgets` holds the shared primitives (`BarButton`, `Glyph`, `PanelSurface`, `BrandImage`, `Pill`, `TrackBar`) and, since plan 115, Omarchy's panel controls on Theme tokens: `PanelButton` (Omarchy's `Button`), `PanelSwitch` (`ToggleSwitch`), `PanelSectionHeader`, `PanelSeparator`, `CursorSurface` and `BorderRing` (a gradient border); since plan 152, `SkewCarousel` and `SkewSlice`, Omarchy's image-picker carousel and its slanted slice, with the arithmetic in `Carousel.js`; since plan 219, `PanelHero` (a panel's head: display glyph, bold title, uppercase caption in `Theme.dim()`, a trailing control), `PanelActionButton` (a borderless square icon button, `urgent` and `outlined` variants), `PanelToolTip` (Omarchy's 400 ms hint) and `FilterInput` (a search line with its caret hidden at the end that takes input-method text), with `TrackBar` drawn as Omarchy's PanelSlider and `PanelButton` and `Pill` giving to 0.97 under a press. `Theme.easeOut` is Omarchy's ease-out curve for motion that answers the pointer. The `Panel` prefix keeps them from shadowing a plugin's own `Button.qml` or `ToggleSwitch.qml`: an explicit module import outranks the plugin directory's implicit one.
+- `qs.Haseen.Widgets` holds the shared primitives (`BarButton`, `Glyph`, `PanelSurface`, `BrandImage`, `Pill`, `TrackBar`) and, since plan 115, Omarchy's panel controls on Theme tokens: `PanelButton` (Omarchy's `Button`), `PanelSwitch` (`ToggleSwitch`), `PanelSectionHeader`, `PanelSeparator`, `CursorSurface` and `BorderRing` (a gradient border); since plan 152, `SkewCarousel` and `SkewSlice`, Omarchy's image-picker carousel and its slanted slice, with the arithmetic in `Carousel.js`; since plan 219, `PanelHero` (a panel's head: display glyph, bold title, uppercase caption in `Theme.dim()`, a trailing control), `PanelActionButton` (a borderless square icon button, `urgent` and `outlined` variants), `PanelToolTip` (Omarchy's 400 ms hint) and `FilterInput` (a search line with its caret hidden at the end that takes input-method text), with `TrackBar` drawn as Omarchy's PanelSlider and `PanelButton` and `Pill` giving to 0.97 under a press. Since plan 220 it also holds the bar's own primitives after Omarchy's: `BarButton`'s bar look (`inBar`, set by `BarSlot`: an iconSlot cell, the label left of the icon, no hover fill, the 0.9 press), `OpticalGlyph` (an icon's ink scaled to `Theme.barMetrics.iconSize`), `BarOpenMark` (the 2 px accent mark on a widget whose panel is open) and `BarTooltip` (400 ms before the first tooltip, at once for 400 ms after one hides, shared through the `BarTooltipWarmth` singleton). `Theme.easeOut` is Omarchy's ease-out curve for motion that answers the pointer. The `Panel` prefix keeps them from shadowing a plugin's own `Button.qml` or `ToggleSwitch.qml`: an explicit module import outranks the plugin directory's implicit one.
 - Compat modules: the code lives in `shell/Compat/{Omarchy,Dms}/`. Quickshell 0.3.1 resolves `import qs.X.Y` only to `<shell dir>/X/Y` (`qsintercept.cpp`), so six relative symlinks at the shell root expose the foreign module names: `Commons`, `Ui` (Omarchy) and `Common`, `Services`, `Widgets`, `Modules` (DMS). They are **only** for adapted plugins (§5.4). Native code never imports them, and a test enforces this.
 
 ### 5.2 Plugin manifest (`manifest.json`, schema `share/haseen/shell/plugin.schema.json`)
@@ -231,7 +231,7 @@ shell's own helpers: `qs ipc`, `wl-copy`, `haseen` CLI writes, probes.
   "kinds": ["bar-widget"],
   "entry": { "bar-widget": "Widget.qml" },
   "settings": {
-    "format": { "type": "string", "default": "HH:mm", "description": "Qt date format" },
+    "format": { "type": "string", "default": "dddd HH:mm", "description": "Qt date format" },
     "showDayName": { "type": "boolean", "description": "Unset follows the date format" }
   },
   "permissions": []
@@ -285,8 +285,8 @@ shell's own helpers: `qs ipc`, `wl-copy`, `haseen` CLI writes, probes.
 
 ```json
 {
-  "bar": { "position": "top|bottom|left|right", "height": 28, "transparent": false, "mist": false,
-           "left": ["haseen.workspaces"], "center": ["haseen.clock", "haseen.media"], "right": ["haseen.tray", "…"],
+  "bar": { "position": "top|bottom|left|right", "height": 26, "transparent": false, "mist": false,
+           "left": ["haseen.workspaces"], "center": ["haseen.indicators", "haseen.clock", "…"], "right": ["haseen.tray", "…"],
            "overflow": [], "pinned": [] },
   "frame": { "enabled": false, "thickness": 6 },
   "branding": { "mark": "kufic|shield|gate" },
@@ -321,8 +321,24 @@ mist`, plan 211), a strip neither theme colour can carry gets
 behind a transparent bar (no blur), and keeps the theme's text.
 
 A bar widget that is invisible (`visible: false`, also inside an Omarchy or
-DMS host) or reports `implicitWidth` 0 gets a zero-size slot: no room, no
-spacing, no hover highlight and no press area.
+DMS host) or reports `implicitWidth` 0 gets a zero-size slot: no room and no
+press area.
+
+**The bar's look (plan 220, after Omarchy 4.6's bar).** 26 px high on a top
+or bottom bar unless `bar.height` says otherwise; the sections sit 8 px from
+the ends with nothing between widgets, each icon in a fixed iconSlot cell
+(`Theme.barMetrics`) with its ink normalised to the icon size; status widgets
+are icon-only, their figures left of the icon when a widget's
+`showPercentage` (the weather's `temperature`) asks for them. No hover fill:
+a pointing hand and, after 400 ms, Omarchy's tooltip; a press shrinks the
+mark to 0.9. A muted, off, paused or disconnected state keeps
+`Theme.barForeground` and changes only the glyph; a state that wants
+attention takes `Theme.bar.active`. While a widget's panel is open, a 2 px
+accent mark sits on its inner edge (`BarSlot.qml` reads `openPanels` from
+`shell.qml`; a widget opening another plugin's panel names it in
+`barPanel`). The default order is Omarchy's: indicators, clock and weather
+in the centre (media after them), and the right section ends with
+bluetooth, network, audio, battery.
 
 **Tray anchor.** `haseen.tray` anchors the right section: when listed in
 `bar.right` it is always drawn first there, whatever its index, and nothing is
@@ -754,7 +770,7 @@ locale (`LANG`), other apps and terminal output are left alone, and
   - `// haseen:sample`: a repeating sampler with an interval of 2 s or more and a `running:` binding gated on visibility or enablement.
   - A command may repeat only when a click started it and only for a bounded time: the network panel's Sign in row (plan 106) runs `haseen network portal`, which asks NetworkManager to check the connection every 3 s for at most 5 minutes, then leaves it to NetworkManager's own schedule. The panel itself re-checks every 5 s only while it is open on a portal or limited link.
   - A background timer outside the shell exists only while something needs it: `haseen-agent-usage.timer` (plan 146) asks Anthropic for each Claude account's limits every 15 minutes. `haseen agent account add` enables it when a second Claude account is registered and `remove` disables it when one is left, and its run does nothing unless the agents panel's usage section is on. The panel only reads the record it writes.
-- No blur, no shaders, no wallpaper-derived colour generation at runtime. One exception (owner, 2026-11-12, plan 161): the wallpaper transition's fragment shader, `share/haseen/shell/plugins/haseen.background/transition.frag`, compiled into a versioned `transition-2.frag.qsb` and drawn only by `share/haseen/shell/plugins/haseen.background/ShaderView.qml`, the one `ShaderEffect` in the shell (`tests/test-bg-transition.sh` fails on any other). It exists only while a background change runs, from `haseen theme bg set|next` or `haseen theme set` to the cover's fade-out: about 2.3 s with the default 1.8 s effect, and at most 9.7 s (the 1.5 s load bound, a `transitionDuration` of at most 5 s, the 3 s safety hold when no `shown` arrives, and the 0.16 s fade; it draws nothing new while it holds), only on a GPU scene graph (`GraphicsInfo.api` not `Software`), and only for the `contagion` and `outline` effects; on the software renderer, haseen's default, the change is a plain opacity crossfade and the file is never instantiated. Nothing of it is loaded at idle. No Python for shell startup or polling. The optional Security panel invokes its Python workflow only for finite, explicit reads and actions (§3), never as a background sampler. The optional `haseen.capture` toolbar's controller listener (`gamepad.py`, plan 150) runs only when its `controller` setting is on and the toolbar is open or a recording runs; it sleeps in `select()` on the controllers' evdev nodes and an inotify watch on `/dev/input`, so only a press or a plug wakes it.
+- No blur, no shaders, no wallpaper-derived colour generation at runtime. One exception (owner, 2026-11-12, plan 161): the wallpaper transition's fragment shader, `share/haseen/shell/plugins/haseen.background/transition.frag`, compiled into a versioned `transition-2.frag.qsb` and drawn only by `share/haseen/shell/plugins/haseen.background/ShaderView.qml`, the one `ShaderEffect` in the shell (`tests/test-bg-transition.sh` fails on any other). It exists only while a background change runs, from `haseen theme bg set|next` or `haseen theme set` to the cover's fade-out: about 2.3 s with the default 1.8 s effect, and at most 9.7 s (the 1.5 s load bound, a `transitionDuration` of at most 5 s, the 3 s safety hold when no `shown` arrives, and the 0.16 s fade; it draws nothing new while it holds), only on a GPU scene graph (`GraphicsInfo.api` not `Software`), and only for the `contagion` and `outline` effects; on the software renderer, haseen's default, the change is a plain opacity crossfade and the file is never instantiated. Nothing of it is loaded at idle. A second exception (owner, 2026-12-06, "Lock on blurred wallpaper", plan 221): the lock screen shows the wallpaper blurred, as Omarchy's does, but as a pre-rendered image, never a live blur. `haseen theme bg blur` (theme-lib.sh's `theme_lock_background_render`) blurs `current/background` once with ImageMagick into `$HASEEN_USER_STATE/lock/background.jpg`, at the largest monitor's size, about a third of a second for 4K; `haseen theme bg set|next`, `haseen theme set` and `haseen theme fetch` start it detached at nice 19 after the background change has begun, only in a graphical session. `haseen.lock` shows the file as a plain `Image` while its `background.source` record names the image `current/background` resolves to (one `readlink`/`stat` at shell start and at each lock, never polled), and the flat background otherwise; locking never waits for it. No Python for shell startup or polling. The optional Security panel invokes its Python workflow only for finite, explicit reads and actions (§3), never as a background sampler. The optional `haseen.capture` toolbar's controller listener (`gamepad.py`, plan 150) runs only when its `controller` setting is on and the toolbar is open or a recording runs; it sleeps in `select()` on the controllers' evdev nodes and an inotify watch on `/dev/input`, so only a press or a plug wakes it.
 - Panels are `LazyLoader`s: nothing is instantiated until first open.
 - haseen.stage (on by default, plan 163) keeps one transparent strip two pixels wide per screen at rest, with no timer but the dwell's single shot while the pointer rests on it. The stage's window is a `LazyLoader` created on each open and destroyed when it has slid out, and its window pictures (one Hyprland toplevel capture each, `live: false`) exist only while it is out.
 - The border wipe (§7) is the one continuous animation. Its sidecar loop draws at most 10 frames a second, with one socket round trip and no process per frame. While it is paused or off, no frame is drawn. Plan 069 measured it at 36 s a turn: 0.27 % of a core for haseen-sidecar and 1.67 % for Hyprland. Hyprland's native `borderangle` loop at 10 s a turn redraws at the refresh rate and cost 6.9 %. haseen-sidecar holds 3.2 MiB RSS and 4 threads while sampling every 3 s, 2.7 MiB idle (Rust, plan 167; the Go daemon it replaced held 12.1 MiB and 14 threads, measured the same minute).

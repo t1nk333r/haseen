@@ -1,17 +1,30 @@
 import QtQuick
 import Quickshell
 import qs.Haseen
+import qs.Haseen.Widgets
 
-// The lock screen itself: clock, date, password field and a preview banner.
-// Shared by the session-lock surfaces and the preview window. When the
-// fingerprint reader is armed, a fingerprint glyph sits inside the field's
-// right edge, as in Omarchy's lock (shell/plugins/lock/LockView.qml, MIT,
-// Copyright (c) David Heinemeier Hansson) and hyprlock.
+// The lock screen itself: the blurred background, clock, date, password
+// field and a preview banner. Shared by the session-lock surfaces and the
+// preview window. When the fingerprint reader is armed, a fingerprint glyph
+// sits inside the field's right edge, as in Omarchy's lock
+// (shell/plugins/lock/LockView.qml, MIT, Copyright (c) David Heinemeier
+// Hansson) and hyprlock.
 //
-// The field is Omarchy's (LockView.qml:23-30,120-218, plan 117): 381 x 67 px,
-// a 3 px outline in `[lock]`'s border-active / border / border-error colour,
-// the `[lock]` fill, a heading*1.125 label, and password dots at heading*1.33
-// with heading*0.19 letter spacing, shrunk to fit rather than clipped.
+// The field is Omarchy's (LockView.qml:23-30,120-218, plan 117; v4.6.0-rc2
+// LockView.qml:26-45,159-275, plan 221): 381 x 67 px, centred on the screen,
+// a 3 px outline that is `[lock]`'s border-active, or border-error after a
+// failure, with its gradient where the theme has one; the `[lock]` fill, a
+// heading*1.125 label, password dots at heading*1.33 with heading*0.19 letter
+// spacing, shrunk to fit rather than clipped, and a 2 px cursor once
+// something is typed. haseen keeps its clock and date above the field (owner,
+// 2026-12-06, plan 221).
+//
+// The background: Omarchy draws the wallpaper through a live MultiEffect
+// blur (v4.6.0-rc2 LockView.qml:119-150). The software renderer has none, so
+// `haseen theme bg blur` renders the blurred picture once per background
+// change and this shows the file (owner, 2026-12-06, plan 221). Until the
+// service says the file is the current background's, the flat background
+// shows; locking never waits for it.
 //
 // A wrong password shakes the field, as Omarchy 4.6's lock does
 // (shell/plugins/lock/LockView.qml at v4.6.0-rc2, 98ae695d2, pull request
@@ -27,11 +40,16 @@ Rectangle {
     property string messageText: message
     property bool preview: false
     // Fingerprint unlock is armed: show the hint. fingerprintError: the last
-    // scan did not match, so the hint turns urgent until the next one.
+    // scan did not match, so the hint turns to the error colour until the
+    // next one. fingerprintUnavailable: the reader kept failing, so the hint
+    // is crossed out and a line under the field says why.
     property bool fingerprint: false
     property bool fingerprintError: false
+    property bool fingerprintUnavailable: false
     // Wrong passwords since the lock came up: each new one shakes the field.
     property int failedAttempts: 0
+    // The blurred background's file URL, or "" for the flat background.
+    property string backgroundSource: ""
     // Set once built, so a view created with attempts already counted (a
     // second screen, the preview) does not shake on its first frame.
     property bool _viewReady: false
@@ -48,8 +66,12 @@ Rectangle {
     // Room inside the outline between it and the field's text.
     readonly property int fieldInset: 18
     readonly property bool errorState: !root.busy && root.message !== ""
-    readonly property color fieldBorder: root.errorState ? Theme.lock.borderError : input.activeFocus ? Theme.lock.borderActive : Theme.lock.border
-    readonly property string fieldText: root.busy ? I18n.tr("Checking…") : root.errorState ? root.messageText : I18n.tr("Password")
+    // Omarchy's field is always outlined in border-active, border-error after
+    // a failure (v4.6.0-rc2 LockView.qml:43-45), whether or not it has focus.
+    readonly property color fieldBorder: root.errorState ? Theme.lock.borderError : Theme.lock.borderActive
+    readonly property var fieldBorderSpec: root.errorState ? _lockBorder("border-error", Theme.lock.borderError) : _lockBorder("border-active", Theme.lock.borderActive)
+    readonly property bool gradientBorder: !!(fieldBorderSpec.gradient && fieldBorderSpec.gradient.enabled)
+    readonly property string fieldText: root.busy ? I18n.tr("Checking…") : root.errorState ? root.messageText : I18n.tr("Enter Password")
     // Shrink the dots to fit once the password outgrows the field, so every
     // keystroke stays visible — otherwise long passwords clip with no
     // feedback (LockView.qml:29-31,153-154).
@@ -57,11 +79,14 @@ Rectangle {
 
     // Room kept clear on both sides for the hint, so the centred dots stay
     // centred and never run under it.
-    readonly property real fingerprintReserve: fingerprint ? Math.ceil(fingerprintHint.implicitWidth + Theme.space(12)) : 0
+    readonly property bool fingerprintShown: fingerprint || fingerprintUnavailable
+    readonly property real fingerprintReserve: fingerprintShown ? Math.ceil(fingerprintHint.implicitWidth + Theme.space(12)) : 0
 
     signal submitted(string password)
     signal cancelled
     signal attemptCancelled
+    // Typing after a failure: the field goes back to its resting state.
+    signal failureCleared
 
     color: Theme.background
     // The top item of a lock surface or the preview window, never a
@@ -85,6 +110,29 @@ Rectangle {
             shakeAnimation.stop();
             shakeTransform.x = 0;
         }
+    }
+
+    // `[lock]`'s border spec with every colour at the section's border-alpha,
+    // which Omarchy reads for all three border keys (v4.6.0-rc2
+    // LockView.qml:43-45); Theme.surfaceSpec reads <key>-alpha.
+    function _lockBorder(key: string, fallback: color): var {
+        const spec = Theme.surfaceSpec("lock", key, fallback, root.outlineThickness);
+        const a = Theme.shellValues["lock." + key] ? Theme.pickAlpha("lock.border-alpha", 1.0) : 1.0;
+        if (a >= 1)
+            return spec;
+        const fade = c => {
+            const q = typeof c === "string" ? Qt.color(c) : c;
+            return Theme.alpha(q, q.a * a);
+        };
+        return {
+            color: fade(spec.color),
+            width: spec.width,
+            gradient: {
+                colors: spec.gradient.colors.map(fade),
+                angle: spec.gradient.angle,
+                enabled: spec.gradient.enabled
+            }
+        };
     }
 
     // Waking a display from DPMS can stall the compositor for seconds while
@@ -119,152 +167,222 @@ Rectangle {
         text: "●".repeat(input.text.length)
     }
 
-    Column {
+    // The blurred background, cropped to fill the screen like a wallpaper.
+    // Decoded off the GUI thread and never cached: the file is rewritten in
+    // place at every background change.
+    Image {
+        id: wallpaper
+
+        objectName: "lockWallpaper"
+        anchors.fill: parent
+        source: root.backgroundSource
+        visible: status === Image.Ready
+        fillMode: Image.PreserveAspectCrop
+        asynchronous: true
+        cache: false
+        smooth: true
+    }
+
+    // A click anywhere gives the field its keyboard back.
+    MouseArea {
+        anchors.fill: parent
+        onClicked: input.forceActiveFocus()
+    }
+
+    Text {
+        id: clockText
+
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: dateText.top
+        anchors.bottomMargin: Theme.gap * 2
+        text: Qt.formatTime(clock.date, "HH:mm")
+        color: Theme.lock.text
+        font.family: Theme.fontFamily
+        // fonts-ignore: the full-screen clock
+        font.pixelSize: Theme.fontSize * 6
+    }
+
+    Text {
+        id: dateText
+
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: field.top
+        anchors.bottomMargin: Theme.gap * 2
+        // The format is a catalog string, so a language can use its own
+        // comma; the names come from the interface language (plan 109).
+        text: I18n.formatDate(clock.date, I18n.tr("dddd, d MMMM"))
+        color: Theme.lock.placeholder
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.font.title
+    }
+
+    Rectangle {
+        id: field
+
         anchors.centerIn: parent
-        spacing: Theme.gap * 2
+        width: root.fieldWidth
+        height: root.fieldHeight
+        radius: Theme.radius
+        color: Theme.lock.background
+        // A flat outline on the rectangle; a gradient one as a ring above it
+        // (BorderRing), as PanelSurface draws its card.
+        border.color: root.gradientBorder ? "transparent" : root.fieldBorderSpec.color
+        border.width: root.gradientBorder ? 0 : root.outlineThickness
+        clip: true
 
-        Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            text: Qt.formatTime(clock.date, "HH:mm")
-            color: Theme.lock.text
-            font.family: Theme.fontFamily
-            // fonts-ignore: the full-screen clock
-            font.pixelSize: Theme.fontSize * 6
+        transform: Translate {
+            id: shakeTransform
+
+            // A head shaking no: Omarchy's swings and timings.
+            SequentialAnimation on x {
+                id: shakeAnimation
+
+                running: false
+
+                NumberAnimation {
+                    to: -14
+                    duration: Theme.duration(45)
+                    easing.type: Easing.OutQuad
+                }
+                NumberAnimation {
+                    to: 12
+                    duration: Theme.duration(65)
+                    easing.type: Easing.InOutSine
+                }
+                NumberAnimation {
+                    to: -8
+                    duration: Theme.duration(55)
+                    easing.type: Easing.InOutSine
+                }
+                NumberAnimation {
+                    to: 4
+                    duration: Theme.duration(45)
+                    easing.type: Easing.InOutSine
+                }
+                NumberAnimation {
+                    to: 0
+                    duration: Theme.duration(40)
+                    easing.type: Easing.OutQuad
+                }
+            }
         }
 
-        Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            // The format is a catalog string, so a language can use its own
-            // comma; the names come from the interface language (plan 109).
-            text: I18n.formatDate(clock.date, I18n.tr("dddd, d MMMM"))
-            color: Theme.lock.placeholder
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.font.title
+        Loader {
+            anchors.fill: parent
+            active: root.gradientBorder
+            z: 1
+
+            sourceComponent: BorderRing {
+                spec: root.fieldBorderSpec
+                radius: field.radius
+            }
         }
 
-        Rectangle {
-            id: field
+        TextInput {
+            id: input
 
-            anchors.horizontalCenter: parent.horizontalCenter
-            width: root.fieldWidth
-            height: root.fieldHeight
-            radius: Theme.radius
-            color: Theme.lock.background
-            border.color: root.fieldBorder
-            border.width: root.outlineThickness
+            anchors.fill: parent
+            anchors.leftMargin: root.outlineThickness + root.fieldInset + root.fingerprintReserve
+            anchors.rightMargin: root.outlineThickness + root.fieldInset + root.fingerprintReserve
+            verticalAlignment: TextInput.AlignVCenter
+            horizontalAlignment: TextInput.AlignHCenter
+            echoMode: TextInput.Password
+            passwordCharacter: "\u25CF"
+            passwordMaskDelay: 0
+            readOnly: root.busy
+            focus: true
             clip: true
-
-            transform: Translate {
-                id: shakeTransform
-
-                // A head shaking no: Omarchy's swings and timings.
-                SequentialAnimation on x {
-                    id: shakeAnimation
-
-                    running: false
-
-                    NumberAnimation {
-                        to: -14
-                        duration: Theme.duration(45)
-                        easing.type: Easing.OutQuad
-                    }
-                    NumberAnimation {
-                        to: 12
-                        duration: Theme.duration(65)
-                        easing.type: Easing.InOutSine
-                    }
-                    NumberAnimation {
-                        to: -8
-                        duration: Theme.duration(55)
-                        easing.type: Easing.InOutSine
-                    }
-                    NumberAnimation {
-                        to: 4
-                        duration: Theme.duration(45)
-                        easing.type: Easing.InOutSine
-                    }
-                    NumberAnimation {
-                        to: 0
-                        duration: Theme.duration(40)
-                        easing.type: Easing.OutQuad
-                    }
-                }
-            }
-
-            TextInput {
-                id: input
-
-                anchors.fill: parent
-                anchors.leftMargin: field.border.width + root.fieldInset + root.fingerprintReserve
-                anchors.rightMargin: field.border.width + root.fieldInset + root.fingerprintReserve
-                verticalAlignment: TextInput.AlignVCenter
-                horizontalAlignment: TextInput.AlignHCenter
-                echoMode: TextInput.Password
-                passwordCharacter: "\u25CF"
-                passwordMaskDelay: 0
-                readOnly: root.busy
-                focus: true
-                clip: true
+            color: Theme.lock.text
+            selectionColor: Theme.lock.selection
+            selectedTextColor: Theme.lock.text
+            font.family: Theme.fontFamily
+            // fonts-ignore: the field's sizes above
+            font.pixelSize: text.length > 0 ? Math.max(1, Math.floor(root.passwordDotFontSize * root.passwordDotScale)) : root.fieldFontSize
+            font.letterSpacing: text.length > 0 ? root.passwordDotLetterSpacing * root.passwordDotScale : 0
+            // Omarchy's cursor: 2 px in the text colour, only once something
+            // is typed (v4.6.0-rc2 LockView.qml:208-213).
+            cursorVisible: activeFocus && !root.busy && !root.errorState && text.length > 0
+            cursorDelegate: Rectangle {
+                width: 2
                 color: Theme.lock.text
-                selectionColor: Theme.lock.selection
-                selectedTextColor: Theme.lock.text
-                font.family: Theme.fontFamily
-                // fonts-ignore: the field's sizes above
-                font.pixelSize: text.length > 0 ? Math.max(1, Math.floor(root.passwordDotFontSize * root.passwordDotScale)) : root.fieldFontSize
-                font.letterSpacing: text.length > 0 ? root.passwordDotLetterSpacing * root.passwordDotScale : 0
-                onAccepted: root.submitted(text)
-                // Keys handles a key before the field does: a repeat dropped
-                // here never types, submits or clears anything.
-                Keys.priority: Keys.BeforeItem
-                Keys.onPressed: event => root.dropsAutoRepeat(event)
-                Keys.onEscapePressed: {
-                    if (root.preview)
-                        root.cancelled();
-                    else if (root.busy)
-                        root.attemptCancelled();
-                    else
-                        text = "";
-                }
+                visible: input.cursorVisible
             }
-
-            Text {
-                anchors.fill: input
-                visible: input.text === ""
-                text: root.fieldText
-                color: root.busy ? Theme.lock.text : root.errorState ? Theme.lock.textError : Theme.lock.placeholder
-                font.family: Theme.fontFamily
-                font.pixelSize: root.fieldFontSize
-                font.italic: root.errorState
-                horizontalAlignment: Text.AlignHCenter
-                verticalAlignment: Text.AlignVCenter
-                elide: Text.ElideRight
+            onTextChanged: {
+                if (text.length > 0 && root.errorState)
+                    root.failureCleared();
             }
-
-            Text {
-                id: fingerprintHint
-
-                objectName: "fingerprintHint"
-                anchors.right: parent.right
-                anchors.rightMargin: field.border.width + root.fieldInset
-                anchors.verticalCenter: parent.verticalCenter
-                visible: root.fingerprint
-                // nf-md-fingerprint
-                text: "󰈷"
-                color: root.fingerprintError ? Theme.urgent : Theme.lock.placeholder
-                font.family: Theme.fontMono
-                // fonts-ignore: the fingerprint glyph sits in the field, at its size
-                font.pixelSize: Math.round(root.fieldFontSize * 1.1)
+            onAccepted: root.submitted(text)
+            // Keys handles a key before the field does: a repeat dropped
+            // here never types, submits or clears anything.
+            Keys.priority: Keys.BeforeItem
+            Keys.onPressed: event => root.dropsAutoRepeat(event)
+            Keys.onEscapePressed: {
+                if (root.preview)
+                    root.cancelled();
+                else if (root.busy)
+                    root.attemptCancelled();
+                else
+                    text = "";
             }
         }
 
         Text {
-            anchors.horizontalCenter: parent.horizontalCenter
-            visible: root.preview
-            text: I18n.tr("Preview: the session is not locked. Escape closes it.")
-            color: Theme.warning
+            anchors.fill: input
+            visible: input.text === ""
+            text: root.fieldText
+            color: root.busy ? Theme.lock.text : root.errorState ? Theme.lock.textError : Theme.lock.placeholder
             font.family: Theme.fontFamily
-            font.pixelSize: Theme.font.body
+            font.pixelSize: root.fieldFontSize
+            font.italic: root.errorState
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
         }
+
+        Text {
+            id: fingerprintHint
+
+            objectName: "fingerprintHint"
+            anchors.right: parent.right
+            anchors.rightMargin: root.outlineThickness + root.fieldInset
+            anchors.verticalCenter: parent.verticalCenter
+            visible: root.fingerprintShown
+            // nf-md-fingerprint, or nf-md-fingerprint_off for a reader that
+            // cannot be reached (v4.6.0-rc2 LockView.qml:261-275).
+            text: root.fingerprintUnavailable ? "\u{F0EB1}" : "\u{F0237}"
+            color: root.fingerprintUnavailable || root.fingerprintError ? Theme.lock.textError : Theme.lock.placeholder
+            font.family: Theme.fontMono
+            // fonts-ignore: the fingerprint glyph sits in the field, at its size
+            font.pixelSize: Math.round(root.fieldFontSize * 1.1)
+        }
+    }
+
+    // The crossed-out glyph means little on its own: the words say it
+    // (v4.6.0-rc2 LockView.qml:278-294).
+    Text {
+        id: fingerprintNotice
+
+        objectName: "fingerprintUnavailableNotice"
+        anchors.top: field.bottom
+        anchors.topMargin: 18
+        anchors.horizontalCenter: field.horizontalCenter
+        visible: root.fingerprintUnavailable
+        text: I18n.tr("Fingerprint reader unavailable")
+        color: Theme.lock.textError
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.font.heading
+        font.italic: true
+    }
+
+    Text {
+        anchors.top: fingerprintNotice.visible ? fingerprintNotice.bottom : field.bottom
+        anchors.topMargin: Theme.gap * 2
+        anchors.horizontalCenter: parent.horizontalCenter
+        visible: root.preview
+        text: I18n.tr("Preview: the session is not locked. Escape closes it.")
+        color: Theme.warning
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.font.body
     }
 
     Component.onCompleted: {

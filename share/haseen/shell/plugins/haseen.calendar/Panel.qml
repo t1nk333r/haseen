@@ -62,7 +62,7 @@ Column {
     readonly property var clockSettings: Plugins.settingsFor("haseen.clock")
     readonly property string clockFormat: {
         const key = Config.barVertical ? "verticalFormat" : "format";
-        const fallback = Config.barVertical ? "HH\nmm" : "HH:mm";
+        const fallback = Config.barVertical ? "HH\nmm" : "dddd HH:mm";
         return typeof clockSettings[key] === "string" && clockSettings[key] !== "" ? clockSettings[key] : fallback;
     }
     readonly property bool dayNameShown: ClockDayName.isShown(clockFormat, ClockSettings.effectiveSetting(clockSettings.showDayName))
