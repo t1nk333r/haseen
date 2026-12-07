@@ -12,7 +12,7 @@ sandbox keybinds
 
 tree="$SANDBOX/tree"
 mkdir -p "$tree/default/hypr"
-cp -r "$REPO/share/haseen/lib" "$tree/lib"
+cp -R "$REPO/share/haseen/lib" "$tree/lib"
 export HASEEN_PATH="$tree"
 
 cat >"$tree/default/hypr/binds.lua" <<'LUA'
@@ -350,7 +350,7 @@ assert_eq "the keybind sheet's own bind is grouped under Shell" "Shell" \
 sandbox keybinds-resolve
 tree="$SANDBOX/tree"
 mkdir -p "$tree/default/hypr" "$XDG_CONFIG_HOME/hypr"
-cp -r "$REPO/share/haseen/lib" "$tree/lib"
+cp -R "$REPO/share/haseen/lib" "$tree/lib"
 export HASEEN_PATH="$tree"
 cat >"$XDG_CONFIG_HOME/hypr/hyprland.lua" <<'LUA'
 local function b(keys, description, dispatcher, options)

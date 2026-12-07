@@ -373,7 +373,7 @@ assert_status "Secure Boot off and nothing enrolled: not signed" 1 "$STATUS"
 rm -f "$SBVAR"
 capture lib plymouth_signed_boot
 assert_eq "an unreadable Secure Boot state on UEFI counts as signed" "the firmware's Secure Boot state cannot be read" "$OUTPUT"
-rm -rf "$SYS/sys"
+rm -rf "${SYS:?}/sys"
 mkdir -p "$SYS/var/lib/sbctl/keys/db"
 : >"$SYS/var/lib/sbctl/keys/db/db.key"
 capture lib plymouth_signed_boot
@@ -450,7 +450,7 @@ else
     assert_status "and no keys there are none" 1 "$STATUS"
 fi
 chmod 755 "$SYS/srv/vault"
-rm -rf "$SYS/srv" "$SYS/etc/sbctl"
+rm -rf "${SYS:?}/srv" "${SYS:?}/etc/sbctl"
 rm -f "$XDG_STATE_HOME/haseen/splash-follow"
 
 # --- root's side: haseen plymouth apply ------------------------------------------
@@ -494,7 +494,7 @@ apply 13131a-e4e1ec-96d69a-kufic --dry-run
 assert_status "Secure Boot on: refused on root's side too" 1 "$STATUS"
 assert_contains "with the reason" "$OUTPUT" "Secure Boot is on: a rebuild here must be signed again"
 assert_not_contains "nothing is rebuilt" "$OUTPUT" "mkinitcpio"
-rm -rf "$SYS/sys"
+rm -rf "${SYS:?}/sys"
 printf 'HOOKS=(base udev plymouth)\nfalse\n' >"$SYS/etc/mkinitcpio.conf.d/zz-broken.conf"
 apply 13131a-e4e1ec-96d69a-kufic --dry-run
 assert_status "an mkinitcpio configuration that does not evaluate: refused" 1 "$STATUS"
@@ -665,7 +665,7 @@ printf '\x06\x00\x00\x00\x01' >"$SBVAR"
 capture haseen plymouth follow on --dry-run
 assert_status "Secure Boot on: follow on refuses" 1 "$STATUS"
 assert_contains "and says what to do instead" "$OUTPUT" "run haseen plymouth set after a theme change (then haseen secureboot sign"
-rm -rf "$SYS/sys"
+rm -rf "${SYS:?}/sys"
 follow_on
 capture haseen plymouth follow off --dry-run
 assert_status "follow off" 0 "$STATUS"
@@ -764,7 +764,7 @@ migrate
 assert_status "Secure Boot on: the migration completes" 0 "$STATUS"
 assert_contains "leaving it as it is, and saying why" "$OUTPUT" "left as it is; haseen plymouth set rebuilds the splash by hand"
 assert_not_contains "and turning nothing on" "$OUTPUT" "enable --now"
-rm -rf "$SYS/sys"
+rm -rf "${SYS:?}/sys"
 root_stat off
 migrate
 assert_status "a tree root does not own: the migration completes" 0 "$STATUS"

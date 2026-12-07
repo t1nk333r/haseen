@@ -13,7 +13,7 @@ sandbox migrate
 tree="$SANDBOX/tree"
 mkdir -p "$tree/migrations"
 cp "$REPO/share/haseen/VERSION" "$tree/VERSION"
-cp -r "$REPO/share/haseen/lib" "$tree/lib"
+cp -R "$REPO/share/haseen/lib" "$tree/lib"
 export HASEEN_PATH="$tree"
 ledger="$XDG_STATE_HOME/haseen/migrations"
 

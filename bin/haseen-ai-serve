@@ -39,7 +39,7 @@ model_path="$(ai_cfg '.endpoints.llamacpp.modelPath // ""')"
 [[ ${model_path:0:2} == '~/' ]] && model_path="$HOME/${model_path:2}"
 [[ -r $model_path ]] || die "model file not readable: $model_path"
 alias="$(ai_cfg '.endpoints.llamacpp.model // ""')"
-ai_cfg '.endpoints.llamacpp.args // [] | type == "array" and all(type == "string")' | grep -qx true ||
+grep -qx true < <(ai_cfg '.endpoints.llamacpp.args // [] | type == "array" and all(type == "string")') ||
     die "ai.json: endpoints.llamacpp.args must be an array of strings"
 mapfile -t extra < <(ai_cfg '.endpoints.llamacpp.args // [] | .[]')
 for a in "${extra[@]}"; do

@@ -88,7 +88,7 @@ fi
 
 run voxtype setup --download --no-post-install
 vulkan_icds="$(sysroot_path /usr/share/vulkan/icd.d)"
-if [[ -d $vulkan_icds ]] && find "$vulkan_icds" -maxdepth 1 -name '*.json' -print -quit | grep -q .; then
+if [[ -d $vulkan_icds ]] && grep -q . < <(find "$vulkan_icds" -maxdepth 1 -name '*.json' -print -quit); then
     run voxtype setup gpu --enable || true
 fi
 run voxtype setup systemd

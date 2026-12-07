@@ -141,7 +141,7 @@ if [[ -x $QS_BIN ]]; then
     for module in Haseen Compat Ui Commons plugins; do
         ln -sfn "$HASEEN_PATH/shell/$module" "$shell/$module"
     done
-    rm -f "$flags"/*
+    rm -f "${flags:?}"/*
     : >"$flags/nightlight"
     cat >"$shell/shell.qml" <<QML
 import QtQuick
@@ -370,5 +370,5 @@ QML
     assert_eq "back to normal, the context indicator is in neither block" "true" "$(w .contextGone)"
     assert_eq "and the bar gives its room back" "$(w .widthNoContext)" "$(w .widthAfterContext)"
     assert_not_contains "the widget logs no QML warning" "$OUTPUT" "haseen.indicators/"
-    rm -f "$flags"/*
+    rm -f "${flags:?}"/*
 fi

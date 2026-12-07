@@ -27,7 +27,7 @@ layer_exists "$name" || die "unknown layer: $name"
 for other in $(layer_names); do
     [[ $other == "$name" ]] && continue
     layer_is_applied "$other" || continue
-    if layer_field "$other" LAYER_REQUIRES | grep -qx "$name"; then
+    if grep -qx "$name" < <(layer_field "$other" LAYER_REQUIRES); then
         die "layer $other requires $name; remove $other first"
     fi
 done
