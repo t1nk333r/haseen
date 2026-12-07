@@ -1172,7 +1172,7 @@ theme_lock_screen() {
 # and takes a third of a second on a 4K image instead of seconds. Contrast
 # -0.08 pulls every channel 8 % towards the middle grey: c * 0.92 + 0.04.
 theme_lock_background_render() {
-    local key="" width height scale sigma tmp lock
+    local key="" width height scale sigma tmp lock src ext input
     key="$(theme_lock_background_key "$THEME_BACKGROUND_LINK")" || key=""
     if [[ -z $key ]]; then
         [[ -e $THEME_LOCK_BACKGROUND || -e $THEME_LOCK_BACKGROUND_SOURCE ]] || return 0
@@ -1213,20 +1213,32 @@ theme_lock_background_render() {
     }
     # The umask's mode, as a plain write would give, not mktemp's 0600.
     chmod "$(printf '%04o' $((0666 & ~$(umask))))" "$tmp"
-    # The first frame of a GIF; the limits keep an oversized image from
+    # magick reads a name as a pattern: "%d" is a frame number, "[...]" a
+    # selection and "png:" a format. It reads the picture through a link
+    # with a plain name instead, keeping the extension for the formats it
+    # knows only by name. The render lock makes the fixed name safe.
+    src=${key%%$'\t'*}
+    ext=${src##*/}
+    ext=${ext##*.}
+    [[ $src == */*.* && $ext =~ ^[A-Za-z0-9]{1,8}$ ]] || ext=img
+    input="$THEME_LOCK_DIR/.source.$ext"
+    ln -sfn -- "$src" "$input"
+    # The first frame of a GIF. The limits keep an oversized image from
     # spilling its pixel cache into a memory map or /tmp, as
-    # haseen-bar-text-color does.
-    if ! MAGICK_MEMORY_LIMIT=512MiB MAGICK_MAP_LIMIT=0 MAGICK_DISK_LIMIT=0 MAGICK_THREAD_LIMIT=2 \
-        timeout --kill-after=1s 30s magick -define jpeg:size="${width}x${height}" "${key%%$'\t'*}[0]" -auto-orient \
+    # haseen-bar-text-color does; 1 GiB holds an 8K RGBA PNG at
+    # ImageMagick's Q16-HDRI float pixels (531 MiB) with its resized copy.
+    if ! MAGICK_MEMORY_LIMIT=1GiB MAGICK_MAP_LIMIT=0 MAGICK_DISK_LIMIT=0 MAGICK_THREAD_LIMIT=2 \
+        timeout --kill-after=1s 30s magick -define jpeg:size="${width}x${height}" "${input}[0]" -auto-orient \
         -resize "${width}x${height}^" -gravity center -extent "${width}x${height}" \
         -resize 12.5% -virtual-pixel edge -blur "0x$sigma" -function polynomial 0.92,0.04 \
         -resize "${width}x${height}!" -strip -quality 90 "jpg:$tmp" ||
         ! mv -fT -- "$tmp" "$THEME_LOCK_BACKGROUND"; then
-        rm -f -- "$tmp"
+        rm -f -- "$tmp" "$input"
         exec {lock}>&-
-        warn "could not blur ${key%%$'\t'*} for the lock screen"
+        warn "could not blur $src for the lock screen"
         return 1
     fi
+    rm -f -- "$input"
     printf '%s' "$key" | replace_user_file "$THEME_LOCK_BACKGROUND_SOURCE"
     exec {lock}>&-
 }

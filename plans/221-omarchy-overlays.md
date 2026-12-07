@@ -113,6 +113,15 @@ The overlay audit (Part A, written over 43ffde43 and rechecked here on
   background removes both files. One render at a time (`flock`), and the
   second re-reads the link, so the last change wins. A dry run prints the
   render and the record and writes nothing.
+- magick reads the picture through a link with a plain name
+  (`lock/.source.<ext>`, removed afterwards): it reads a file name as a
+  pattern, so "%d" became a frame number and "[1]" a selection, and a
+  wallpaper named with them failed. ImageMagick's limits are 1 GiB of
+  memory, no memory map and no disk: an 8K RGBA PNG is 531 MiB at the
+  Q16-HDRI float pixels Arch's ImageMagick 7.1.2 uses, so at 512 MiB it
+  failed with "cache resources exhausted" and the lock stayed flat; at
+  1 GiB it renders in 1.0 s. Raising the limit was chosen over downscaling
+  on read, which only JPEG's `-define jpeg:size` offers (review, PR #179).
 - The blur approximates MultiEffect's: blurMax 128 times (1 +
   blurMultiplier 1.25) is a radius of about 288 logical pixels, taken as a
   Gaussian of sigma 96; it runs on an eighth of the picture (sigma 12 times
@@ -192,8 +201,10 @@ card drops in from space(24) above; decks space(11) apart; `durationFor` is
 Omarchy's; the card is `Theme.space(width)` (setting still 380, now in
 unscaled pixels) and `edgeSpacing`'s new default -1 follows `Theme.gapsOut`.
 
-`Theme.qml` gains `easeOut` exactly as plan 219 adds it, so either rebase is
-trivial.
+`Theme.qml` gains `easeOut` with exactly the lines, comment and place that
+plans 219 and 220 use, so git merges the three into one property (checked
+with `git merge-tree`; a duplicate would merge silently and QML would then
+reject the file).
 
 haseen.notifications (the fallback) draws the same card in its own
 `NotificationCard.qml`: the same surface, border, metrics, colours, close
@@ -222,14 +233,18 @@ or off reading and its layout-code cell.
 
 ### 5. Polkit
 
-The prompt moves into `PolkitPrompt.qml` (offscreen-testable); the
-`PanelWindow` stays in the Service's `LazyLoader`. It is Omarchy's compact
+The prompt moves into `PolkitPrompt.qml`, and what it shows (submitted,
+the flash and shake, the Cancel pill, fingerprint mode, PAM's question) into
+`PolkitState.qml`, so `tests/test-polkit.sh` builds both offscreen with a
+stub flow; the agent and the `PanelWindow` stay in the Service. It is Omarchy's compact
 prompt on the [polkit] tokens: the scrim in `polkit.scrim`, a card
 min(space(312), max(space(260), width - gapsOut*2)) by fieldHeight +
 2 * panelPadding = 78, border spec max(1, space(2)) (border-error on a
 failure), one row with the padlock U+F023 in `polkit.accent` and the field
-(U+2022 dots, "Enter password" at 0.36, PAM's own message there when it has
-one, a 2 x 24 cursor), polkit's message in a pill 10 px above, a Cancel pill
+(U+2022 dots, a 2 x 24 cursor, and at 0.36 PAM's error, then its question
+when it asks for something other than the password — "Verification code:",
+"PIN:"; pam_unix's "Password:" reads as Omarchy's "Enter password" — then
+its message, then "Enter password"), polkit's message in a pill 10 px above, a Cancel pill
 10 px below once the pointer moves 8 px or the scrim is clicked, and a
 square with U+F0237 while PAM waits on a finger. A failure (`flow`'s
 `authenticationFailed`) flashes border-error and text-error, says "Wrong"
@@ -241,8 +256,8 @@ backdrop for the menu, the launcher and the pickers only, so the polkit
 prompt follows Omarchy.
 
 Unchanged: the flow calls (`submit`, `cancelAuthenticationRequest`, the
-identity cycle, now the pill's second line when there is more than one
-identity), Escape cancels, the field is disabled until polkit asks and
+identity, now the pill's second line: "As root" for one, "As alice  (click
+to switch)" and the cycle for several), Escape cancels, the field is disabled until polkit asks and
 takes focus when it opens, the window's namespace `haseen-polkit` and its
 exclusive keyboard. Fingerprint mode reads PAM's message (no input asked and
 a message about a finger) where Omarchy parses `/etc/pam.d/polkit-1`.
@@ -292,7 +307,14 @@ audit's item 20) and the wallpaper transition (item 17, plan 223).
 
 - Blur speed, 3840x2160: `time magick … -resize 12.5% … -blur 0x12 …
   -resize 3840x2160!` took 0.314 s total, 270550 bytes out.
-- `tests/test-lock-background.sh` (new): 34/34.
+- `tests/test-lock-background.sh` (new): 34/34, then 38/38 with a
+  wallpaper named "3-shot %d [1].png".
+- 8K PNG at the old and new limits: `MAGICK_MEMORY_LIMIT=512MiB … magick
+  8k.png[0] …` "cache resources exhausted"; `1GiB` 1.02 s, 283532 bytes;
+  an RGBA 8K PNG (`srgba`) also renders at 1 GiB.
+- `tests/test-polkit.sh` (new): 32/32. With three mutations (the identity
+  line at more than one, no read-only during the flash, fingerprint mode
+  while an answer is wanted) it fails 5 of 32.
 - `tests/test-lock.sh`: 68/68, including the new background harness
   (a record naming the current background shows the picture, a stale one
   falls back) and `fingerprintUnavailable` after the reader is given up on.
@@ -311,6 +333,14 @@ audit's item 20) and the wallpaper transition (item 17, plan 223).
   1660/1660 and 2534/2535 (test-keyboard's unit count, 53 to 55 for the two
   new glyph checks; `tests/test-keyboard.sh` then 46/46), and
   `tests/test-compat-ipc.sh` 13/13 with `TMPDIR=/tmp/t221`.
+- After the review fixes, the affected set (99 files: the new
+  `tests/test-polkit.sh` and the `Theme.qml` and `packages.txt` selections
+  added) in the same four chunks: VAPT 593/593, then 4571/4571, 3547/3547
+  and 2566/2566.
+- `git merge-tree` of this branch with `origin/polish/widgets` (plan 219),
+  with `origin/polish/bar` (plan 220) and with both: one `easeOut` in
+  `Theme.qml` each time and no conflict there; the first head, `d22024cd`,
+  merged with plan 219 gave two.
 - Offscreen renders checked (Quickshell, software renderer, the tokyo-night
   theme in a scratch HOME): the lock at rest and after a failure with the
   reader unavailable, the pager card and the fallback card at rest and

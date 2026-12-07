@@ -5,12 +5,13 @@ import qs.Haseen.Widgets
 // The polkit prompt that haseen.polkit's window shows: the scrim, the card,
 // the message pill above it and the Cancel pill below. A file of its own so
 // a test can build and draw it in the offscreen engine, where no PanelWindow
-// exists. `service` is the haseen.polkit Service; everything the prompt does
-// goes through it and its flow (Service.qml says what and why).
+// exists (tests/test-polkit.sh). `service` is the PolkitState the Service
+// holds; everything the prompt does goes through it and its flow
+// (Service.qml says what and why).
 Item {
     id: prompt
 
-    // The haseen.polkit Service.
+    // The haseen.polkit PolkitState.
     property var service: null
     readonly property var flow: service ? service.flow : null
 
@@ -34,16 +35,21 @@ Item {
         input.text = "";
     }
 
+    function cancel(): void {
+        if (prompt.flow)
+            prompt.flow.cancelAuthenticationRequest();
+    }
+
     // Escape cancels whatever has focus. A key handler on the field
     // only ran while polkit wanted a response: the field is disabled
     // otherwise, and this window holds the keyboard exclusively.
     Shortcut {
+        id: escapeKey
+
+        objectName: "polkitEscape"
         sequence: "Escape"
         context: Qt.WindowShortcut
-        onActivated: {
-            if (prompt.flow)
-                prompt.flow.cancelAuthenticationRequest();
-        }
+        onActivated: prompt.cancel()
     }
 
     // The pointer moving shows the Cancel pill (Omarchy's
@@ -83,6 +89,7 @@ Item {
         Rectangle {
             id: card
 
+            objectName: "polkitCard"
             width: prompt.cardWidth
             height: prompt.cardHeight
             anchors.centerIn: parent
@@ -145,6 +152,7 @@ Item {
                     TextInput {
                         id: input
 
+                        objectName: "polkitField"
                         anchors.fill: parent
                         verticalAlignment: TextInput.AlignVCenter
                         echoMode: prompt.flow && prompt.flow.responseVisible ? TextInput.Normal : TextInput.Password
@@ -170,9 +178,15 @@ Item {
                             forceActiveFocus()
                     }
 
-                    // PAM's own prompt or message when it has one, else
-                    // Omarchy's words; "Wrong" while the failure flashes.
+                    // "Wrong" while the failure flashes and "Checking…"
+                    // while polkit answers. Otherwise PAM's error, then its
+                    // question when it asks for something other than the
+                    // password ("Verification code:", "PIN:"), then its
+                    // message, then Omarchy's "Enter password".
                     Text {
+                        id: placeholder
+
+                        objectName: "polkitPlaceholder"
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
@@ -182,8 +196,13 @@ Item {
                                 return I18n.tr("Wrong");
                             if (prompt.service.submitted)
                                 return I18n.tr("Checking…");
-                            if (prompt.flow && prompt.flow.supplementaryMessage !== "")
-                                return prompt.flow.supplementaryMessage;
+                            const note = prompt.flow ? prompt.flow.supplementaryMessage : "";
+                            if (note !== "" && prompt.flow.supplementaryIsError)
+                                return note;
+                            if (prompt.service.inputPrompt !== "")
+                                return prompt.service.inputPrompt;
+                            if (note !== "")
+                                return note;
                             return I18n.tr("Enter password");
                         }
                         textFormat: Text.PlainText
@@ -207,9 +226,9 @@ Item {
             }
         }
 
-        // What is being asked for: polkit's message above the card,
-        // and, with more than one identity to answer as, which one,
-        // a click away from the next.
+        // What is being asked for: polkit's message above the card, and
+        // which identity answers; with more than one, a click away from
+        // the next.
         Rectangle {
             readonly property real naturalWidth: Math.ceil(Math.max(messageMetrics.advanceWidth, identity.visible ? identityMetrics.advanceWidth : 0)) + Theme.space(24)
 
@@ -263,9 +282,17 @@ Item {
                 Text {
                     id: identity
 
+                    objectName: "polkitIdentity"
                     width: parent.width
-                    visible: prompt.flow !== null && prompt.flow.identities.length > 1
-                    text: visible ? I18n.tr("As %1  (click to switch)", prompt.service.identityName(prompt.flow.selectedIdentity)) : ""
+                    readonly property bool several: prompt.flow !== null && prompt.flow.identities.length > 1
+
+                    visible: prompt.flow !== null && prompt.flow.identities.length > 0
+                    text: {
+                        if (!visible)
+                            return "";
+                        const name = prompt.service.identityName(prompt.flow.selectedIdentity);
+                        return several ? I18n.tr("As %1  (click to switch)", name) : I18n.tr("As %1", name);
+                    }
                     textFormat: Text.PlainText
                     maximumLineCount: 1
                     color: Theme.polkit.text
@@ -276,8 +303,11 @@ Item {
                     elide: Text.ElideMiddle
 
                     MouseArea {
+                        id: identitySwitch
+
+                        objectName: "polkitIdentitySwitch"
                         anchors.fill: parent
-                        enabled: identity.visible
+                        enabled: identity.several
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
                             const ids = Array.from(prompt.flow.identities);
@@ -292,6 +322,7 @@ Item {
         Rectangle {
             id: cancelPill
 
+            objectName: "polkitCancel"
             property real shown: prompt.service.cancelRevealed ? 1 : 0
 
             visible: shown > 0
@@ -337,10 +368,7 @@ Item {
                 enabled: prompt.service.cancelRevealed
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: {
-                    if (prompt.flow)
-                        prompt.flow.cancelAuthenticationRequest();
-                }
+                onClicked: prompt.cancel()
             }
         }
     }

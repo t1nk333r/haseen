@@ -67,6 +67,19 @@ assert_eq "at the size asked for" "160x90" "$(magick identify -format '%wx%h' "$
 red="$(magick "$LOCK/background.jpg" -format '%[fx:int(255*mean.r + 0.5)]' info: 2>/dev/null)"
 assert_eq "with Omarchy's contrast -0.08" yes "$(awk -v r="$red" 'BEGIN { print (r >= 190 && r <= 198 ? "yes" : "no (" r ")") }')"
 
+# magick reads "%d" as a frame number and "[...]" as a selection: a picture
+# named with them is read by its literal name.
+odd="$BG/3-shot %d [1].png"
+magick -size 640x360 xc:"rgb(40,40,200)" "$BG/3-blue.png"
+mv "$BG/3-blue.png" "$odd"
+ln -sfn "$odd" "$CUR/background"
+capture haseen theme bg blur --screen 160x90
+assert_status "a name with %d and brackets" 0 "$STATUS"
+assert_eq "renders" "$(key "$odd")" "$(cat "$LOCK/background.source" 2>/dev/null)"
+blue="$(magick "$LOCK/background.jpg" -format '%[fx:int(255*mean.b + 0.5)]' info: 2>/dev/null)"
+assert_eq "from that picture" yes "$(awk -v b="$blue" 'BEGIN { print (b >= 186 && b <= 198 ? "yes" : "no (" b ")") }')"
+assert_eq "and leaves no link behind" "" "$(find "$LOCK" -name '.source.*' 2>/dev/null)"
+
 capture haseen theme bg blur --screen 0x90
 assert_status "a bad --screen is refused" 1 "$STATUS"
 assert_contains "the refusal says what it takes" "$OUTPUT" "WIDTHxHEIGHT"

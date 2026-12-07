@@ -5,7 +5,7 @@ jq                      # haseen plugin validate/enable/disable
 upower                  # battery widget (D-Bus)
 ttf-nerd-fonts-symbols  # bar glyphs
 cliphist               # haseen.clipboard history store
-imagemagick            # transparent bar: samples the wallpaper for the text colour
+imagemagick            # transparent bar text colour; the lock's blurred background
 # The browser the shell installs, with Cairn (owner, 2026-10-07, plan 073).
 # Not in the official repos: Chaotic-AUR ships it prebuilt.
 aur:helium-browser-bin
