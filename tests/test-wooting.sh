@@ -471,7 +471,7 @@ FAKED
 
     doctor WOOTING_UDEV_DIRS="$FIX/udev-empty"
     assert_status "a missing rule is exit 5" 5 "$STATUS"
-    assert_contains "the fix is haseen's" "$WOUT" "haseen setup wooting on — installs /etc/udev/rules.d/70-wootingd.rules"
+    assert_contains "the fix is haseen's" "$WOUT" "haseen setup wooting on installs /etc/udev/rules.d/70-wootingd.rules"
     doctor WOOTING_UDEV_DIRS="$UDEV_ACCESS"
     assert_contains "an access-only rule draws the start warning" "$STATUS|$WOUT" "0|"
     assert_contains "it says nothing starts the daemon" "$WOUT" "no rule pulls in wootingd.service"
@@ -501,7 +501,7 @@ FAKED
     printf '%s\n' "Documentation=https://github.com/t1nk333r/haseen-wooting" 'ExecStart=/x/wootingd' >"$XDG_CONFIG_HOME/systemd/user/wootingd.service"
     doctor
     assert_contains "the plugin's unit is named" "$WOUT" "WARN  ~/.config/systemd/user/wootingd.service is the t1nk33r.wooting plugin's"
-    assert_contains "and the take-over offered" "$WOUT" "haseen setup wooting on — takes the rule and the unit over"
+    assert_contains "and the take-over offered" "$WOUT" "haseen setup wooting on takes the rule and the unit over"
     rm -f "$XDG_CONFIG_HOME/systemd/user/wootingd.service"
     doctor
     assert_contains "no unit is a warning" "$WOUT" "WARN  no ~/.config/systemd/user/wootingd.service"
@@ -522,9 +522,9 @@ FAKED
     doctor
     assert_status "no socket is exit 3" 3 "$STATUS"
     assert_contains "the direct probe runs only now" "$WOUT" "direct device probe (wootingd doctor)"
-    assert_contains "a healthy probe is reported" "$WOUT" "the device answers — only the daemon is missing"
+    assert_contains "a healthy probe is reported" "$WOUT" "the device answers; only the daemon is missing"
     doctor FAKE_WOOTINGD_RC=4
-    assert_contains "probe exit 4 is no answer" "$WOUT" "another owner is probably holding it"
+    assert_contains "probe exit 4 is no answer" "$WOUT" "Another owner is probably holding it"
     doctor FAKE_PROCS="$FIX/procs-daemon"
     assert_contains "a running daemon without a socket vetoes the probe" "$WOUT" "skipped: wootingd is running (pid 777"
     assert_not_contains "nothing is probed then" "$WOUT" "device        : /dev/hidraw5"

@@ -39,7 +39,7 @@ test("parseMullvadStatus survives details being a bare string", () => {
 test("mullvadSummary names the blocked state for what it is", () => {
   const blocked = Mullvad.parseMullvadStatus('{"state":"error"}')
   eq(blocked.blocked, true)
-  eq(Mullvad.mullvadSummary(blocked), "Blocked — no traffic is leaving this machine")
+  eq(Mullvad.mullvadSummary(blocked), "Blocked. No traffic leaves this machine.")
   const lockedDown = Mullvad.parseMullvadStatus('{"state":"disconnected","details":{"locked_down":true}}')
   eq(Mullvad.mullvadSummary(lockedDown), "Not connected · traffic blocked")
 })

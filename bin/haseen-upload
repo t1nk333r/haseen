@@ -34,7 +34,7 @@ Backends:
   uguu       uguu.se, anonymous, 128 MiB, expires after 3 hours
   temp.sh    temp.sh, anonymous, 4 GB, expires after 3 days
   rclone     an rclone remote (S3, Cloudflare R2, …) plus 'rclone link'
-  0x0        0x0.st — upstream has DISABLED uploads (HTTP 503); kept for when
+  0x0        0x0.st. Upstream has disabled uploads (HTTP 503); kept for when
              it returns, and for the self-hosted copies of the same software
   imgur      needs a client id you already own: imgur closed new client
              registration (addclient 301s to the homepage) and answers 429 to

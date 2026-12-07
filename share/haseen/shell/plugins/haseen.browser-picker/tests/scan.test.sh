@@ -193,10 +193,12 @@ count=$(grep -c 'acme-client' <<<"$labels")
 [[ $count -eq 2 ]] || fail "expected both acme-client profiles" "found $count"
 ok
 
-# An empty profile name falls back to the directory, never a dangling dash.
+# An empty profile name falls back to the directory, never empty brackets.
 grep -q 'Profile 9' <<<"$labels" \
   || fail "empty profile name did not fall back to its directory" "$labels"
-grep -qE '— *$' <<<"$labels" && fail "a label ends in a dangling dash" "$labels"
+grep -qE '\( *\)' <<<"$labels" && fail "a label has empty brackets" "$labels"
+jq -e '[.entries[] | select(.icon as $i | $i != "" and (.label | contains($i)))] | length == 0' \
+  >/dev/null <<<"$out" || fail "a label carries its icon" "$labels"
 ok
 
 # Ids are keyed on the directory, so renaming a profile never breaks a rule.

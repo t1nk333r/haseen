@@ -40,7 +40,7 @@ Item {
   readonly property string glyph: Shared.GLYPH_VPN
   readonly property bool supportsFilter: true
   // Cities and server nicknames match too, but the field is only so wide.
-  readonly property string filterPlaceholder: I18n.mark("Filter locations — press / to search")
+  readonly property string filterPlaceholder: I18n.mark("Press / to filter locations")
 
   property var status: Windscribe.parseWindscribeStatus("")
   property var locations: []
@@ -451,7 +451,7 @@ Item {
       // is being blocked.
       root._statusFailed = true
       root.lastError = root._statusSeen
-        ? I18n.mark("Windscribe is not answering — showing the last known state.")
+        ? I18n.mark("Windscribe is not answering. This is its last known state.")
         : Shared.elide(err || out || I18n.mark("Could not read Windscribe status"), 140)
       return
     }

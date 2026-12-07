@@ -50,7 +50,7 @@ Scope {
             ];
         return [
             {
-                title: I18n.tr("Search “%1”", text.trim()),
+                title: I18n.tr("Search \"%1\"", text.trim()),
                 subtitle: I18n.tr("%1  ·  Enter opens the browser", WebSearch.host(template)),
                 icon: "web-browser",
                 glyph: "\uf002",

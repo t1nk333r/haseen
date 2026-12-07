@@ -6,7 +6,7 @@ Controls.CheckBox {
     text: I18n.tr("Include missing")
     height: Math.max(40, implicitHeight)
     Accessible.name: text
-    Accessible.description: I18n.tr("Read inventory diagnostics; provisioning reports are not installed evidence.")
+    Accessible.description: I18n.tr("Also list missing tools with their inventory diagnostics. A provisioning report does not prove that a tool is installed.")
     activeFocusOnTab: true
     palette.text: Theme.foreground
     palette.windowText: Theme.foreground

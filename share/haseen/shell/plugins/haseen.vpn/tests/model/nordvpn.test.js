@@ -55,7 +55,7 @@ test("parseNordVpnStatus tells the permission refusal apart from every other no"
   // user's shell will expand.
   eq(denied.remedies, ["sudo groupadd nordvpn", "sudo usermod -aG nordvpn $USER"])
   eq(NordVpn.nordVpnSummary(denied, false),
-    "Permission denied — this user is not in the nordvpn group")
+    "Permission denied. This user is not in the nordvpn group.")
   eq(NordVpn.nordVpnStatusText(denied.state), "Permission denied")
 })
 

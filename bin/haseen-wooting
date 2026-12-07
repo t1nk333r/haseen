@@ -78,7 +78,7 @@ call() {
         if ((rc == 3)); then
             # The daemon runs only while a keyboard is attached, so this is
             # usually just "nothing plugged in".
-            printf 'wooting: wootingd runs only while a Wooting keyboard is plugged in — is one attached?\n' >&2
+            printf 'wooting: wootingd runs only while a Wooting keyboard is plugged in. Is one attached?\n' >&2
             printf 'wooting: with one attached and still no daemon: systemctl --user start wootingd (or haseen setup wooting on)\n' >&2
         fi
         exit "$rc"

@@ -35,7 +35,7 @@ Item {
   readonly property var installNames: ["NordVPN"]
   readonly property string glyph: Shared.GLYPH_SHIELD_LOCK
   readonly property bool supportsFilter: true
-  readonly property string filterPlaceholder: I18n.mark("Filter countries — press / to search")
+  readonly property string filterPlaceholder: I18n.mark("Press / to filter countries")
 
   property bool detected: false
   property var status: NordVpn.parseNordVpnStatus("")

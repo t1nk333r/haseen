@@ -376,17 +376,17 @@ FocusScope {
 
             Repeater {
                 model: [
-                    I18n.mark("j k / ↑ ↓ — move through the list"),
-                    I18n.mark("Space — complete the task"),
-                    I18n.mark("Enter — open it on todoist.com"),
-                    I18n.mark("e — edit it, Enter saves"),
-                    I18n.mark("x — delete it (Enter or y confirms, n cancels)"),
-                    I18n.mark("q — quick add (p1–p4, #Project, @label, dates)"),
-                    I18n.mark("t i a, Tab — Today, Inbox, All"),
-                    I18n.mark("r — refresh"),
-                    I18n.mark("p — settings"),
-                    I18n.mark("? — this list"),
-                    I18n.mark("Esc — close")
+                    I18n.mark("j k or ↑ ↓ move through the list."),
+                    I18n.mark("Space completes the task."),
+                    I18n.mark("Enter opens it on todoist.com."),
+                    I18n.mark("e edits it, and Enter saves."),
+                    I18n.mark("x deletes it. Enter or y confirms, and n cancels."),
+                    I18n.mark("q adds a task quickly, with p1–p4, #Project, @label and dates."),
+                    I18n.mark("t, i, a or Tab switch between Today, Inbox and All."),
+                    I18n.mark("r refreshes."),
+                    I18n.mark("p opens the settings."),
+                    I18n.mark("? shows this list."),
+                    I18n.mark("Esc closes.")
                 ]
 
                 Text {
@@ -497,7 +497,7 @@ FocusScope {
                     width: parent.width
                     textFormat: Text.PlainText
                     horizontalAlignment: Text.AlignLeft
-                    text: I18n.tr("Delete “%1”? This cannot be undone here.", root.pendingDeleteContent)
+                    text: I18n.tr("Delete \"%1\"? You cannot undo this here.", root.pendingDeleteContent)
                     wrapMode: Text.Wrap
                     color: Theme.foreground
                     font.family: Theme.fontFamily

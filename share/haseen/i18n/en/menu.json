@@ -530,23 +530,23 @@
     "label": "SSHD"
   },
   "setup.security.vapt": {
-    "description": "Installed status and explicit local helpers; nothing runs on entry.",
-    "label": "VAPT workstation"
+    "description": "Installed status and local helpers. Nothing runs when you open it.",
+    "label": "VAPT Workstation"
   },
   "setup.security.vapt.local": {
-    "label": "Local actions"
+    "label": "Local Actions"
   },
   "setup.security.vapt.panel": {
-    "label": "Open panel"
+    "label": "Open Panel"
   },
   "setup.security.vapt.services": {
-    "label": "Installed services"
+    "label": "Installed Services"
   },
   "setup.security.vapt.status": {
-    "label": "Status and sources"
+    "label": "Status and Sources"
   },
   "setup.security.vapt.tools": {
-    "label": "Installed tools"
+    "label": "Installed Tools"
   },
   "style": {
     "label": "Style"
@@ -570,7 +570,7 @@
     "label": "Menu Bar"
   },
   "style.bar.arrange": {
-    "label": "Arrange widgets"
+    "label": "Arrange Widgets"
   },
   "style.bar.position": {
     "label": "Position"
@@ -611,7 +611,7 @@
     "label": "Shield"
   },
   "style.next-background": {
-    "label": "Next background"
+    "label": "Next Background"
   },
   "style.screensaver": {
     "label": "Screensaver"
@@ -629,7 +629,7 @@
     "label": "Native"
   },
   "style.screensaver.style-ttfx": {
-    "label": "Text effects (ttfx)"
+    "label": "Text Effects (ttfx)"
   },
   "style.screensaver.text": {
     "label": "Edit Text"
@@ -662,10 +662,10 @@
   },
   "system.screen-off": {
     "description": "until the next key or pointer motion",
-    "label": "Screen off"
+    "label": "Screen Off"
   },
   "system.screen-on": {
-    "label": "Screen on"
+    "label": "Screen On"
   },
   "system.screensaver": {
     "label": "Screensaver"

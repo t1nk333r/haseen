@@ -82,7 +82,7 @@ Window {
             detail.requested("service-stop",false);
             eq("stop consumer presents terminal with displayed expectations",["/fixture/bin/haseen","config","terminal","--","/fixture/bin/haseen","vapt","service-stop","ssh","--expect-unit","owned-login.service","--expect-fragment","/usr/lib/systemd/system/owned-login.service"],Apps.launches[0]);
             eq("stop skips Review and returns to service detail","service",panel.view);
-            eq("launch never claims completed service operation",true,panel.notice.indexOf("completion has not been checked")>=0);
+            eq("launch never claims completed service operation",true,panel.notice.indexOf("haseen does not check whether it finished")>=0);
             eq("launch never auto-confirms exposure",false,Apps.launches[0].indexOf("--yes")>=0);
             panel.prepare(M.serviceArgv(cli,FixtureState.service,"service-start"),"service",false);
             const changed=JSON.parse(JSON.stringify(FixtureState.service));changed.unit="changed.service";changed.fragmentPath="/usr/lib/systemd/system/changed.service";

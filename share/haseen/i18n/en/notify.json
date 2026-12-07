@@ -3,6 +3,7 @@
     "one": "%1 error",
     "other": "%1 errors"
   },
+  "%1 failed (exit %2): nothing was saved, copied or uploaded": "%1 failed (exit %2): nothing was saved, copied or uploaded",
   "%1 packages to upgrade": {
     "one": "%1 package to upgrade",
     "other": "%1 packages to upgrade"
@@ -37,7 +38,6 @@
   "No text found": "No text found",
   "No-gaps mode off": "No-gaps mode off",
   "No-gaps mode on": "No-gaps mode on",
-  "%1 failed (exit %2): nothing was saved, copied or uploaded": "%1 failed (exit %2): nothing was saved, copied or uploaded",
   "Paste it into %1": "Paste it into %1",
   "Pending haseen migrations": "Pending haseen migrations",
   "Per-monitor workspaces off": "Per-monitor workspaces off",
@@ -74,8 +74,6 @@
   "Swipes and pinches work again.": "Swipes and pinches work again.",
   "The copy in %1 now wins over haseen's updates.": "The copy in %1 now wins over haseen's updates.",
   "The current theme's colours go into the boot image first.": "The current theme's colours go into the boot image first.",
-  "The recorder had to be killed; the file may be damaged": "The recorder had to be killed; the file may be damaged",
-  "The recorder had to be killed; the video may be damaged": "The recorder had to be killed; the video may be damaged",
   "Touchpad disabled": "Touchpad disabled",
   "Touchpad enabled": "Touchpad enabled",
   "Touchpad gestures off": "Touchpad gestures off",
@@ -95,6 +93,8 @@
   },
   "ffmpeg exited (%1)": "ffmpeg exited (%1)",
   "gpu-screen-recorder exited (%1)": "gpu-screen-recorder exited (%1)",
+  "haseen force-stopped the recorder. Check the file for damage.": "haseen force-stopped the recorder. Check the file for damage.",
+  "haseen force-stopped the recorder. Check the video for damage.": "haseen force-stopped the recorder. Check the video for damage.",
   "haseen: %1 new changes": {
     "one": "haseen: %1 new change",
     "other": "haseen: %1 new changes"

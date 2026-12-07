@@ -248,9 +248,9 @@ function message(event, info, cfg, tr) {
         return { summary: t(N_("Battery critical")), body: level + " " + t(N_("Plug in now.")), urgency: "critical" };
     case "disarm": {
         const body = {
-            suspend: N_("The suspend is called off."),
-            hibernate: N_("The hibernation is called off."),
-            poweroff: N_("The shutdown is called off.")
+            suspend: N_("haseen cancelled the suspend."),
+            hibernate: N_("haseen cancelled the hibernation."),
+            poweroff: N_("haseen cancelled the shutdown.")
         }[cfg.criticalAction];
         return body ? { summary: t(N_("Battery")), body: t(body), urgency: "low" } : null;
     }

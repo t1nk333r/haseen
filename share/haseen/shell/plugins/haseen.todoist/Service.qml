@@ -96,7 +96,7 @@ Scope {
         if (!hasToken)
             return I18n.tr("Todoist: not connected");
         if (tokenInvalid)
-            return I18n.tr("Todoist: the API token was rejected; paste a current one in the panel's settings");
+            return I18n.tr("Todoist rejected the API token. Paste a current one in the panel's settings.");
         if (barCountMode === "hide")
             return taskCount > 0 ? I18n.tn("Todoist: %1 task", "Todoist: %1 tasks", taskCount) : I18n.tr("Todoist: all clear");
         const count = String(barCountValue) + (barCountTruncated ? "+" : "");
