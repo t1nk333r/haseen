@@ -490,9 +490,10 @@ assert_dry_pure "menu-emoji-insert" "$OUTPUT"
 # "terminal" tag windowrules.lua gives it) gets Ctrl+Shift+V, any other
 # window Shift+Insert, a window without a class too; where it cannot type,
 # no window has focus, or the hyprctl read fails, hangs or is not JSON, no
-# key is pressed and one notice says to paste. The emoji is hostile (a leading dash, quotes, a command substitution, backticks, a
-# newline): it reaches wl-copy as the one argument after `--`, wtype only
-# presses keys, and nothing in it runs.
+# key is pressed and one notice says to paste. The emoji is hostile (a
+# leading dash, quotes, a command substitution, backticks, a newline): it
+# reaches wl-copy as the one argument after `--`, wtype only presses keys, and
+# nothing in it runs.
 sandbox omarchy-menu-emoji-insert
 fake_tree haseen-notification-send
 mask="$SANDBOX/mask"
