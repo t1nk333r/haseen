@@ -280,10 +280,16 @@ earlier transitions: `"plugins": {"haseen.background": {"settings":
   `test-surfaces`, `test-menu`, `test-themegen-keys`, `test-widgets-c` and
   `test-themegen` 811/812, the one failure a quote this plan's edit left
   open in `test-surfaces.sh`, then 121/121.
+- After merging origin/main (1d738d5d: plans 222 and 224) and emptying
+  `tests/test-native-imports.sh`'s allow-list (the launcher no longer
+  imports qs.Commons or qs.Ui; that test 2/2), the affected selection is 93
+  files. The 92 other than `test-compat-ipc.sh` ran in four short-path
+  worktrees at the merged head: 2416/2416, 2770/2770, 1936/1936 and
+  2258/2258, 9380/9380 in all.
 - `tests/test-compat-ipc.sh` fails the same twelve checks and times out the
   same way in a worktree of origin/main (674621c), so it is not this plan's.
 - `tools/lint.sh` "lint OK", `tools/check-docs.sh` "check-docs OK",
-  `tools/fonts.py check` (297 files, one family, one scale),
+  `tools/fonts.py check` (303 files after the merge, one family, one scale),
   `tools/i18n.py check` clean (two new strings with Arabic, five stale ones
   removed), gitleaks over the branch's range "no leaks found", and the
   privacy pattern printed nothing.
