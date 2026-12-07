@@ -116,7 +116,7 @@ done
 if command -v node >/dev/null; then
     capture node "$PLUGINS/haseen.browser-picker/tests/model.test.js"
     assert_status "browser-picker model suite (the fork's)" 0 "$STATUS"
-    assert_contains "browser-picker model suite count" "$OUTPUT" "42 passed"
+    assert_contains "browser-picker model suite count" "$OUTPUT" "44 passed"
     capture node "$PLUGINS/haseen.vpn/tests/run.js"
     assert_status "VPN model suite (the fork's)" 0 "$STATUS"
     assert_contains "VPN model suite count" "$OUTPUT" "113 passed, 0 failed"

@@ -54,6 +54,7 @@ Item {
         return {
             color: fade(spec.color),
             width: spec.width,
+            widths: spec.widths,
             gradient: {
                 colors: spec.gradient.colors.map(fade),
                 angle: spec.gradient.angle,

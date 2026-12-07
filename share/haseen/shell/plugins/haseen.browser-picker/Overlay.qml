@@ -11,7 +11,7 @@ import qs.Haseen.Widgets
 import "Model.js" as Model
 
 // The card: the link's host, a filter, the ranked browsers and profiles. Type
-// to filter (fzf-style: `chdes` finds "Chrome — Design Studio"), arrows move,
+// to filter (fzf-style: `chdes` finds "Chrome (Design Studio)"), arrows move,
 // Enter opens, Ctrl+Enter opens and makes it the rule for this host, Escape
 // or a click outside opens nothing.
 PanelWindow {

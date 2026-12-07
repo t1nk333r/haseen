@@ -1,6 +1,10 @@
 // Adapted from Omarchy shell/Ui/CursorSurface.qml.
 // MIT, Copyright (c) David Heinemeier Hansson.
 // haseen compatibility: palette and geometry follow qs.Haseen theme tokens.
+// Not a wrapper over qs.Haseen.Widgets.CursorSurface (plan 224): this one is
+// Omarchy's BorderSurface, with gradient and per-side control borders and
+// the `fill`, `currentFill` and `outline` a plugin may set; haseen's is a
+// flat Rectangle with none of them.
 import QtQuick
 import qs.Commons
 import qs.Commons as Commons

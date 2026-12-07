@@ -530,7 +530,7 @@
     "label": "SSHD"
   },
   "setup.security.vapt": {
-    "description": "Installed status and local helpers. Nothing runs when you open it.",
+    "description": "Installed status and local helpers that run only when you ask. Nothing runs when you open it.",
     "label": "VAPT Workstation"
   },
   "setup.security.vapt.local": {

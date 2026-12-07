@@ -83,6 +83,8 @@ A rendered mockup of that, both tabs at 400 × 345 px, was answered "go".
 - **Bar pill.** The temperature beside the icon (`26°`), on by default,
   `settings.temperature: false` for the icon alone. Plan 164 had rejected
   this. The owner chose it here.
+  Superseded by plan 220 (owner, 2026-12-06): the pill is icon-only by
+  default, and `settings.temperature: true` brings the figure back.
 - **Strings.** Eighteen new interface strings, with Arabic translations.
   The high and low line isolates each number with its degree sign
   (U+2066/U+2069) in Arabic, which otherwise put the sign on the wrong

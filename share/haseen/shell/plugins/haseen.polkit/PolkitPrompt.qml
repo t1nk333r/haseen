@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Haseen
 import qs.Haseen.Widgets
+import "../../Haseen/BorderGeometry.js" as Geometry
 
 // The polkit prompt that haseen.polkit's window shows: the scrim, the card,
 // the message pill above it and the Cancel pill below. A file of its own so
@@ -22,7 +23,12 @@ Item {
     // glyph while PAM waits on a finger.
     readonly property int cardWidth: prompt.service.fingerprintMode ? cardHeight : Math.min(Theme.space(312), Math.max(Theme.space(260), width - Theme.gapsOut * 2))
     readonly property var cardBorder: prompt.service.borderSpec(prompt.service.errorFlash)
-    readonly property bool gradientBorder: !!(cardBorder.gradient && cardBorder.gradient.enabled)
+    // The widest side, so the content clears a thicker one, also while a
+    // ring draws the border and the rectangle's own is 0 (plan 224).
+    readonly property int borderInset: Math.max(0, cardBorder.widths ? Geometry.maxWidth(cardBorder.widths) : cardBorder.width || 0)
+    // A gradient, or widths that differ per side: a BorderRing, since
+    // Rectangle.border paints one even colour (plan 224).
+    readonly property bool ringBorder: Geometry.needsOverlay(cardBorder)
     readonly property string fontFamily: Theme.font.menuFamily
     property point firstPoint: Qt.point(-1, -1)
 
@@ -96,12 +102,12 @@ Item {
             anchors.horizontalCenterOffset: prompt.service.shakeOffset
             radius: Theme.radius
             color: Theme.polkit.background
-            border.color: prompt.gradientBorder ? "transparent" : prompt.cardBorder.color
-            border.width: prompt.gradientBorder ? 0 : prompt.cardBorder.width
+            border.color: prompt.ringBorder ? "transparent" : prompt.cardBorder.color
+            border.width: prompt.ringBorder ? 0 : prompt.cardBorder.width
 
             Loader {
                 anchors.fill: parent
-                active: prompt.gradientBorder
+                active: prompt.ringBorder
                 z: 1
 
                 sourceComponent: BorderRing {
@@ -130,7 +136,7 @@ Item {
             Row {
                 visible: !prompt.service.fingerprintMode
                 anchors.fill: parent
-                anchors.margins: card.border.width + prompt.contentMargin
+                anchors.margins: prompt.borderInset + prompt.contentMargin
                 spacing: Theme.space(14)
 
                 Text {

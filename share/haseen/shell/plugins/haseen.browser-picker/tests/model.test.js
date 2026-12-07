@@ -362,6 +362,31 @@ test("the v2 bash rules file imports by label substring", () => {
   assert.equal(rules[1].entryId, "chromium:Profile 19")
 })
 
+test("a v2 rule written against the old \"Browser — Profile\" label still imports", () => {
+  const legacy = [
+    "work.example.com   Chromium — Work",
+    "design.example     chrome — design studio",
+    "dupe.example       Chrome — Acme (2)",
+    "plain.example      Firefox — dev"
+  ].join("\n")
+  const entries = ENTRIES.concat([
+    { id: "google-chrome-stable:Profile 3", label: "Chrome (Acme) (2)", browser: "Chrome", family: "chromium", bin: "google-chrome-stable", profile: "Profile 3" }
+  ])
+  const rules = M.migrateLegacyRules(legacy, entries)
+  assert.deepEqual(rules.map(r => r.entryId), [
+    "chromium:Profile 19", "google-chrome-stable:Profile 17", "google-chrome-stable:Profile 3", "firefox:dev"
+  ])
+})
+
+test("the old label form comes only from a profile row's own label", () => {
+  assert.equal(M.legacyLabel(ENTRIES[2]), "Chromium — Work")
+  assert.equal(M.legacyLabel({ label: "Brave (Flatpak) (Work)", browser: "Brave (Flatpak)" }), "Brave (Flatpak) — Work")
+  assert.equal(M.legacyLabel({ label: "Chrome (Work (old))", browser: "Chrome" }), "Chrome — Work (old)")
+  assert.equal(M.legacyLabel({ label: "Firefox", browser: "Firefox", generic: true }), "")
+  assert.equal(M.legacyLabel({ label: "Firefox (2)", browser: "Firefox", generic: true }), "")
+  assert.equal(M.legacyLabel({ label: "Chrome ()", browser: "Chrome" }), "")
+})
+
 // ----------------------------------------------------- generic entries
 
 test("a browser with no separate profiles leads the list", () => {

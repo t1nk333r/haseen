@@ -135,6 +135,7 @@ Item {
         const m = M.parseMedia('{"isPlaying":true,"title":"Song","artist":"Band","player":"Spotify","albumArt":"https://example.test/a.jpg","playerList":["Spotify",3]}');
         out("media", [m.albumArt, m.playerList, M.mediaLine(m), M.hasMedia(M.parseMedia("x")), M.parseMedia('{"albumArt":"file:///tmp/a.jpg"}').albumArt]);
         out("fail", [M.failure(127, "ring"), M.failure(69, "ring"), M.failure(1, "ring")]);
+        out("fail64", [M.failure(64, "ring"), M.failure(64, "media control"), M.failure(64, "address"), M.failure(64, "beam")]);
         Qt.quit();
     }
 }
@@ -150,6 +151,9 @@ EOF
     assert_eq "Model: remote commands, JSON or lines" '[[{"key":"k1","name":"Lock"},{"key":"k2","name":"Mute"}],[{"key":"one","name":"First"},{"key":"two","name":"two"}],[]]' "$(r cmds)"
     assert_eq "Model: remote cover art is never loaded" '["",["Spotify"],"Song — Band",false,"file:///tmp/a.jpg"]' "$(r media)"
     assert_eq "Model: failure messages" '["KDE Connect is not installed","KDE Connect is not answering","The ring failed"]' "$(r fail)"
+    # Exit 64 is haseen's helper refusing a malformed request, not the phone
+    # refusing it (plan 218).
+    assert_eq "Model: exit 64 says the request was invalid" '["The ring request was invalid","The media control request was invalid","The address was invalid","The beam request was invalid"]' "$(r fail64)"
 else
     echo "  skip: $QML_BIN not installed, Model.js not exercised" >&2
 fi

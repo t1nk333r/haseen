@@ -236,7 +236,7 @@
   "setup.security.sshd": {"icon":"󰣀","label":"SSHD","action":"haseen setup sshd"},
   "setup.security.ssh-agent": {"icon":"󰣀","label":"SSH Agent","checked":"systemctl --user -q is-enabled gcr-ssh-agent.socket","action":"haseen setup ssh-agent"},
   "setup.security.passwordless-sudo": {"icon":"󰟵","label":"Passwordless Sudo","action":"haseen setup passwordless-sudo"},
-  "setup.security.vapt": {"icon":"","label":"VAPT Workstation","aliases":["vapt-workstation"],"description":"Installed status and local helpers. Nothing runs when you open it.","when":"haseen vapt menu --enabled"},
+  "setup.security.vapt": {"icon":"","label":"VAPT Workstation","aliases":["vapt-workstation"],"description":"Installed status and local helpers that run only when you ask. Nothing runs when you open it.","when":"haseen vapt menu --enabled"},
   "setup.security.vapt.panel": {"icon":"","label":"Open Panel","when":"haseen vapt menu --enabled","action":"haseen shell ipc panel toggle haseen.security"},
   "setup.security.vapt.tools": {"icon":"","label":"Installed Tools","provider":"security-tools","when":"haseen vapt menu --enabled"},
   "setup.security.vapt.services": {"icon":"","label":"Installed Services","provider":"security-services","when":"haseen vapt menu --enabled"},

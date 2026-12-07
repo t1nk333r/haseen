@@ -1392,6 +1392,8 @@
   "Show the Wi-Fi password": "إظهار كلمة مرور Wi-Fi",
   "Show verified file choices": "عرض خيارات الملفات الموثَّقة",
   "Shown": "ظاهر",
+  "Shows the tool's documentation in a terminal, or runs only its reviewed help command, then opens an ordinary interactive shell there. haseen does not run the tool itself or type it into the shell, and opens no network port.": "يعرض توثيق الأداة في طرفية، أو يشغّل أمر المساعدة المراجَع الخاص بها فقط، ثم يفتح فيها صدفة تفاعلية عادية. لا يشغّل haseen الأداة نفسها ولا يكتبها في الصدفة، ولا يفتح أي منفذ شبكة.",
+  "Shows the tool's documentation in a terminal, or runs only its reviewed help command. haseen does not run the tool itself and opens no network port.": "يعرض توثيق الأداة في طرفية، أو يشغّل أمر المساعدة المراجَع الخاص بها فقط. لا يشغّل haseen الأداة نفسها ولا يفتح أي منفذ شبكة.",
   "Shrink height": "تقليص الارتفاع",
   "Shrink width": "تقليص العرض",
   "Shuffle": "ترتيب عشوائي",

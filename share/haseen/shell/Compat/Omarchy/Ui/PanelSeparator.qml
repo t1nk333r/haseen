@@ -1,22 +1,16 @@
 // Adapted from Omarchy shell/Ui/PanelSeparator.qml.
 // MIT, Copyright (c) David Heinemeier Hansson.
-// haseen compatibility: palette and geometry follow qs.Haseen theme tokens.
+// haseen compatibility: a thin wrapper over haseen's own PanelSeparator
+// (qs.Haseen.Widgets, the same rule), so the two cannot drift (plan 224).
 import QtQuick
-import qs.Commons
 import qs.Commons as Commons
+import qs.Haseen.Widgets as HaseenWidgets
 
 // 1px horizontal divider for panel sections. The alpha-on-foreground tint
 // keeps the rule legible against the panel background without competing
-// with text or borders.
-Rectangle {
+// with text or borders. Omarchy's API: `foreground`, `strength` (0.12).
+HaseenWidgets.PanelSeparator {
   id: root
 
-  property color foreground: Commons.Color.foreground
-  property real strength: 0.12
-
-  width: parent ? parent.width : implicitWidth
-  implicitWidth: 100
-  implicitHeight: 1
-  height: 1
-  color: Qt.rgba(foreground.r, foreground.g, foreground.b, strength)
+  foreground: Commons.Color.foreground
 }

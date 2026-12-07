@@ -4,6 +4,7 @@ import Quickshell.Services.Notifications
 import Quickshell.Widgets
 import qs.Haseen
 import qs.Haseen.Widgets
+import "../../Haseen/BorderGeometry.js" as Geometry
 
 // One notification: its mark, summary, body, time and buttons. As a popup it
 // times out on its own (paused while hovered) and drops in from above; in
@@ -67,8 +68,11 @@ Rectangle {
     readonly property var deeds: notification ? Array.from(notification.actions).filter(a => a.identifier !== "default") : []
 
     readonly property var borderSpec: Theme.notifications.borderSpec
-    readonly property int borderInset: borderSpec && borderSpec.width > 0 ? borderSpec.width : 0
-    readonly property bool gradientBorder: !!(borderSpec && borderSpec.gradient && borderSpec.gradient.enabled)
+    // The widest side, so the content clears a thicker one (plan 224).
+    readonly property int borderInset: borderSpec ? Math.max(0, borderSpec.widths ? Geometry.maxWidth(borderSpec.widths) : borderSpec.width || 0) : 0
+    // A gradient, or widths that differ per side: a BorderRing, since
+    // Rectangle.border paints one even colour (plan 224).
+    readonly property bool ringBorder: Geometry.needsOverlay(borderSpec)
     readonly property int paddingX: Theme.space(12)
     readonly property int paddingY: hasBody ? Theme.space(10) : Theme.space(7)
     readonly property int travel: Theme.space(24)
@@ -89,10 +93,10 @@ Rectangle {
 
     color: Theme.notifications.background
     radius: Theme.radius
-    // A flat border on the rectangle, a gradient one as a ring above it, as
-    // PanelSurface draws a card.
-    border.color: gradientBorder ? "transparent" : borderSpec.color
-    border.width: gradientBorder ? 0 : borderInset
+    // A flat, even border on the rectangle, a gradient or per-side one as a
+    // ring above it, as PanelSurface draws a card.
+    border.color: ringBorder ? "transparent" : borderSpec.color
+    border.width: ringBorder ? 0 : borderInset
     implicitHeight: borderInset * 2 + paddingY * 2 + Math.max(thumb.height, content.implicitHeight) + bar.height
     // Arriving, a popup drops in from above (against a bottom bar, from
     // below) and fades in: Omarchy's travel, easeOut over 250 ms
@@ -146,7 +150,7 @@ Rectangle {
 
     Loader {
         anchors.fill: parent
-        active: card.gradientBorder && card.borderInset > 0
+        active: card.ringBorder
         z: 1
 
         sourceComponent: BorderRing {
