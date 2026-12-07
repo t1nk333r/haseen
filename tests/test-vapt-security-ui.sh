@@ -155,6 +155,7 @@ Window {
             eq("preview uses dry-run only", true, FixtureState.reads[FixtureState.reads.length - 1].indexOf("--dry-run") >= 0);
             eq("real preview heading renders", true, rendered(panel, "Preview (no changes)"));
             eq("tool run text names the shell", true, panel.intentCopy.indexOf("then opens an ordinary interactive shell there") >= 0);
+            eq("tool run text names the reviewed help command", true, panel.intentCopy.indexOf("or runs only its reviewed help command, then opens") >= 0);
             eq("tool text is not the file server's", false, panel.intentCopy.indexOf("Serves only this file") >= 0);
             eq("tool text has no endpoint exposure line", false, /Exposed to the network|Loopback only/.test(panel.intentCopy));
             eq("tool help text names the help command", true, panel.intentText("tool", "tool-help").indexOf("runs only its reviewed help command") >= 0);

@@ -14,13 +14,11 @@
 SHELL_DIR="$HASEEN_PATH/shell"
 FOREIGN='^[[:space:]]*\.?import[[:space:]]+qs\.(Commons|Ui|Common|Services|Widgets|Modules)([.[:space:]]|$)'
 
-# Two known breaches, each removed by a plan still open when this test was
-# written: plan 222 (the weather panel, PanelToolTip from qs.Ui) and plan 223
-# (the launcher, BorderSurface and Border from qs.Commons and qs.Ui). Drop
-# each line when its plan merges; the test fails once a listed file is clean,
-# so the list cannot outlive the breach.
+# One known breach left, removed by plan 223, still open: the launcher takes
+# BorderSurface and Border from qs.Commons and qs.Ui. Drop the line when that
+# plan merges; the test fails once a listed file is clean, so the list cannot
+# outlive the breach. Plan 222 (#180) removed the weather panel's.
 ALLOWED=(
-    plugins/haseen.weather/Panel.qml
     plugins/haseen.launcher/Panel.qml
 )
 

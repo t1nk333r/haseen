@@ -147,14 +147,21 @@ ShellRoot {
             };
             // A right-click on a bare slider row (the output and input rows,
             // which have no glyph of their own) mutes and unmutes; a left
-            // click moves the volume and never mutes (plan 222).
+            // click moves the volume and never toggles the mute (plan 222).
+            // The left click comes while muted, in the row's inset beside
+            // the track, so the row's own mouse area is all it can reach:
+            // a row that took a left click as a toggle would unmute. On the
+            // track it would move the level, and a level above 0 unmutes by
+            // design (setVolume), which proves nothing (plan 224).
             node.muted = false;
             const muteSeen = [];
             events.mouseClick(slider, slider.width / 2, slider.height / 2, Qt.RightButton, Qt.NoModifier, -1);
             muteSeen.push(node.muted);
-            events.mouseClick(slider, slider.width / 2, slider.height / 2, Qt.RightButton, Qt.NoModifier, -1);
+            const before = node.volume;
+            events.mouseClick(slider, 1, slider.height / 2, Qt.LeftButton, Qt.NoModifier, -1);
             muteSeen.push(node.muted);
-            events.mouseClick(slider, slider.width * 0.25, slider.height / 2, Qt.LeftButton, Qt.NoModifier, -1);
+            muteSeen.push(node.volume === before);
+            events.mouseClick(slider, slider.width / 2, slider.height / 2, Qt.RightButton, Qt.NoModifier, -1);
             muteSeen.push(node.muted);
             probe.out.mute = muteSeen;
             console.warn("RESULT " + JSON.stringify(probe.out));
@@ -173,6 +180,6 @@ QML
         "[50,50,55,50,60]" "$(jq -c .trackbar <<<"${RESULT:-null}")"
     assert_eq "VolumeRow: sideways and zero deltas move nothing; fractions add up to 5 % a notch" \
         "[50,50,55,50,60]" "$(jq -c .volume <<<"${RESULT:-null}")"
-    assert_eq "VolumeRow: a right-click mutes the input or output row and a second unmutes; a left click does not mute" \
-        "[true,false,false]" "$(jq -c .mute <<<"${RESULT:-null}")"
+    assert_eq "VolumeRow: a right-click mutes the input or output row, a left click beside the track leaves it muted and the level alone, a second right-click unmutes" \
+        "[true,true,true,false]" "$(jq -c .mute <<<"${RESULT:-null}")"
 fi

@@ -15,7 +15,8 @@
 - **Category**: shell, docs, tests
 - **Planned at**: 2026-12-07, owner decision (below)
 - **State**: DONE 2026-12-07 (branch `polish/cleanup`, on `main` at
-  `f64ba56b`; test counts under Evidence)
+  `f64ba56b`, then merged with `main` at `3279c3e3`, plan 222 (#180), for the
+  review round; test counts under Evidence)
 
 ## Decision (owner, 2026-12-06)
 
@@ -43,8 +44,10 @@ third-party Omarchy plugin sees, as "keep it" requires.
    `haseen vapt tool-help` and `tool-run` do (`layers/vapt/workflow.py:493`
    `show_help`: print the owned document or run the reviewed help argv
    (`:505`), and for `tool-run` then `execv` an interactive shell (`:528`),
-   never the tool; skill `vapt.md:64-69` says the same). Neither opens a
-   port, so the tool text says so in place of an exposure line. The endpoint
+   never the tool; skill `vapt.md:64-69` says the same). Both verbs' text
+   names the reviewed help command as well as the documentation (the
+   `tool-run` one since the review round). Neither opens a port, so the tool
+   text says so in place of an exposure line. The endpoint
    branch now matches only `source === "endpoint"` (`:170`) and names its
    three helpers explicitly; an unknown source or helper gets no borrowed
    text. Two new strings, with Arabic.
@@ -136,9 +139,21 @@ third-party Omarchy plugin sees, as "keep it" requires.
    the shell root's QML and JS for `import qs.Commons|Ui|Common|Services|
    Widgets|Modules` (a JS `.import` too), and proves its scanner on a planted
    tree. Plans 222 and 223 remove the two known breaches
-   (`haseen.weather/Panel.qml:7`, `haseen.launcher/Panel.qml:5-6`); until
-   they merge, the test allow-lists exactly those two files and fails once
-   either is clean, so the list cannot outlive the breach.
+   (`haseen.weather/Panel.qml:7`, `haseen.launcher/Panel.qml:5-6`). The test
+   allow-listed exactly those two files and fails once a listed one is clean,
+   so the list cannot outlive the breach. Plan 222 (#180, `3279c3e3`) removed
+   the weather panel's, so its line is gone; the launcher's stays until plan
+   223 merges.
+10. **The VolumeRow mute check** (`tests/test-wheel.sh`, added by plan 222,
+    review round). Its last step left-clicked after the second right-click
+    had already unmuted the row and expected `false`, so it held whatever the
+    left button did. The row is now muted, then left-clicked, then
+    right-clicked, and the check expects `[true, true, true, false]`: still
+    muted after the left click, the level unchanged, unmuted by the second
+    right-click. The left click lands in the row's inset beside the track,
+    where only the row's own mouse area can take it: on the track it moves
+    the level, and `setVolume` unmutes above 0 by design
+    (`haseen.audio/VolumeRow.qml:28-33`), so a click there proves nothing.
 
 ## Rejected options
 
@@ -156,14 +171,18 @@ third-party Omarchy plugin sees, as "keep it" requires.
   wrong side; the widest side is correct both ways.
 - **Making native `CursorSurface` a wrapper over the compat one.** Native code
   must not import compat modules (item 9).
-- **Dropping the allow-list now.** The breaches are in files plans 222 and 223
-  own; editing them here would conflict with both.
+- **Dropping the allow-list at once.** The breaches were in files plans 222
+  and 223 own; editing them here would have conflicted with both.
+- **Left-clicking the VolumeRow track for the mute check.** It moves the
+  level, which unmutes above 0 by design; a click at the track's start did
+  not reach the track at all (the level stayed), which is why the check
+  clicks the inset on purpose and asserts the level is unchanged.
 
 ## Owner steps
 
-None to run. The coordinator drops each `ALLOWED` line in
-`tests/test-native-imports.sh` when plan 222 and plan 223 merge (the test
-fails once a listed file is clean).
+None to run. The coordinator drops the launcher's `ALLOWED` line in
+`tests/test-native-imports.sh` when plan 223 merges (the test fails once the
+file is clean).
 
 ## Evidence
 
@@ -196,12 +215,28 @@ Hermetic wrapper from the batch's common brief; TMPDIR under
   `tools/check-docs.sh`: "check-docs OK"; gitleaks on the range: no leaks;
   the privacy pattern over `git log -p`: nothing.
 
-## Pending
+## Review round
 
-- From the coordinator: once plan 222 (#180) merges, `tests/test-wheel.sh`'s
-  VolumeRow mute check ends with "a left click changes nothing" expecting
-  `false` after the second right-click has already unmuted the row, so it
-  cannot fail. Reorder it to mute first, left-click, and expect it to stay
-  muted, then confirm adding LeftButton to `acceptedButtons` fails it. #180
-  was still open when this branch was pushed; the coordinator sends this
-  with the merge-with-main round.
+The independent review approved the first head with no blockers. Plan 222
+merged as `3279c3e3` (#180), and `main` was merged into this branch (one
+conflict, the `plans/README.md` rows, kept sorted; no plan 222 panel file is
+touched here). Then: the tool-run text names the reviewed help command
+(item 1, a review nit, with Arabic and a security UI check), the weather
+allow-list line is gone (item 9), and the VolumeRow mute check is fixed
+(item 10).
+
+- `tests/test-wheel.sh`: 10/10. With `acceptedButtons: Qt.LeftButton |
+  Qt.RightButton` in `VolumeRow.qml` the mute check fails (actual
+  `[true,false,true,true]`: the left click unmuted); the mutation was
+  reverted (`git diff` of the file empty).
+- `grep -rnE 'qs\.(Commons|Ui|Common|Services|Widgets|Modules)\b'
+  share/haseen/shell/plugins/haseen.weather/`: no match.
+- `tests/test-native-imports.sh`, `tests/test-vapt-security-ui.sh` and
+  `tests/test-wheel.sh` together: 146/146.
+- `tests/run.sh --affected origin/main` after the merge (67 files):
+  6465/6468; the failures are the same three socket-path aborts as before
+  (`test-media`, `test-menu-back`, `test-wooting`), which pass 374/374 from a
+  short bind mount.
+- `SHELLCHECK=<0.12.0 binary> tools/lint.sh`: "lint OK";
+  `tools/check-docs.sh`: "check-docs OK"; `tools/i18n.py check`: "catalogs
+  fresh and complete for en, ar".
