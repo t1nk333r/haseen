@@ -160,16 +160,34 @@ whole history? Enter clears it, any other key keeps it." in the header) and
 then runs `cliphist wipe`, Home and End jump, Escape clears the query
 first. A click pastes.
 
-The paste is Omarchy's (`bin/omarchy-clipboard-paste-text`, `--shift-insert`;
-`bin/omarchy-clipboard-paste-file`): copy back, wait 0.15 s for the panel
-to go and the window under it to take the keyboard, then `wtype -M shift -k
-Insert -m shift` (`Cliphist.pasteScript`), as the owner decided on
-2026-12-07 (above). The entry never reaches wtype, which presses keys only.
-Where it cannot paste (wtype is not installed; wtype exits non-zero, as it
-does without the virtual-keyboard protocol; or `hyprctl -j activewindow`
-reports an XWayland window, where Shift+Insert pastes the primary
-selection) the entry stays copied and `haseen-notification-send` shows one
-low-urgency notice, "Copied" / "Paste it with Ctrl+V, or Ctrl+Shift+V in a
+The paste follows Omarchy's (`bin/omarchy-clipboard-paste-text`,
+`--shift-insert`; `bin/omarchy-clipboard-paste-file`), as the owner decided
+on 2026-12-07 (above): copy back, wait 0.15 s for the panel to go and the
+window under it to take the keyboard, then press the keys that paste the
+clipboard there (`Cliphist.pasteScript`). Shift+Insert is not that key
+everywhere. Apps read it as paste, but foot 1.28.0, haseen's default
+terminal, binds it to `primary-paste` (`/etc/xdg/foot/foot.ini:209`), and so
+do kitty, Ghostty and Alacritty (plan 103's table). Omarchy gets away with
+it because every terminal config it ships rebinds it to the clipboard
+(Omarchy 4.5 `config/foot/foot.ini:20`, `config/alacritty/alacritty.toml:22`,
+`config/ghostty/config:26`). haseen's seeded `share/haseen/default/foot/foot.ini`
+does not. So one `hyprctl -j activewindow` read, held to a second, picks:
+- `wtype -M ctrl -M shift -k v -m shift -m ctrl` (what binds.lua's SUPER + V
+  sends a terminal) in a window with the "terminal" tag. That is the tag
+  `share/haseen/default/hypr/windowrules.lua` gives the terminal classes and
+  binds.lua reads, so the class list stays in one place;
+- `wtype -M shift -k Insert -m shift` in any other window.
+
+The entry never reaches wtype, which presses keys only. It fails closed,
+pressing no key, when:
+- wtype is not installed;
+- wtype exits non-zero, as it does without the virtual-keyboard protocol;
+- the window is XWayland;
+- hyprctl is missing, fails, takes over a second, or prints something jq
+  cannot read.
+
+The entry then stays copied, and `haseen-notification-send` shows one
+low-urgency notice: "Copied" / "Paste it with Ctrl+V, or Ctrl+Shift+V in a
 terminal." (en and ar).
 
 ### 5. The emoji picker
@@ -179,13 +197,14 @@ borderless query line, cells of `max(44, display + md)` px, one highlight
 (the menu's 8% fill; before, `CursorSurface` drew the keyboard cursor at 18%
 and the hovered cell at 8% at once), Left and Right wrapping, Up and Down a
 row, PageUp and PageDown a page, the glyph empty state. Enter types the
-emoji as `omarchy-menu-emoji-insert` does (wl-copy, 0.15 s, Shift+Insert
-through wtype), with the clipboard's fallback: the same script after the
+emoji as `omarchy-menu-emoji-insert` does (wl-copy, 0.15 s, then the
+clipboard's keys through wtype: Ctrl+Shift+V in a terminal, Shift+Insert
+elsewhere), with the clipboard's fallback: the same script after the
 copy (`Cliphist.pasteTail`, which the emoji panel carries word for word and
 a test compares), so the emoji stays copied and the notice reads "Copied:
 😀". `share/haseen/omarchy/bin/omarchy-menu-emoji-insert` does the same
-(wl-copy, 0.15 s, Shift+Insert, the notice through `i18n`), with the emoji
-one argument after `--`. The grid still lists every emoji
+(wl-copy, 0.15 s, the same keys from the same hyprctl read, failing closed,
+the notice through `i18n`), with the emoji one argument after `--`. The grid still lists every emoji
 (plan 197), not Omarchy's first 1000. The `columns` and `rows` settings
 went: the card's width sets the columns.
 
@@ -228,6 +247,14 @@ own length: 840 ms for `omarchy`, 1800 ms for the others.
 
 - **Keep copy-only** (plan 018 stands) and **typing behind a setting, off by
   default**: the owner's other two answers on 2026-12-07 (above).
+- **Rebinding Shift+Insert to the clipboard in haseen's `foot.ini`**, as
+  Omarchy does in its terminal configs. haseen never edits a user's file
+  after seeding it (CLAUDE.md), so everyone with a seeded foot.ini would
+  still get the primary selection. The same holds for kitty, Ghostty,
+  Alacritty and WezTerm configs, which haseen does not ship. The terminal
+  tag that binds.lua's SUPER + V already relies on covers them all.
+- **Pressing Shift+Insert when the window cannot be read**: a terminal would
+  paste the primary selection, so a failed read presses nothing.
 - **ydotool** for typing: it writes to `/dev/uinput`, which plan 093
   refuses; wtype uses the compositor's virtual-keyboard protocol and needs
   no device access.
@@ -363,3 +390,29 @@ recorded (above), and for these changes, all made in PR #182:
 - `tools/lint.sh` with shellcheck 0.12.0, `tools/check-docs.sh`,
   `tools/i18n.py check` (two new strings in shell.json and notify.json, with
   Arabic) and `tools/fonts.py check` (303 files) are clean.
+
+### Review round 3 (PR #182)
+
+The delta review of PR #182 confirmed every round 2 item and asked for one
+change, made in PR #182. Shift+Insert pasted foot's primary selection, not
+the entry, because haseen does not rebind it as Omarchy's terminal configs
+do (§4 above).
+- `Cliphist.pasteTail`, the emoji panel's copy of it and
+  `omarchy-menu-emoji-insert` read the "terminal" tag from one
+  `timeout 1 hyprctl -j activewindow`. A terminal gets Ctrl+Shift+V and any
+  other window Shift+Insert.
+- A missing, failing, slow or unreadable hyprctl now presses no key. The
+  round 2 test "clipboard paste without hyprctl: Shift+Insert, no notice"
+  is now "no key is pressed".
+- `tests/test-menu-cards.sh`: 115/115. Both scripts, on a PATH of stubs
+  only:
+  - foot, kitty, Ghostty and Alacritty windows get Ctrl+Shift+V;
+  - Firefox and Nautilus windows get Shift+Insert;
+  - each of these presses no key and shows the notice: no wtype, wtype
+    failing in a terminal and elsewhere, an XWayland window, and hyprctl
+    missing, failing, hanging past the second or printing no JSON;
+  - each window class is checked against windowrules.lua's terminal tag
+    pattern;
+  - the hostile entry still reaches only cliphist and wl-copy.
+- `tests/test-omarchy-menu.sh`: 205/205, the same cases for
+  `omarchy-menu-emoji-insert`.

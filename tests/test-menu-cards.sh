@@ -14,9 +14,11 @@
 # 58 px row, the emoji grid wraps Left and Right, the clipboard asks before
 # Shift+Delete clears it and pastes on Enter through wtype (Shift+Enter only
 # copies), and the menu's search leaves disabled rows out. Then the paste
-# and emoji scripts on their own, on a PATH of stubs: where wtype is
-# missing, fails or the window is XWayland the text is copied and one notice
-# says how to paste it, and a hostile entry is data, never code. Settings an
+# and emoji scripts on their own, on a PATH of stubs: a terminal gets
+# Ctrl+Shift+V and any other window Shift+Insert; where wtype is missing or
+# fails, the window is XWayland or the hyprctl read fails, hangs or is not
+# JSON, no key is pressed, the text is copied and one notice says how to
+# paste it; and a hostile entry is data, never code. Settings an
 # older shell.json still sets (columns, rows, maxRows, previewHeight) load
 # without a warning.
 
@@ -271,13 +273,34 @@ insert_script="$(jq -r '.insertScript // empty' <<<"${RESULT:-null}")"
 assert_eq "the engine handed over the paste script and the emoji insert" "yes yes" \
     "$([[ -n $paste_script ]] && echo yes || echo no) $([[ -n $insert_script ]] && echo yes || echo no)"
 hint="Paste it with Ctrl+V, or Ctrl+Shift+V in a terminal."
+# The focused windows hyprctl -j activewindow describes: the class, and the
+# tags Hyprland's window rules gave it ("terminal" from windowrules.lua).
+declare -A WIN=(
+    [foot]='{"class":"foot","xwayland":false,"tags":["terminal*"]}'
+    [kitty]='{"class":"kitty","xwayland":false,"tags":["terminal*"]}'
+    [ghostty]='{"class":"com.mitchellh.ghostty","xwayland":false,"tags":["terminal*"]}'
+    [alacritty]='{"class":"Alacritty","xwayland":false,"tags":["terminal*"]}'
+    [firefox]='{"class":"firefox","xwayland":false,"tags":[]}'
+    [nautilus]='{"class":"org.gnome.Nautilus","xwayland":false,"tags":["files*"]}'
+    [xwayland]='{"class":"steam","xwayland":true,"tags":[]}'
+)
+# The tag those windows carry is the window rule's: every terminal class
+# above matches it, the others do not.
+tag_re="$(sed -n '/name = "haseen_terminal_tag"/,/tag = "+terminal"/s/^.*class = "\(.*\)" }.*$/\1/p' "$HASEEN_PATH/default/hypr/windowrules.lua" | sed 's/\\\\/\\/g')"
+for w in foot kitty ghostty alacritty firefox nautilus; do
+    class="$(jq -r .class <<<"${WIN[$w]}")"
+    tagged="$(jq -r '.tags | index("terminal*") != null' <<<"${WIN[$w]}")"
+    assert_eq "windowrules.lua tags $class as a terminal: $tagged" "$tagged" \
+        "$([[ -n $tag_re ]] && grep -Eq "$tag_re" <<<"$class" && echo true || echo false)"
+done
 # paste_run NAME WTYPE HYPRCTL SCRIPT TEXT — WTYPE is ok, fail or none;
-# HYPRCTL is wayland, xwayland or none. Leaves the run's files in $run.
+# HYPRCTL is a window above, none, fail (exits 1), hang (past the second)
+# or bad (not JSON). Leaves the run's files in $run.
 paste_run() {
     run="$SANDBOX/paste-$1"
     mkdir -p "$run/bin"
     local t
-    for t in cat grep sleep; do ln -s "$(PATH=/usr/bin command -v "$t")" "$run/bin/$t"; done
+    for t in cat sleep timeout jq; do ln -s "$(PATH=/usr/bin command -v "$t")" "$run/bin/$t"; done
     printf '#!/bin/sh\ncat >"%s/decode.in"\nprintf decoded\n' "$run" >"$run/bin/cliphist"
     printf '#!/bin/sh\nprintf "%%s\\0" "$@" >"%s/wl-copy.argv"\ncat >"%s/copied"\n' "$run" "$run" >"$run/bin/wl-copy"
     printf '#!/bin/sh\nprintf "%%s\\0" "$@" >"%s/notice"\n' "$run" >"$run/notify"
@@ -286,8 +309,14 @@ paste_run() {
     fail) printf '#!/bin/sh\nprintf "%%s\\0" "$@" >"%s/wtype.argv"\nexit 1\n' "$run" >"$run/bin/wtype" ;;
     esac
     case $3 in
-    wayland) printf '#!/bin/sh\nprintf %s\n' "'{\"xwayland\": false}'" >"$run/bin/hyprctl" ;;
-    xwayland) printf '#!/bin/sh\nprintf %s\n' "'{\"xwayland\": true}'" >"$run/bin/hyprctl" ;;
+    none) ;;
+    fail) printf '#!/bin/sh\necho "HYPRLAND_INSTANCE_SIGNATURE not set" >&2\nexit 1\n' >"$run/bin/hyprctl" ;;
+    hang) printf '#!/bin/sh\nsleep 5\n' >"$run/bin/hyprctl" ;;
+    bad) printf '#!/bin/sh\necho "ok, no JSON here"\n' >"$run/bin/hyprctl" ;;
+    *)
+        printf '%s\n' "${WIN[$3]}" >"$run/window.json"
+        printf '#!/bin/sh\ncat "%s/window.json"\n' "$run" >"$run/bin/hyprctl"
+        ;;
     esac
     for t in "$run"/bin/* "$run/notify"; do [[ -L $t ]] || chmod +x "$t"; done
     (cd "$run" && env -i PATH="$run/bin" /bin/sh -c "$4" sh "$5" "$run/notify" "Copied" "$hint") >"$run/out" 2>&1
@@ -297,43 +326,49 @@ nul() { printf '%s\0' "$@"; }
 same() { # same FILE ARGS... — FILE holds exactly ARGS, NUL-separated
     if [[ -f $1 ]] && cmp -s "$1" <(nul "${@:2}"); then echo same; else echo differs; fi
 }
-keys=(-M shift -k Insert -m shift)
+absent() { [[ -e $1 ]] && echo present || echo absent; }
+apps=(-M shift -k Insert -m shift)
+terms=(-M ctrl -M shift -k v -m shift -m ctrl)
 line=$'7\tsecond entry'
-for case in "none wayland" "fail wayland" "ok xwayland"; do
-    read -r w h <<<"$case"
-    paste_run "clip-$w-$h" "$w" "$h" "$paste_script" "$line"
-    at="clipboard paste, wtype $w, $h window"
-    assert_eq "$at: exits 0" "0" "$(cat "$run/status")"
-    assert_eq "$at: the entry is copied back" "decoded" "$(cat "$run/copied" 2>/dev/null)"
-    assert_eq "$at: one low-urgency notice says how to paste it" same \
-        "$(same "$run/notice" -u low -t 3000 Copied "$hint")"
+# Both scripts, the same cases: they share the tail after the copy.
+for kind in clip emoji; do
+    if [[ $kind == clip ]]; then script=$paste_script copied=decoded; else script=$insert_script copied=$line; fi
+    # Pasted: Ctrl+Shift+V in a terminal (foot reads Shift+Insert as the
+    # primary selection), Shift+Insert anywhere else; no notice.
+    for w in foot kitty ghostty alacritty firefox nautilus; do
+        paste_run "$kind-ok-$w" ok "$w" "$script" "$line"
+        if [[ $w == firefox || $w == nautilus ]]; then want=("${apps[@]}") keyname=Shift+Insert; else want=("${terms[@]}") keyname=Ctrl+Shift+V; fi
+        assert_eq "$kind, a $w window: copied, $keyname, no notice" "$copied same absent" \
+            "$(cat "$run/copied" 2>/dev/null) $(same "$run/wtype.argv" "${want[@]}") $(absent "$run/notice")"
+    done
+    # Not pasted: the text stays copied, no key is pressed (wtype fails only
+    # where it was tried), and one low-urgency notice says how to paste it.
+    for c in "none foot" "fail foot" "fail firefox" "ok xwayland" "ok none" "ok fail" "ok hang" "ok bad"; do
+        read -r wt hy <<<"$c"
+        paste_run "$kind-$wt-$hy" "$wt" "$hy" "$script" "$line"
+        at="$kind, wtype $wt, hyprctl $hy"
+        assert_eq "$at: exits 0 with the text copied" "0 $copied" "$(cat "$run/status") $(cat "$run/copied" 2>/dev/null)"
+        assert_eq "$at: one low-urgency notice" same "$(same "$run/notice" -u low -t 3000 Copied "$hint")"
+        if [[ $wt == ok ]]; then
+            assert_eq "$at: no key is pressed" absent "$(absent "$run/wtype.argv")"
+        fi
+    done
 done
-assert_eq "clipboard paste, wtype fails: it was tried with Shift+Insert" same "$(same "$SANDBOX/paste-clip-fail-wayland/wtype.argv" "${keys[@]}")"
-assert_eq "clipboard paste, XWayland window: no key is pressed" "absent" \
-    "$([[ -e $SANDBOX/paste-clip-ok-xwayland/wtype.argv ]] && echo present || echo absent)"
-paste_run clip-ok-none ok none "$paste_script" "$line"
-assert_eq "clipboard paste without hyprctl: Shift+Insert, no notice" "same absent" \
-    "$(same "$run/wtype.argv" "${keys[@]}") $([[ -e $run/notice ]] && echo present || echo absent)"
+assert_eq "clip, wtype fails in a terminal: Ctrl+Shift+V was tried" same "$(same "$SANDBOX/paste-clip-fail-foot/wtype.argv" "${terms[@]}")"
+assert_eq "clip, wtype fails elsewhere: Shift+Insert was tried" same "$(same "$SANDBOX/paste-clip-fail-firefox/wtype.argv" "${apps[@]}")"
 
 # A hostile entry: quotes, a command substitution, backticks, a leading dash
 # (and, for the emoji, a newline). It reaches cliphist and wl-copy as data;
 # wtype only ever presses the keys, so the text never reaches it; and nothing
 # in it runs.
 hostile=$'9\t-x \'"; $(touch pwned) `touch pwned2` $HOME'
-paste_run clip-hostile ok wayland "$paste_script" "$hostile"
+paste_run clip-hostile ok foot "$paste_script" "$hostile"
 assert_eq "hostile entry: cliphist reads exactly the line" same "$(cmp -s "$run/decode.in" <(printf '%s\n' "$hostile") && echo same || echo differs)"
-assert_eq "hostile entry: wtype gets the keys and nothing else" same "$(same "$run/wtype.argv" "${keys[@]}")"
+assert_eq "hostile entry: wtype gets the keys and nothing else" same "$(same "$run/wtype.argv" "${terms[@]}")"
 assert_eq "hostile entry: nothing in it ran" "0" "$(find "$run" -name 'pwned*' | wc -l)"
 emoji_hostile=$'-n \'"$(touch pwned)`touch pwned2`\nline 2'
-paste_run emoji-hostile none wayland "$insert_script" "$emoji_hostile"
+paste_run emoji-hostile none firefox "$insert_script" "$emoji_hostile"
 assert_eq "emoji insert, no wtype: the text is copied byte for byte" same \
     "$(cmp -s "$run/copied" <(printf '%s' "$emoji_hostile") && echo same || echo differs)"
 assert_eq "emoji insert: wl-copy is told only the type" same "$(same "$run/wl-copy.argv" --type text/plain)"
-assert_eq "emoji insert, no wtype: the notice" same "$(same "$run/notice" -u low -t 3000 Copied "$hint")"
 assert_eq "emoji insert: nothing in the text ran" "0" "$(find "$run" -name 'pwned*' | wc -l)"
-paste_run emoji-fail fail wayland "$insert_script" "😀"
-assert_eq "emoji insert, wtype fails: copied, tried, and the notice" "😀 same same" \
-    "$(cat "$run/copied") $(same "$run/wtype.argv" "${keys[@]}") $(same "$run/notice" -u low -t 3000 Copied "$hint")"
-paste_run emoji-ok ok wayland "$insert_script" "😀"
-assert_eq "emoji insert with wtype: Shift+Insert and no notice" "same absent" \
-    "$(same "$run/wtype.argv" "${keys[@]}") $([[ -e $run/notice ]] && echo present || echo absent)"

@@ -31,11 +31,11 @@ Scope {
             Quickshell.execDetached(["sh", "-c", "printf '%s\\n' \"$1\" | cliphist decode | wl-copy", "sh", entry.line]);
     }
 
-    // Copies it, then presses Shift+Insert in the window that has the
-    // keyboard once the panel has gone, as Omarchy's
-    // omarchy-clipboard-paste-text does (Cliphist.pasteScript); where it
-    // cannot, the entry stays copied and one low-urgency notice says how to
-    // paste it. Detached, so it outlives the panel that closes on the same
+    // Copies it, then presses the keys that paste in the window that has the
+    // keyboard once the panel has gone (Ctrl+Shift+V in a terminal,
+    // Shift+Insert elsewhere), as Omarchy's omarchy-clipboard-paste-text
+    // does (Cliphist.pasteScript); where it cannot, the entry stays copied
+    // and one low-urgency notice says how to paste it. Detached, so it outlives the panel that closes on the same
     // key.
     function paste(entry: var): void {
         if (entry)

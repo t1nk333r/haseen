@@ -43,21 +43,24 @@ Item {
     readonly property int cell: Math.max(MenuMetrics.space(44), Theme.font.display + Theme.spacing.md)
     readonly property int columns: Math.max(1, Math.floor(grid.width / cell))
 
-    // The emoji goes on the clipboard; then Shift+Insert types it once the
-    // panel has gone and the window under it has the keyboard again, as
-    // Omarchy's omarchy-menu-emoji-insert does (0.15 s, Shift+Insert; owner,
-    // 2026-12-07, plan 223). Where it cannot (no wtype, wtype fails, an
-    // XWayland window) the emoji stays copied and one low-urgency notice says
-    // how to paste it. The tail after the copy is haseen.clipboard's
-    // Cliphist.pasteTail, word for word: $2 the notification command, $3 and
-    // $4 the notice. Detached, so it outlives the panel.
+    // The emoji goes on the clipboard; then, once the panel has gone and the
+    // window under it has the keyboard again (0.15 s), the keys that paste it
+    // there, as Omarchy's omarchy-menu-emoji-insert does (owner, 2026-12-07,
+    // plan 223): Ctrl+Shift+V in a window tagged "terminal", Shift+Insert in
+    // any other. Where it cannot (no wtype, wtype fails, an XWayland window,
+    // a failed hyprctl read) no key is pressed, the emoji stays copied and
+    // one low-urgency notice says how to paste it. The tail after the copy is
+    // haseen.clipboard's Cliphist.pasteTail, word for word, which says why:
+    // $2 the notification command, $3 and $4 the notice. Detached, so it
+    // outlives the panel.
     readonly property string notifyBin: Paths.haseenPath.replace(/\/share\/haseen\/?$/, "") + "/bin/haseen-notification-send"
     readonly property string insertScript: "printf '%s' \"$1\" | wl-copy --type text/plain || exit; " +
         "n=$2 s=$3 b=$4; " +
         "note() { \"$n\" -u low -t 3000 \"$s\" \"$b\" >/dev/null 2>&1 || :; }; " +
         "command -v wtype >/dev/null 2>&1 || { note; exit 0; }; sleep 0.15; " +
-        "if command -v hyprctl >/dev/null 2>&1 && hyprctl -j activewindow 2>/dev/null | grep -q '\"xwayland\": *true'; then note; exit 0; fi; " +
-        "wtype -M shift -k Insert -m shift || note"
+        "w=$(timeout 1 hyprctl -j activewindow 2>/dev/null) || { note; exit 0; }; " +
+        "k=$(printf '%s' \"$w\" | jq -r 'if .xwayland == true then \"x\" elif ((.tags // []) | map(rtrimstr(\"*\")) | index(\"terminal\")) != null then \"t\" else \"g\" end' 2>/dev/null) || k=; " +
+        "case $k in t) wtype -M ctrl -M shift -k v -m shift -m ctrl || note ;; g) wtype -M shift -k Insert -m shift || note ;; *) note ;; esac"
 
     function accept(index: int): void {
         const item = results[index];

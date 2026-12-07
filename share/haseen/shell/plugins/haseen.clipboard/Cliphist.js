@@ -155,26 +155,35 @@ function cacheDir(runtimeDir) {
 const PRIVATE = "private() { [ -d \"$1\" ] && [ ! -L \"$1\" ] && [ -O \"$1\" ] && [ \"$(stat -c %a -- \"$1\")\" = 700 ]; }\n";
 
 // The paste (History.paste), as Omarchy's omarchy-clipboard-paste-text
-// --shift-insert does it (owner, 2026-12-07, plan 223): the line goes in as
-// $1 and the entry is copied back. Then, once the panel has gone and the
-// window under it has the keyboard (0.15 s), Shift+Insert, which terminals
-// and other apps alike read as paste. The entry never reaches wtype: it
-// presses keys only. Where it cannot paste (no wtype, wtype fails, which it
-// does without the virtual-keyboard protocol, or an XWayland window, where
-// Shift+Insert pastes the primary selection) the entry stays copied and
-// $2 (haseen-notification-send) shows $3 and $4 as one low-urgency notice.
+// does it (owner, 2026-12-07, plan 223): the line goes in as $1 and the
+// entry is copied back. Then, once the panel has gone and the window under
+// it has the keyboard (0.15 s), the keys that paste the clipboard there.
+// Apps read Shift+Insert as paste, but foot, kitty, Ghostty, Alacritty and
+// WezTerm read it as the primary selection (plan 103); Omarchy rebinds it in
+// every terminal config it ships, haseen does not. So a window the
+// "terminal" tag marks (share/haseen/default/hypr/windowrules.lua, the tag
+// binds.lua's SUPER + V reads) gets Ctrl+Shift+V, what SUPER + V sends it,
+// and any other window Shift+Insert. The entry never reaches wtype: it
+// presses keys only. It fails closed: no wtype, wtype failing (as it does
+// without the virtual-keyboard protocol), an XWayland window (where neither
+// is sure to paste the clipboard), or a `hyprctl -j activewindow` read that
+// fails, takes over a second or is not JSON jq can read, and no key is
+// pressed. The entry stays copied and $2 (haseen-notification-send) shows
+// $3 and $4 as one low-urgency notice.
 function pasteScript() {
     return "printf '%s\\n' \"$1\" | cliphist decode | wl-copy || exit; " + pasteTail();
 }
 
 // What follows the copy, shared by the paste and by haseen.emoji's insert
-// (its Panel.qml carries the same text): $2..$4 as above.
+// (its Panel.qml carries the same text, and a test compares them): $2..$4
+// as above.
 function pasteTail() {
     return "n=$2 s=$3 b=$4; " +
         "note() { \"$n\" -u low -t 3000 \"$s\" \"$b\" >/dev/null 2>&1 || :; }; " +
         "command -v wtype >/dev/null 2>&1 || { note; exit 0; }; sleep 0.15; " +
-        "if command -v hyprctl >/dev/null 2>&1 && hyprctl -j activewindow 2>/dev/null | grep -q '\"xwayland\": *true'; then note; exit 0; fi; " +
-        "wtype -M shift -k Insert -m shift || note";
+        "w=$(timeout 1 hyprctl -j activewindow 2>/dev/null) || { note; exit 0; }; " +
+        "k=$(printf '%s' \"$w\" | jq -r 'if .xwayland == true then \"x\" elif ((.tags // []) | map(rtrimstr(\"*\")) | index(\"terminal\")) != null then \"t\" else \"g\" end' 2>/dev/null) || k=; " +
+        "case $k in t) wtype -M ctrl -M shift -k v -m shift -m ctrl || note ;; g) wtype -M shift -k Insert -m shift || note ;; *) note ;; esac";
 }
 
 // The one image decode, shared by the row thumbnail and the pane: argv for a

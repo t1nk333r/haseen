@@ -4,10 +4,15 @@
 # David Heinemeier Hansson), which copies it for a moment and types
 # Shift+Insert with wtype. haseen does the same as its emoji picker (owner,
 # 2026-12-07, plan 223, superseding plan 018's copy-only rule) and leaves the
-# emoji on the clipboard, as haseen.emoji does. Where it cannot type (no
-# wtype, wtype fails without the virtual-keyboard protocol, or the focused
-# window is XWayland, where Shift+Insert pastes the primary selection) one
-# short low-urgency notice says to paste it (plan 093).
+# emoji on the clipboard, as haseen.emoji does. Omarchy rebinds Shift+Insert
+# to the clipboard in every terminal config it ships and haseen does not, so
+# a window the "terminal" tag marks (hypr/windowrules.lua) gets Ctrl+Shift+V,
+# what SUPER + V sends it, and any other window Shift+Insert, the same keys
+# haseen.clipboard's Cliphist.pasteTail picks. It fails closed: where it
+# cannot type (no wtype, wtype fails without the virtual-keyboard protocol,
+# an XWayland window, or a hyprctl read that fails, hangs or is not JSON) no
+# key is pressed and one short low-urgency notice says to paste it (plan
+# 093).
 set -Eeuo pipefail
 # shellcheck source=../lib.sh
 source "$(dirname "$(readlink -f "$0")")/../lib.sh"
@@ -32,10 +37,16 @@ notice() {
         "$(i18n "Paste it with Ctrl+V, or Ctrl+Shift+V in a terminal.")" >/dev/null 2>&1 || true
 }
 
-# Shift+Insert pastes the primary selection in an X client, not the emoji.
-xwayland_focused() {
-    command -v hyprctl >/dev/null 2>&1 || return 1
-    grep -q '"xwayland": *true' <<<"$(hyprctl -j activewindow 2>/dev/null || true)"
+# paste_keys — t (a terminal: Ctrl+Shift+V), g (any other window:
+# Shift+Insert) or nothing (XWayland, or the read failed: press no key), from
+# one `hyprctl -j activewindow` read held to a second.
+paste_keys() {
+    local w k
+    command -v jq >/dev/null 2>&1 || return 0
+    w="$(timeout 1 hyprctl -j activewindow 2>/dev/null)" || return 0
+    k="$(jq -r 'if .xwayland == true then "x" elif ((.tags // []) | map(rtrimstr("*")) | index("terminal")) != null then "t" else "g" end' \
+        <<<"$w" 2>/dev/null)" || return 0
+    printf '%s\n' "$k"
 }
 
 if ! command -v wtype >/dev/null 2>&1; then
@@ -44,8 +55,8 @@ if ! command -v wtype >/dev/null 2>&1; then
 fi
 # The menu that called this lets go of the keyboard first (Omarchy: 0.15 s).
 $DRY_RUN || sleep 0.15
-if xwayland_focused; then
-    notice
-    exit 0
-fi
-run wtype -M shift -k Insert -m shift || notice
+case "$(paste_keys)" in
+t) run wtype -M ctrl -M shift -k v -m shift -m ctrl || notice ;;
+g) run wtype -M shift -k Insert -m shift || notice ;;
+*) notice ;;
+esac
