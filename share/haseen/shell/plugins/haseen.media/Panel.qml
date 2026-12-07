@@ -57,8 +57,10 @@ Column {
     readonly property real position: player && controls.time ? player.position : 0
     readonly property bool ticking: player !== null && player.isPlaying && controls.time
 
-    width: Theme.fontSize * 24
-    spacing: Theme.gap
+    // A card as wide as Omarchy's audio panel, 380 px, rows 14 px apart
+    // (plan 222; Omarchy has no media panel of its own).
+    width: Theme.panelWidth(380)
+    spacing: Theme.space(14)
 
     // A player's name as MPRIS gives it; only the model's own fallback
     // ("Player") is interface text.
@@ -110,40 +112,20 @@ Column {
         }
     }
 
-    // Secondary text: readable on the panel (Theme.subtle), never muted.
-    readonly property color subtle: Theme.subtle(Theme.surface)
+    // Secondary text, as Omarchy's panels draw it: the foreground darkened.
+    readonly property color subtle: Qt.darker(Theme.foreground, 1.5)
 
-    // A transport button: a glyph cell sized for the panel, not the bar.
-    component Control: BarButton {
-        implicitHeight: Math.round(Theme.fontSize * 2.4)
-        padding: Theme.gap
+    // A transport button: Omarchy's borderless action button at title size.
+    component Control: PanelActionButton {
+        fontSize: Theme.font.title
     }
 
-    Item {
-        width: parent.width
-        height: Theme.fontSize * 2.2
-
-        Text {
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            text: I18n.tr("Media")
-            color: Theme.accent
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.font.title
-        }
-
-        Text {
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(implicitWidth, parent.width / 2)
-            visible: root.players.length === 1
-            elide: Text.ElideRight
-            textFormat: Text.PlainText
-            text: root.labels.length > 0 ? root.shown(root.labels[0]) : ""
-            color: root.subtle
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.font.bodySmall
-        }
+    // The hero: a note, the title, and the player when there is one.
+    PanelHero {
+        iconText: "\u{F075A}"
+        iconOpacity: root.player !== null && root.player.isPlaying ? 1.0 : 0.5
+        title: I18n.tr("Media")
+        meta: root.players.length === 1 && root.labels.length > 0 ? root.shown(root.labels[0]) : ""
     }
 
     Text {
@@ -153,14 +135,14 @@ Column {
         text: I18n.tr("Nothing is playing (no MPRIS player on the bus).")
         color: root.subtle
         font.family: Theme.fontFamily
-        font.pixelSize: Theme.font.body
+        font.pixelSize: Theme.font.bodySmall
     }
 
     // The switcher: one pill per player, the shown one filled.
     Flow {
         width: parent.width
         visible: root.players.length > 1
-        spacing: Theme.gap
+        spacing: Theme.space(6)
 
         Repeater {
             model: root.labels
@@ -178,20 +160,20 @@ Column {
 
     Row {
         visible: root.player !== null
-        spacing: Theme.gap * 2
+        spacing: Theme.space(14)
 
         Item {
             id: cover
 
-            width: Theme.fontSize * 7
+            width: Theme.space(84)
             height: width
 
             Rectangle {
                 anchors.fill: parent
                 radius: Theme.radius
-                color: Theme.surfaceAlt
-                border.color: Theme.border
-                border.width: Theme.borderWidth
+                color: Theme.normalFill
+                border.color: Theme.normalBorderColor
+                border.width: Theme.normalBorderWidth
                 visible: artImage.status !== Image.Ready
             }
 
@@ -219,8 +201,8 @@ Column {
 
         Column {
             anchors.verticalCenter: parent.verticalCenter
-            width: root.width - cover.width - Theme.gap * 2
-            spacing: Math.round(Theme.gap / 2)
+            width: root.width - cover.width - Theme.space(14)
+            spacing: Theme.space(2)
 
             Text {
                 width: parent.width
@@ -264,7 +246,7 @@ Column {
     Column {
         width: parent.width
         visible: root.controls.time
-        spacing: Math.round(Theme.gap / 2)
+        spacing: Theme.space(2)
         LayoutMirroring.enabled: false
         LayoutMirroring.childrenInherit: true
 
@@ -313,20 +295,23 @@ Column {
             id: transport
 
             anchors.horizontalCenter: parent.horizontalCenter
-            spacing: Theme.gap
+            spacing: Theme.space(8)
 
             // Off is the foreground, not muted: off is a state, not disabled.
             Control {
+                anchors.verticalCenter: parent.verticalCenter
                 visible: root.controls.shuffle
-                glyph: "\uf074"
-                color: root.player && root.player.shuffle ? Theme.accent : Theme.foreground
+                iconText: "\uf074"
+                foreground: root.player && root.player.shuffle ? Theme.accent : Theme.foreground
+                tooltipText: I18n.tr("Shuffle")
                 onClicked: root.toggleShuffle()
             }
 
             Control {
+                anchors.verticalCenter: parent.verticalCenter
                 visible: root.controls.previous
-                glyph: "\uf048"
-                color: Theme.foreground
+                iconText: "\uf048"
+                tooltipText: I18n.tr("Previous track")
                 onClicked: root.player.previous()
             }
 
@@ -335,13 +320,12 @@ Column {
             Item {
                 objectName: "playPause"
                 visible: root.controls.playPause
-                implicitWidth: playGlyph.implicitWidth + Theme.gap * 3
-                implicitHeight: Math.round(Theme.fontSize * 2.4)
+                anchors.verticalCenter: parent.verticalCenter
+                implicitWidth: Theme.space(48)
+                implicitHeight: Theme.space(34)
 
                 Rectangle {
                     anchors.fill: parent
-                    anchors.topMargin: 3
-                    anchors.bottomMargin: 3
                     radius: Theme.radius
                     color: Theme.accent
                     opacity: playMouse.containsMouse ? 0.85 : 1
@@ -366,57 +350,79 @@ Column {
             }
 
             Control {
+                anchors.verticalCenter: parent.verticalCenter
                 visible: root.controls.next
-                glyph: "\uf051"
-                color: Theme.foreground
+                iconText: "\uf051"
+                tooltipText: I18n.tr("Next track")
                 onClicked: root.player.next()
             }
 
             Control {
+                anchors.verticalCenter: parent.verticalCenter
                 visible: root.controls.loop
-                glyph: root.player ? Media.loopGlyph(root.player.loopState) : ""
-                color: root.player && root.player.loopState !== MprisLoopState.None ? Theme.accent : Theme.foreground
+                iconText: root.player ? Media.loopGlyph(root.player.loopState) : ""
+                foreground: root.player && root.player.loopState !== MprisLoopState.None ? Theme.accent : Theme.foreground
+                tooltipText: I18n.tr("Repeat")
                 onClicked: root.cycleLoop()
             }
         }
     }
 
-    Item {
+    // The player's own volume, as the audio panel's app rows draw it: a
+    // 22 px glyph column, the slider, the level at the end, in a cursor row.
+    CursorSurface {
         width: parent.width
-        height: Math.round(Theme.fontSize * 2)
+        height: volumeRow.implicitHeight + Theme.spacing.controlGap
         visible: root.controls.volume
+        hasCursor: volumeHover.hovered
 
-        Glyph {
-            id: volumeIcon
+        HoverHandler {
+            id: volumeHover
+        }
+
+        Row {
+            id: volumeRow
 
             anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            width: Theme.fontSize * 2
-            glyph: Media.volumeGlyph(root.player ? root.player.volume : 0)
-            color: Theme.foreground
-        }
-
-        TrackBar {
-            anchors.left: volumeIcon.right
-            anchors.right: volumePct.left
-            anchors.leftMargin: Theme.gap
-            anchors.rightMargin: Theme.gap
-            anchors.verticalCenter: parent.verticalCenter
-            value: root.player ? root.player.volume : 0
-            onMoved: v => root.setVolume(v)
-        }
-
-        Text {
-            id: volumePct
-
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            width: Theme.fontSize * 2.6
-            horizontalAlignment: Text.AlignRight
-            text: Math.round((root.player ? root.player.volume : 0) * 100) + "%"
-            color: root.subtle
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.font.bodySmall
+            anchors.leftMargin: Theme.space(6)
+            anchors.rightMargin: Theme.space(6)
+            spacing: Theme.space(8)
+
+            Text {
+                id: volumeIcon
+
+                width: Theme.space(22)
+                anchors.verticalCenter: parent.verticalCenter
+                horizontalAlignment: Text.AlignHCenter
+                textFormat: Text.PlainText
+                text: Media.volumeGlyph(root.player ? root.player.volume : 0)
+                color: Theme.foreground
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.font.title
+            }
+
+            TrackBar {
+                width: parent.width - volumeIcon.width - volumePct.width - parent.spacing * 2
+                anchors.verticalCenter: parent.verticalCenter
+                value: root.player ? root.player.volume : 0
+                onMoved: v => root.setVolume(v)
+            }
+
+            Text {
+                id: volumePct
+
+                width: Theme.space(36)
+                anchors.verticalCenter: parent.verticalCenter
+                horizontalAlignment: Text.AlignRight
+                textFormat: Text.PlainText
+                text: Math.round((root.player ? root.player.volume : 0) * 100) + "%"
+                color: root.subtle
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.font.caption
+                font.bold: true
+            }
         }
     }
 }

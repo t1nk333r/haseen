@@ -1,3 +1,8 @@
+// Hero and slider sections drawn as Omarchy's monitor panel
+// (shell/plugins/panels/monitor/Panel.qml, v4.6.0-rc2). MIT, Copyright (c)
+// David Heinemeier Hansson.
+// haseen: own devices and writes (haseen brightness), haseen widgets and
+// theme tokens.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -49,12 +54,14 @@ Column {
     property var errors: ({})
     // The writes run, for the debugIpc test hook only.
     property var sent: []
-    readonly property color subtle: Theme.subtle(Theme.surface)
+    readonly property color subtle: Qt.darker(Theme.foreground, 1.5)
 
     readonly property bool nightlightShown: Plugins.componentUrl("haseen.nightlight", "service") !== "" && Config.isListed("haseen.nightlight") && Config.isEnabled("haseen.nightlight")
 
-    width: Theme.fontSize * 24
-    spacing: Theme.gap
+    // Omarchy's monitor card is 380 px, its sections 14 px apart
+    // (monitor/Panel.qml:854,906).
+    width: Theme.panelWidth(380)
+    spacing: Theme.space(14)
 
     function noteValue(id: string, value: int): void {
         if (value < 0 || live[id] === value)
@@ -185,28 +192,12 @@ Column {
         }
     }
 
-    Item {
-        width: parent.width
-        height: Theme.fontSize * 2.2
-
-        Text {
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            text: I18n.tr("Display")
-            color: Theme.accent
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.font.title
-        }
-
-        Text {
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            visible: !root.ddcDone
-            text: I18n.tr("Looking for monitors…")
-            color: root.subtle
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.font.bodySmall
-        }
+    // The hero: a display glyph, the title, and what the panel is doing
+    // (monitor/Panel.qml:914-1013).
+    PanelHero {
+        iconText: "\u{F0379}"
+        title: I18n.tr("Display")
+        meta: !root.ddcDone ? I18n.tr("Looking for monitors…") : root.nightlightShown && Flags.nightlight ? I18n.tr("Night light on") : ""
     }
 
     Repeater {
@@ -216,6 +207,8 @@ Column {
             objectProp: "id"
         }
 
+        // A device's section: a separator, its name upper case with the level
+        // on the right, then the slider in a cursor row (:1015-1084).
         delegate: Column {
             id: row
 
@@ -226,7 +219,7 @@ Column {
             readonly property string error: root.errors[device.id] || ""
 
             width: root.width
-            spacing: Math.round(Theme.gap / 2)
+            spacing: Theme.space(14)
 
             FileView {
                 path: row.device.watch
@@ -236,66 +229,90 @@ Column {
                 onLoaded: root.noteValue(row.device.id, Model.toInt(text()))
             }
 
-            Item {
+            PanelSeparator {}
+
+            Column {
                 width: parent.width
-                height: Math.round(Theme.fontSize * 1.8)
+                spacing: Theme.space(6)
 
-                Glyph {
-                    id: glyph
+                Item {
+                    width: parent.width
+                    implicitHeight: Math.max(header.implicitHeight, percentText.implicitHeight)
 
-                    anchors.left: parent.left
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: Theme.fontSize * 2
-                    glyph: Model.glyph(row.device.kind)
+                    Text {
+                        id: glyph
+
+                        anchors.left: parent.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
+                        text: Model.glyph(row.device.kind)
+                        color: Theme.dim(Theme.foreground)
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.font.caption
+                    }
+
+                    PanelSectionHeader {
+                        id: header
+
+                        anchors.left: glyph.right
+                        anchors.leftMargin: Theme.space(6)
+                        anchors.right: percentText.left
+                        anchors.rightMargin: Theme.space(6)
+                        anchors.verticalCenter: parent.verticalCenter
+                        elide: Text.ElideRight
+                        text: row.device.label.toUpperCase()
+                    }
+
+                    Text {
+                        id: percentText
+
+                        anchors.right: parent.right
+                        anchors.rightMargin: Theme.space(6)
+                        anchors.verticalCenter: parent.verticalCenter
+                        textFormat: Text.PlainText
+                        text: row.shownPercent + "%"
+                        color: Theme.dim(Theme.foreground)
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.font.caption
+                        font.bold: true
+                    }
+                }
+
+                CursorSurface {
+                    width: parent.width
+                    height: slider.implicitHeight + Theme.spacing.controlGap
+                    hasCursor: sliderHover.hovered
+
+                    HoverHandler {
+                        id: sliderHover
+                    }
+
+                    // Backlights send while dragged (each new level once), a
+                    // DDC monitor once on release; a 3-level keyboard snaps to
+                    // its levels.
+                    TrackBar {
+                        id: slider
+
+                        anchors.fill: parent
+                        anchors.leftMargin: Theme.space(6)
+                        anchors.rightMargin: Theme.space(6)
+                        live: Model.live(row.device.kind)
+                        steps: row.device.max < 100 ? row.device.max : 0
+                        value: Model.percent(row.value, row.device.max) / 100
+                        onMoved: v => root.send(row.device, Model.fromFraction(v, row.device.max))
+                    }
                 }
 
                 Text {
-                    anchors.left: glyph.right
-                    anchors.leftMargin: Theme.gap
-                    anchors.right: percentText.left
-                    anchors.rightMargin: Theme.gap
-                    anchors.verticalCenter: parent.verticalCenter
+                    width: parent.width
+                    visible: row.error !== ""
+                    wrapMode: Text.WordWrap
                     textFormat: Text.PlainText
-                    elide: Text.ElideRight
-                    text: row.device.label
-                    color: Theme.foreground
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.font.body
-                }
-
-                Text {
-                    id: percentText
-
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: row.shownPercent + "%"
-                    color: root.subtle
+                    text: row.error !== "" ? I18n.tr("%1 did not accept the change", row.device.label) : ""
+                    color: Theme.urgent
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.font.bodySmall
                 }
-            }
-
-            // Backlights send while dragged (each new level once), a DDC
-            // monitor once on release; a 3-level keyboard snaps to its levels.
-            TrackBar {
-                id: slider
-
-                width: parent.width
-                live: Model.live(row.device.kind)
-                steps: row.device.max < 100 ? row.device.max : 0
-                value: Model.percent(row.value, row.device.max) / 100
-                onMoved: v => root.send(row.device, Model.fromFraction(v, row.device.max))
-            }
-
-            Text {
-                width: parent.width
-                visible: row.error !== ""
-                wrapMode: Text.WordWrap
-                textFormat: Text.PlainText
-                text: row.error !== "" ? I18n.tr("%1 did not accept the change", row.device.label) : ""
-                color: Theme.urgent
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.font.bodySmall
             }
         }
     }
@@ -307,45 +324,67 @@ Column {
         text: I18n.tr(Model.emptyText(root.devices.length, root.sysfsDone && root.ddcDone))
         color: root.subtle
         font.family: Theme.fontFamily
-        font.pixelSize: Theme.font.body
+        font.pixelSize: Theme.font.bodySmall
     }
 
-    Item {
-        width: parent.width
-        height: Math.round(Theme.fontSize * 2.4)
+    PanelSeparator {
         visible: root.nightlightShown
+    }
 
-        CursorSurface {
-            anchors.fill: parent
-            hasCursor: nightMouse.containsMouse
-        }
+    // The night light: a cursor row with its switch at the end; the row
+    // takes the click.
+    CursorSurface {
+        width: parent.width
+        height: nightRow.implicitHeight + Theme.spacing.md
+        visible: root.nightlightShown
+        hasCursor: nightMouse.containsMouse
 
-        Glyph {
-            id: nightGlyph
+        Item {
+            id: nightRow
 
             anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            width: Theme.fontSize * 2
-            glyph: "\uf186"
-            color: Flags.nightlight ? Theme.accent : Theme.foreground
-        }
-
-        Text {
-            anchors.left: nightGlyph.right
-            anchors.leftMargin: Theme.gap
-            anchors.verticalCenter: parent.verticalCenter
-            text: I18n.tr("Night light")
-            color: Theme.foreground
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.font.body
-        }
-
-        // The state only: the row's MouseArea above it takes the click.
-        Pill {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            text: Flags.nightlight ? I18n.tr("On") : I18n.tr("Off")
-            active: Flags.nightlight
+            anchors.leftMargin: Theme.space(6)
+            anchors.rightMargin: Theme.space(6)
+            implicitHeight: nightSwitch.implicitHeight
+
+            Text {
+                id: nightGlyph
+
+                width: Theme.space(22)
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                horizontalAlignment: Text.AlignHCenter
+                textFormat: Text.PlainText
+                text: "\u{F186}"
+                color: Theme.foreground
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.font.title
+            }
+
+            Text {
+                anchors.left: nightGlyph.right
+                anchors.leftMargin: Theme.space(8)
+                anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
+                text: I18n.tr("Night light")
+                color: Theme.foreground
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.font.body
+                font.bold: Flags.nightlight
+            }
+
+            // The state only: the row's MouseArea above it takes the click.
+            PanelSwitch {
+                id: nightSwitch
+
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                interactive: false
+                hasCursor: nightMouse.containsMouse
+                checked: Flags.nightlight
+            }
         }
 
         MouseArea {

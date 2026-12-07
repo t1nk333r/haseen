@@ -69,8 +69,10 @@ Column {
     readonly property int pad: Theme.spacing.popupPadding
     readonly property color subtle: Theme.subtle(Theme.popups.background)
 
-    width: Theme.fontSize * 54
-    spacing: Theme.spacing.xxl
+    // Two cards side by side in a 680 px card (plan 162), sized as Omarchy
+    // sizes its panels (plan 222).
+    width: Theme.panelWidth(680)
+    spacing: Theme.space(14)
 
     // record(sample, t) — one sample into the histories. The stream handler
     // calls it with the arrival time; a test calls it with its own clock.
@@ -245,45 +247,17 @@ Column {
     }
 
     // --- header --------------------------------------------------------------
-    Row {
-        width: parent.width
-        spacing: Theme.spacing.xl
-
-        Glyph {
-            anchors.verticalCenter: parent.verticalCenter
-            glyph: String.fromCodePoint(0xf4bc)
-            color: Theme.accent
-            font.pixelSize: Theme.font.iconLarge
-        }
-
-        // As wide as its longer line, each line as wide as the column, so a
-        // mirrored panel aligns both to the right.
-        Column {
-            anchors.verticalCenter: parent.verticalCenter
-            width: Math.max(title.implicitWidth, subtitleText.implicitWidth)
-
-            Text {
-                id: title
-
-                width: parent.width
-                text: I18n.tr("Your computer")
-                color: Theme.foreground
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.font.title
-                font.bold: true
-            }
-
-            Text {
-                id: subtitleText
-
-                width: parent.width
-                visible: text !== ""
-                text: root.subtitle()
-                color: root.subtle
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.font.bodySmall
+    // Omarchy's panel hero (plan 222): the glyph in the foreground, the title,
+    // the uptime as its caption.
+    PanelHero {
+        iconComponent: Component {
+            Glyph {
+                glyph: String.fromCodePoint(0xf4bc)
+                font.pixelSize: Theme.font.display
             }
         }
+        title: I18n.tr("Your computer")
+        meta: root.subtitle()
     }
 
     PanelSeparator {}

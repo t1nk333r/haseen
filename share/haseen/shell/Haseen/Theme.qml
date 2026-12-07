@@ -123,6 +123,17 @@ Singleton {
         return Qt.darker(c, 1.4);
     }
 
+    // The width of a panel's content when its card is `card` px wide, as
+    // Omarchy sizes its panels: the card's contentWidth less the popup
+    // padding and the border on each side (Ui/KeyboardPanel.qml:571; audio
+    // 380, weather 480, clock 560). PanelSurface adds both back (plan 222).
+    function panelWidth(card: real): int {
+        const s = popups.borderSpec;
+        const w = s && s.width > 0 ? s.width : 0;
+        const sides = s && s.widths ? s.widths.left + s.widths.right : w * 2;
+        return space(card) - spacing.popupPadding * 2 - sides;
+    }
+
     // fg at alpha painted over an opaque bg, as one opaque colour.
     function over(fg: color, alpha: real, bg: color): color {
         const c = Ink.over(fg, alpha, bg);
