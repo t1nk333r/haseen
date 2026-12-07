@@ -158,7 +158,9 @@ Window {
         eq("kinds: each one is a setting", { volume: false, brightness: false, mic: false, layout: false, lockKeys: true },
            O.kinds({ volume: false, brightness: false, mic: false, layout: false, lockKeys: true }));
         eq("kinds: lock keys need a real true", false, O.kinds({ lockKeys: "true" }).lockKeys);
-        eq("mic glyphs", ["\uf130", "\uf131"], [O.micGlyph(false), O.micGlyph(true)]);
+        eq("mic glyphs, Omarchy's Material Design pair (plan 221)", ["\u{F036C}", "\u{F036D}"], [O.micGlyph(false), O.micGlyph(true)]);
+        eq("keyboard and brightness glyphs, Omarchy's too", ["\u{F030C}", "\u{F0379}"], [O.layoutCard("English (US)", "").glyph, O.BRIGHTNESS]);
+        eq("the level column is pinned to the loud volume glyph", O.volumeGlyph(1, false), O.widestIcon);
         eq("level card clamps", [1, 0, true], (c => [c.value, O.levelCard("x", -2, false).value, O.levelCard("x", 0.5, true).dim])(O.levelCard("x", 3, false)));
         eq("layout card: the code in the glyph cell, the name as the line",
            { glyph: "", text: "AR", label: "Arabic (Buckwalter)", value: 0, dim: false }, O.layoutCard("Arabic (Buckwalter)", "AR"));
@@ -189,7 +191,7 @@ if [[ -x $QML ]]; then
     while read -r line; do
         assert_eq "js: ${line#*UNIT-FAIL }" "" "fail"
     done < <(grep 'UNIT-FAIL' <<<"$units" || true)
-    assert_eq "js unit count" "53" "$(grep -c 'UNIT-PASS' <<<"$units")"
+    assert_eq "js unit count" "55" "$(grep -c 'UNIT-PASS' <<<"$units")"
 else
     _fail "qml runner missing: $QML"
 fi

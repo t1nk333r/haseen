@@ -7,12 +7,32 @@ import qs.Haseen
 import qs.Haseen.Widgets
 
 // haseen.polkit: the session's polkit authentication agent. When an app asks
-// for a privileged action, a dialog shows the polkit message, the identity
-// and the PAM prompt; the window exists only during a request.
+// for a privileged action, a prompt asks for the password over a dimmed
+// screen; the window exists only during a request.
 //
 // polkit accepts one agent per session. If another agent registered first
 // (hyprpolkitagent, DMS, omarchy-shell), registration fails, one line is
 // logged, and that agent keeps answering; nothing else changes.
+//
+// The prompt is Omarchy 4.6's (shell/plugins/polkit/PolkitAgent.qml at
+// v4.6.0-rc2, MIT, Copyright (c) David Heinemeier Hansson; plan 221): the
+// [polkit] tokens (:14-25), a full-screen scrim in polkit.scrim (:438-441),
+// a 312 x 78 card holding one row, a padlock in polkit.accent beside the
+// password field with its dots, its "Enter password" placeholder and a 2 px
+// cursor (:87-90, :494-590), the polkit message in a pill above the card
+// (:594-653), a square with the fingerprint glyph while PAM waits on a
+// finger (:481-492), and a Cancel pill below once the pointer moves
+// (:655-700). A wrong password flashes: the border-error border, the words in
+// text-error, "Wrong" for 1200 ms and a -8 / 8 / 0 px shake (:290-311).
+// Omarchy dims the screen behind this prompt, and so does haseen: the owner
+// declined a dimmed backdrop for the menu, the launcher and the pickers only
+// (2026-12-06, plan 221).
+//
+// What it does is unchanged: the same flow calls (submit, cancel, the
+// identity choice), Escape cancels, and the field takes no input until
+// polkit asks for it. Fingerprint mode reads PAM's own message: pam_fprintd
+// asks for no input and says to touch the reader, where Omarchy parses
+// /etc/pam.d/polkit-1.
 Scope {
     id: root
 
@@ -22,6 +42,16 @@ Scope {
     property var screen: null
 
     readonly property var flow: agent.flow
+
+    // A response went to polkit and its answer has not come back.
+    property bool submitted: false
+    // A wrong password, for 1200 ms (errorTimer).
+    property bool errorFlash: false
+    property real shakeOffset: 0
+    property bool cancelRevealed: false
+
+    readonly property bool responseRequired: flow !== null && flow.isResponseRequired
+    readonly property bool fingerprintMode: flow !== null && !responseRequired && !submitted && !errorFlash && !flow.supplementaryIsError && /finger/i.test(flow.supplementaryMessage)
 
     function focusedScreen(): var {
         const mon = Hyprland.focusedMonitor;
@@ -39,6 +69,47 @@ Scope {
         return identity.displayName || identity.string || "";
     }
 
+    // `[polkit]`'s border spec with every colour at the section's
+    // border-alpha, which Omarchy reads for both keys (PolkitAgent.qml:21);
+    // Theme.surfaceSpec reads <key>-alpha.
+    function borderSpec(error: bool): var {
+        const key = error ? "border-error" : "border";
+        const spec = Theme.surfaceSpec("polkit", key, error ? Theme.polkit.borderError : Theme.polkit.border, Math.max(1, Theme.space(2)));
+        const a = key !== "border" && Theme.shellValues["polkit." + key] ? Theme.pickAlpha("polkit.border-alpha", 1.0) : 1.0;
+        if (a >= 1)
+            return spec;
+        const fade = c => {
+            const q = typeof c === "string" ? Qt.color(c) : c;
+            return Theme.alpha(q, q.a * a);
+        };
+        return {
+            color: fade(spec.color),
+            width: spec.width,
+            gradient: {
+                colors: spec.gradient.colors.map(fade),
+                angle: spec.gradient.angle,
+                enabled: spec.gradient.enabled
+            }
+        };
+    }
+
+    function failed(): void {
+        submitted = false;
+        errorFlash = true;
+        errorTimer.restart();
+        if (!Theme.reduceMotion)
+            shakeAnimation.restart();
+    }
+
+    function reset(): void {
+        submitted = false;
+        errorFlash = false;
+        errorTimer.stop();
+        shakeAnimation.stop();
+        shakeOffset = 0;
+        cancelRevealed = false;
+    }
+
     // Registration is asynchronous. When another agent owns the session,
     // Quickshell logs "An authentication agent already exists for the given
     // subject" and isRegistered stays false.
@@ -47,6 +118,56 @@ Scope {
 
         path: "/org/haseen/PolkitAgent"
         onIsRegisteredChanged: console.info(root.pluginId + ": " + (isRegistered ? "registered as the polkit agent" : "polkit agent unregistered"))
+        onIsActiveChanged: root.reset()
+    }
+
+    Connections {
+        target: root.flow
+
+        function onIsResponseRequiredChanged() {
+            if (root.flow && root.flow.isResponseRequired)
+                root.submitted = false;
+        }
+        function onAuthenticationFailed() {
+            root.failed();
+        }
+    }
+
+    // Single shot, armed by a wrong password: the flash lasts 1200 ms
+    // (PolkitAgent.qml:299-304).
+    // haseen:ui-timeout
+    Timer {
+        id: errorTimer
+
+        interval: 1200
+        repeat: false
+        onTriggered: root.errorFlash = false
+    }
+
+    SequentialAnimation {
+        id: shakeAnimation
+
+        NumberAnimation {
+            target: root
+            property: "shakeOffset"
+            to: -8
+            duration: Theme.duration(35)
+            easing.type: Easing.OutQuad
+        }
+        NumberAnimation {
+            target: root
+            property: "shakeOffset"
+            to: 8
+            duration: Theme.duration(50)
+            easing.type: Easing.InOutQuad
+        }
+        NumberAnimation {
+            target: root
+            property: "shakeOffset"
+            to: 0
+            duration: Theme.duration(55)
+            easing.type: Easing.OutQuad
+        }
     }
 
     LazyLoader {
@@ -68,168 +189,9 @@ Scope {
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
-            // Escape cancels whatever has focus. A key handler on the field
-            // only ran while polkit wanted a response: the field is disabled
-            // otherwise, and this window holds the keyboard exclusively.
-            Shortcut {
-                sequence: "Escape"
-                context: Qt.WindowShortcut
-                onActivated: {
-                    if (root.flow)
-                        root.flow.cancelAuthenticationRequest();
-                }
-            }
-
-            PanelSurface {
-                anchors.centerIn: parent
-                padding: Theme.gap * 3
-                // Its own window, not a PanelPopup: mirror the dialog here in
-                // a right-to-left language (plan 109).
-                LayoutMirroring.enabled: I18n.rightToLeft
-                LayoutMirroring.childrenInherit: true
-
-                Column {
-                    width: Theme.fontSize * 28
-                    spacing: Theme.gap * 1.5
-
-                    Row {
-                        spacing: Theme.gap
-
-                        Glyph {
-                            glyph: "\uf023"
-                            color: Theme.accent
-                        }
-
-                        Text {
-                            text: I18n.tr("Authentication required")
-                            color: Theme.accent
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.font.title
-                        }
-                    }
-
-                    Text {
-                        width: parent.width
-                        text: root.flow ? root.flow.message : ""
-                        color: Theme.foreground
-                        wrapMode: Text.Wrap
-                        textFormat: Text.PlainText
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.font.body
-                    }
-
-                    Text {
-                        width: parent.width
-                        visible: root.flow !== null && root.flow.identities.length > 0
-                        text: {
-                            if (!root.flow)
-                                return "";
-                            const name = root.identityName(root.flow.selectedIdentity);
-                            return root.flow.identities.length > 1 ? I18n.tr("As %1  (click to switch)", name) : I18n.tr("As %1", name);
-                        }
-                        color: Theme.muted
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.font.bodySmall
-
-                        MouseArea {
-                            anchors.fill: parent
-                            enabled: root.flow !== null && root.flow.identities.length > 1
-                            onClicked: {
-                                const ids = Array.from(root.flow.identities);
-                                const i = ids.indexOf(root.flow.selectedIdentity);
-                                root.flow.selectedIdentity = ids[(i + 1) % ids.length];
-                            }
-                        }
-                    }
-
-                    Rectangle {
-                        width: parent.width
-                        height: Theme.fontSize * 2.6
-                        radius: Theme.radius
-                        color: Theme.surfaceAlt
-                        border.color: input.activeFocus ? Theme.accent : Theme.border
-                        border.width: Theme.borderWidth
-
-                        TextInput {
-                            id: input
-
-                            anchors.fill: parent
-                            anchors.leftMargin: Theme.gap * 1.5
-                            anchors.rightMargin: Theme.gap * 1.5
-                            verticalAlignment: TextInput.AlignVCenter
-                            echoMode: root.flow && root.flow.responseVisible ? TextInput.Normal : TextInput.Password
-                            enabled: root.flow !== null && root.flow.isResponseRequired
-                            focus: true
-                            color: Theme.foreground
-                            selectionColor: Theme.selection
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.font.body
-                            onAccepted: {
-                                if (root.flow && root.flow.isResponseRequired) {
-                                    root.flow.submit(text);
-                                    text = "";
-                                }
-                            }
-                            Component.onCompleted: forceActiveFocus()
-                            // The field starts disabled until polkit asks for the
-                            // response; a disabled item cannot hold focus, so the
-                            // completion-time forceActiveFocus() is lost and typing
-                            // and Enter would go nowhere. Take focus when it opens.
-                            onEnabledChanged: if (enabled)
-                                forceActiveFocus()
-                        }
-
-                        Text {
-                            anchors.left: parent.left
-                            anchors.leftMargin: Theme.gap * 1.5
-                            anchors.verticalCenter: parent.verticalCenter
-                            visible: input.text === ""
-                            text: root.flow && root.flow.inputPrompt !== "" ? root.flow.inputPrompt : I18n.tr("Password")
-                            color: Theme.muted
-                            font.family: Theme.fontFamily
-                            font.pixelSize: Theme.font.body
-                        }
-                    }
-
-                    Text {
-                        width: parent.width
-                        visible: text !== ""
-                        text: {
-                            if (!root.flow)
-                                return "";
-                            if (root.flow.supplementaryMessage !== "")
-                                return root.flow.supplementaryMessage;
-                            return root.flow.failed ? I18n.tr("Authentication failed, try again") : "";
-                        }
-                        color: root.flow && (root.flow.supplementaryIsError || root.flow.failed) ? Theme.urgent : Theme.muted
-                        wrapMode: Text.Wrap
-                        textFormat: Text.PlainText
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.font.bodySmall
-                    }
-
-                    Row {
-                        anchors.right: parent.right
-                        spacing: Theme.gap
-
-                        // Theme.foreground, not the bar's colour: on a
-                        // transparent bar that one can match the dialog.
-                        BarButton {
-                            height: Theme.fontSize * 2.2
-                            text: I18n.tr("Cancel")
-                            color: Theme.foreground
-                            onClicked: root.flow.cancelAuthenticationRequest()
-                        }
-
-                        BarButton {
-                            height: Theme.fontSize * 2.2
-                            text: I18n.tr("Authenticate")
-                            color: Theme.foreground
-                            highlighted: true
-                            onClicked: input.accepted()
-                        }
-                    }
-                }
+            PolkitPrompt {
+                anchors.fill: parent
+                service: root
             }
         }
     }

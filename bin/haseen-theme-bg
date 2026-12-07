@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 # haseen:summary List, set or cycle the current theme's background image
-# haseen:args <list|current|set FILE|next> [--dry-run]
+# haseen:args <list|current|set FILE|next|blur [--screen WxH]> [--dry-run]
 #
 # Adapted from Omarchy bin/omarchy-theme-bg-next and omarchy-theme-bg-set (MIT,
 # Copyright (c) David Heinemeier Hansson): current/background is a symlink to
-# the image, and the background service is restarted to show it.
+# the image, and the background service is restarted to show it. set and
+# next also blur the new image for the lock screen, in the background (plan
+# 221): Omarchy's lock blurs it live, which haseen's software renderer cannot.
 set -Eeuo pipefail
 
 BIN_DIR="$(dirname "$(readlink -f "$0")")"
@@ -17,7 +19,7 @@ source "$HASEEN_PATH/layers/theme/theme-lib.sh"
 
 usage() {
     cat <<EOF
-Usage: haseen theme bg <list|current|set FILE|next> [--dry-run]
+Usage: haseen theme bg <list|current|set FILE|next|blur [--screen WxH]> [--dry-run]
 
   list      every background of the current theme, full paths, one per line:
             $THEME_USER_BACKGROUNDS_DIR/<theme>/ first, then the theme's own
@@ -26,9 +28,14 @@ Usage: haseen theme bg <list|current|set FILE|next> [--dry-run]
   set FILE  show FILE: a path from \`list\`, its file name, or any PNG, JPEG,
             WebP, GIF or BMP image
   next      the one after the current image in \`list\`, wrapping around
+  blur      write the lock screen's blurred copy of the current image now:
+            $THEME_LOCK_BACKGROUND, at the
+            largest monitor's size (or --screen WxH); nothing to do when it
+            is up to date
 
 set and next replace the link atomically and restart $THEME_BG_UNIT
-when it runs. No backgrounds yet? haseen theme fetch.
+when it runs, then start blur in the background (in a graphical session;
+HASEEN_LOCK_BLUR=0 turns that off). No backgrounds yet? haseen theme fetch.
 EOF
 }
 
@@ -60,6 +67,7 @@ apply() {
     if $DRY_RUN; then
         echo "DRYRUN: link $THEME_BACKGROUND_LINK -> $1"
         theme_background_reload
+        theme_lock_background_refresh
         return 0
     fi
     mkdir -p "$THEME_CURRENT_DIR"
@@ -70,6 +78,9 @@ apply() {
     exec 9>&-
     info "background: $1"
     theme_background_reload
+    # After the reload, which waits for the transition to start: the blur
+    # then never competes with the change on screen.
+    theme_lock_background_refresh
 }
 
 case "$cmd" in
@@ -127,6 +138,27 @@ next)
         fi
     done
     apply "$next"
+    ;;
+blur)
+    screen=""
+    while (($# > 0)); do
+        case "$1" in
+        --screen)
+            screen="${2:-}"
+            shift $(($# >= 2 ? 2 : 1))
+            ;;
+        --screen=*)
+            screen="${1#--screen=}"
+            shift
+            ;;
+        *)
+            usage >&2
+            exit 2
+            ;;
+        esac
+    done
+    [[ -z $screen || $screen =~ ^[1-9][0-9]*x[1-9][0-9]*$ ]] || die "--screen takes WIDTHxHEIGHT in pixels, e.g. 2560x1440"
+    theme_lock_background_render "$screen"
     ;;
 *)
     usage >&2

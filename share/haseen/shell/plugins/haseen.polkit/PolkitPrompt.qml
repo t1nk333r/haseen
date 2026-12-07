@@ -1,0 +1,347 @@
+import QtQuick
+import qs.Haseen
+import qs.Haseen.Widgets
+
+// The polkit prompt that haseen.polkit's window shows: the scrim, the card,
+// the message pill above it and the Cancel pill below. A file of its own so
+// a test can build and draw it in the offscreen engine, where no PanelWindow
+// exists. `service` is the haseen.polkit Service; everything the prompt does
+// goes through it and its flow (Service.qml says what and why).
+Item {
+    id: prompt
+
+    // The haseen.polkit Service.
+    property var service: null
+    readonly property var flow: service ? service.flow : null
+
+    readonly property int contentMargin: Theme.spacing.panelPadding
+    readonly property int fieldHeight: Math.max(Theme.space(42), Theme.spacing.controlHeight)
+    readonly property int cardHeight: fieldHeight + contentMargin * 2
+    // A wide field for a password; a square framing the fingerprint
+    // glyph while PAM waits on a finger.
+    readonly property int cardWidth: prompt.service.fingerprintMode ? cardHeight : Math.min(Theme.space(312), Math.max(Theme.space(260), width - Theme.gapsOut * 2))
+    readonly property var cardBorder: prompt.service.borderSpec(prompt.service.errorFlash)
+    readonly property bool gradientBorder: !!(cardBorder.gradient && cardBorder.gradient.enabled)
+    readonly property string fontFamily: Theme.font.menuFamily
+    property point firstPoint: Qt.point(-1, -1)
+
+    function submit(): void {
+        if (!prompt.flow || !prompt.flow.isResponseRequired)
+            return;
+        prompt.service.submitted = true;
+        prompt.service.errorFlash = false;
+        prompt.flow.submit(input.text);
+        input.text = "";
+    }
+
+    // Escape cancels whatever has focus. A key handler on the field
+    // only ran while polkit wanted a response: the field is disabled
+    // otherwise, and this window holds the keyboard exclusively.
+    Shortcut {
+        sequence: "Escape"
+        context: Qt.WindowShortcut
+        onActivated: {
+            if (prompt.flow)
+                prompt.flow.cancelAuthenticationRequest();
+        }
+    }
+
+    // The pointer moving shows the Cancel pill (Omarchy's
+    // PointerMoveGate, 8 px).
+    HoverHandler {
+        onPointChanged: {
+            if (!hovered || prompt.service.cancelRevealed)
+                return;
+            const p = point.position;
+            if (prompt.firstPoint.x < 0)
+                prompt.firstPoint = p;
+            else if (Math.hypot(p.x - prompt.firstPoint.x, p.y - prompt.firstPoint.y) >= 8)
+                prompt.service.cancelRevealed = true;
+        }
+    }
+
+    Item {
+        anchors.fill: parent
+        // Its own window, not a PanelPopup: mirror the prompt here in
+        // a right-to-left language (plan 109).
+        LayoutMirroring.enabled: I18n.rightToLeft
+        LayoutMirroring.childrenInherit: true
+
+        Rectangle {
+            anchors.fill: parent
+            color: Theme.polkit.scrim
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            onClicked: {
+                prompt.service.cancelRevealed = true;
+                input.forceActiveFocus();
+            }
+        }
+
+        Rectangle {
+            id: card
+
+            width: prompt.cardWidth
+            height: prompt.cardHeight
+            anchors.centerIn: parent
+            anchors.horizontalCenterOffset: prompt.service.shakeOffset
+            radius: Theme.radius
+            color: Theme.polkit.background
+            border.color: prompt.gradientBorder ? "transparent" : prompt.cardBorder.color
+            border.width: prompt.gradientBorder ? 0 : prompt.cardBorder.width
+
+            Loader {
+                anchors.fill: parent
+                active: prompt.gradientBorder
+                z: 1
+
+                sourceComponent: BorderRing {
+                    spec: prompt.cardBorder
+                    radius: card.radius
+                }
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                onClicked: input.forceActiveFocus()
+            }
+
+            // Fingerprint mode: the sensor glyph, alone.
+            Text {
+                anchors.centerIn: parent
+                visible: prompt.service.fingerprintMode
+                text: "\u{F0237}"
+                textFormat: Text.PlainText
+                color: prompt.service.errorFlash ? Theme.polkit.textError : Theme.polkit.accent
+                font.family: prompt.fontFamily
+                // fonts-ignore: Omarchy's sensor glyph, 0.7 of the field (PolkitAgent.qml:485-490)
+                font.pixelSize: Math.round(prompt.fieldHeight * 0.7)
+            }
+
+            Row {
+                visible: !prompt.service.fingerprintMode
+                anchors.fill: parent
+                anchors.margins: card.border.width + prompt.contentMargin
+                spacing: Theme.space(14)
+
+                Text {
+                    width: Theme.space(26)
+                    height: prompt.fieldHeight
+                    text: "\u{F023}"
+                    textFormat: Text.PlainText
+                    color: prompt.service.errorFlash ? Theme.polkit.textError : Theme.polkit.accent
+                    font.family: prompt.fontFamily
+                    font.pixelSize: Theme.font.iconLarge
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                }
+
+                Item {
+                    width: parent.width - Theme.space(40)
+                    height: prompt.fieldHeight
+
+                    TextInput {
+                        id: input
+
+                        anchors.fill: parent
+                        verticalAlignment: TextInput.AlignVCenter
+                        echoMode: prompt.flow && prompt.flow.responseVisible ? TextInput.Normal : TextInput.Password
+                        passwordCharacter: "\u{2022}"
+                        enabled: prompt.flow !== null && prompt.flow.isResponseRequired
+                        readOnly: prompt.service.submitted || prompt.service.errorFlash
+                        focus: true
+                        clip: true
+                        color: prompt.service.errorFlash ? Theme.polkit.textError : Theme.polkit.text
+                        selectionColor: Theme.alpha(Theme.polkit.accent, 0.45)
+                        selectedTextColor: Theme.polkit.text
+                        cursorVisible: activeFocus && !prompt.service.submitted && !prompt.service.errorFlash
+                        font.family: prompt.fontFamily
+                        font.pixelSize: Theme.font.iconLarge
+                        onAccepted: prompt.submit()
+                        onTextEdited: prompt.service.cancelRevealed = false
+                        Component.onCompleted: forceActiveFocus()
+                        // The field starts disabled until polkit asks for the
+                        // response; a disabled item cannot hold focus, so the
+                        // completion-time forceActiveFocus() is lost and typing
+                        // and Enter would go nowhere. Take focus when it opens.
+                        onEnabledChanged: if (enabled)
+                            forceActiveFocus()
+                    }
+
+                    // PAM's own prompt or message when it has one, else
+                    // Omarchy's words; "Wrong" while the failure flashes.
+                    Text {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: input.text.length === 0
+                        text: {
+                            if (prompt.service.errorFlash)
+                                return I18n.tr("Wrong");
+                            if (prompt.service.submitted)
+                                return I18n.tr("Checking…");
+                            if (prompt.flow && prompt.flow.supplementaryMessage !== "")
+                                return prompt.flow.supplementaryMessage;
+                            return I18n.tr("Enter password");
+                        }
+                        textFormat: Text.PlainText
+                        color: prompt.service.errorFlash || (prompt.flow && prompt.flow.supplementaryIsError) ? Theme.polkit.textError : Theme.polkit.text
+                        opacity: prompt.service.errorFlash ? 1 : 0.36
+                        font.family: prompt.fontFamily
+                        font.pixelSize: Theme.font.iconLarge
+                        elide: Text.ElideRight
+                    }
+
+                    // Omarchy's cursor over the empty field.
+                    Rectangle {
+                        width: Math.max(1, Theme.space(2))
+                        height: Theme.space(24)
+                        anchors.left: parent.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        color: Theme.polkit.text
+                        visible: input.activeFocus && input.text.length === 0 && !prompt.service.submitted && !prompt.service.errorFlash
+                    }
+                }
+            }
+        }
+
+        // What is being asked for: polkit's message above the card,
+        // and, with more than one identity to answer as, which one,
+        // a click away from the next.
+        Rectangle {
+            readonly property real naturalWidth: Math.ceil(Math.max(messageMetrics.advanceWidth, identity.visible ? identityMetrics.advanceWidth : 0)) + Theme.space(24)
+
+            width: Math.min(naturalWidth, Math.max(0, prompt.width - Theme.gapsOut * 2))
+            height: Math.max(Theme.space(28), lines.implicitHeight + Theme.space(identity.visible ? 16 : 10))
+            anchors.horizontalCenter: card.horizontalCenter
+            anchors.bottom: card.top
+            anchors.bottomMargin: Theme.space(10)
+            radius: Theme.radius
+            color: Theme.polkit.background
+            clip: true
+
+            TextMetrics {
+                id: messageMetrics
+
+                font: message.font
+                text: message.text
+            }
+
+            TextMetrics {
+                id: identityMetrics
+
+                font: identity.font
+                text: identity.text
+            }
+
+            Column {
+                id: lines
+
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.leftMargin: Theme.space(12)
+                anchors.rightMargin: Theme.space(12)
+                spacing: Theme.space(3)
+
+                Text {
+                    id: message
+
+                    width: parent.width
+                    text: prompt.flow && prompt.flow.message !== "" ? prompt.flow.message : I18n.tr("Authentication required")
+                    textFormat: Text.PlainText
+                    maximumLineCount: 1
+                    color: Theme.polkit.text
+                    font.family: prompt.fontFamily
+                    font.pixelSize: Theme.font.bodySmall
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideMiddle
+                }
+
+                Text {
+                    id: identity
+
+                    width: parent.width
+                    visible: prompt.flow !== null && prompt.flow.identities.length > 1
+                    text: visible ? I18n.tr("As %1  (click to switch)", prompt.service.identityName(prompt.flow.selectedIdentity)) : ""
+                    textFormat: Text.PlainText
+                    maximumLineCount: 1
+                    color: Theme.polkit.text
+                    opacity: 0.6
+                    font.family: prompt.fontFamily
+                    font.pixelSize: Theme.font.bodySmall
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideMiddle
+
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: identity.visible
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            const ids = Array.from(prompt.flow.identities);
+                            const i = ids.indexOf(prompt.flow.selectedIdentity);
+                            prompt.flow.selectedIdentity = ids[(i + 1) % ids.length];
+                        }
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            id: cancelPill
+
+            property real shown: prompt.service.cancelRevealed ? 1 : 0
+
+            visible: shown > 0
+            opacity: shown
+            width: Math.ceil(cancelText.implicitWidth) + Theme.space(24)
+            height: Math.max(Theme.space(28), Math.ceil(cancelText.implicitHeight) + Theme.space(10))
+            anchors.horizontalCenter: card.horizontalCenter
+            anchors.top: card.bottom
+            anchors.topMargin: Theme.space(10)
+            radius: Theme.radius
+            color: cancelArea.containsMouse ? Theme.over(Theme.polkit.text, Theme.hoverFillAlpha, Theme.polkit.background) : Theme.polkit.background
+
+            transform: Translate {
+                y: -Theme.space(4) * (1 - cancelPill.shown)
+            }
+
+            Behavior on shown {
+                id: cancelShowing
+
+                NumberAnimation {
+                    duration: Theme.duration(cancelShowing.targetValue > 0 ? 180 : 120)
+                    easing.type: Easing.Bezier
+                    easing.bezierCurve: Theme.easeOut
+                }
+            }
+
+            Text {
+                id: cancelText
+
+                anchors.centerIn: parent
+                text: I18n.tr("Cancel")
+                textFormat: Text.PlainText
+                color: Theme.polkit.text
+                opacity: cancelArea.containsMouse ? 1 : 0.72
+                font.family: prompt.fontFamily
+                font.pixelSize: Theme.font.bodySmall
+            }
+
+            MouseArea {
+                id: cancelArea
+
+                anchors.fill: parent
+                enabled: prompt.service.cancelRevealed
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: {
+                    if (prompt.flow)
+                        prompt.flow.cancelAuthenticationRequest();
+                }
+            }
+        }
+    }
+}

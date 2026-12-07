@@ -23,7 +23,7 @@
     "actionsAlign": {
       "type": "string",
       "default": "right",
-      "description": "Which end of a card its buttons sit at: right or left"
+      "description": "Which end of a card its buttons sat at: right or left. Kept so older configs still validate; since plan 221 the buttons are a bar across the card, so it changes nothing"
     },
     "showCountdown": {
       "type": "boolean",
@@ -38,7 +38,7 @@
     "width": {
       "type": "integer",
       "default": 380,
-      "description": "Card and panel width in px (240-800)"
+      "description": "Card and panel width in px at the theme's base font size (240-800), scaled with the font"
     },
     "hideSettingsAction": {
       "type": "boolean",
@@ -102,8 +102,8 @@
     },
     "edgeSpacing": {
       "type": "integer",
-      "default": 12,
-      "description": "Gap between the deck and the screen edge / bar, in px (0-64)"
+      "default": -1,
+      "description": "Gap between the deck and the screen edge / bar, in px (0-64); -1 follows half of Hyprland's gaps_out"
     },
     "avoidFullscreen": {
       "type": "string",

@@ -32,6 +32,15 @@ import qs.Haseen
 // enrolled finger, a hint inside the field) is adapted from Omarchy's lock,
 // shell/plugins/lock/Service.qml (MIT, Copyright (c) David Heinemeier
 // Hansson).
+//
+// The background (plan 221): `haseen theme bg blur` writes a blurred copy of
+// current/background to $HASEEN_USER_STATE/lock/background.jpg and names its
+// source in background.source ("path<TAB>mtime"). At start and at every lock
+// this reads the record and asks once, in the background, what
+// current/background is now (readlink and stat, the line theme-lib.sh's
+// theme_lock_background_key writes); the view shows the picture only while
+// the two agree, so a stale or missing one leaves the flat background, and
+// the lock never waits for the answer.
 Scope {
     id: root
 
@@ -52,6 +61,9 @@ Scope {
     // Result of the last fprintd check (refreshFingerprint()).
     property bool fingerprintEnrolled: false
     readonly property bool fingerprintAvailable: fingerprintEnabled && fingerprintEnrolled && !_fingerprintGaveUp
+    // The reader kept failing and fingerprint unlock gave up: the view crosses
+    // its glyph out and says so, as Omarchy's lock does (plan 221).
+    readonly property bool fingerprintUnavailable: fingerprintEnabled && fingerprintEnrolled && _fingerprintGaveUp
     // The last pam_fprintd message was an error ("Failed to match fingerprint").
     property bool fingerprintError: false
     property bool _fingerprintGaveUp: false
@@ -124,6 +136,21 @@ Scope {
     // prompt: those are not a wrong password.
     property int failedAttempts: 0
 
+    // The blurred background (plan 221): the record beside the picture and
+    // what current/background resolves to now.
+    readonly property string lockDir: Paths.userState + "/lock"
+    readonly property string backgroundLink: Paths.userState + "/current/background"
+    property string _backgroundRecord: ""
+    property string _backgroundNow: ""
+    readonly property bool backgroundFresh: _backgroundRecord !== "" && _backgroundRecord === _backgroundNow
+    readonly property string backgroundSource: backgroundFresh ? Paths.fileUrl(lockDir + "/background.jpg") : ""
+
+    function refreshBackground(): void {
+        backgroundRecord.reload();
+        if (!backgroundCheck.running)
+            backgroundCheck.running = true;
+    }
+
     function _text(v: var, fallback: string): string {
         return typeof v === "string" && v !== "" ? v : fallback;
     }
@@ -133,6 +160,7 @@ Scope {
             return;
         _reset();
         failedAttempts = 0;
+        refreshBackground();
         _fingerprintGaveUp = false;
         _fingerprintQuickFailures = 0;
         // The cached answer starts the reader at once; this one catches a
@@ -168,6 +196,13 @@ Scope {
         if (pam.active)
             pam.abort();
         _failed(I18n.mark("Cancelled"), "");
+    }
+
+    // Typing again after a failure: the field goes back to its resting state,
+    // as Omarchy's clears its failure (v4.6.0-rc2 LockView.qml:220).
+    function clearFailure(): void {
+        if (!busy && message !== "")
+            _reset();
     }
 
     function closePreview(): void {
@@ -342,8 +377,14 @@ Scope {
                 root._unlocked();
                 return;
             }
-            root._failed(result === PamResult.MaxTries ? I18n.mark("Too many attempts") : I18n.mark("Wrong password"), "");
+            if (result === PamResult.MaxTries) {
+                root._failed(I18n.mark("Too many attempts"), "");
+                root.failedAttempts += 1;
+                return;
+            }
+            // Omarchy's words, with the count (lock.authenticationFailed).
             root.failedAttempts += 1;
+            root._failed(I18n.mark("Authentication failed (%1)"), String(root.failedAttempts));
         }
         onError: error => root._failed(I18n.mark("Authentication error: %1"), PamError.toString(error))
     }
@@ -419,7 +460,28 @@ Scope {
         }
     }
 
-    Component.onCompleted: refreshFingerprint()
+    FileView {
+        id: backgroundRecord
+
+        path: root.lockDir + "/background.source"
+        printErrors: false
+        onLoaded: root._backgroundRecord = text().trim()
+        onLoadFailed: root._backgroundRecord = ""
+    }
+
+    Process {
+        id: backgroundCheck
+
+        command: ["sh", "-c", "p=$(readlink -f -- \"$1\") && [ -f \"$p\" ] && printf '%s\\t%s\\n' \"$p\" \"$(stat -c %Y -- \"$p\")\"", "sh", root.backgroundLink]
+        stdout: StdioCollector {
+            onStreamFinished: root._backgroundNow = text.trim()
+        }
+    }
+
+    Component.onCompleted: {
+        refreshFingerprint();
+        refreshBackground();
+    }
 
     // Test hook, preview mode only: submit a password to the preview over
     // IPC (`qs ipc call haseen.lock submit x`) instead of injecting keys.

@@ -137,6 +137,7 @@ Singleton {
     function duration(ms: real): real {
         return reduceMotion ? 0 : ms;
     }
+    readonly property var easeOut: [0.23, 1.0, 0.32, 1.0, 1.0, 1.0]
 
     // Not under Hyprland (a test, a greeter session): hyprctl has nothing to
     // ask, so nothing runs and the fallbacks stay.

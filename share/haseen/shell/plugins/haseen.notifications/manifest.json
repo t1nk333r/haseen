@@ -17,8 +17,8 @@
   "settings": {
     "timeout": {
       "type": "integer",
-      "default": 5000,
-      "description": "Popup lifetime in ms when the sender asks for the server default"
+      "default": 8000,
+      "description": "Popup lifetime in ms of a normal notification whose sender names none; a low one gets 5000 at most, a critical one stays, and a sender's own lifetime is kept between these and 30000"
     },
     "maxPopups": {
       "type": "integer",
@@ -32,8 +32,8 @@
     },
     "width": {
       "type": "integer",
-      "default": 360,
-      "description": "Popup width in px"
+      "default": 380,
+      "description": "Popup width in px at the theme's base font size, scaled with the font"
     }
   },
   "permissions": [
