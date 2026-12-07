@@ -38,6 +38,18 @@ assert_contains "the popup is told when it closes" "$shellqml" "open: shell.open
 assert_contains "a going panel keeps its own place" "$shellqml" "opener: (shell.panelPlaces[panelLoader.modelData] || {}).opener || null"
 assert_contains "a key opens a panel under its own widget" "$shellqml" "from = bar.openerFor(Placement.home(id, panelHomes, bar.barIds()));"
 assert_contains "the bars register with the shell" "$shellqml" "shell.noteBar(screenScope.modelData.name, screenBar);"
+# The capture toolbar opening over an open panel takes that panel's screen,
+# not one from its own earlier opening (plan 184). shell.qml builds the bars'
+# layer-shell windows, which need a compositor, so this branch is read here:
+# every opening in togglePanel records its place before it opens.
+toggle="$(sed -n '/function togglePanel(id: string): void {/,/^    }/p' "$SHELL_DIR/shell.qml")"
+assert_contains "the capture toolbar records the open panel's place" "$toggle" \
+    "panelPlaces = Object.assign({}, panelPlaces, { [id]: { opener: panelOpener, screen: panelScreen } });"
+assert_eq "every opening in togglePanel records its place first" \
+    "$(grep -c 'openPanels = ' <<<"$toggle")" "$(grep -c 'panelPlaces = ' <<<"$toggle")"
+popup_card="$(cat "$SHELL_DIR/PanelCard.qml")"
+assert_contains "the popup's priming flag is the card's" "$popup" "property alias focusPrimed: card.focusPrimed"
+assert_contains "primed once the window is active, while open" "$popup_card" "if (card.surface.Window.active && card.open)"
 assert_contains "the compositor never animates the panel a second time" \
     "$(sed -n '/name = "haseen_popped_layers"/,/})/p' "$HASEEN_PATH/default/hypr/windowrules.lua")" "no_anim = true"
 assert_eq "the new widgets are qs.Haseen.Widgets types" "4" \
@@ -413,6 +425,8 @@ ShellRoot {
                 break;
             case 16:
                 if (S.since() < 300) break;
+                // As once its window was active: the keyboard on demand.
+                S.card.focusPrimed = true;
                 S.closeAt = Date.now();
                 S.cardOpen = false;
                 S.next();
@@ -420,6 +434,7 @@ ShellRoot {
             case 17:
                 if (S.since() < 40) break;
                 S.cardOpen = true;
+                S.r.reprimed = S.card ? S.card.focusPrimed : null;
                 S.next();
                 break;
             case 18:
@@ -549,6 +564,7 @@ QML
         "$(jq -r 'if .close.after >= 100 and .close.after < 400 then "yes" else "no" end' <<<"$R") $(g .close.count)"
     assert_eq "then the LazyLoader destroys the window: none left" "0" "$(g .close.end)"
     assert_eq "reopened mid-fade: the same window, never closed" '{"cards":1,"closed":0,"shown":1}' "$(g .reopen)"
+    assert_eq "and it asks for the keyboard exclusively again" "false" "$(g .reprimed)"
     assert_eq "animations off: closed at once, nothing left" '{"closed":1,"cards":0,"shown":1,"end":0}' "$(jq -c '{closed: .reduce.closed, cards: .reduce.cards, shown: .reduce.shown, end: .reduce.end}' <<<"$R")"
 
     # Base 24: the bar tokens double, the notch does not; the action button

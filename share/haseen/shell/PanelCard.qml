@@ -48,6 +48,10 @@ Item {
     // Height changes animate only once the card is up: its first frames
     // measure freshly built content, which must not grow in.
     property bool heightLive: false
+    // The window asks for the keyboard exclusively until it is active, then
+    // on demand (PanelPopup.qml). Cleared on every opening: a panel reopened
+    // during its close fade keeps its window, which had stopped asking.
+    property bool focusPrimed: false
 
     // The cap, the viewport inside the card (the panel, scrolled when it is
     // taller than the cap) and the card that holds it.
@@ -116,14 +120,25 @@ Item {
     implicitWidth: surface.implicitWidth
     onOpenChanged: {
         heightLive = false;
-        if (open)
+        if (open) {
             _closedSent = false;
+            focusPrimed = false;
+        }
         animateTo(open ? 1 : 0);
     }
     onCardTargetHeightChanged: resizeTo(viewportTarget)
     Component.onCompleted: {
         resizeTo(viewportTarget);
         animateTo(open ? 1 : 0);
+    }
+
+    Connections {
+        target: surface.Window
+
+        function onActiveChanged(): void {
+            if (card.surface.Window.active && card.open)
+                card.focusPrimed = true;
+        }
     }
 
     NumberAnimation {

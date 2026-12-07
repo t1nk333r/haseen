@@ -129,7 +129,7 @@ As Omarchy's KeyboardPanel (`Ui/KeyboardPanel.qml`):
   widget it hangs under (`growOrigin`, `:267-276`;
   `PanelPlacement.growOrigin`), the middle of that edge without one, the
   centre for a "center" placement;
-- closing: 120 ms, then `closed` (`PanelCard.qml:77-84`). shell.qml keeps a
+- closing: 120 ms, then `closed` (`PanelCard.qml:81-88`). shell.qml keeps a
   `livePanels` list beside `openPanels`: an id joins it whenever it joins
   `openPanels` (whoever changed that list, `Compat/Runtime.qml:286` included)
   and leaves only when its card reports `closed` (`shell.qml:123-140`). The
@@ -139,13 +139,20 @@ As Omarchy's KeyboardPanel (`Ui/KeyboardPanel.qml`):
 - while it goes the window takes nothing: `keyboardFocus` None, an empty
   input `mask` (the click-through `Region {}` FrameCorners and BarMist
   already use), the focus grab off, Escape off, the card disabled
-  (`PanelPopup.qml:67,83`);
+  (`PanelPopup.qml:67,85`);
 - each panel keeps its own opener and screen (`shell.panelPlaces`), so the
-  card fading out stays put while the next one opens;
+  card fading out stays put while the next one opens. Every opening in
+  `togglePanel` records its place first, the capture toolbar's too: it
+  opens over the open panel with that panel's opener and screen, as before
+  this plan (plan 184);
+- the window asks for the keyboard exclusively until it is active, then on
+  demand; the card keeps that flag (`PanelCard.qml:54,125,140`,
+  `PanelPopup.qml:84`) and clears it on every opening, so a panel reopened
+  during its close fade, on the same window, takes the keyboard again;
 - height changes animate over 200 ms on `easeOut` once the card is up
   (`:48-62`), never on its first frames. The window resizes twice, not once a
   frame: to the taller of the old and new card when the change starts, to
-  the new one when it ends (`PanelCard.qml:100-113`); inside, the card sits
+  the new one when it ends (`PanelCard.qml:104-117`); inside, the card sits
   against the bar (or centred along a left or right bar);
 - the card is capped to the screen less a top or bottom bar and gapsOut off
   each end (`availableCardHeight`, `:196-198`; `PanelPlacement.maxHeight`),
@@ -154,7 +161,7 @@ As Omarchy's KeyboardPanel (`Ui/KeyboardPanel.qml`):
   reach the panel, and TrackBar keeps its own drag (`preventStealing`);
 - every duration goes through `Theme.duration()`, so with Hyprland's
   animations off nothing moves and a closing panel goes at once;
-- a safety Timer (`// haseen:ui-timeout`, 400 ms, `PanelCard.qml:154`) ends
+- a safety Timer (`// haseen:ui-timeout`, 400 ms, `PanelCard.qml:169`) ends
   a close whose animation never ran, so no window is ever kept.
 
 The layer rule `haseen_popped_layers`
@@ -227,7 +234,16 @@ the placement; open one over a fullscreen window to see it on top. With
 
 ## Evidence
 
-- `tests/test-panel-controls.sh` (new): 81/81. The tokens, PanelSurface's
+- Review of pull request #176 (first round, Claude Sonnet 5.5): the
+  capture toolbar's branch of `togglePanel` returned before recording its
+  place, so it opened on the screen of an earlier opening rather than over
+  the open panel; and `focusPrimed` was never cleared, so a panel reopened
+  during its close fade got the keyboard on demand only. Both fixed. The
+  reopen case is checked in the harness (it failed with the reset removed);
+  the capture branch only by source, because shell.qml builds layer-shell
+  bars no offscreen run can create. A reported second `import qs.Haseen` in
+  PanelActionButton.qml was not there (one import, line 6).
+- `tests/test-panel-controls.sh` (new): 86/86 after the review round (81/81 before it). The tokens, PanelSurface's
   uneven border, each new widget's states, TrackBar's inset, glide, drag and
   notches, the press give of PanelButton and Pill seen frame by frame, the
   bar's `openerFor`, and PanelCard opening, growing, shrinking, capped and
@@ -251,6 +267,8 @@ the placement; open one over a fullscreen window to see it on top. With
   long", `test-menu-back.sh`, `test-wooting.sh`). Rerun: `test-i18n`,
   `test-surfaces` and `test-panel-controls` 310/310; `test-media`,
   `test-menu-back` and `test-wooting` 374/374 from a short bind mount.
+  After the review round: 7706/7709, the three failures the same socket
+  paths; those three and `test-panel-controls` 460/460 from the bind.
 - `tools/lint.sh` "lint OK", `tools/check-docs.sh` "check-docs OK",
   `tools/fonts.py check` (295 files, one family, one scale), gitleaks over
   the branch's range "no leaks found", and the privacy pattern printed

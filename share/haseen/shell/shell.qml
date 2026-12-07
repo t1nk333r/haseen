@@ -98,6 +98,7 @@ ShellRoot {
         // than in its place: PRINT is there to capture it (plan 184).
         const capture = Plugins.roles.capture;
         if (capture && capture.id === id && openPanels.length > 0) {
+            panelPlaces = Object.assign({}, panelPlaces, { [id]: { opener: panelOpener, screen: panelScreen } });
             openPanels = openPanels.concat([id]);
             return;
         }

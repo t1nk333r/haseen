@@ -78,21 +78,14 @@ PanelWindow {
     // the compositor goes back to normal pointer handling and a click outside
     // clears the focus grab below and closes the panel. Under Exclusive that
     // click never cleared the grab. The panel keeps the keyboard because it
-    // already has it.
-    property bool focusPrimed: false
+    // already has it. PanelCard keeps the flag: set once its window is
+    // active, cleared whenever the panel opens, so one reopened during its
+    // close fade (the same window) takes the keyboard again too.
+    property alias focusPrimed: card.focusPrimed
     WlrLayershell.keyboardFocus: !popup.open ? WlrKeyboardFocus.None : focusPrimed ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.Exclusive
 
     Region {
         id: passThrough
-    }
-
-    Connections {
-        target: card.surface.Window
-
-        function onActiveChanged(): void {
-            if (card.surface.Window.active)
-                popup.focusPrimed = true;
-        }
     }
 
     // A screenshot holds the grab instead of closing the panel (plan 184),
