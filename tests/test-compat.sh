@@ -453,6 +453,12 @@ import qs.Ui
 ShellRoot {
     id: probe
     property Button button: Button {}
+    // Thin wrappers over qs.Haseen.Widgets (plan 224): Omarchy's API and
+    // defaults on haseen's implementation.
+    property PanelSeparator separator: PanelSeparator {}
+    property PanelSeparator softSeparator: PanelSeparator { strength: 0.5 }
+    property PanelSectionHeader header: PanelSectionHeader { text: "<b>Wi-Fi</b>" }
+    property PanelSectionHeader bigHeader: PanelSectionHeader { text: "x"; fontSize: 40; fontFamily: "Fixture Sans" }
 
     // Read once the engine runs: Qt.quit() from Component.onCompleted has no
     // receiver yet, and the scenario would wait out its timeout.
@@ -465,7 +471,14 @@ ShellRoot {
                 tooltipBorder: String(probe.button.tooltipBorder),
                 foreground: String(probe.button.foreground),
                 borderValue: String(Border.surfaceSpec("tooltip", "border", Commons.Color.tooltip.border, 1).color),
-                styleFallback: String(Style.resolveStateColor("", undefined, undefined, undefined, undefined))
+                styleFallback: String(Style.resolveStateColor("", undefined, undefined, undefined, undefined)),
+                separator: [String(probe.separator.foreground) === String(Commons.Color.foreground), probe.separator.strength, probe.separator.height,
+                    Qt.colorEqual(probe.separator.color, Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.12)),
+                    Qt.colorEqual(probe.softSeparator.color, Qt.rgba(Commons.Color.foreground.r, Commons.Color.foreground.g, Commons.Color.foreground.b, 0.5))],
+                header: [probe.header.textFormat === Text.PlainText, probe.header.font.bold, probe.header.font.pixelSize === Style.font.caption,
+                    probe.header.font.family === Style.font.family, String(probe.header.color) === String(Qt.darker(Commons.Color.foreground, 1.4)),
+                    probe.header.topPadding === Math.ceil(Style.font.caption * 0.15)],
+                bigHeader: [probe.bigHeader.font.pixelSize, probe.bigHeader.font.family, probe.bigHeader.topPadding]
             }));
             Qt.quit();
         }
@@ -483,6 +496,9 @@ EOF
         assert_contains "a compat Button takes the theme foreground" "$(jq -r .foreground <<<"$color_result")" "#"
         assert_eq "Border reads the flat palette through Color" "$tooltip_border" "$(jq -r .borderValue <<<"$color_result")"
         assert_contains "Style falls back to the theme foreground" "$(jq -r .styleFallback <<<"$color_result")" "#"
+        assert_eq "a compat PanelSeparator is Omarchy's rule on the native one" '[true,0.12,1,true,true]' "$(jq -c .separator <<<"$color_result")"
+        assert_eq "a compat PanelSectionHeader is Omarchy's caption on the native one" '[true,true,true,true,true,true]' "$(jq -c .header <<<"$color_result")"
+        assert_eq "its fontSize and fontFamily still set the caption" '[40,"Fixture Sans",6]' "$(jq -c .bigHeader <<<"$color_result")"
     else
         _fail "compat palette probe produced no result" "$OUTPUT"
     fi

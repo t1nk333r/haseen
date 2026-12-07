@@ -308,6 +308,14 @@ up at its next start. What to expect, and how to keep the old one:
   its own `bar.left`, `bar.center` or `bar.right` (any `haseen bar move`,
   `add` or drag writes one) keeps that section as it is. To take Omarchy's
   order, delete that key from the file, or drag the widgets into it.
+- **The weather can move to the centre.** A `shell.json` whose own
+  `bar.right` lists `haseen.weather` but which has no `bar.center` takes the
+  new default centre, which lists the weather too. The bar keeps each id
+  once, first in left, centre, right order (`Overflow.sections` in
+  `share/haseen/shell/Overflow.js`), so the weather shows in the centre and
+  leaves the right section. To keep it on the right, run
+  `haseen bar move haseen.weather right` (or drag it there): that writes all
+  three sections, the centre without the weather (plan 224).
 - **Height.** A `bar.height` you set yourself stays. Without one the bar is
   now 26 px instead of 28.
 - **Figures beside the icons**, for the volume, the charge or the

@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Haseen
 import qs.Haseen.Widgets
+import "../../Haseen/BorderGeometry.js" as Geometry
 import "Osd.js" as Osd
 
 // The OSD card (Osd.js levelCard / layoutCard / lockCard), which CardWindow
@@ -90,8 +91,11 @@ Item {
         id: cardBox
 
         readonly property var borderSpec: Theme.popups.borderSpec
-        readonly property int borderInset: borderSpec && borderSpec.width > 0 ? borderSpec.width : 0
-        readonly property bool gradientBorder: !!(borderSpec && borderSpec.gradient && borderSpec.gradient.enabled)
+        // The widest side, so the content clears a thicker one (plan 224).
+        readonly property int borderInset: borderSpec ? Math.max(0, borderSpec.widths ? Geometry.maxWidth(borderSpec.widths) : borderSpec.width || 0) : 0
+        // A gradient, or widths that differ per side: a BorderRing, since
+        // Rectangle.border paints one even colour (plan 224).
+        readonly property bool ringBorder: Geometry.needsOverlay(borderSpec)
 
         // Whole pixels, so the window is exactly the card and no edge of the
         // border is cut (Osd.js extent, plan 139).
@@ -99,8 +103,8 @@ Item {
         implicitHeight: Osd.extent(Theme.font.displayLarge, 0, root.pad + borderInset)
         color: Theme.alpha(Theme.background, 0.97)
         radius: Theme.radius
-        border.color: gradientBorder ? "transparent" : borderSpec.color
-        border.width: gradientBorder ? 0 : borderInset
+        border.color: ringBorder ? "transparent" : borderSpec.color
+        border.width: ringBorder ? 0 : borderInset
         // Its own layer surface: in a right-to-left language the row runs
         // from the right and the level fills from the right (plan 109).
         LayoutMirroring.enabled: I18n.rightToLeft
@@ -108,7 +112,7 @@ Item {
 
         Loader {
             anchors.fill: parent
-            active: cardBox.gradientBorder && cardBox.borderInset > 0
+            active: cardBox.ringBorder
             z: 1
 
             sourceComponent: BorderRing {

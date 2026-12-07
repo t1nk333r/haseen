@@ -155,13 +155,29 @@ Item {
         intentArgv = [];
         setView(returnView);
     }
+    // Whole sentences, each translated on its own; rebuilt on every prepare.
+    // Each source names its own branch: the network line belongs to the
+    // endpoint helpers alone, and a source this panel does not know gets no
+    // text rather than another source's.
+    function intentText(source: string, verb: string): string {
+        if (source === "service") return I18n.tr("This service can open network ports if its local configuration says so. haseen does not change bindings or firewall rules and does not enable this service. The terminal asks before it starts or restarts the service.");
+        if (source === "certificate") return I18n.tr("This changes which CAs the whole machine trusts. The terminal inspects the certificate's current bytes again and trusts it only after you type its full SHA-256 fingerprint. It refuses to remove an anchor that haseen did not add or that has changed.");
+        if (source === "client") return I18n.tr("Open the installed remote desktop client. No address, saved connection or credentials are passed.");
+        // haseen vapt tool-help prints the owned document or runs the reviewed
+        // help argv; tool-run does the same, then execs an interactive shell,
+        // never the tool (layers/vapt/workflow.py show_help).
+        if (source === "tool") return verb === "tool-run" ? I18n.tr("Shows the tool's documentation in a terminal, then opens an ordinary interactive shell there. haseen does not run the tool or type it into the shell, and opens no network port.") : I18n.tr("Shows the tool's documentation in a terminal, or runs only its reviewed help command. haseen does not run the tool itself and opens no network port.");
+        if (source !== "endpoint") return "";
+        const helper = selectedId === "listener" ? I18n.tr("Receives bytes only. It does not execute received data.") : selectedId === "http-server" ? I18n.tr("Serves the readable files in the selected directory. It refuses any path that leads outside it.") : selectedId === "enumeration-host" ? I18n.tr("Serves only this file, as bytes, at /file. It does not run the file or expose the directory that holds it.") : "";
+        const exposure = draft.address === "::1" || /^127\./.test(draft.address) ? I18n.tr("Loopback only. Only this computer can reach it.") : I18n.tr("Exposed to the network. Other machines can reach this endpoint, and the terminal asks you to confirm the exposure.");
+        return I18n.tr("Runs in a terminal in the foreground. Stop it with Ctrl+C.") + (helper ? " " + helper : "") + "\n" + exposure;
+    }
     function prepare(argv: var, source: string, preview: bool): void {
         if (refreshing || argv.length === 0) { notice = I18n.tr("Refused: there is no current verified status, or nothing is selected."); return; }
         intentArgv = argv;
         intentSource = source;
         returnView = source === "client" ? "" : source;
-        // Whole sentences, each translated on its own; rebuilt on every prepare.
-        intentCopy = source === "service" ? I18n.tr("This service can open network ports if its local configuration says so. haseen does not change bindings or firewall rules and does not enable this service. The terminal asks before it starts or restarts the service.") : source === "certificate" ? I18n.tr("This changes which CAs the whole machine trusts. The terminal inspects the certificate's current bytes again and trusts it only after you type its full SHA-256 fingerprint. It refuses to remove an anchor that haseen did not add or that has changed.") : source === "client" ? I18n.tr("Open the installed remote desktop client. No address, saved connection or credentials are passed.") : I18n.tr("Runs in a terminal in the foreground. Stop it with Ctrl+C.") + " " + (selectedId === "listener" ? I18n.tr("Receives bytes only. It does not execute received data.") : selectedId === "http-server" ? I18n.tr("Serves the readable files in the selected directory. It refuses any path that leads outside it.") : I18n.tr("Serves only this file, as bytes, at /file. It does not run the file or expose the directory that holds it.")) + "\n" + (draft.address === "::1" || /^127\./.test(draft.address) ? I18n.tr("Loopback only. Only this computer can reach it.") : I18n.tr("Exposed to the network. Other machines can reach this endpoint, and the terminal asks you to confirm the exposure."));
+        intentCopy = intentText(source, argv[2]);
         previewThenReview = source === "endpoint" && !preview;
         if (preview || previewThenReview) capturePreview();
         else if (argv[2] !== "service-stop") view = "review";
