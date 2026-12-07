@@ -416,3 +416,14 @@ do (§4 above).
   - the hostile entry still reaches only cliphist and wl-copy.
 - `tests/test-omarchy-menu.sh`: 205/205, the same cases for
   `omarchy-menu-emoji-insert`.
+- The affected selection against origin/main (1d738d5d) is 95 files. The
+  94 other than `test-compat-ipc.sh` ran in four short-path worktrees:
+  2399/2399, 2942/2942, 2383/2385 and 2091/2091.
+  - The two failures were `tests/test-core.sh`'s `run_cold` checks that fall
+    back to `/tmp`, run while the host's `/tmp` quota was full.
+  - With `/tmp` writable again, `test-core.sh` alone passes 167/167, so all
+    9817 checks pass.
+  - `test-core.sh` is selected through shared paths; this plan does not
+    touch `run_cold`.
+- `tools/lint.sh` with shellcheck 0.12.0, `tools/check-docs.sh` and
+  `tools/i18n.py check` are clean.
