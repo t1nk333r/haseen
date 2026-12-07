@@ -81,7 +81,7 @@ Item {
   readonly property string summary: NetworkManager.nmSummary(profiles)
   readonly property var details: NetworkManager.nmDetails(profiles)
   readonly property var targets: NetworkManager.nmTargets(profiles, root.openconnectAuth)
-  readonly property string emptyText: I18n.mark("No profiles yet. Import one with: nmcli connection import type openvpn file <config.ovpn> — or type wireguard file <config.conf>")
+  readonly property string emptyText: I18n.mark("No profiles yet. Import an OpenVPN profile with: nmcli connection import type openvpn file <config.ovpn>. For WireGuard, use type wireguard file <config.conf>.")
   readonly property string currentKey: {
     var profile = NetworkManager.activeNmProfile(profiles)
     return profile ? "profile:" + profile.uuid : ""
@@ -508,7 +508,7 @@ Item {
         // checked for being a uuid rather than trusted for having come from a
         // listing.
         if (interactive && root.missingSecrets(output) && Shared.isUuid(target.uuid)) {
-          root.lastError = I18n.mark("This profile needs credentials — opening a terminal to enter them.")
+          root.lastError = I18n.mark("This profile needs credentials. Enter them in the terminal that opens.")
           root.authRequired("nmcli --ask connection up uuid " + target.uuid)
         } else {
           root.lastError = Shared.elide(output.trim() || I18n.mark("nmcli command failed"), 140)

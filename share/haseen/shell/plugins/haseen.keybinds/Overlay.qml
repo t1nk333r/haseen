@@ -247,7 +247,7 @@ Scope {
                         Text {
                             anchors.fill: parent
                             visible: search.text === ""
-                            text: I18n.tn("%1 binding — type to search", "%1 bindings — type to search", root.binds.length)
+                            text: I18n.tn("Search %1 binding", "Search %1 bindings", root.binds.length)
                             horizontalAlignment: Text.AlignLeft
                             color: Theme.muted
                             font: search.font

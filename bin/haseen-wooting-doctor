@@ -125,7 +125,7 @@ if [[ -n $rule ]]; then
     pass "installed: $rule"
 else
     failed "no rule for vendor $VENDOR in: $UDEV_DIRS"
-    hint "haseen setup wooting on — installs $WOOTING_RULE"
+    hint "haseen setup wooting on installs $WOOTING_RULE"
     hint '(the AUR wooting-udev package also grants access, but does not start wootingd)'
     note_fail 5
 fi
@@ -148,7 +148,7 @@ if [[ -n $starter ]]; then
     pass "installed: $starter"
 else
     warned 'no rule pulls in wootingd.service, so plugging the keyboard in starts nothing'
-    hint "haseen setup wooting on — installs $WOOTING_RULE"
+    hint "haseen setup wooting on installs $WOOTING_RULE"
 fi
 
 # The unit the rule pulls in. The user's unit directory outranks every system
@@ -161,7 +161,7 @@ case "$(wooting_owner "$unit" unit)" in
 haseen) pass "haseen's: ${unit/#$HOME/\~}" ;;
 plugin)
     warned "${unit/#$HOME/\~} is the t1nk33r.wooting plugin's, running its own build of wootingd"
-    hint 'haseen setup wooting on — takes the rule and the unit over (the plugin keeps its files)'
+    hint 'haseen setup wooting on takes the rule and the unit over (the plugin keeps its files)'
     ;;
 other)
     warned "${unit/#$HOME/\~} is neither haseen's nor the t1nk33r.wooting plugin's"
@@ -199,11 +199,11 @@ done
 if [[ -n $cmd_node ]]; then
     pass "$cmd_node (report descriptor starts $cmd_prefix)"
     if [[ -n $analog_node ]]; then
-        pass "$analog_node is the read-only analog stream (0xFF53) — correctly ignored"
+        pass "$analog_node is the read-only analog stream (0xFF53), which the doctor ignores"
     fi
 elif ((wooting_nodes > 0)); then
     failed "found $wooting_nodes Wooting hidraw node(s) but none with usage page 0xFF55 or 0x1337"
-    hint 'the command interface is missing — check the firmware, or re-plug the keyboard'
+    hint 'the command interface is missing. Check the firmware, or re-plug the keyboard'
     note_fail 4
 else
     failed "no Wooting device (vendor $VENDOR) under $SYSFS"
@@ -255,7 +255,7 @@ if [[ -n $cmd_node ]]; then
         pass "$cmd_node is held by wootingd alone: ${holders[*]}"
     else
         warned "$cmd_node is open by: ${holders[*]}"
-        hint 'only one process may own usage page 0xFF55 — quit Wootility (a Wootility'
+        hint 'only one process may own usage page 0xFF55. Quit Wootility (a Wootility'
         hint 'Web tab holds the device through the browser), stop the Wooting Background'
         hint 'Service, then: systemctl --user restart wootingd'
     fi
@@ -276,7 +276,7 @@ if have pgrep; then
         pass 'no Wootility or Wooting Background Service process is running'
     fi
 else
-    warned 'pgrep not found — cannot look for a conflicting Wootility process'
+    warned 'pgrep not found, so the doctor cannot look for a conflicting Wootility process'
 fi
 
 # --- daemon ------------------------------------------------------------------
@@ -320,14 +320,14 @@ else
     head_line 'direct device probe (wootingd doctor)'
     if have pgrep && daemon_pid=$(pgrep -x wootingd 2>/dev/null) && [[ -n $daemon_pid ]]; then
         warned "skipped: wootingd is running (pid $(printf '%s' "$daemon_pid" | tr '\n' ' ')) but has no socket at $sock"
-        hint 'only one process may own the interface — probing now would fight the daemon'
+        hint 'only one process may own the interface, and probing now would fight the daemon'
         hint 'systemctl --user restart wootingd, or check WOOTINGD_SOCKET / XDG_RUNTIME_DIR'
     elif [[ -x $WOOTINGD_BIN ]]; then
         out=$("$WOOTINGD_BIN" doctor 2>&1)
         drc=$?
         printf '%s\n' "$out" | sed 's/^/         | /'
         case $drc in
-        0) pass 'the device answers — only the daemon is missing' ;;
+        0) pass 'the device answers; only the daemon is missing' ;;
         2)
             failed 'wootingd could not find the device'
             note_fail 4
@@ -337,7 +337,7 @@ else
             note_fail 4
             ;;
         4)
-            failed 'the device did not answer — another owner is probably holding it'
+            failed 'the device did not answer. Another owner is probably holding it'
             note_fail 4
             ;;
         *)
@@ -355,6 +355,6 @@ printf '\n'
 if ((rc == 0)); then
     printf 'doctor: everything checks out.\n'
 else
-    printf 'doctor: not healthy — fix the FAIL lines above (exit %d).\n' "$rc" >&2
+    printf 'doctor: not healthy. Fix the FAIL lines above (exit %d).\n' "$rc" >&2
 fi
 exit "$rc"

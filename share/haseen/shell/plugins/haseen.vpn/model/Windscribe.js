@@ -432,7 +432,7 @@ function windscribeToggles(status) {
   return [
     Shared.toggle("firewall", N_("Firewall"),
       status.firewallAlways
-        ? N_("Always on — change it in the Windscribe app")
+        ? N_("Always on. Change it in the Windscribe app.")
         : N_("Block traffic outside the tunnel"),
       status.firewallOn)
   ]

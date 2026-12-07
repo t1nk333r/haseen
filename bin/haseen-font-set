@@ -27,7 +27,7 @@ if [[ $name == --reset ]]; then
 else
     # The theme render accepts only this charset; refuse rather than be ignored.
     [[ $name =~ ^[A-Za-z0-9\ ._+-]+$ ]] || die "invalid font name '$name'"
-    if have fc-list && ! fc-list : family | tr ',' '\n' | grep -qxF "$name"; then
+    if have fc-list && ! grep -qxF "$name" < <(fc-list : family | tr ',' '\n'); then
         die "font '$name' is not installed (haseen font list)"
     fi
     printf '%s\n' "$name" | write_user_file "$file"

@@ -138,7 +138,7 @@ Item {
             form.requested("remove",false); settle();
             compare(panel.view, "review"); compare(win.activeFocusItem.text, "Cancel");
             verify(panel.intentCopy.indexOf(M.fingerprint("B".repeat(64))) >= 0);
-            verify(panel.intentCopy.indexOf("Machine-wide") >= 0);
+            verify(panel.intentCopy.indexOf("the whole machine trusts") >= 0);
             compare(Apps.launches.length, launches);
             panel.back();
         }

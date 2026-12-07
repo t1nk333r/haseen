@@ -27,7 +27,7 @@ Item {
   readonly property var installNames: ["Proton VPN"]
   readonly property string glyph: Shared.GLYPH_VPN
   readonly property bool supportsFilter: true
-  readonly property string filterPlaceholder: I18n.mark("Filter countries — press / to search")
+  readonly property string filterPlaceholder: I18n.mark("Press / to filter countries")
 
   property bool detected: false
   property var status: Proton.parseProtonStatus("")

@@ -29,7 +29,7 @@ Item {
   readonly property string glyph: Shared.GLYPH_VPN
   readonly property bool supportsFilter: true
   // Cities match too, but the field is only so wide.
-  readonly property string filterPlaceholder: I18n.mark("Filter countries — press / to search")
+  readonly property string filterPlaceholder: I18n.mark("Press / to filter countries")
 
   property bool detected: false
   property var status: Mullvad.parseMullvadStatus("")

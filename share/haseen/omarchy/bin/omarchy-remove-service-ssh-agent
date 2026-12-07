@@ -32,7 +32,7 @@ quiet systemctl --user disable --now gcr-ssh-agent.socket || true
 quiet systemctl --user stop gcr-ssh-agent.service || true
 # The socket exported SSH_AUTH_SOCK to the user manager, which outlives it.
 sock="SSH_AUTH_SOCK=${XDG_RUNTIME_DIR:-/run/user/$UID}/gcr/ssh"
-if systemctl --user show-environment 2>/dev/null | grep -Fqx "$sock"; then
+if grep -Fqx "$sock" < <(systemctl --user show-environment 2>/dev/null); then
     run systemctl --user unset-environment SSH_AUTH_SOCK
 fi
 echo ""

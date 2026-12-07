@@ -47,7 +47,7 @@ print_commands() {
 
 usage() {
     cat <<EOF
-haseen — a clean, secure CachyOS/Arch desktop on Hyprland and Quickshell.
+haseen is a CachyOS/Arch desktop on Hyprland and Quickshell.
 
 Usage: haseen <command> [args]   (every command takes --help)
 

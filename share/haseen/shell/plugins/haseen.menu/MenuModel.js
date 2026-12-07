@@ -272,7 +272,7 @@ function securityInfo(menuId, state, reason, tr) {
 function securityRefreshing(menuId, previous, tr) {
     var t = tr || same;
     var cached = (previous || []).filter(function(r) { return r.kind === "security-route"; }).map(function(r) {
-        return Object.assign({}, r, {disabledNow: true, description: t(N_("Previous snapshot — refreshing installed evidence"))});
+        return Object.assign({}, r, {disabledNow: true, description: t(N_("Previous snapshot. haseen is reading the installed status again."))});
     });
     return cached.concat(securityInfo(menuId, "loading", t(N_("Nothing runs during discovery.")), tr));
 }

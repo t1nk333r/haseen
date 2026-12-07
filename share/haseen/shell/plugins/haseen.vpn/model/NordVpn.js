@@ -172,7 +172,7 @@ function nordVpnSummary(status, blocked) {
   if (status.state === "connecting") return location !== "" ? Shared.compose(N_("Connecting to %1…"), location) : N_("Connecting…")
   if (status.state === "disconnecting") return N_("Disconnecting…")
   // Installed, refusing, and one group membership away from working. Not down.
-  if (status.state === "denied") return N_("Permission denied — this user is not in the nordvpn group")
+  if (status.state === "denied") return N_("Permission denied. This user is not in the nordvpn group.")
   if (status.state === "daemon") return N_("The NordVPN daemon is not answering")
   if (status.state === "loggedout") return N_("No NordVPN account on this machine")
   if (status.state === "disconnected") return blocked === true ? N_("Not connected · traffic blocked") : N_("Not connected")

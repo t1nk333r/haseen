@@ -485,7 +485,7 @@ assert_not_contains "without the base layer's hook there is no hook to remove" "
 # remove step, so the tree's uninstall takes it too (plan 186); a hook that
 # runs another haseen stays.
 uroot="$SANDBOX/uninstall-root"
-cp -r "$FIXTURES/cachyos-grub-plain" "$uroot"
+cp -R "$FIXTURES/cachyos-grub-plain" "$uroot"
 mkdir -p "$uroot/etc/pacman.d/hooks"
 bash -c 'source "$HASEEN_PATH/lib/omarchy-guard.sh"; omarchy_guard_hook_render "$1"' _ "$prefix/bin/haseen" \
     >"$uroot/etc/pacman.d/hooks/50-haseen-omarchy.hook"
