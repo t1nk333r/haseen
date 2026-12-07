@@ -115,7 +115,8 @@ panels (plans 203 to 217); every Omarchy line below is in that tag, under
   property, the row's `hint` signal and the hint-time pause of the phrase
   rotation are gone.
 - **Battery** (`haseen.battery/Panel.qml`, the panel only): `PanelHero` with
-  the level glyph, "Power and Battery", the time to go (or the state) and
+  the bar's glyph (plan 220's charging and full glyphs: the panel passes
+  UPower's full state to `Model.glyph` as the bar does), "Power and Battery", the time to go (or the state) and
   the charge in `displayLarge` bold at the end (:499-565); the 8 px charge
   bar on the foreground at 0.12 with a mark at the charge limit (:567-617);
   the details as two columns of label and value pairs (:619-709); a
@@ -130,9 +131,11 @@ panels (plans 203 to 217); every Omarchy line below is in that tag, under
   (:683); the weekend dimmed 1.45 and other months' days 2.2, the week
   numbers 1.9 (:661, :691-692), a hairline down the gutter (:703-716);
   the month and year upper case under the grid between
-  `PanelActionButton` chevrons (:719-776). The weekend follows the region's working days
-  (`Qt.locale().weekDays`), so it is Friday and Saturday where those are the
-  days off. Kept: the moon lines (plan 172) and the day-name toggle (plan
+  `PanelActionButton` chevrons (:719-776). The weekend is every day outside
+  the region's working days (`Qt.locale().weekDays`, numbered as JavaScript
+  numbers a cell's weekday, Sunday 0; `Calendar.js` `isWeekend`), so it is
+  Friday and Saturday where those are the days off, and Sunday is a working
+  day there. Kept: the moon lines (plan 172) and the day-name toggle (plan
   216), the keys, the wheel and the clock-format lines plan 220 edits.
 - **Weather** (`haseen.weather/Panel.qml`): the icon and temperature on the
   left with the condition and today's range under them, the location over
@@ -247,3 +250,26 @@ session panel, and compare them with Omarchy's.
   `ToggleSwitch.qml` is gone), `tools/i18n.py check` (14 new keys, each with
   an Arabic value), gitleaks over the branch's range "no leaks found", and
   the privacy pattern printed nothing.
+- Review round (2026-12-07). The calendar dimmed Sunday as a weekend where
+  Sunday is a working day: QML's `Locale.weekDays` numbers the days as
+  JavaScript does (Sunday 0), which was the cell's numbering all along, so
+  the test is `workDays.indexOf(weekday) < 0` in `Calendar.js` `isWeekend`.
+  Qt gave `[1,2,3,4,5]` for en_US and de_DE and `[1,2,3,4,0]` for ar_SA and
+  he_IL; `tests/test-widgets-a.sh` checks the weekend each yields (Saturday
+  and Sunday, Friday and Saturday) and an empty list (64 units). The network
+  hero's trailing row hides when none of its buttons shows
+  (`tests/test-network-panel.sh`), and `tests/test-wheel.sh` right-clicks the
+  input slider row: mute, unmute, and a left click leaves it alone. Those
+  three files: 195/195.
+- Merged with main after plans 220 and 221. Conflicts: `handoff.md` (main's
+  overlay rows kept; the Omarchy look row names plans 115 219 222) and
+  `plans/README.md` (rows 220, 221, 222 in order). The i18n catalogs were
+  regenerated with `tools/i18n.py extract`: every Arabic value main had is
+  kept, and three strings plan 221 stopped using left with it. Plan 220 gave
+  `Model.glyph` a third argument (fully charged), so the battery hero now
+  passes UPower's full state as the bar does. After the merge:
+  `tests/run.sh --affected origin/main` (67 files) 5485/5488, the three
+  failures the socket paths of `test-media`, `test-menu-back` and
+  `test-wooting`, 374/374 from a short bind mount; `tools/lint.sh` "lint
+  OK", `tools/check-docs.sh` "check-docs OK", `tools/fonts.py check` 300
+  files, `tools/i18n.py check` fresh and complete for en and ar.
