@@ -87,6 +87,15 @@ function weekdayOrder(first) {
     return out;
 }
 
+// A cell's weekday (JavaScript's, 0 Sunday .. 6 Saturday) is the weekend
+// when the region does not work it. `workDays` is QML's Locale.weekDays,
+// which numbers days the same way: [1,2,3,4,5] in en_US, [1,2,3,4,0] in
+// ar_SA and he_IL, where Friday and Saturday are the days off (plan 222).
+function isWeekend(weekday, workDays) {
+    const days = workDays && typeof workDays.length === "number" ? Array.prototype.slice.call(workDays) : [];
+    return days.length > 0 && days.indexOf(weekday) < 0;
+}
+
 function sameDay(cell, date) {
     return cell.year === date.getFullYear() && cell.month === date.getMonth() && cell.day === date.getDate();
 }

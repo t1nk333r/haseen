@@ -1,3 +1,8 @@
+// Hero, rows and forget action adapted from Omarchy
+// shell/plugins/panels/bluetooth/Panel.qml (v4.6.0-rc2). MIT, Copyright (c)
+// David Heinemeier Hansson.
+// haseen: own device lists on Quickshell.Bluetooth, haseen widgets and theme
+// tokens; per-type device glyphs; no keyboard cursor.
 import QtQuick
 import Quickshell
 import Quickshell.Bluetooth
@@ -70,8 +75,12 @@ Column {
         return d.paired ? I18n.tr("Paired") : "";
     }
 
-    width: Theme.fontSize * 24
-    spacing: Theme.gap
+    readonly property int connectedCount: paired.filter(d => d.connected).length
+
+    // Omarchy's Bluetooth card is 380 px, its sections 14 px apart
+    // (bluetooth/Panel.qml:672,696).
+    width: Theme.panelWidth(380)
+    spacing: Theme.space(14)
 
     // Discovery only while open: started when the panel opens or the adapter
     // turns on, stopped when the panel closes. Explicit because a Binding
@@ -110,28 +119,29 @@ Column {
         }
     }
 
-    Item {
-        width: parent.width
-        height: Theme.fontSize * 2.2
+    // The hero: the adapter's state as a glyph, dimmed while off, the title,
+    // the state in words, and the power switch (:698-769).
+    PanelHero {
+        iconText: !root.on ? "\u{F00B2}" : root.connectedCount > 0 ? "\u{F00B1}" : "\u{F00AF}"
+        iconOpacity: root.on ? 1.0 : 0.5
+        title: I18n.tr("Bluetooth")
+        meta: root.adapter === null ? "" : !root.on ? I18n.tr("Off") : root.connectedCount > 0 ? I18n.tr("Connected") : I18n.tr("On")
+        trailingControl: root.adapter !== null ? powerSwitch : null
+    }
 
-        Text {
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            text: I18n.tr("Bluetooth")
-            color: Theme.accent
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.font.title
-        }
+    Component {
+        id: powerSwitch
 
-        BarButton {
-            anchors.right: parent.right
-            height: parent.height
-            visible: root.adapter !== null
-            glyph: "\uf011"
-            text: root.on ? I18n.tr("On") : I18n.tr("Off")
-            color: root.on ? Theme.foreground : Theme.muted
-            highlighted: root.on
-            onClicked: root.adapter.enabled = !root.adapter.enabled
+        PanelSwitch {
+            id: sw
+
+            checked: root.on
+            onToggled: root.adapter.enabled = !root.adapter.enabled
+
+            PanelToolTip {
+                visible: sw.containsMouse
+                text: root.on ? I18n.tr("Turn Bluetooth off") : I18n.tr("Turn Bluetooth on")
+            }
         }
     }
 
@@ -140,156 +150,211 @@ Column {
         visible: !root.on
         wrapMode: Text.WordWrap
         text: root.adapter === null ? I18n.tr("No Bluetooth adapter.") : root.adapter.state === BluetoothAdapterState.Blocked ? I18n.tr("Bluetooth is blocked (rfkill).") : I18n.tr("Bluetooth is off.")
-        color: Theme.muted
+        color: Qt.darker(Theme.foreground, 1.5)
         font.family: Theme.fontFamily
-        font.pixelSize: Theme.font.body
+        font.pixelSize: Theme.font.bodySmall
     }
 
-    // Omarchy's panel section caption, Ui/PanelSectionHeader.qml (plan 117):
-    // bold, caption size, the foreground darkened 1.4 times.
-    component SectionLabel: PanelSectionHeader {
-        width: root.width
-    }
-
-    component DeviceRow: Item {
+    // A device (DeviceRow, :894-1053): its glyph at heading size, the name over
+    // its state, on the selected fill while connected. A click connects,
+    // disconnects or pairs, as the tooltip says; a paired row offers Forget
+    // under the pointer.
+    component DeviceRow: CursorSurface {
         id: row
 
         required property var device
         property string action: ""
+        property bool forgettable: false
+
+        readonly property bool busy: device.pairing || device.state === BluetoothDeviceState.Connecting || device.state === BluetoothDeviceState.Disconnecting
+        readonly property color stateColor: device.connected || busy ? Theme.foreground : Qt.darker(Theme.foreground, 1.5)
 
         signal activated
 
         width: root.width
-        height: Math.round(Theme.fontSize * 2.6)
-
-        CursorSurface {
-            anchors.fill: parent
-            hasCursor: mouse.containsMouse
-        }
+        implicitHeight: content.implicitHeight + Theme.spacing.rowPaddingX
+        current: device.connected
+        hasCursor: mouse.containsMouse || forget.hot
 
         MouseArea {
             id: mouse
 
             anchors.fill: parent
             hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
             onClicked: row.activated()
         }
 
-        Glyph {
-            id: icon
-
-            anchors.left: parent.left
-            anchors.leftMargin: Theme.gap
-            anchors.verticalCenter: parent.verticalCenter
-            width: Theme.fontSize * 2
-            glyph: root.deviceGlyph(row.device)
-            color: row.device.connected ? Theme.accent : Theme.foreground
+        PanelToolTip {
+            visible: row.action !== "" && mouse.containsMouse
+            text: row.action
         }
 
-        Column {
-            anchors.left: icon.right
-            anchors.leftMargin: Theme.gap
-            anchors.right: act.left
-            anchors.rightMargin: Theme.gap
+        Item {
+            id: content
+
+            anchors.left: parent.left
+            anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
+            anchors.leftMargin: Theme.space(10)
+            anchors.rightMargin: Theme.space(10)
+            implicitHeight: Math.max(icon.implicitHeight, info.implicitHeight, forget.implicitHeight)
 
             Text {
-                width: parent.width
-                text: root.label(row.device)
-                color: Theme.foreground
-                elide: Text.ElideRight
+                id: icon
+
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
+                text: root.deviceGlyph(row.device)
+                color: row.stateColor
                 font.family: Theme.fontFamily
-                font.pixelSize: Theme.font.body
+                font.pixelSize: Theme.font.heading
             }
 
-            Text {
-                width: parent.width
-                visible: text !== ""
-                text: root.status(row.device)
-                color: Theme.muted
-                elide: Text.ElideRight
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.font.caption
+            Column {
+                id: info
+
+                anchors.left: icon.right
+                anchors.leftMargin: Theme.space(10)
+                anchors.right: forget.visible ? forget.left : parent.right
+                anchors.rightMargin: forget.visible ? Theme.space(8) : 0
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Theme.space(1)
+
+                Text {
+                    width: parent.width
+                    textFormat: Text.PlainText
+                    text: root.label(row.device)
+                    color: Theme.foreground
+                    elide: Text.ElideRight
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.font.body
+                    font.bold: row.device.connected
+                }
+
+                Text {
+                    width: parent.width
+                    visible: text !== ""
+                    textFormat: Text.PlainText
+                    text: root.status(row.device)
+                    color: row.stateColor
+                    elide: Text.ElideRight
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.font.caption
+                }
             }
+
+            PanelActionButton {
+                id: forget
+
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                visible: row.forgettable && (mouse.containsMouse || hot)
+                iconText: "\u{F0159}"
+                tooltipText: I18n.tr("Forget")
+                onClicked: row.device.forget()
+            }
+        }
+    }
+
+    PanelSeparator {
+        visible: root.on
+    }
+
+    // Paired: the caption 6 px over rows 4 px apart (:777-802).
+    Column {
+        width: parent.width
+        visible: root.on && root.paired.length > 0
+        spacing: Theme.space(4)
+
+        PanelSectionHeader {
+            text: I18n.tr("Paired devices").toUpperCase()
+            bottomPadding: Theme.space(6)
+        }
+
+        // ScriptModel keeps a row per device object: discovery hands out a
+        // new array on every update, and a plain array model rebuilt every
+        // row, which dropped a click that landed mid-rebuild.
+        Repeater {
+            model: ScriptModel {
+                values: root.on ? root.paired : []
+            }
+
+            delegate: DeviceRow {
+                required property var modelData
+
+                device: modelData
+                forgettable: true
+                action: modelData.connected ? I18n.tr("Disconnect") : I18n.tr("Connect")
+                onActivated: modelData.connected ? modelData.disconnect() : modelData.connect()
+            }
+        }
+    }
+
+    PanelSeparator {
+        visible: root.on && root.paired.length > 0
+    }
+
+    Column {
+        width: parent.width
+        visible: root.on
+        spacing: Theme.space(4)
+
+        PanelSectionHeader {
+            text: (root.adapter && root.adapter.discovering ? I18n.tr("Nearby devices (scanning…)") : I18n.tr("Nearby devices")).toUpperCase()
+            bottomPadding: Theme.space(6)
         }
 
         Text {
-            id: act
-
-            anchors.right: parent.right
-            anchors.rightMargin: Theme.gap
-            anchors.verticalCenter: parent.verticalCenter
-            text: row.action
-            color: Theme.accent
+            width: parent.width
+            visible: root.nearby.length === 0
+            textFormat: Text.PlainText
+            text: I18n.tr("Nothing found yet.")
+            color: Qt.darker(Theme.foreground, 1.5)
             font.family: Theme.fontFamily
             font.pixelSize: Theme.font.bodySmall
         }
-    }
 
-    PanelSeparator {
-        visible: root.on && root.paired.length > 0
-        foreground: Theme.foreground
-    }
+        // Capped, so a busy neighbourhood scrolls instead of growing the
+        // panel (:816, 400 px).
+        Flickable {
+            width: parent.width
+            height: Math.min(contentHeight, Theme.space(400))
+            visible: root.nearby.length > 0
+            contentHeight: nearbyRows.implicitHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            interactive: contentHeight > height
 
-    PanelSeparator {
-        visible: root.on
-        foreground: Theme.foreground
-    }
+            Column {
+                id: nearbyRows
 
-    SectionLabel {
-        visible: root.on && root.paired.length > 0
-        text: I18n.tr("Paired devices")
-    }
+                width: parent.width
+                spacing: Theme.space(4)
 
-    // ScriptModel keeps a row per device object: discovery hands out a new
-    // array on every update, and a plain array model rebuilt every row, which
-    // dropped a click that landed mid-rebuild.
-    Repeater {
-        model: ScriptModel {
-            values: root.on ? root.paired : []
-        }
+                Repeater {
+                    model: ScriptModel {
+                        values: root.on ? root.nearby : []
+                    }
 
-        delegate: DeviceRow {
-            required property var modelData
+                    delegate: DeviceRow {
+                        required property var modelData
 
-            device: modelData
-            action: modelData.connected ? I18n.tr("Disconnect") : I18n.tr("Connect")
-            onActivated: modelData.connected ? modelData.disconnect() : modelData.connect()
-        }
-    }
-
-    SectionLabel {
-        visible: root.on
-        text: root.adapter && root.adapter.discovering ? I18n.tr("Nearby devices (scanning…)") : I18n.tr("Nearby devices")
-    }
-
-    Text {
-        width: parent.width
-        visible: root.on && root.nearby.length === 0
-        text: I18n.tr("Nothing found yet.")
-        color: Theme.muted
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.font.body
-    }
-
-    Repeater {
-        model: ScriptModel {
-            values: root.on ? root.nearby : []
-        }
-
-        delegate: DeviceRow {
-            required property var modelData
-
-            device: modelData
-            action: modelData.pairing ? I18n.tr("Cancel") : I18n.tr("Pair")
-            onActivated: {
-                if (modelData.pairing) {
-                    modelData.cancelPair();
-                    return;
+                        device: modelData
+                        action: modelData.pairing ? I18n.tr("Cancel") : I18n.tr("Pair")
+                        onActivated: {
+                            if (modelData.pairing) {
+                                modelData.cancelPair();
+                                return;
+                            }
+                            // Trusted first, so the device reconnects on its
+                            // own later.
+                            modelData.trusted = true;
+                            modelData.pair();
+                        }
+                    }
                 }
-                // Trusted first, so the device reconnects on its own later.
-                modelData.trusted = true;
-                modelData.pair();
             }
         }
     }

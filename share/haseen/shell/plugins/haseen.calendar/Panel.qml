@@ -1,3 +1,8 @@
+// Hero, grid and month row adapted from Omarchy
+// shell/plugins/panels/clock/Panel.qml (v4.6.0-rc2). MIT, Copyright (c)
+// David Heinemeier Hansson.
+// haseen: Calendar.js grid, ISO weeks, moon lines and the day-name toggle;
+// haseen widgets and theme tokens; no year or life rails.
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -14,7 +19,10 @@ import "Moon.js" as Moon
 // 109), which in English is the session's LANG as before; the week start
 // stays the session's region (Qt.locale()). In a
 // right-to-left interface the panel is mirrored: the week runs from the
-// right, the arrows and their keys swap with it.
+// right, the arrows and their keys swap with it. Drawn as Omarchy's clock
+// panel (plan 222): today's date large over the grid, 52 x 34 day cells,
+// today outlined, the weekend and other months' days dimmed, and the month
+// stepped from an upper-case row under the grid.
 Column {
     id: root
 
@@ -40,7 +48,17 @@ Column {
         const two = order.map(d => locale.dayName(d, Locale.ShortFormat).slice(0, 2));
         return new Set(two).size === 7 ? two : order.map(d => locale.dayName(d, Locale.NarrowFormat));
     }
-    readonly property int cell: Math.round(Theme.fontSize * 2.2)
+    // clock/Panel.qml:91-95.
+    readonly property int cellWidth: Theme.space(52)
+    readonly property int cellHeight: Theme.space(34)
+    readonly property int cellSpacing: Theme.space(2)
+    readonly property int weekColumnWidth: Theme.space(32)
+    readonly property int gutterWidth: Theme.space(14)
+    readonly property bool viewingToday: year === today.getFullYear() && month === today.getMonth()
+    // The region's working days, numbered as a cell's weekday (0 Sunday ..
+    // 6 Saturday): the rest are the weekend, Saturday and Sunday or Friday
+    // and Saturday (Cal.isWeekend).
+    readonly property var workDays: Qt.locale().weekDays
     readonly property var clockSettings: Plugins.settingsFor("haseen.clock")
     readonly property string clockFormat: {
         const key = Config.barVertical ? "verticalFormat" : "format";
@@ -48,7 +66,6 @@ Column {
         return typeof clockSettings[key] === "string" && clockSettings[key] !== "" ? clockSettings[key] : fallback;
     }
     readonly property bool dayNameShown: ClockDayName.isShown(clockFormat, ClockSettings.effectiveSetting(clockSettings.showDayName))
-
 
     function shift(delta: int): void {
         const m = Cal.shiftMonth(year, month, delta);
@@ -61,7 +78,13 @@ Column {
         month = today.getMonth();
     }
 
-    spacing: Theme.gap
+    function isWeekend(weekday: int): bool {
+        return Cal.isWeekend(weekday, workDays);
+    }
+
+    // Omarchy's clock card is 560 px (clock/Panel.qml:254).
+    width: Theme.panelWidth(560)
+    spacing: Theme.space(8)
     focus: true
     Keys.onPressed: event => {
         // Left and Right follow the arrows on screen, which swap when mirrored.
@@ -101,64 +124,63 @@ Column {
         }
     }
 
-    component NavButton: Text {
-        signal activated
-
-        color: navMouse.containsMouse ? Theme.accent : Theme.foreground
-        font.family: Theme.fontMono
-        font.pixelSize: Theme.font.title
-        width: root.cell
-        horizontalAlignment: Text.AlignHCenter
-
-        MouseArea {
-            id: navMouse
-            anchors.fill: parent
-            hoverEnabled: true
-            onClicked: parent.activated()
-        }
-    }
-
+    // Today, centred; a click returns to it once the view has moved
+    // (clock/Panel.qml:297-356). The type scale tops out at displayLarge.
     Item {
-        width: body.width
-        height: title.implicitHeight
+        width: parent.width
+        height: heroRow.height
 
-        NavButton {
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            // Back points to where the panel starts: right when mirrored.
-            text: root.mirrored ? "\uf054" : "\uf053"
-            onActivated: root.shift(-1)
-        }
+        Row {
+            id: heroRow
 
-        Text {
-            id: title
-            anchors.centerIn: parent
-            text: root.locale.standaloneMonthName(root.month, Locale.LongFormat) + " " + root.year
-            color: titleMouse.containsMouse ? Theme.accent : Theme.foreground
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.font.title
-            font.bold: true
+            anchors.horizontalCenter: parent.horizontalCenter
+            spacing: Theme.space(22)
 
-            MouseArea {
-                id: titleMouse
-                anchors.fill: parent
-                hoverEnabled: true
-                onClicked: root.goToday()
+            Text {
+                anchors.baseline: heroDate.baseline
+                textFormat: Text.PlainText
+                text: String.fromCodePoint(0xF00ED)
+                color: heroMouse.containsMouse ? Theme.hoverStateColor(Theme.foreground, Theme.accent) : Theme.foreground
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.font.displayLarge
+            }
+
+            Text {
+                id: heroDate
+
+                anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
+                text: root.locale.standaloneMonthName(root.today.getMonth(), Locale.LongFormat) + " " + root.locale.toString(root.today.getDate())
+                color: heroMouse.containsMouse ? Theme.hoverStateColor(Theme.foreground, Theme.accent) : Theme.foreground
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.font.displayLarge
+                font.bold: true
             }
         }
 
-        NavButton {
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            text: root.mirrored ? "\uf053" : "\uf054"
-            onActivated: root.shift(1)
+        MouseArea {
+            id: heroMouse
+
+            x: heroRow.x
+            y: heroRow.y
+            width: heroRow.width
+            height: heroRow.height
+            enabled: !root.viewingToday
+            hoverEnabled: enabled
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.goToday()
+
+            PanelToolTip {
+                visible: heroMouse.containsMouse
+                text: I18n.tr("Back to today")
+            }
         }
     }
 
     // Tonight's moon, from the owner's old waybar clock tooltip. Follows the
     // hourly clock above, so it is current whenever the panel is open.
     Column {
-        width: body.width
+        width: parent.width
         visible: root.settings.moon !== false
 
         readonly property var moon: Moon.lines(root.today.getTime(), I18n.tr)
@@ -166,6 +188,7 @@ Column {
         Text {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
+            textFormat: Text.PlainText
             text: parent.moon.title
             color: Theme.foreground
             font.family: Theme.fontFamily
@@ -175,97 +198,200 @@ Column {
         Text {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
+            textFormat: Text.PlainText
             text: parent.moon.detail
-            color: Theme.muted
+            color: Theme.dim(Theme.foreground)
             font.family: Theme.fontFamily
             font.pixelSize: Theme.font.bodySmall
         }
     }
 
-    Row {
-        id: body
+    Item {
+        width: parent.width
+        height: body.y + body.height
 
-        // ISO week numbers: blank corner, then one per row.
         Column {
-            visible: root.weekNumbers
+            id: body
 
-            Item {
-                width: root.cell
-                height: root.cell
+            // The grid reads as its own block, apart from the lines above
+            // (clock/Panel.qml:571-576).
+            y: Theme.space(10)
+            anchors.horizontalCenter: parent.horizontalCenter
+            spacing: Theme.space(3)
+
+            Row {
+                id: headRow
+
+                spacing: root.cellSpacing
+
+                Item {
+                    visible: root.weekNumbers
+                    width: root.weekColumnWidth
+                    height: Theme.space(16)
+                }
+
+                Item {
+                    visible: root.weekNumbers
+                    width: root.gutterWidth
+                    height: Theme.space(16)
+                }
+
+                Repeater {
+                    model: root.dayHeads
+
+                    delegate: Text {
+                        required property string modelData
+
+                        width: root.cellWidth
+                        height: Theme.space(16)
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        textFormat: Text.PlainText
+                        text: modelData.toUpperCase()
+                        color: Qt.darker(Theme.foreground, 1.5)
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.font.caption
+                        font.letterSpacing: 1
+                        font.bold: true
+                    }
+                }
             }
 
             Repeater {
                 model: root.weeks
 
-                delegate: Text {
-                    required property int modelData
+                delegate: Row {
+                    id: week
 
-                    width: root.cell
-                    height: root.cell
-                    text: modelData
-                    color: Theme.muted
-                    font.family: Theme.fontMono
-                    font.pixelSize: Theme.font.caption
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
+                    required property int modelData
+                    required property int index
+
+                    spacing: root.cellSpacing
+
+                    // ISO week number, then the gutter.
+                    Text {
+                        visible: root.weekNumbers
+                        width: root.weekColumnWidth
+                        height: root.cellHeight
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        textFormat: Text.PlainText
+                        text: week.modelData
+                        color: Qt.darker(Theme.foreground, 1.9)
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.font.caption
+                    }
+
+                    Item {
+                        visible: root.weekNumbers
+                        width: root.gutterWidth
+                        height: root.cellHeight
+                    }
+
+                    Repeater {
+                        model: root.cells.slice(week.index * 7, week.index * 7 + 7)
+
+                        // Today is outlined, not filled (clock/Panel.qml:683).
+                        delegate: Rectangle {
+                            id: slot
+
+                            required property var modelData
+                            readonly property bool isToday: Cal.sameDay(modelData, root.today)
+
+                            width: root.cellWidth
+                            height: root.cellHeight
+                            radius: Theme.radius
+                            color: "transparent"
+                            border.width: isToday ? Theme.spacing.hairline : 0
+                            border.color: Theme.normalBorderFor(Theme.foreground, Theme.accent)
+
+                            Text {
+                                anchors.centerIn: parent
+                                textFormat: Text.PlainText
+                                text: slot.modelData.day
+                                color: !slot.modelData.inMonth ? Qt.darker(Theme.foreground, 2.2) : root.isWeekend(slot.modelData.weekday) ? Qt.darker(Theme.foreground, 1.45) : Theme.foreground
+                                font.family: Theme.fontFamily
+                                font.pixelSize: Theme.font.body
+                                font.bold: slot.isToday
+                            }
+                        }
+                    }
                 }
             }
         }
 
-        Grid {
-            id: calendarGrid
-            columns: 7
+        // A hairline down the week gutter beside the day rows, by x so it
+        // follows the rows when mirrored (clock/Panel.qml:703-716).
+        Rectangle {
+            readonly property real gutterOffset: root.weekColumnWidth + root.cellSpacing + Math.round((root.gutterWidth - width) / 2)
 
-            Repeater {
-                model: root.dayHeads
+            visible: root.weekNumbers
+            x: root.mirrored ? body.x + body.width - gutterOffset - width : body.x + gutterOffset
+            y: body.y + headRow.height + body.spacing
+            width: Theme.spacing.hairline
+            height: body.height - headRow.height - body.spacing
+            color: Theme.foreground
+            opacity: 0.1
+        }
+    }
 
-                delegate: Text {
-                    required property string modelData
+    // The month row, spanning the grid it drives: the month and year upper
+    // case between the chevrons, which sit on the grid's edges
+    // (clock/Panel.qml:719-776). A click on the label returns to today.
+    Item {
+        width: parent.width
+        height: monthNav.height
 
-                    width: root.cell
-                    height: root.cell
-                    text: modelData
-                    color: Theme.muted
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.font.bodySmall
-                    horizontalAlignment: Text.AlignHCenter
-                    verticalAlignment: Text.AlignVCenter
+        Item {
+            id: monthNav
+
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: body.width
+            height: monthLabel.implicitHeight + Theme.space(10)
+
+            Text {
+                id: monthLabel
+
+                anchors.centerIn: parent
+                width: Theme.space(150)
+                horizontalAlignment: Text.AlignHCenter
+                textFormat: Text.PlainText
+                text: (root.locale.standaloneMonthName(root.month, Locale.LongFormat) + " " + root.year).toUpperCase()
+                color: monthMouse.containsMouse ? Theme.hoverStateColor(Theme.foreground, Theme.accent) : Theme.dim(Theme.foreground)
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.font.body
+                font.letterSpacing: 1
+
+                MouseArea {
+                    id: monthMouse
+
+                    anchors.fill: parent
+                    enabled: !root.viewingToday
+                    hoverEnabled: enabled
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.goToday()
                 }
             }
 
-            Repeater {
-                model: root.cells
+            // Pulled out by the button's own padding, so the glyph lines up
+            // with the grid's edge.
+            PanelActionButton {
+                anchors.left: parent.left
+                anchors.leftMargin: -Theme.space(8)
+                anchors.verticalCenter: parent.verticalCenter
+                // Back points to where the panel starts: right when mirrored.
+                iconText: root.mirrored ? "\u{F0142}" : "\u{F0141}"
+                tooltipText: I18n.tr("Previous month")
+                onClicked: root.shift(-1)
+            }
 
-                delegate: Item {
-                    id: slot
-
-                    required property var modelData
-                    readonly property bool isToday: Cal.sameDay(modelData, root.today)
-
-                    width: root.cell
-                    height: root.cell
-
-                    Rectangle {
-                        anchors.centerIn: parent
-                        width: root.cell - 4
-                        height: width
-                        radius: width / 2
-                        color: Theme.accent
-                        visible: slot.isToday
-                    }
-
-                    Text {
-                        anchors.fill: parent
-                        text: slot.modelData.day
-                        color: slot.isToday ? Theme.accentFg : slot.modelData.inMonth ? Theme.foreground : Theme.muted
-                        opacity: slot.modelData.inMonth ? 1 : 0.6
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.font.body
-                        font.bold: slot.isToday
-                        horizontalAlignment: Text.AlignHCenter
-                        verticalAlignment: Text.AlignVCenter
-                    }
-                }
+            PanelActionButton {
+                anchors.right: parent.right
+                anchors.rightMargin: -Theme.space(8)
+                anchors.verticalCenter: parent.verticalCenter
+                iconText: root.mirrored ? "\u{F0141}" : "\u{F0142}"
+                tooltipText: I18n.tr("Next month")
+                onClicked: root.shift(1)
             }
         }
     }
@@ -285,15 +411,14 @@ Column {
         }
     }
 
+    PanelSeparator {}
 
     Row {
         id: dayNameRow
 
-        // Align to the seven date columns, not the optional week numbers.
-        x: body.x + calendarGrid.x
-        width: calendarGrid.width
+        width: parent.width
         height: dayNameToggle.implicitHeight
-        spacing: Theme.gap
+        spacing: Theme.space(6)
 
         Item {
             width: Math.max(0, dayNameRow.width - dayNameToggle.implicitWidth - dayNameRow.spacing)
@@ -301,6 +426,7 @@ Column {
 
             Text {
                 anchors.fill: parent
+                textFormat: Text.PlainText
                 text: I18n.tr("Day name")
                 color: Theme.foreground
                 font.family: Theme.fontFamily
@@ -325,6 +451,7 @@ Column {
             }
         }
     }
+
     // Test hook (settings.debugIpc): change and read the shown month without
     // a keyboard or pointer.
     IpcHandler {

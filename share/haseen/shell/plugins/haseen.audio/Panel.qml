@@ -1,6 +1,7 @@
 // Adapted from Omarchy shell/plugins/panels/audio/Panel.qml.
 // MIT, Copyright (c) David Heinemeier Hansson.
-// haseen: own layout on haseen widgets and theme tokens; no MPRIS matching.
+// haseen: haseen widgets and theme tokens; no MPRIS matching; no keyboard
+// cursor; device lists only with a choice to make.
 // Unplugged devices left out after Omarchy eda4adb32 (#18725), plan 216.
 import QtQuick
 import Quickshell.Io
@@ -39,8 +40,15 @@ Column {
     readonly property var shownSources: Model.availableDevices(sources, sourceAvailability, source)
     readonly property string availabilityCommand: Paths.haseenPath + "/omarchy/bin/omarchy-audio-sink-availability"
 
-    width: Theme.fontSize * 26
-    spacing: Theme.gap
+    readonly property bool outputMuted: sink !== null && sink.audio !== null && sink.audio.muted
+    readonly property real outputVolume: sink !== null && sink.audio !== null ? sink.audio.volume : 0
+    readonly property bool inputMuted: source !== null && source.audio !== null && source.audio.muted
+    readonly property real inputVolume: source !== null && source.audio !== null ? source.audio.volume : 0
+
+    // Omarchy's audio card is 380 px, its sections 14 px apart
+    // (audio/Panel.qml:743,791).
+    width: Theme.panelWidth(380)
+    spacing: Theme.space(14)
 
     // A device or app name from PipeWire as it is; only the model's own
     // fallbacks ("Unknown", "Stream") are interface text to translate.
@@ -106,28 +114,90 @@ Column {
         }
     }
 
-    // Omarchy's panel section caption, Ui/PanelSectionHeader.qml (plan 117):
-    // bold, caption size, the foreground darkened 1.4 times.
-    component SectionLabel: PanelSectionHeader {
+    // A section's head: Omarchy's caption, upper case, with the level on the
+    // right, dimmed while muted (audio/Panel.qml:879-905).
+    component SectionHead: Item {
+        id: head
+
+        property string label
+        property string level: ""
+        property bool muted: false
+
         width: root.width
+        implicitHeight: Math.max(caption.implicitHeight, levelText.implicitHeight)
+
+        PanelSectionHeader {
+            id: caption
+
+            anchors.left: parent.left
+            anchors.verticalCenter: parent.verticalCenter
+            text: head.label.toUpperCase()
+        }
+
+        Text {
+            id: levelText
+
+            anchors.right: parent.right
+            anchors.rightMargin: Theme.space(6)
+            anchors.verticalCenter: parent.verticalCenter
+            visible: head.level !== ""
+            textFormat: Text.PlainText
+            text: head.level
+            color: Theme.dim(Theme.foreground)
+            opacity: head.muted ? 0.5 : 1.0
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.font.caption
+            font.bold: true
+        }
     }
 
-    component DeviceRow: Item {
+    // An output or input device (SinkRow/SourceRow, :1110-1229): a 22 px glyph
+    // column at title size, the name in body, bold and on the selected fill
+    // when it is the default.
+    component DeviceRow: CursorSurface {
         id: row
 
         required property var node
         property string glyph
-        property bool current: false
 
         signal activated
 
         width: root.width
-        height: Math.round(Theme.fontSize * 2.2)
+        implicitHeight: inner.implicitHeight + Theme.spacing.xl
+        hasCursor: mouse.containsMouse
 
-        CursorSurface {
-            anchors.fill: parent
-            current: row.current
-            hasCursor: mouse.containsMouse
+        Row {
+            id: inner
+
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.verticalCenter: parent.verticalCenter
+            anchors.leftMargin: Theme.space(6)
+            anchors.rightMargin: Theme.space(6)
+            spacing: Theme.space(8)
+
+            Text {
+                width: Theme.space(22)
+                anchors.verticalCenter: parent.verticalCenter
+                horizontalAlignment: Text.AlignHCenter
+                textFormat: Text.PlainText
+                text: row.glyph
+                color: Theme.foreground
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.font.title
+            }
+
+            Text {
+                width: parent.width - Theme.space(22) - parent.spacing
+                anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
+                text: root.shown(Model.nodeLabel(row.node))
+                color: Theme.foreground
+                elide: Text.ElideRight
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.font.body
+                font.bold: row.current
+            }
         }
 
         MouseArea {
@@ -135,55 +205,34 @@ Column {
 
             anchors.fill: parent
             hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
             onClicked: row.activated()
-        }
-
-        Glyph {
-            id: icon
-
-            anchors.left: parent.left
-            anchors.leftMargin: Theme.gap
-            anchors.verticalCenter: parent.verticalCenter
-            width: Theme.fontSize * 2
-            glyph: row.glyph
-            color: row.current ? Theme.accent : Theme.foreground
-        }
-
-        Text {
-            anchors.left: icon.right
-            anchors.leftMargin: Theme.gap
-            anchors.right: parent.right
-            anchors.rightMargin: Theme.gap
-            anchors.verticalCenter: parent.verticalCenter
-            text: root.shown(Model.nodeLabel(row.node))
-            color: Theme.foreground
-            elide: Text.ElideRight
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.font.body
         }
     }
 
-    Item {
-        width: parent.width
-        height: Theme.fontSize * 2.2
+    // The hero: the output's level as a glyph, the title, the level's name,
+    // and the switch that mutes the output (:793-868).
+    PanelHero {
+        iconText: Model.outputGlyph(root.sink, root.outputVolume, root.outputMuted)
+        iconOpacity: root.outputMuted ? 0.5 : 1.0
+        title: I18n.tr("Audio")
+        meta: root.sink !== null && root.sink.audio !== null ? I18n.tr(Model.outputVolumeName(root.outputVolume, root.outputMuted)) : ""
+        trailingControl: root.sink !== null && root.sink.audio !== null ? muteSwitch : null
+    }
 
-        Text {
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            text: I18n.tr("Audio")
-            color: Theme.accent
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.font.title
-        }
+    Component {
+        id: muteSwitch
 
-        Text {
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            visible: root.sink !== null && root.sink.audio !== null
-            text: visible ? I18n.tr(Model.outputVolumeName(root.sink.audio.volume, root.sink.audio.muted)) : ""
-            color: Theme.muted
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.font.bodySmall
+        PanelSwitch {
+            id: sw
+
+            checked: !root.outputMuted
+            onToggled: root.sink.audio.muted = !root.sink.audio.muted
+
+            PanelToolTip {
+                visible: sw.containsMouse
+                text: root.outputMuted ? I18n.tr("Unmute") : I18n.tr("Mute")
+            }
         }
     }
 
@@ -192,94 +241,107 @@ Column {
         visible: root.sink === null
         wrapMode: Text.WordWrap
         text: I18n.tr("No audio output (is PipeWire running?).")
-        color: Theme.muted
+        color: Theme.dim(Theme.foreground)
         font.family: Theme.fontFamily
         font.pixelSize: Theme.font.body
     }
 
     PanelSeparator {
         visible: root.sink !== null
-        foreground: Theme.foreground
     }
 
-    SectionLabel {
+    Column {
+        width: parent.width
         visible: root.sink !== null
-        text: I18n.tr("Output")
-    }
+        spacing: Theme.space(6)
 
-    VolumeRow {
-        width: parent.width
-        visible: root.sink !== null && root.sink.audio !== null
-        audio: root.sink ? root.sink.audio : null
-        glyph: Model.sinkGlyph(root.sink)
-        label: root.shown(Model.nodeLabel(root.sink))
-    }
+        SectionHead {
+            label: I18n.tr("Output")
+            level: root.outputMuted ? I18n.tr("Muted") : Math.round(root.outputVolume * 100) + "%"
+            muted: root.outputMuted
+        }
 
-    Repeater {
-        model: root.shownSinks.length > 1 ? root.shownSinks : []
+        VolumeRow {
+            width: parent.width
+            visible: root.sink !== null && root.sink.audio !== null
+            audio: root.sink ? root.sink.audio : null
+        }
 
-        delegate: DeviceRow {
-            required property var modelData
+        Repeater {
+            model: root.shownSinks.length > 1 ? root.shownSinks : []
 
-            node: modelData
-            glyph: Model.sinkGlyph(modelData)
-            current: modelData === root.sink
-            onActivated: Pipewire.preferredDefaultAudioSink = modelData
+            delegate: DeviceRow {
+                required property var modelData
+
+                node: modelData
+                glyph: Model.sinkGlyph(modelData)
+                current: modelData === root.sink
+                onActivated: Pipewire.preferredDefaultAudioSink = modelData
+            }
         }
     }
 
     PanelSeparator {
         visible: root.source !== null
-        foreground: Theme.foreground
     }
 
-    SectionLabel {
-        visible: root.source !== null
-        text: I18n.tr("Input")
-    }
-
-    VolumeRow {
+    Column {
         width: parent.width
-        visible: root.source !== null && root.source.audio !== null
-        audio: root.source ? root.source.audio : null
-        glyph: root.source && root.source.audio && root.source.audio.muted ? "\u{F036D}" : Model.sourceGlyph(root.source)
-        label: root.shown(Model.nodeLabel(root.source))
-    }
+        visible: root.source !== null
+        spacing: Theme.space(6)
 
-    Repeater {
-        model: root.shownSources.length > 1 ? root.shownSources : []
+        SectionHead {
+            label: I18n.tr("Input")
+            level: root.inputMuted ? I18n.tr("Muted") : Math.round(root.inputVolume * 100) + "%"
+            muted: root.inputMuted
+        }
 
-        delegate: DeviceRow {
-            required property var modelData
+        VolumeRow {
+            width: parent.width
+            visible: root.source !== null && root.source.audio !== null
+            audio: root.source ? root.source.audio : null
+        }
 
-            node: modelData
-            glyph: Model.sourceGlyph(modelData)
-            current: modelData === root.source
-            onActivated: Pipewire.preferredDefaultAudioSource = modelData
+        Repeater {
+            model: root.shownSources.length > 1 ? root.shownSources : []
+
+            delegate: DeviceRow {
+                required property var modelData
+
+                node: modelData
+                glyph: Model.sourceGlyph(modelData)
+                current: modelData === root.source
+                onActivated: Pipewire.preferredDefaultAudioSource = modelData
+            }
         }
     }
 
     PanelSeparator {
         visible: root.streams.length > 0
-        foreground: Theme.foreground
     }
 
-    SectionLabel {
+    // Apps: the caption 10 px above the rows (:1077-1098).
+    Column {
+        width: parent.width
         visible: root.streams.length > 0
-        text: I18n.tr("Apps")
-    }
+        spacing: Theme.space(10)
 
-    Repeater {
-        model: root.streams
+        SectionHead {
+            label: I18n.tr("Apps")
+        }
 
-        delegate: VolumeRow {
-            required property var modelData
+        Repeater {
+            model: root.streams
 
-            width: root.width
-            audio: modelData.audio
-            glyph: "\u{F075A}"
-            label: root.shown(Model.streamLabel(modelData))
-            detail: Model.streamDetail(modelData)
+            delegate: VolumeRow {
+                required property var modelData
+
+                width: root.width
+                audio: modelData.audio
+                glyph: "\u{F057E}"
+                label: root.shown(Model.streamLabel(modelData))
+                detail: Model.streamDetail(modelData)
+            }
         }
     }
 }

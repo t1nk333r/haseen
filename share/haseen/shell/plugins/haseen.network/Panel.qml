@@ -1,6 +1,6 @@
 // Adapted from Omarchy shell/plugins/panels/network/Panel.qml.
 // MIT, Copyright (c) David Heinemeier Hansson.
-// haseen: own layout on haseen widgets and theme tokens; haseen commands
+// haseen: Omarchy's layout on haseen widgets and theme tokens; haseen commands
 // (network status/band, setup dns, test network, network portal, network
 // qr); no keyboard cursor or router ping; samplers at 2 s or slower. The
 // captive-portal row and its re-check follow Omarchy 41a40ccc7 (#8859) and
@@ -8,6 +8,7 @@
 // omarchy.wifiqr panel (shell/plugins/panels/wifiqr/Panel.qml), shown inline
 // here instead of over a full-screen scrim, plan 166.
 import QtQuick
+import QtQuick.Layouts
 import QtQuick.Shapes
 import Quickshell
 import Quickshell.Io
@@ -70,9 +71,6 @@ Column {
     property int connectionPhraseIndex: 0
     readonly property var connectionPhrases: [I18n.mark("Wiring bits"), I18n.mark("Handling packets"), I18n.mark("Sorting frames"), I18n.mark("Hauling bytes"), I18n.mark("Routing crumbs"), I18n.mark("Counting collisions"), I18n.mark("Bending light")]
     readonly property string connectionPhrase: connectionPhrases[connectionPhraseIndex % connectionPhrases.length]
-    // Hover text for the control under the pointer, shown in the hero;
-    // translated when it is set (it lives only while the pointer stays).
-    property string hint: ""
 
     readonly property bool networkManagerAvailable: Networking.backend === NetworkBackendType.NetworkManager
     readonly property var networkDevices: Networking.devices ? Networking.devices.values : []
@@ -175,8 +173,10 @@ Column {
             WifiClientFailed: ConnectionFailReason.WifiClientFailed
         })
 
-    width: Theme.fontSize * 26
-    spacing: Theme.gap * 1.5
+    // Omarchy's network card is 380 px, its sections 12 px apart
+    // (network/Panel.qml:1319,1433).
+    width: Theme.panelWidth(380)
+    spacing: Theme.space(12)
 
     // Prefer a connected device: a machine can have an idle onboard port
     // beside the adapter in use.
@@ -745,7 +745,7 @@ Column {
     Timer {
         interval: 2800
         repeat: true
-        running: root.visible && root.hint === "" && !root.restricted && (root.heroInfo.type === "ethernet" || (root.heroInfo.type === "wifi" && root.connectedWifiNetwork !== null))
+        running: root.visible && !root.restricted && (root.heroInfo.type === "ethernet" || (root.heroInfo.type === "wifi" && root.connectedWifiNetwork !== null))
         onTriggered: phraseSwap.restart()
     }
 
@@ -763,8 +763,8 @@ Column {
         id: phraseSwap
 
         NumberAnimation {
-            target: heroMeta
-            property: "opacity"
+            target: hero
+            property: "metaOpacity"
             to: 0
             duration: 180
             easing.type: Easing.OutQuad
@@ -773,8 +773,8 @@ Column {
             script: root.connectionPhraseIndex = (root.connectionPhraseIndex + 1) % root.connectionPhrases.length
         }
         NumberAnimation {
-            target: heroMeta
-            property: "opacity"
+            target: hero
+            property: "metaOpacity"
             to: 1
             duration: 260
             easing.type: Easing.InQuad
@@ -869,208 +869,133 @@ Column {
         }
     }
 
-    component SectionHeader: Text {
+    // Omarchy's section caption, already upper case in its strings.
+    component SectionHeader: PanelSectionHeader {
         width: root.width
-        textFormat: Text.PlainText
-        color: Theme.muted
         elide: Text.ElideRight
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.font.caption
-        font.bold: true
-        font.letterSpacing: 1.1
-    }
-
-    component Separator: Rectangle {
-        width: root.width
-        height: Theme.borderWidth
-        color: Theme.border
     }
 
     component Note: Text {
         width: root.width
         textFormat: Text.PlainText
         wrapMode: Text.WordWrap
-        color: Theme.muted
+        color: Qt.darker(Theme.foreground, 1.5)
         font.family: Theme.fontFamily
         font.pixelSize: Theme.font.bodySmall
     }
 
-    component IconAction: Item {
-        id: action
-
-        property string glyph
-        property string hintText
-
-        signal clicked
-
-        implicitWidth: Math.round(Theme.fontSize * 2.2)
-        implicitHeight: implicitWidth
-
-        Rectangle {
-            anchors.fill: parent
-            radius: Theme.radius
-            color: Theme.surfaceAlt
-            border.color: Theme.accent
-            border.width: Theme.borderWidth
-            visible: actionMouse.containsMouse
-        }
-
-        Glyph {
-            anchors.centerIn: parent
-            glyph: action.glyph
-            color: Theme.foreground
-        }
-
-        MouseArea {
-            id: actionMouse
-
-            anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onContainsMouseChanged: root.hint = containsMouse ? action.hintText : ""
-            onClicked: action.clicked()
-        }
+    // A details label: body-small, the foreground at 0.6 (InfoLabel,
+    // :2361-2367).
+    component InfoLabel: Text {
+        textFormat: Text.PlainText
+        color: Theme.foreground
+        opacity: 0.6
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.font.bodySmall
     }
 
-    component Detail: Item {
-        id: detail
+    // Its value, right-aligned in the grid's stretching column; a copyable
+    // one copies on a click (DetailValue, :2338-2359).
+    component DetailValue: Text {
+        id: value
 
-        property string label
-        property string value
-        property color valueColor: Theme.foreground
         property string copyHint: ""
 
-        width: (root.width - Theme.gap * 3) / 2
-        height: Math.round(Theme.fontSize * 1.5)
+        Layout.fillWidth: true
+        horizontalAlignment: Text.AlignRight
+        textFormat: Text.PlainText
+        color: Theme.foreground
+        elide: Text.ElideLeft
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.font.bodySmall
 
-        Text {
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            textFormat: Text.PlainText
-            text: detail.label
-            color: Theme.muted
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.font.bodySmall
+        MouseArea {
+            id: copyMouse
+
+            anchors.fill: parent
+            enabled: value.copyHint !== "" && value.text !== "--"
+            hoverEnabled: enabled
+            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+            onClicked: root.copy(value.text)
         }
 
-        Text {
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            textFormat: Text.PlainText
-            text: detail.value
-            color: detail.valueColor
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.font.bodySmall
-            font.underline: copyMouse.containsMouse
-
-            MouseArea {
-                id: copyMouse
-
-                anchors.fill: parent
-                enabled: detail.copyHint !== "" && detail.value !== "--"
-                hoverEnabled: enabled
-                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                onContainsMouseChanged: root.hint = containsMouse ? detail.copyHint : ""
-                onClicked: root.copy(detail.value)
-            }
+        PanelToolTip {
+            visible: copyMouse.enabled && copyMouse.containsMouse
+            text: value.copyHint
         }
     }
 
-    // ---------- Hero: icon · name and state · speed test, Wi-Fi switch ----------
-    Item {
-        width: parent.width
-        height: Math.max(heroIcon.implicitHeight, heroLabels.implicitHeight, heroActions.implicitHeight)
+    // ---------- Hero: icon · name and state · QR, speed test, Wi-Fi switch ----------
+    // The icon is the foreground's, the urgent colour behind a portal
+    // (:1435-1572).
+    PanelHero {
+        id: hero
 
-        Glyph {
-            id: heroIcon
+        iconComponent: heroGlyph
+        iconOpacity: root.networkManagerAvailable && root.kind !== "disconnected" ? 1 : 0.5
+        // Link detail rides after the name: "Ethernet (2.5gbit)".
+        title: {
+            const title = I18n.tr(Model.heroTitle(root.heroInfo, root.kind));
+            const detail = Model.headerDetail(root.info);
+            return detail !== "" ? title + " (" + detail + ")" : title;
+        }
+        // The phrase goes in translated; the fixed lines come out English and
+        // are translated here.
+        meta: I18n.tr(Model.heroMeta(root.heroInfo, root.kind, root.connectedWifiNetwork !== null, I18n.tr(root.connectionPhrase), root.connectivity))
+        trailingControl: heroActions
+    }
 
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            glyph: Model.connectionIcon(root.kind, root.signalStrength)
-            color: root.kind === "disconnected" ? Theme.muted : root.restricted ? Theme.warning : Theme.accent
-            opacity: root.networkManagerAvailable ? 1 : 0.5
+    Component {
+        id: heroGlyph
+
+        Text {
+            textFormat: Text.PlainText
+            text: Model.connectionIcon(root.kind, root.signalStrength)
+            color: root.restricted ? Theme.urgent : Theme.foreground
+            font.family: Theme.fontFamily
             font.pixelSize: Theme.font.display
         }
+    }
 
+    Component {
+        id: heroActions
+
+        // Hidden when every child is, so the hero gives the title the room
+        // it would otherwise keep for an empty row (PanelHero reserves the
+        // trailing control's width while it is visible).
         Row {
-            id: heroActions
+            visible: root.canShareWifi || !!root.info.iface || (root.networkManagerAvailable && root.wifiStationAvailable)
+            spacing: Theme.space(8)
 
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Theme.gap
-
-            IconAction {
+            PanelActionButton {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: root.canShareWifi
-                glyph: "\u{F0432}"
-                hintText: root.qrOpen ? I18n.tr("Hide the QR code") : I18n.tr("Share this Wi-Fi with a QR code")
+                iconText: "\u{F0432}"
+                fontSize: Theme.font.iconLarge
+                tooltipText: root.qrOpen ? I18n.tr("Hide the QR code") : I18n.tr("Share this Wi-Fi with a QR code")
                 onClicked: root.qrOpen ? root.closeQr() : root.openQr()
             }
 
-            IconAction {
+            PanelActionButton {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: !!root.info.iface
-                glyph: "\u{F04C5}"
-                hintText: I18n.tr("Run a speed test")
+                iconText: "\u{F04C5}"
+                fontSize: Theme.font.iconLarge
+                tooltipText: I18n.tr("Run a speed test")
                 onClicked: root.runSpeedTest()
             }
 
-            ToggleSwitch {
+            PanelSwitch {
                 id: wifiSwitch
 
                 anchors.verticalCenter: parent.verticalCenter
                 visible: root.networkManagerAvailable && root.wifiStationAvailable
                 checked: Networking.wifiEnabled
-                onHovered: on => root.hint = on ? (!Networking.wifiHardwareEnabled ? I18n.tr("Wi-Fi is blocked (rfkill)") : Networking.wifiEnabled ? I18n.tr("Turn Wi-Fi off") : I18n.tr("Turn Wi-Fi on")) : ""
                 onToggled: root.toggleWifi()
-            }
-        }
 
-        Column {
-            id: heroLabels
-
-            anchors.left: heroIcon.right
-            anchors.leftMargin: Theme.gap * 1.5
-            anchors.right: heroActions.left
-            anchors.rightMargin: Theme.gap
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: 2
-
-            // Link detail rides after the name: "Ethernet (2.5gbit)".
-            Text {
-                readonly property string title: I18n.tr(Model.heroTitle(root.heroInfo, root.kind))
-                readonly property string detail: Model.headerDetail(root.info)
-
-                width: parent.width
-                textFormat: Text.PlainText
-                text: detail !== "" ? title + " (" + detail + ")" : title
-                color: Theme.foreground
-                elide: Text.ElideRight
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.font.title
-                font.bold: true
-            }
-
-            Text {
-                id: heroMeta
-
-                width: parent.width
-                visible: text !== ""
-                textFormat: Text.PlainText
-                // The phrase goes in translated; the fixed lines come out
-                // English and are translated here.
-                text: root.hint !== "" ? root.hint : I18n.tr(Model.heroMeta(root.heroInfo, root.kind, root.connectedWifiNetwork !== null, I18n.tr(root.connectionPhrase), root.connectivity))
-                color: root.hint === "" && root.restricted ? Theme.warning : Theme.muted
-                elide: Text.ElideRight
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.font.caption
-                font.bold: true
-                font.letterSpacing: 1.2
-                onTextChanged: {
-                    if (root.hint !== "") {
-                        phraseSwap.stop();
-                        opacity = 1;
-                    }
+                PanelToolTip {
+                    visible: wifiSwitch.containsMouse
+                    text: !Networking.wifiHardwareEnabled ? I18n.tr("Wi-Fi is blocked (rfkill)") : Networking.wifiEnabled ? I18n.tr("Turn Wi-Fi off") : I18n.tr("Turn Wi-Fi on")
                 }
             }
         }
@@ -1085,7 +1010,7 @@ Column {
     Column {
         width: parent.width
         visible: root.qrOpen
-        spacing: Theme.gap
+        spacing: Theme.space(6)
 
         // The quiet zone is in the matrix, so the paper's corners can round
         // without touching the code. Integer modules keep the edges crisp.
@@ -1138,12 +1063,14 @@ Column {
         }
 
         Note {
+            id: passwordNote
+
             visible: root.qrSize > 0 && root.qrSecurity !== "" && root.qrSecurity !== "nopass"
             horizontalAlignment: Text.AlignHCenter
             wrapMode: Text.WrapAnywhere
-            color: root.passwordFailure !== "" ? Theme.urgent : root.passwordShown ? Theme.foreground : Theme.accent
+            color: root.passwordFailure !== "" ? Theme.urgent : Theme.foreground
             text: root.passwordFailure !== "" ? I18n.tr(root.passwordFailure) : root.passwordShown ? root.wifiPassword : I18n.tr("Show password")
-            font.underline: passwordMouse.containsMouse
+            font.underline: passwordMouse.containsMouse || (!root.passwordShown && root.passwordFailure === "")
 
             MouseArea {
                 id: passwordMouse
@@ -1151,8 +1078,12 @@ Column {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onContainsMouseChanged: root.hint = containsMouse ? (root.passwordShown ? I18n.tr("Hide the password") : I18n.tr("Show the Wi-Fi password")) : ""
                 onClicked: root.togglePassword()
+            }
+
+            PanelToolTip {
+                visible: passwordMouse.containsMouse
+                text: root.passwordShown ? I18n.tr("Hide the password") : I18n.tr("Show the Wi-Fi password")
             }
         }
     }
@@ -1162,242 +1093,291 @@ Column {
         width: parent.width
         visible: root.restricted
         text: I18n.tr("Sign in to network")
+        tooltipText: I18n.tr("Open the network's sign-in page in your browser")
         pending: true
         busy: root.portalOpening
-        onHovered: on => root.hint = on ? I18n.tr("Open the network's sign-in page in your browser") : ""
         onClicked: root.signIn()
     }
 
     // ---------- Connection details: traffic first, then addresses ----------
-    Grid {
+    // Four columns, label and value twice a row, 20 px apart (:1604-1647).
+    GridLayout {
+        width: parent.width
         visible: !!root.info.iface
-        columns: 2
-        columnSpacing: Theme.gap * 3
-        rowSpacing: 2
+        columns: 4
+        columnSpacing: Theme.space(20)
+        rowSpacing: Theme.spacing.labelGap
 
-        Detail {
-            label: I18n.tr("Ping")
-            value: I18n.tr(Model.formatPingLatency(root.internetPingLatency, root.hasInternetPing))
-            valueColor: root.hasInternetPing && root.internetPingPacketLoss > 0 ? Theme.urgent : Theme.foreground
+        InfoLabel {
+            text: I18n.tr("Ping")
         }
-        Detail {
-            label: I18n.tr("Packet Loss")
-            value: Model.formatPacketLoss(root.internetPingPacketLoss, root.hasInternetPing)
-            valueColor: root.hasInternetPing && root.internetPingPacketLoss > 0 ? Theme.urgent : Theme.foreground
+        DetailValue {
+            text: I18n.tr(Model.formatPingLatency(root.internetPingLatency, root.hasInternetPing))
+            color: root.hasInternetPing && root.internetPingPacketLoss > 0 ? Theme.urgent : Theme.foreground
         }
-        Detail {
-            label: I18n.tr("Receiving")
-            value: root.hasTransferStats ? Model.formatRate(root.downloadRate) : "--"
+        InfoLabel {
+            text: I18n.tr("Packet Loss")
         }
-        Detail {
-            label: I18n.tr("Sending")
-            value: root.hasTransferStats ? Model.formatRate(root.uploadRate) : "--"
+        DetailValue {
+            text: Model.formatPacketLoss(root.internetPingPacketLoss, root.hasInternetPing)
+            color: root.hasInternetPing && root.internetPingPacketLoss > 0 ? Theme.urgent : Theme.foreground
         }
-        Detail {
-            label: I18n.tr("Downloaded")
-            value: root.hasTransferStats ? Model.formatBytes(parseFloat(root.info.rx_bytes || "0")) : "--"
+        InfoLabel {
+            text: I18n.tr("Receiving")
         }
-        Detail {
-            label: I18n.tr("Uploaded")
-            value: root.hasTransferStats ? Model.formatBytes(parseFloat(root.info.tx_bytes || "0")) : "--"
+        DetailValue {
+            text: root.hasTransferStats ? Model.formatRate(root.downloadRate) : "--"
         }
-        Detail {
-            label: I18n.tr("IP Address")
-            value: root.info.ip || "--"
+        InfoLabel {
+            text: I18n.tr("Sending")
+        }
+        DetailValue {
+            text: root.hasTransferStats ? Model.formatRate(root.uploadRate) : "--"
+        }
+        InfoLabel {
+            text: I18n.tr("Downloaded")
+        }
+        DetailValue {
+            text: root.hasTransferStats ? Model.formatBytes(parseFloat(root.info.rx_bytes || "0")) : "--"
+        }
+        InfoLabel {
+            text: I18n.tr("Uploaded")
+        }
+        DetailValue {
+            text: root.hasTransferStats ? Model.formatBytes(parseFloat(root.info.tx_bytes || "0")) : "--"
+        }
+        InfoLabel {
+            text: I18n.tr("IP Address")
+        }
+        DetailValue {
+            text: root.info.ip || "--"
             copyHint: I18n.tr("Copy IP")
         }
-        Detail {
-            label: I18n.tr("Gateway")
-            value: root.info.gateway || "--"
+        InfoLabel {
+            text: I18n.tr("Gateway")
+        }
+        DetailValue {
+            text: root.info.gateway || "--"
             copyHint: I18n.tr("Copy gateway")
         }
     }
 
     // ---------- Wi-Fi band: only when the network answers on more than one ----------
-    Separator {
+    PanelSeparator {
         visible: root.canSelectBand
     }
 
-    Item {
+    Column {
         width: parent.width
-        height: Math.max(bandHeader.implicitHeight, bandAuto.implicitHeight)
         visible: root.canSelectBand
+        spacing: Theme.space(10)
 
-        SectionHeader {
-            id: bandHeader
+        // "Automatic" rides on the header line: it qualifies the whole row
+        // (:1665-1725).
+        Item {
+            width: parent.width
+            height: Math.max(bandHeader.implicitHeight, bandAuto.implicitHeight)
 
-            readonly property string band: Model.bandSectionBand(root.bandEffective, root.bandCurrent)
+            SectionHeader {
+                id: bandHeader
 
-            // Anchored, not left at x 0, so a right-to-left panel puts it
-            // opposite the switch.
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            width: implicitWidth
-            text: band === "" ? I18n.tr("WI-FI BAND") : I18n.tr("WI-FI BAND: %1", band)
+                readonly property string band: Model.bandSectionBand(root.bandEffective, root.bandCurrent)
+
+                // Anchored, not left at x 0, so a right-to-left panel puts it
+                // opposite the switch.
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+                width: implicitWidth
+                text: band === "" ? I18n.tr("WI-FI BAND") : I18n.tr("WI-FI BAND: %1", band)
+            }
+
+            Row {
+                id: bandAuto
+
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                spacing: Theme.space(6)
+
+                SectionHeader {
+                    id: bandAutoLabel
+
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: implicitWidth
+                    text: I18n.tr("AUTOMATIC")
+                }
+
+                // Sized off the label, so it reads as part of the header.
+                PanelSwitch {
+                    id: bandSwitch
+
+                    anchors.verticalCenter: bandAutoLabel.verticalCenter
+                    anchors.verticalCenterOffset: Math.round(bandAutoLabel.topPadding / 2)
+                    trackHeight: Math.round(bandAutoLabel.font.pixelSize * 1.2)
+                    cursorPad: Theme.space(3)
+                    checked: !root.bandPinned
+                    busy: root.bandBusy
+                    onToggled: root.toggleBandAuto()
+
+                    PanelToolTip {
+                        visible: bandSwitch.containsMouse
+                        text: root.bandHint(root.bandPinned ? "auto" : root.bandCurrent)
+                    }
+                }
+            }
         }
 
         Row {
-            id: bandAuto
+            id: bandRow
 
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Math.round(Theme.gap / 2)
+            readonly property int count: Math.max(1, root.bandAvailable.length)
 
-            SectionHeader {
-                anchors.verticalCenter: parent.verticalCenter
-                width: implicitWidth
-                text: I18n.tr("AUTOMATIC")
-            }
+            width: parent.width
+            visible: root.bandPillsVisible
+            spacing: Theme.space(6)
 
-            ToggleSwitch {
-                anchors.verticalCenter: parent.verticalCenter
-                trackHeight: Math.round(Theme.fontSize * 1.1)
-                checked: !root.bandPinned
-                busy: root.bandBusy
-                onHovered: on => root.hint = on ? root.bandHint(root.bandPinned ? "auto" : root.bandCurrent) : ""
-                onToggled: root.toggleBandAuto()
-            }
-        }
-    }
+            Repeater {
+                model: root.bandAvailable
 
-    Row {
-        id: bandRow
+                delegate: Pill {
+                    required property string modelData
 
-        readonly property int count: Math.max(1, root.bandAvailable.length)
-
-        width: parent.width
-        visible: root.bandPillsVisible
-        spacing: Math.round(Theme.gap / 2)
-
-        Repeater {
-            model: root.bandAvailable
-
-            delegate: Pill {
-                required property string modelData
-
-                width: (bandRow.width - bandRow.spacing * (bandRow.count - 1)) / bandRow.count
-                text: I18n.tr(Model.bandLabel(modelData))
-                active: root.bandCurrent === modelData
-                selected: root.bandEffective === modelData
-                busy: root.bandBusy
-                onHovered: on => root.hint = on ? root.bandHint(modelData) : ""
-                onClicked: root.setBand(modelData)
+                    width: (bandRow.width - bandRow.spacing * (bandRow.count - 1)) / bandRow.count
+                    text: I18n.tr(Model.bandLabel(modelData))
+                    tooltipText: root.bandHint(modelData)
+                    active: root.bandCurrent === modelData
+                    selected: root.bandEffective === modelData
+                    busy: root.bandBusy
+                    onClicked: root.setBand(modelData)
+                }
             }
         }
-    }
 
-    Note {
-        visible: root.bandFailure !== ""
-        text: I18n.tr("Could not switch to %1", I18n.tr(Model.bandLabel(root.bandFailure)))
-        color: Theme.urgent
+        Note {
+            visible: root.bandFailure !== ""
+            text: I18n.tr("Could not switch to %1", I18n.tr(Model.bandLabel(root.bandFailure)))
+            color: Theme.urgent
+        }
     }
 
     // ---------- DNS provider ----------
-    Separator {}
+    PanelSeparator {}
 
-    SectionHeader {
-        text: I18n.tr("DNS PROVIDER")
-    }
-
-    Row {
-        id: dnsRow
-
+    Column {
         width: parent.width
-        spacing: Math.round(Theme.gap / 2)
+        spacing: Theme.space(10)
 
-        Repeater {
-            model: Model.dnsProviders
+        SectionHeader {
+            text: I18n.tr("DNS PROVIDER")
+        }
 
-            delegate: Pill {
-                required property var modelData
+        Row {
+            id: dnsRow
 
-                width: (dnsRow.width - dnsRow.spacing * (Model.dnsProviders.length - 1)) / Model.dnsProviders.length
-                text: I18n.tr(modelData.label)
-                active: root.dnsProvider === modelData.id
-                selected: (root.pendingDns || root.dnsProvider) === modelData.id
-                busy: root.pendingDns !== ""
-                onHovered: on => root.hint = on ? I18n.tr(modelData.hint) : ""
-                onClicked: root.setDns(modelData.id)
+            width: parent.width
+            spacing: Theme.space(6)
+
+            Repeater {
+                model: Model.dnsProviders
+
+                delegate: Pill {
+                    required property var modelData
+
+                    width: (dnsRow.width - dnsRow.spacing * (Model.dnsProviders.length - 1)) / Model.dnsProviders.length
+                    text: I18n.tr(modelData.label)
+                    tooltipText: I18n.tr(modelData.hint)
+                    active: root.dnsProvider === modelData.id
+                    selected: (root.pendingDns || root.dnsProvider) === modelData.id
+                    busy: root.pendingDns !== ""
+                    onClicked: root.setDns(modelData.id)
+                }
             }
+        }
+
+        Note {
+            visible: root.dnsFailure !== ""
+            text: I18n.tr("DNS unchanged: run haseen setup dns %1 in a terminal", root.dnsFailure)
+            color: Theme.urgent
         }
     }
 
-    Note {
-        visible: root.dnsFailure !== ""
-        text: I18n.tr("DNS unchanged: run haseen setup dns %1 in a terminal", root.dnsFailure)
-        color: Theme.urgent
-    }
-
     // ---------- Wi-Fi networks ----------
-    Separator {
+    PanelSeparator {
         visible: root.wifiStationAvailable
     }
 
-    SectionHeader {
-        visible: root.wifiStationAvailable && root.wifiOn && root.scanning
-        text: I18n.tr("SCANNING WI-FI…")
-    }
-
-    Note {
-        visible: root.wifiStationAvailable && (!root.wifiOn || (!root.scanning && root.wifiNetworks.length === 0))
-        text: !Networking.wifiHardwareEnabled ? I18n.tr("Wi-Fi is blocked by a hardware switch or rfkill.") : !Networking.wifiEnabled ? I18n.tr("Wi-Fi is off.") : I18n.tr("No Wi-Fi networks in range.")
-    }
-
-    // Capped so a busy neighbourhood does not push the panel off-screen.
-    ListView {
-        id: networkList
-
+    Column {
         width: parent.width
-        visible: root.wifiStationAvailable && root.wifiOn
-        height: Math.min(contentHeight, Theme.fontSize * 22)
-        spacing: Math.round(Theme.gap / 2)
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-        interactive: contentHeight > height
-        model: visible ? root.wifiNetworks : []
+        visible: root.wifiStationAvailable
+        spacing: Theme.space(4)
 
-        delegate: Column {
-            id: entry
+        SectionHeader {
+            visible: root.wifiOn && root.scanning
+            text: I18n.tr("SCANNING WI-FI…")
+        }
 
-            required property var modelData
-            required property int index
-            readonly property string sectionTitle: Model.wifiSectionTitle(root.wifiNetworks, index)
+        Note {
+            visible: !root.wifiOn || (!root.scanning && root.wifiNetworks.length === 0)
+            text: !Networking.wifiHardwareEnabled ? I18n.tr("Wi-Fi is blocked by a hardware switch or rfkill.") : !Networking.wifiEnabled ? I18n.tr("Wi-Fi is off.") : I18n.tr("No Wi-Fi networks in range.")
+        }
 
-            width: ListView.view.width
-            spacing: Math.round(Theme.gap / 2)
+        // Capped so a busy neighbourhood does not push the panel off-screen
+        // (:1843, 252 px, rows 4 px apart).
+        ListView {
+            id: networkList
 
-            SectionHeader {
-                visible: entry.sectionTitle !== ""
-                topPadding: entry.index > 0 ? Theme.gap : 0
-                text: I18n.tr(entry.sectionTitle)
-            }
+            width: parent.width
+            visible: root.wifiOn
+            height: Math.min(contentHeight, Theme.space(252))
+            spacing: Theme.space(4)
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            interactive: contentHeight > height
+            model: visible ? root.wifiNetworks : []
 
-            NetworkRow {
-                width: parent.width
-                net: entry.modelData
-                passwordOpen: root.passwordSsid !== "" && root.passwordSsid === entry.modelData.ssid
-                busy: root.actionKind !== "" && root.actionSsid === entry.modelData.ssid
-                failed: root.failureReason !== "" && root.failureSsid === entry.modelData.ssid
-                statusText: I18n.tr(passwordOpen && failed ? root.failureReason : Model.rowStatus(entry.modelData, {
-                    kind: root.actionKind,
-                    ssid: root.actionSsid
-                }, {
-                    reason: root.failureReason,
-                    ssid: root.failureSsid
-                }, passwordOpen, root.wifiConnectivity))
-                warning: entry.modelData.connected && root.wifiConnectivity === "portal"
-                panelBusy: root.busy
-                requiresCredentials: root.requiresCredentials(entry.modelData.security)
-                enterprise: root.isEnterprise(entry.modelData.security)
-                canForget: Model.canForgetNetwork(entry.modelData)
-                identityText: root.identityText
-                passwordText: root.passwordText
-                onActivated: root.activateRow(entry.modelData)
-                onForgetRequested: root.forgetRow(entry.modelData)
-                onIdentityEdited: t => root.identityText = t
-                onPasswordEdited: t => root.passwordText = t
-                onSubmitted: root.submitCredentials(entry.modelData)
-                onHint: t => root.hint = t
+            delegate: Column {
+                id: entry
+
+                required property var modelData
+                required property int index
+                readonly property string sectionTitle: Model.wifiSectionTitle(root.wifiNetworks, index)
+
+                width: ListView.view.width
+                spacing: Theme.space(4)
+                // A header after rows needs air above it, or it reads as the
+                // caption of the row it sits under (:1878).
+                topPadding: index > 0 && sectionTitle !== "" ? Theme.space(8) : 0
+
+                SectionHeader {
+                    visible: entry.sectionTitle !== ""
+                    text: I18n.tr(entry.sectionTitle)
+                }
+
+                NetworkRow {
+                    width: parent.width
+                    net: entry.modelData
+                    passwordOpen: root.passwordSsid !== "" && root.passwordSsid === entry.modelData.ssid
+                    busy: root.actionKind !== "" && root.actionSsid === entry.modelData.ssid
+                    failed: root.failureReason !== "" && root.failureSsid === entry.modelData.ssid
+                    statusText: I18n.tr(passwordOpen && failed ? root.failureReason : Model.rowStatus(entry.modelData, {
+                        kind: root.actionKind,
+                        ssid: root.actionSsid
+                    }, {
+                        reason: root.failureReason,
+                        ssid: root.failureSsid
+                    }, passwordOpen, root.wifiConnectivity))
+                    warning: entry.modelData.connected && root.wifiConnectivity === "portal"
+                    panelBusy: root.busy
+                    requiresCredentials: root.requiresCredentials(entry.modelData.security)
+                    enterprise: root.isEnterprise(entry.modelData.security)
+                    canForget: Model.canForgetNetwork(entry.modelData)
+                    identityText: root.identityText
+                    passwordText: root.passwordText
+                    onActivated: root.activateRow(entry.modelData)
+                    onForgetRequested: root.forgetRow(entry.modelData)
+                    onIdentityEdited: t => root.identityText = t
+                    onPasswordEdited: t => root.passwordText = t
+                    onSubmitted: root.submitCredentials(entry.modelData)
+                }
             }
         }
     }

@@ -1,26 +1,29 @@
-// Adapted from Omarchy shell/plugins/panels/audio/Panel.qml (volume rows).
-// MIT, Copyright (c) David Heinemeier Hansson.
-// haseen: own file, theme tokens.
+// Adapted from Omarchy shell/plugins/panels/audio/Panel.qml (the output and
+// input slider rows and StreamRow). MIT, Copyright (c) David Heinemeier
+// Hansson.
+// haseen: own file on haseen widgets and theme tokens.
 import QtQuick
 import qs.Haseen
 import qs.Haseen.Widgets
 
-// One volume row for a PwNodeAudio: glyph (click toggles mute), label,
-// draggable bar, percentage. Writes go straight to the node; the bar follows
-// the node's own volume, so external changes show up live.
-Item {
+// One volume row for a PwNodeAudio, as Omarchy draws them (plan 222): a
+// TrackBar in a CursorSurface row (audio/Panel.qml:907-940). Without a label
+// it is the output or input slider, whose percentage the section header
+// shows; with one it is an app's row (StreamRow, :1235-1344): a 22 px glyph
+// column that mutes on a click, the app's name and its percentage over the
+// slider. A right-click anywhere mutes. Writes go straight to the node, and
+// the bar follows the node's own volume, so a change made elsewhere shows.
+CursorSurface {
     id: row
 
     required property var audio
-    property string glyph
-    property string label
+    property string glyph: ""
+    property string label: ""
     property string detail: ""
 
     readonly property bool muted: audio ? audio.muted : true
     readonly property real volume: audio ? audio.volume : 0
-    // A right-to-left panel (plan 109) fills the bar from the right, like
-    // Haseen/Widgets/TrackBar.
-    readonly property bool mirrored: LayoutMirroring.enabled
+    readonly property bool labelled: label !== ""
 
     function setVolume(v: real): void {
         if (!audio)
@@ -30,37 +33,67 @@ Item {
             audio.muted = false;
     }
 
-    implicitHeight: Math.round(Theme.fontSize * 3.4)
+    function toggleMute(): void {
+        if (audio)
+            audio.muted = !audio.muted;
+    }
 
-    BarButton {
-        id: mute
+    // A slider row is the slider plus the control gap; an app's row is its
+    // content plus spacing.xl (:937, :1250).
+    implicitHeight: labelled ? body.implicitHeight + Theme.spacing.xl : slider.implicitHeight + Theme.spacing.controlGap
+    hasCursor: hover.hovered
 
-        anchors.left: parent.left
-        anchors.verticalCenter: parent.verticalCenter
-        glyph: row.glyph
-        color: row.muted ? Theme.muted : Theme.accent
-        highlighted: !row.muted
-        onClicked: if (row.audio)
-            row.audio.muted = !row.audio.muted
+    HoverHandler {
+        id: hover
+    }
+
+    // Right-click mutes (PanelSlider's rightClicked, :930). The TrackBar
+    // takes the left button only, so a right press falls through to here.
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.RightButton
+        onClicked: row.toggleMute()
     }
 
     Column {
-        anchors.left: mute.right
-        anchors.leftMargin: Theme.gap
+        id: body
+
+        anchors.left: parent.left
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        spacing: Math.round(Theme.gap / 2)
+        anchors.leftMargin: Theme.space(6)
+        anchors.rightMargin: Theme.space(6)
+        spacing: Theme.space(2)
 
-        Item {
+        Row {
+            visible: row.labelled
             width: parent.width
-            height: name.implicitHeight
+            spacing: Theme.space(8)
 
             Text {
-                id: name
+                id: muteGlyph
 
-                anchors.left: parent.left
-                anchors.right: pct.left
-                anchors.rightMargin: Theme.gap
+                width: Theme.space(22)
+                anchors.verticalCenter: parent.verticalCenter
+                horizontalAlignment: Text.AlignHCenter
+                textFormat: Text.PlainText
+                text: row.muted ? "\u{F075F}" : row.glyph
+                color: Theme.foreground
+                opacity: row.muted ? 0.5 : 1.0
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.font.title
+
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: row.toggleMute()
+                }
+            }
+
+            Text {
+                width: parent.width - muteGlyph.width - pct.width - parent.spacing * 2
+                anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: row.detail !== "" ? row.label + " · " + row.detail : row.label
                 elide: Text.ElideRight
                 color: Theme.foreground
@@ -71,76 +104,32 @@ Item {
             Text {
                 id: pct
 
-                anchors.right: parent.right
-                text: row.muted ? I18n.tr("Muted") : Math.round(row.volume * 100) + "%"
-                color: Theme.muted
+                width: Theme.space(36)
+                anchors.verticalCenter: parent.verticalCenter
+                horizontalAlignment: Text.AlignRight
+                textFormat: Text.PlainText
+                text: Math.round(row.volume * 100) + "%"
+                color: Qt.darker(Theme.foreground, 1.5)
+                opacity: row.muted ? 0.5 : 1.0
                 font.family: Theme.fontFamily
-                font.pixelSize: Theme.font.bodySmall
+                font.pixelSize: Theme.font.caption
+                font.bold: true
             }
         }
 
-        Item {
-            id: track
+        TrackBar {
+            id: slider
 
             width: parent.width
-            height: Math.round(Theme.fontSize * 0.9)
-
-            Rectangle {
-                anchors.verticalCenter: parent.verticalCenter
-                width: parent.width
-                height: 4
-                radius: 2
-                color: Theme.surfaceAlt
-
-                Rectangle {
-                    x: row.mirrored ? parent.width - width : 0
-                    width: parent.width * Math.min(1, row.volume)
-                    height: parent.height
-                    radius: 2
-                    color: row.muted ? Theme.muted : Theme.accent
-                }
-            }
-
-            Rectangle {
-                anchors.verticalCenter: parent.verticalCenter
-                x: (track.width - width) * (row.mirrored ? 1 - Math.min(1, row.volume) : Math.min(1, row.volume))
-                width: parent.height
-                height: width
-                radius: width / 2
-                color: Theme.foreground
-                border.width: Theme.borderWidth
-                border.color: row.muted ? Theme.muted : Theme.accent
-            }
-
-            MouseArea {
-                // Wheel delta not yet worth a step.
-                property real wheelDelta: 0
-
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                preventStealing: true
-                function fraction(x: real): real {
-                    const f = x / Math.max(1, width);
-                    return row.mirrored ? 1 - f : f;
-                }
-
-                onPressed: event => row.setVolume(fraction(event.x))
-                onPositionChanged: event => {
-                    if (pressed)
-                        row.setVolume(fraction(event.x));
-                }
-                // 5 % a notch. Touchpads and hi-res wheels send fractions of
-                // one, which add up; a sideways or zero delta moves nothing
-                // (BarButton's rule, plan 091; plan 197).
-                onWheel: event => {
-                    wheelDelta += event.angleDelta.y;
-                    const steps = Math.trunc(wheelDelta / 120);
-                    if (steps === 0)
-                        return;
-                    wheelDelta -= steps * 120;
-                    row.setVolume(row.volume + steps * 0.05);
-                }
-            }
+            value: Math.min(1, row.volume)
+            opacity: row.muted ? 0.5 : 1.0
+            enabled: row.audio !== null
+            onMoved: v => row.setVolume(v)
         }
+    }
+
+    PanelToolTip {
+        visible: hover.hovered && !row.labelled
+        text: I18n.tr("Right-click to mute or unmute")
     }
 }

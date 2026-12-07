@@ -22,6 +22,9 @@ import "Agents.js" as Agents
 //                per account once one is signed in or there are two (plan
 //                108): a click makes
 //                new sessions start as it, its pencil renames it;
+//   the head     Omarchy's PanelHero with 4.6's hero buttons (Ui/HeroButton.qml,
+//                plan 222): grey squares outlined in the accent under the
+//                pointer;
 //   Make something cool   the default agent on a new theme or shell plugin
 //                (`haseen agent make`);
 //   Add an agent the + swaps the page for the agents haseen can install
@@ -218,8 +221,10 @@ Column {
         root.change(Agents.renameCommand(root.cli, row, name));
     }
 
-    width: Theme.fontSize * 26
-    spacing: Theme.gap
+    // Omarchy's agents card is 380 px, its blocks 16 px apart
+    // (agents/Panel.qml:2161,2264), a separator between them.
+    width: Theme.panelWidth(380)
+    spacing: Theme.space(16)
     focus: true
 
     // Escape steps back out of "Add an agent" instead of closing the panel.
@@ -390,341 +395,362 @@ Column {
         onLoaded: root.takeStatus(text())
     }
 
+    // The square in the hero's corner (Omarchy 4.6's Ui/HeroButton.qml): grey
+    // until hovered, then outlined in the accent with an accent glyph.
+    component HeroButton: Rectangle {
+        id: heroButton
+
+        property string glyph
+        property string tooltip
+
+        signal clicked
+
+        readonly property bool hot: heroMouse.containsMouse
+        readonly property color grey: Qt.darker(Theme.foreground, 1.55)
+
+        implicitWidth: Theme.space(34)
+        implicitHeight: implicitWidth
+        radius: Theme.radius
+        color: Qt.alpha(Qt.darker(Theme.foreground, 1.55), 0.12)
+        border.width: hot ? Math.max(1, Theme.hoverBorderWidth) : 0
+        border.color: Theme.accent
+
+        Text {
+            anchors.centerIn: parent
+            textFormat: Text.PlainText
+            text: heroButton.glyph
+            color: heroButton.hot ? Theme.accent : heroButton.grey
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.font.heading
+        }
+
+        MouseArea {
+            id: heroMouse
+
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: heroButton.clicked()
+        }
+
+        PanelToolTip {
+            visible: heroMouse.containsMouse
+            text: heroButton.tooltip
+        }
+    }
+
     // --- the header ------------------------------------------------------------
-    Item {
-        width: root.width
-        height: Math.max(heading.implicitHeight, root.controlSize)
+    PanelHero {
+        iconText: "\u{EE0D}"
+        title: root.picking ? I18n.tr("Add an agent") : I18n.tr("Agents")
+        meta: root.picking ? I18n.tr("Subscription, pay as you go, or local") : I18n.tr("Let's make something cool")
+        trailingControl: heroButtons
+    }
 
-        Glyph {
-            id: robot
-
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            width: Theme.fontSize * 2
-            glyph: "\uee0d"
-            color: Theme.accent
-        }
-
-        Column {
-            id: heading
-
-            anchors.left: robot.right
-            anchors.leftMargin: Theme.gap / 2
-            anchors.right: buttons.left
-            anchors.rightMargin: Theme.gap
-            anchors.verticalCenter: parent.verticalCenter
-
-            Text {
-                width: parent.width
-                text: root.picking ? I18n.tr("Add an agent") : I18n.tr("Agents")
-                color: Theme.foreground
-                elide: Text.ElideRight
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.font.title
-                font.bold: true
-            }
-
-            Text {
-                width: parent.width
-                text: root.picking ? I18n.tr("Subscription, pay as you go, or local") : I18n.tr("Let's make something cool")
-                color: Theme.muted
-                elide: Text.ElideRight
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.font.caption
-            }
-        }
+    Component {
+        id: heroButtons
 
         Row {
-            id: buttons
+            spacing: Theme.space(6)
 
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            spacing: Theme.gap / 2
-
-            PanelButton {
+            HeroButton {
                 visible: !root.picking
-                iconText: "\uf0f6"
-                bordered: true
+                glyph: "\u{F0219}"
+                tooltip: I18n.tr("Edit the agents' instructions")
                 onClicked: root.launch(Agents.instructionsCommand(root.cli))
             }
 
-            PanelButton {
-                iconText: root.picking ? "\uf00d" : "\uf067"
-                bordered: true
+            HeroButton {
+                glyph: root.picking ? "\u{F0156}" : "\u{F0415}"
+                tooltip: root.picking ? I18n.tr("Back to the agents") : I18n.tr("Add an agent")
                 onClicked: root.picking ? root.closePicker() : root.openPicker()
             }
         }
     }
 
     // --- the agents ------------------------------------------------------------
-    Text {
+    Column {
         width: parent.width
-        visible: !root.picking && root.agents.length === 0
-        text: root.listed ? I18n.tr("No coding agent yet. + adds one.") : I18n.tr("Looking…")
-        color: Theme.muted
-        wrapMode: Text.Wrap
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.font.body
-    }
+        visible: !root.picking
+        spacing: Theme.space(4)
 
-    Repeater {
-        model: root.picking ? [] : root.agents
+        Text {
+            width: parent.width
+            visible: !root.picking && root.agents.length === 0
+            text: root.listed ? I18n.tr("No coding agent yet. + adds one.") : I18n.tr("Looking…")
+            color: Theme.dim(Theme.foreground)
+            wrapMode: Text.Wrap
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.font.body
+        }
 
-        delegate: CursorSurface {
-            id: agentRow
+        Repeater {
+            model: root.picking ? [] : root.agents
 
-            required property var modelData
-            required property int index
-            readonly property bool hot: root.cursor === index
-            readonly property bool editing: root.renaming !== "" && root.renaming === modelData.key
-            // A local model's state, as status.json has it now (plan 206).
-            readonly property bool isLocal: modelData.kind === "local"
-            readonly property var engineModel: isLocal ? Agents.localModel(root.localStatus, modelData.recipe) : null
-            readonly property var meter: isLocal ? Agents.localMeter(engineModel, root.pending[modelData.recipe], root.tx) : null
-            readonly property var buttons: Agents.localButtons(engineModel, isLocal ? root.pending[modelData.recipe] : "")
+            delegate: CursorSurface {
+                id: agentRow
 
-            width: root.width
-            height: root.agentHeight
-            hasCursor: hot && !editing
+                required property var modelData
+                required property int index
+                readonly property bool hot: root.cursor === index
+                readonly property bool editing: root.renaming !== "" && root.renaming === modelData.key
+                // A local model's state, as status.json has it now (plan 206).
+                readonly property bool isLocal: modelData.kind === "local"
+                readonly property var engineModel: isLocal ? Agents.localModel(root.localStatus, modelData.recipe) : null
+                readonly property var meter: isLocal ? Agents.localMeter(engineModel, root.pending[modelData.recipe], root.tx) : null
+                readonly property var buttons: Agents.localButtons(engineModel, isLocal ? root.pending[modelData.recipe] : "")
 
-            // Under the controls, so the buttons take their own clicks: a
-            // click on an account row makes new sessions start as it.
-            MouseArea {
-                anchors.fill: parent
-                hoverEnabled: true
-                enabled: !agentRow.editing
-                onEntered: root.cursor = agentRow.index
-                onClicked: root.change(Agents.useCommand(root.cli, agentRow.modelData))
-            }
+                width: root.width
+                height: root.agentHeight
+                hasCursor: hot && !editing
 
-            Glyph {
-                id: mark
-
-                anchors.left: parent.left
-                anchors.leftMargin: Theme.gap / 2
-                anchors.verticalCenter: parent.verticalCenter
-                width: Theme.fontSize * 2
-                glyph: Agents.glyph(agentRow.modelData.kind)
-                color: agentRow.modelData.default ? Theme.accent : Theme.muted
-            }
-
-            Text {
-                id: name
-
-                anchors.left: mark.right
-                anchors.right: controls.left
-                anchors.rightMargin: Theme.gap
-                anchors.top: parent.top
-                anchors.topMargin: Theme.gap / 2
-                visible: !agentRow.editing
-                text: Agents.title(agentRow.modelData)
-                color: agentRow.modelData.installed && !Agents.localStopped(agentRow.engineModel) ? Theme.foreground : Theme.muted
-                elide: Text.ElideRight
-                textFormat: Text.PlainText
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.font.body
-                font.bold: true
-            }
-
-            Text {
-                id: detail
-
-                anchors.left: mark.right
-                anchors.right: controls.left
-                anchors.rightMargin: Theme.gap
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: Theme.gap / 2
-                text: agentRow.meter ? [agentRow.meter.title, agentRow.meter.value >= 0 ? Math.round(agentRow.meter.value * 100) + "%" : "", agentRow.meter.rate].filter(p => p !== "").join(" · ") : Agents.detailText(agentRow.modelData, root.tx)
-                color: agentRow.meter && agentRow.meter.error ? Theme.urgent : (agentRow.modelData.active ? Theme.accent : Theme.muted)
-                elide: Text.ElideRight
-                textFormat: Text.PlainText
-                font.family: Theme.fontMono
-                font.pixelSize: Theme.font.caption
-
-                // A failed model's error opens its logs, which forgets the
-                // failure (docs/local-models.md@v4.6.0-rc2).
+                // Under the controls, so the buttons take their own clicks: a
+                // click on an account row makes new sessions start as it.
                 MouseArea {
                     anchors.fill: parent
-                    enabled: !!agentRow.meter && agentRow.meter.logs
-                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                    onClicked: root.launch(Agents.localTerminalCommand(root.cli, "logs", agentRow.modelData.recipe))
+                    hoverEnabled: true
+                    enabled: !agentRow.editing
+                    onEntered: root.cursor = agentRow.index
+                    onClicked: root.change(Agents.useCommand(root.cli, agentRow.modelData))
                 }
-            }
 
-            // How far a download is: a thin bar along the line's foot.
-            Rectangle {
-                anchors.left: mark.right
-                anchors.right: controls.left
-                anchors.rightMargin: Theme.gap
-                anchors.bottom: parent.bottom
-                height: 2
-                visible: !!agentRow.meter && agentRow.meter.value >= 0
-                color: Theme.surfaceAlt
+                Glyph {
+                    id: mark
 
+                    anchors.left: parent.left
+                    anchors.leftMargin: Theme.gap / 2
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Theme.fontSize * 2
+                    glyph: Agents.glyph(agentRow.modelData.kind)
+                    color: agentRow.modelData.installed ? Theme.foreground : Theme.dim(Theme.foreground)
+                }
+
+                Text {
+                    id: name
+
+                    anchors.left: mark.right
+                    anchors.right: controls.left
+                    anchors.rightMargin: Theme.gap
+                    anchors.top: parent.top
+                    anchors.topMargin: Theme.gap / 2
+                    visible: !agentRow.editing
+                    text: Agents.title(agentRow.modelData)
+                    color: agentRow.modelData.installed && !Agents.localStopped(agentRow.engineModel) ? Theme.foreground : Theme.dim(Theme.foreground)
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.font.body
+                    font.bold: true
+                }
+
+                Text {
+                    id: detail
+
+                    anchors.left: mark.right
+                    anchors.right: controls.left
+                    anchors.rightMargin: Theme.gap
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: Theme.gap / 2
+                    text: agentRow.meter ? [agentRow.meter.title, agentRow.meter.value >= 0 ? Math.round(agentRow.meter.value * 100) + "%" : "", agentRow.meter.rate].filter(p => p !== "").join(" · ") : Agents.detailText(agentRow.modelData, root.tx)
+                    color: agentRow.meter && agentRow.meter.error ? Theme.urgent : (agentRow.modelData.active ? Theme.accent : Theme.dim(Theme.foreground))
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                    font.family: Theme.fontMono
+                    font.pixelSize: Theme.font.caption
+
+                    // A failed model's error opens its logs, which forgets the
+                    // failure (docs/local-models.md@v4.6.0-rc2).
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: !!agentRow.meter && agentRow.meter.logs
+                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        onClicked: root.launch(Agents.localTerminalCommand(root.cli, "logs", agentRow.modelData.recipe))
+                    }
+                }
+
+                // How far a download is: a thin bar along the line's foot.
                 Rectangle {
-                    width: parent.width * (agentRow.meter ? Math.max(0, agentRow.meter.value) : 0)
-                    height: parent.height
-                    color: Theme.accent
+                    anchors.left: mark.right
+                    anchors.right: controls.left
+                    anchors.rightMargin: Theme.gap
+                    anchors.bottom: parent.bottom
+                    height: 2
+                    visible: !!agentRow.meter && agentRow.meter.value >= 0
+                    color: Theme.surfaceAlt
+
+                    Rectangle {
+                        width: parent.width * (agentRow.meter ? Math.max(0, agentRow.meter.value) : 0)
+                        height: parent.height
+                        color: Theme.accent
+                    }
                 }
-            }
 
-            // The row's controls: the star always on the default, the rest
-            // while the row has the cursor (the mouse or the keys).
-            Row {
-                id: controls
+                // The row's controls: the star always on the default, the rest
+                // while the row has the cursor (the mouse or the keys).
+                Row {
+                    id: controls
 
-                anchors.right: parent.right
-                anchors.rightMargin: Theme.gap / 2
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 0
+                    anchors.right: parent.right
+                    anchors.rightMargin: Theme.gap / 2
+                    anchors.verticalCenter: parent.verticalCenter
+                    spacing: 0
 
-                Repeater {
-                    model: [
-                        {
-                            id: "up",
-                            glyph: "\uf077",
-                            shown: agentRow.hot && agentRow.index > 0
-                        },
-                        {
-                            id: "down",
-                            glyph: "\uf078",
-                            shown: agentRow.hot && agentRow.index < root.agents.length - 1
-                        },
-                        {
-                            id: "rename",
-                            glyph: "\uf040",
-                            shown: agentRow.hot && agentRow.modelData.account !== ""
-                        },
-                        {
-                            id: "remove",
-                            glyph: "\uf1f8",
-                            shown: agentRow.hot && agentRow.buttons.remove
-                        },
-                        {
-                            id: "update",
-                            glyph: "\uf021",
-                            shown: agentRow.hot && agentRow.buttons.update
-                        },
-                        {
-                            id: "star",
-                            glyph: agentRow.modelData.default ? "\uf005" : "\uf006",
-                            shown: agentRow.modelData.default || agentRow.hot
-                        },
-                        // A local model's play or pause shows at all times,
-                        // as Omarchy's lines do.
-                        {
-                            id: "play",
-                            glyph: "\uf04b",
-                            shown: agentRow.buttons.play
-                        },
-                        {
-                            id: "pause",
-                            glyph: "\uf04c",
-                            shown: agentRow.buttons.pause
-                        },
-                        {
-                            id: "start",
-                            glyph: "\uf120",
-                            shown: agentRow.hot && agentRow.modelData.installed && (!agentRow.isLocal || agentRow.buttons.open)
-                        }
-                    ]
+                    Repeater {
+                        model: [
+                            {
+                                id: "up",
+                                glyph: "\uf077",
+                                shown: agentRow.hot && agentRow.index > 0
+                            },
+                            {
+                                id: "down",
+                                glyph: "\uf078",
+                                shown: agentRow.hot && agentRow.index < root.agents.length - 1
+                            },
+                            {
+                                id: "rename",
+                                glyph: "\uf040",
+                                shown: agentRow.hot && agentRow.modelData.account !== ""
+                            },
+                            {
+                                id: "remove",
+                                glyph: "\uf1f8",
+                                shown: agentRow.hot && agentRow.buttons.remove
+                            },
+                            {
+                                id: "update",
+                                glyph: "\uf021",
+                                shown: agentRow.hot && agentRow.buttons.update
+                            },
+                            {
+                                id: "star",
+                                glyph: agentRow.modelData.default ? "\uf005" : "\uf006",
+                                shown: agentRow.modelData.default || agentRow.hot
+                            },
+                            // A local model's play or pause shows at all times,
+                            // as Omarchy's lines do.
+                            {
+                                id: "play",
+                                glyph: "\uf04b",
+                                shown: agentRow.buttons.play
+                            },
+                            {
+                                id: "pause",
+                                glyph: "\uf04c",
+                                shown: agentRow.buttons.pause
+                            },
+                            {
+                                id: "start",
+                                glyph: "\uf120",
+                                shown: agentRow.hot && agentRow.modelData.installed && (!agentRow.isLocal || agentRow.buttons.open)
+                            }
+                        ]
 
-                    delegate: Glyph {
-                        id: control
+                        delegate: Glyph {
+                            id: control
 
-                        required property var modelData
+                            required property var modelData
 
-                        width: root.controlSize
-                        height: root.controlSize
-                        visible: modelData.shown && !agentRow.editing
-                        glyph: modelData.glyph
-                        color: controlHover.containsMouse || (modelData.id === "star" && agentRow.modelData.default) ? Theme.accent : Theme.muted
+                            width: root.controlSize
+                            height: root.controlSize
+                            visible: modelData.shown && !agentRow.editing
+                            glyph: modelData.glyph
+                            color: controlHover.containsMouse || (modelData.id === "star" && agentRow.modelData.default) ? Theme.accent : Theme.dim(Theme.foreground)
 
-                        MouseArea {
-                            id: controlHover
+                            MouseArea {
+                                id: controlHover
 
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            onEntered: root.cursor = agentRow.index
-                            onClicked: {
-                                const row = agentRow.modelData;
-                                if (control.modelData.id === "up" || control.modelData.id === "down")
-                                    root.move(agentRow.index, control.modelData.id === "up" ? -1 : 1);
-                                else if (control.modelData.id === "rename")
-                                    root.renaming = row.key;
-                                else if (control.modelData.id === "star")
-                                    root.change(Agents.starCommand(root.cli, row));
-                                else if (control.modelData.id === "play")
-                                    root.act(row.recipe, "start");
-                                else if (control.modelData.id === "pause")
-                                    root.act(row.recipe, "stop");
-                                else if (control.modelData.id === "update")
-                                    root.act(row.recipe, "update");
-                                else if (control.modelData.id === "remove")
-                                    root.launch(Agents.localTerminalCommand(root.cli, "remove", row.recipe));
-                                else
-                                    root.launch(Agents.startCommand(root.cli, row));
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                onEntered: root.cursor = agentRow.index
+                                onClicked: {
+                                    const row = agentRow.modelData;
+                                    if (control.modelData.id === "up" || control.modelData.id === "down")
+                                        root.move(agentRow.index, control.modelData.id === "up" ? -1 : 1);
+                                    else if (control.modelData.id === "rename")
+                                        root.renaming = row.key;
+                                    else if (control.modelData.id === "star")
+                                        root.change(Agents.starCommand(root.cli, row));
+                                    else if (control.modelData.id === "play")
+                                        root.act(row.recipe, "start");
+                                    else if (control.modelData.id === "pause")
+                                        root.act(row.recipe, "stop");
+                                    else if (control.modelData.id === "update")
+                                        root.act(row.recipe, "update");
+                                    else if (control.modelData.id === "remove")
+                                        root.launch(Agents.localTerminalCommand(root.cli, "remove", row.recipe));
+                                    else
+                                        root.launch(Agents.startCommand(root.cli, row));
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            // Rename: Enter renames; Escape or leaving the field keeps the
-            // old name.
-            TextInput {
-                anchors.left: mark.right
-                anchors.right: parent.right
-                anchors.rightMargin: Theme.gap
-                anchors.top: parent.top
-                anchors.topMargin: Theme.gap / 2
-                visible: agentRow.editing
-                text: agentRow.modelData.label || ""
-                color: Theme.foreground
-                selectionColor: Theme.selection
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.font.body
-                font.bold: true
-                clip: true
-                onVisibleChanged: if (visible) {
-                    selectAll();
-                    forceActiveFocus();
-                }
-                onAccepted: root.renameAccount(agentRow.modelData, text)
-                onActiveFocusChanged: if (!activeFocus && agentRow.editing)
-                    root.renaming = ""
-                // Escape cancels the rename here instead of closing the panel.
-                Keys.onShortcutOverride: event => event.accepted = event.key === Qt.Key_Escape
-                Keys.onEscapePressed: {
-                    root.renaming = "";
-                    root.forceActiveFocus();
+                // Rename: Enter renames; Escape or leaving the field keeps the
+                // old name.
+                TextInput {
+                    anchors.left: mark.right
+                    anchors.right: parent.right
+                    anchors.rightMargin: Theme.gap
+                    anchors.top: parent.top
+                    anchors.topMargin: Theme.gap / 2
+                    visible: agentRow.editing
+                    text: agentRow.modelData.label || ""
+                    color: Theme.foreground
+                    selectionColor: Theme.selection
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.font.body
+                    font.bold: true
+                    clip: true
+                    onVisibleChanged: if (visible) {
+                        selectAll();
+                        forceActiveFocus();
+                    }
+                    onAccepted: root.renameAccount(agentRow.modelData, text)
+                    onActiveFocusChanged: if (!activeFocus && agentRow.editing)
+                        root.renaming = ""
+                    // Escape cancels the rename here instead of closing the panel.
+                    Keys.onShortcutOverride: event => event.accepted = event.key === Qt.Key_Escape
+                    Keys.onEscapePressed: {
+                        root.renaming = "";
+                        root.forceActiveFocus();
+                    }
                 }
             }
         }
     }
 
     // --- make something cool -----------------------------------------------------
-    PanelSectionHeader {
+    PanelSeparator {
         visible: !root.picking
-        text: I18n.tr("Make something cool")
     }
 
-    Grid {
+    Column {
+        width: parent.width
         visible: !root.picking
-        columns: 2
-        spacing: Theme.gap / 2
+        spacing: Theme.space(10)
 
-        Repeater {
-            model: Agents.MAKE
+        PanelSectionHeader {
+            text: I18n.tr("Make something cool").toUpperCase()
+        }
 
-            delegate: PanelButton {
-                required property var modelData
+        Grid {
+            columns: 2
+            spacing: Theme.space(6)
 
-                width: (root.width - Theme.gap / 2) / 2
-                iconText: modelData.glyph
-                text: I18n.tr(modelData.label)
-                bordered: true
-                onClicked: root.launch(Agents.makeCommand(root.cli, modelData.id))
+            Repeater {
+                model: Agents.MAKE
+
+                delegate: PanelButton {
+                    required property var modelData
+
+                    width: (root.width - Theme.space(6)) / 2
+                    iconText: modelData.glyph
+                    text: I18n.tr(modelData.label)
+                    bordered: true
+                    onClicked: root.launch(Agents.makeCommand(root.cli, modelData.id))
+                }
             }
         }
     }
@@ -734,7 +760,7 @@ Column {
         width: parent.width
         visible: root.picking && root.offers.subscription.length + root.offers.payg.length + root.offers.local.length === 0
         text: root.offered ? I18n.tr("No agent haseen can install here: none is in an enabled repository.") : I18n.tr("Looking…")
-        color: Theme.muted
+        color: Theme.dim(Theme.foreground)
         wrapMode: Text.Wrap
         font.family: Theme.fontFamily
         font.pixelSize: Theme.font.body
@@ -760,16 +786,16 @@ Column {
             required property var modelData
 
             width: root.width
-            spacing: Theme.gap / 2
+            spacing: Theme.space(10)
             visible: modelData.entries.length > 0
 
             PanelSectionHeader {
-                text: block.modelData.title
+                text: block.modelData.title.toUpperCase()
             }
 
             Grid {
                 columns: 4
-                spacing: Theme.gap / 2
+                spacing: Theme.space(6)
 
                 Repeater {
                     model: block.modelData.entries
@@ -779,7 +805,7 @@ Column {
 
                         required property var modelData
 
-                        width: (root.width - Theme.gap * 1.5) / 4
+                        width: (root.width - Theme.space(6) * 3) / 4
                         height: Theme.fontSize * 4
                         hasCursor: tileHover.containsMouse
 
@@ -826,232 +852,254 @@ Column {
     // cannot start is dimmed, says what it needs, and cannot be chosen, so
     // nothing that could not run is downloaded. Without the engine and no
     // binary repo to install it from, one line says why.
-    PanelSectionHeader {
+    Column {
+        width: parent.width
         visible: root.picking && root.offers.local.length > 0
-        text: I18n.tr("Use a local model")
-    }
+        spacing: Theme.space(4)
 
-    Repeater {
-        model: root.picking ? root.offers.local : []
+        PanelSectionHeader {
+            text: I18n.tr("Use a local model").toUpperCase()
+            bottomPadding: Theme.space(6)
+        }
 
-        delegate: CursorSurface {
-            id: offer
+        Repeater {
+            model: root.picking ? root.offers.local : []
 
-            required property var modelData
-            readonly property bool choosable: modelData.reason === "" && !modelData.short
+            delegate: CursorSurface {
+                id: offer
 
-            width: root.width
-            height: root.agentHeight
-            hasCursor: offerHover.containsMouse && choosable
+                required property var modelData
+                readonly property bool choosable: modelData.reason === "" && !modelData.short
 
-            Glyph {
-                id: offerMark
+                width: root.width
+                height: root.agentHeight
+                hasCursor: offerHover.containsMouse && choosable
 
-                anchors.left: parent.left
-                anchors.leftMargin: Theme.gap / 2
-                anchors.verticalCenter: parent.verticalCenter
-                width: Theme.fontSize * 2
-                glyph: Agents.glyph("local")
-                color: offer.choosable ? Theme.foreground : Theme.muted
-            }
+                Glyph {
+                    id: offerMark
 
-            Text {
-                anchors.left: offerMark.right
-                anchors.right: parent.right
-                anchors.rightMargin: Theme.gap
-                anchors.top: parent.top
-                anchors.topMargin: Theme.gap / 2
-                text: offer.modelData.best && root.offers.local.length > 1 ? I18n.tr("%1 · Recommended", offer.modelData.name) : offer.modelData.name
-                color: offer.choosable ? Theme.foreground : Theme.muted
-                elide: Text.ElideRight
-                textFormat: Text.PlainText
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.font.body
-                font.bold: true
-            }
+                    anchors.left: parent.left
+                    anchors.leftMargin: Theme.gap / 2
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Theme.fontSize * 2
+                    glyph: Agents.glyph("local")
+                    color: offer.choosable ? Theme.foreground : Theme.dim(Theme.foreground)
+                }
 
-            Text {
-                anchors.left: offerMark.right
-                anchors.right: parent.right
-                anchors.rightMargin: Theme.gap
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: Theme.gap / 2
-                text: offer.modelData.reason !== "" ? I18n.tr("Unavailable: %1", offer.modelData.reason) : offer.modelData.short ? Agents.shortText(offer.modelData.short, root.tx) : offer.modelData.detail
-                color: Theme.muted
-                elide: Text.ElideRight
-                textFormat: Text.PlainText
-                font.family: Theme.fontMono
-                font.pixelSize: Theme.font.caption
-            }
+                Text {
+                    anchors.left: offerMark.right
+                    anchors.right: parent.right
+                    anchors.rightMargin: Theme.gap
+                    anchors.top: parent.top
+                    anchors.topMargin: Theme.gap / 2
+                    text: offer.modelData.best && root.offers.local.length > 1 ? I18n.tr("%1 · Recommended", offer.modelData.name) : offer.modelData.name
+                    color: offer.choosable ? Theme.foreground : Theme.dim(Theme.foreground)
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.font.body
+                    font.bold: true
+                }
 
-            MouseArea {
-                id: offerHover
+                Text {
+                    anchors.left: offerMark.right
+                    anchors.right: parent.right
+                    anchors.rightMargin: Theme.gap
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: Theme.gap / 2
+                    text: offer.modelData.reason !== "" ? I18n.tr("Unavailable: %1", offer.modelData.reason) : offer.modelData.short ? Agents.shortText(offer.modelData.short, root.tx) : offer.modelData.detail
+                    color: Theme.dim(Theme.foreground)
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                    font.family: Theme.fontMono
+                    font.pixelSize: Theme.font.caption
+                }
 
-                anchors.fill: parent
-                hoverEnabled: true
-                enabled: offer.choosable
-                onClicked: root.launch(Agents.pickCommand(root.cli, offer.modelData.id))
+                MouseArea {
+                    id: offerHover
+
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    enabled: offer.choosable
+                    onClicked: root.launch(Agents.pickCommand(root.cli, offer.modelData.id))
+                }
             }
         }
     }
 
     // --- running now ---------------------------------------------------------------
-    PanelSectionHeader {
+    PanelSeparator {
         visible: !root.picking
-        width: parent.width
-        elide: Text.ElideRight
-        text: I18n.tr("Running · %1 · r refreshes", Agents.summary(root.rows, root.tx))
     }
 
-    Text {
+    Column {
         width: parent.width
-        text: root.scanned ? I18n.tr("No coding agent is running.") : I18n.tr("Looking…")
-        color: Theme.muted
-        visible: !root.picking && root.rows.length === 0
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.font.body
-    }
+        visible: !root.picking
+        spacing: Theme.space(4)
 
-    Repeater {
-        model: root.picking ? [] : root.rows
+        PanelSectionHeader {
+            width: parent.width
+            elide: Text.ElideRight
+            bottomPadding: Theme.space(6)
+            text: I18n.tr("Running · %1 · r refreshes", Agents.summary(root.rows, root.tx)).toUpperCase()
+        }
 
-        delegate: CursorSurface {
-            required property var modelData
+        Text {
+            width: parent.width
+            text: root.scanned ? I18n.tr("No coding agent is running.") : I18n.tr("Looking…")
+            color: Theme.dim(Theme.foreground)
+            visible: !root.picking && root.rows.length === 0
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.font.body
+        }
 
-            width: root.width
-            height: root.rowHeight
-            hasCursor: hover.containsMouse
+        Repeater {
+            model: root.picking ? [] : root.rows
 
-            Glyph {
-                id: running
+            delegate: CursorSurface {
+                required property var modelData
 
-                anchors.left: parent.left
-                anchors.leftMargin: Theme.gap / 2
-                anchors.verticalCenter: parent.verticalCenter
-                width: Theme.fontSize * 2
-                glyph: "\uf120"
-                color: Theme.accent
-            }
+                width: root.width
+                height: root.rowHeight
+                hasCursor: hover.containsMouse
 
-            Text {
-                id: age
+                Glyph {
+                    id: running
 
-                anchors.right: parent.right
-                anchors.rightMargin: Theme.gap
-                anchors.top: parent.top
-                anchors.topMargin: Theme.gap / 2
-                text: Agents.duration(modelData.seconds, root.tx)
-                color: Theme.muted
-                font.family: Theme.fontMono
-                font.pixelSize: Theme.font.body
-            }
+                    anchors.left: parent.left
+                    anchors.leftMargin: Theme.gap / 2
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Theme.fontSize * 2
+                    glyph: "\uf120"
+                    color: Theme.foreground
+                }
 
-            Text {
-                anchors.left: running.right
-                anchors.right: age.left
-                anchors.rightMargin: Theme.gap
-                anchors.top: parent.top
-                anchors.topMargin: Theme.gap / 2
-                text: modelData.project !== "" ? modelData.name + " · " + modelData.project : modelData.name
-                color: Theme.foreground
-                elide: Text.ElideRight
-                textFormat: Text.PlainText
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.font.body
-                font.bold: true
-            }
+                Text {
+                    id: age
 
-            Text {
-                anchors.left: running.right
-                anchors.right: parent.right
-                anchors.rightMargin: Theme.gap
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: Theme.gap / 2
-                text: modelData.where !== "" ? I18n.tr("%1  pid %2", modelData.where, modelData.pid) : I18n.tr("pid %1", modelData.pid)
-                color: Theme.muted
-                elide: Text.ElideLeft
-                textFormat: Text.PlainText
-                visible: root.showPaths
-                font.family: Theme.fontMono
-                font.pixelSize: Theme.font.caption
-            }
+                    anchors.right: parent.right
+                    anchors.rightMargin: Theme.gap
+                    anchors.top: parent.top
+                    anchors.topMargin: Theme.gap / 2
+                    text: Agents.duration(modelData.seconds, root.tx)
+                    color: Theme.dim(Theme.foreground)
+                    font.family: Theme.fontMono
+                    font.pixelSize: Theme.font.body
+                }
 
-            MouseArea {
-                id: hover
+                Text {
+                    anchors.left: running.right
+                    anchors.right: age.left
+                    anchors.rightMargin: Theme.gap
+                    anchors.top: parent.top
+                    anchors.topMargin: Theme.gap / 2
+                    text: modelData.project !== "" ? modelData.name + " · " + modelData.project : modelData.name
+                    color: Theme.foreground
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.font.body
+                    font.bold: true
+                }
 
-                anchors.fill: parent
-                hoverEnabled: true
+                Text {
+                    anchors.left: running.right
+                    anchors.right: parent.right
+                    anchors.rightMargin: Theme.gap
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: Theme.gap / 2
+                    text: modelData.where !== "" ? I18n.tr("%1  pid %2", modelData.where, modelData.pid) : I18n.tr("pid %1", modelData.pid)
+                    color: Theme.dim(Theme.foreground)
+                    elide: Text.ElideLeft
+                    textFormat: Text.PlainText
+                    visible: root.showPaths
+                    font.family: Theme.fontMono
+                    font.pixelSize: Theme.font.caption
+                }
+
+                MouseArea {
+                    id: hover
+
+                    anchors.fill: parent
+                    hoverEnabled: true
+                }
             }
         }
     }
 
     // --- usage, as last collected ----------------------------------------------------
-    Text {
-        width: parent.width
+    PanelSeparator {
         visible: !root.picking && root.showUsage
-        text: I18n.tr("Usage · as last collected")
-        color: Theme.muted
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.font.bodySmall
     }
 
-    // One record per collector, read once when the panel opens: Omarchy's
-    // five and haseen's own CLIProxyAPI (cpa, plan 124). A record that is
-    // missing or says nothing draws no line.
-    Repeater {
-        model: root.showUsage ? ["claude", "codex", "grok", "kimi", "fireworks", "cpa"] : []
+    Column {
+        width: parent.width
+        visible: !root.picking && root.showUsage
+        spacing: Theme.space(4)
 
-        delegate: Column {
-            id: usageRow
+        PanelSectionHeader {
+            bottomPadding: Theme.space(6)
+            text: I18n.tr("Usage · as last collected").toUpperCase()
+        }
 
-            required property string modelData
-            property var line: null
+        // One record per collector, read once when the panel opens: Omarchy's
+        // five and haseen's own CLIProxyAPI (cpa, plan 124). A record that is
+        // missing or says nothing draws no line.
+        Repeater {
+            model: root.showUsage ? ["claude", "codex", "grok", "kimi", "fireworks", "cpa"] : []
 
-            width: root.width
-            visible: !root.picking && line !== null
+            delegate: Column {
+                id: usageRow
 
-            FileView {
-                path: root.usageDir + usageRow.modelData + ".json"
-                printErrors: false
-                onLoaded: usageRow.line = Agents.usage(text(), root.tx, Date.now())
-            }
+                required property string modelData
+                property var line: null
 
-            Text {
-                width: parent.width
-                text: usageRow.line ? usageRow.line.name : ""
-                color: Theme.foreground
-                elide: Text.ElideRight
-                textFormat: Text.PlainText
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.font.body
-                font.bold: true
-            }
+                width: root.width
+                visible: !root.picking && line !== null
 
-            Text {
-                width: parent.width
-                visible: text !== ""
-                text: usageRow.line ? usageRow.line.detail : ""
-                color: Theme.muted
-                elide: Text.ElideRight
-                textFormat: Text.PlainText
-                font.family: Theme.fontMono
-                font.pixelSize: Theme.font.caption
-            }
+                FileView {
+                    path: root.usageDir + usageRow.modelData + ".json"
+                    printErrors: false
+                    onLoaded: usageRow.line = Agents.usage(text(), root.tx, Date.now())
+                }
 
-            // Several accounts: one line each, the one in use first.
-            Repeater {
-                model: usageRow.line ? usageRow.line.accounts : []
+                Text {
+                    width: parent.width
+                    text: usageRow.line ? usageRow.line.name : ""
+                    color: Theme.foreground
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.font.body
+                    font.bold: true
+                }
 
-                delegate: Text {
-                    required property var modelData
-
-                    width: usageRow.width
-                    text: (modelData.active ? "● " : "○ ") + modelData.label + " · " + modelData.detail
-                    color: modelData.active ? Theme.foreground : Theme.muted
+                Text {
+                    width: parent.width
+                    visible: text !== ""
+                    text: usageRow.line ? usageRow.line.detail : ""
+                    color: Theme.dim(Theme.foreground)
                     elide: Text.ElideRight
                     textFormat: Text.PlainText
                     font.family: Theme.fontMono
                     font.pixelSize: Theme.font.caption
+                }
+
+                // Several accounts: one line each, the one in use first.
+                Repeater {
+                    model: usageRow.line ? usageRow.line.accounts : []
+
+                    delegate: Text {
+                        required property var modelData
+
+                        width: usageRow.width
+                        text: (modelData.active ? "● " : "○ ") + modelData.label + " · " + modelData.detail
+                        color: modelData.active ? Theme.foreground : Theme.dim(Theme.foreground)
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
+                        font.family: Theme.fontMono
+                        font.pixelSize: Theme.font.caption
+                    }
                 }
             }
         }

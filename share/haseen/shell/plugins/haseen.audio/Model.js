@@ -49,6 +49,17 @@ function outputVolumeName(volume, muted) {
     return N_("Whisper");
 }
 
+// The panel hero's glyph: headphones whatever the level, else the bar
+// widget's speaker set, so the panel and the bar agree (Omarchy's
+// outputIcon, audio/Panel.qml:465-476).
+function outputGlyph(node, volume, muted) {
+    if (isHeadphones(node))
+        return "\u{F02CB}";
+    if (muted || !(volume > 0))
+        return "\u{EEE8}";
+    return volume >= 0.67 ? "\u{F028}" : volume >= 0.34 ? "\u{F027}" : "\u{F026}";
+}
+
 function friendlyDeviceLabel(text) {
     return String(text || "").trim()
         .replace(/^sof-soundwire\s+/i, "")
