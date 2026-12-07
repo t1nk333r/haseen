@@ -3,7 +3,7 @@
   "id": "haseen.lock",
   "name": "Lock screen",
   "version": "1.0.0",
-  "description": "ext-session-lock screen with a clock and a password field, authenticated through PAM, with fingerprint unlock when a finger is enrolled",
+  "description": "ext-session-lock screen with a clock and a password field over the blurred background, authenticated through PAM, with fingerprint unlock when a finger is enrolled",
   "kinds": [
     "service"
   ],

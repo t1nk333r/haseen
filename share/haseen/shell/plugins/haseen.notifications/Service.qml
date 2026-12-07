@@ -30,10 +30,17 @@ Scope {
     property var settings: ({})
     property var screen: null
 
-    readonly property int defaultTimeout: _int(settings.timeout, 5000, 1000)
+    // Omarchy's timeouts (notifications/Service.qml:158-168; plan 221): low
+    // 5 s, normal 8 s (the timeout setting), critical never.
+    readonly property int defaultTimeout: _int(settings.timeout, 8000, 1000)
+    readonly property int lowTimeout: Math.min(5000, defaultTimeout)
+    readonly property int maxTimeout: 30000
     readonly property int maxPopups: Math.min(_int(settings.maxPopups, 3, 1), 3)
     readonly property int historySize: _int(settings.historySize, 50, 1)
-    readonly property int popupWidth: _int(settings.width, 360, 200)
+    // Omarchy's card is space(380) wide (notifications/Service.qml:75).
+    readonly property int popupWidth: Theme.space(_int(settings.width, 380, 200))
+    // When each notification arrived, by id, for the time on its card.
+    property var arrivals: ({})
 
     readonly property bool dnd: Flags.dnd
     readonly property bool atBottom: Config.barPosition === "bottom"
@@ -95,16 +102,17 @@ Scope {
             n.expire();
     }
 
-    // 0 means "stay until dismissed". expireTimeout is in seconds; a
-    // negative value is the D-Bus "server default".
+    // 0 means "stay until dismissed": a critical or resident notification.
+    // expireTimeout is in seconds. A sender's own timeout counts, but never
+    // shorter than its urgency's and never past 30 s; none (0, or the
+    // negative "server default") gets its urgency's, as in Omarchy.
     function timeoutFor(n: var): int {
         if (n.urgency === NotificationUrgency.Critical || n.resident)
             return 0;
+        const base = n.urgency === NotificationUrgency.Low ? lowTimeout : defaultTimeout;
         if (n.expireTimeout > 0)
-            return Math.round(n.expireTimeout * 1000);
-        if (n.expireTimeout === 0)
-            return 0;
-        return defaultTimeout;
+            return Math.min(maxTimeout, Math.max(base, Math.round(n.expireTimeout * 1000)));
+        return base;
     }
 
     function invokeDefault(n: var): void {
@@ -126,6 +134,11 @@ Scope {
     function _forget(n: var): void {
         if (popups.indexOf(n) >= 0)
             popups = popups.filter(p => p !== n);
+        if (arrivals[n.id] !== undefined) {
+            const rest = Object.assign({}, arrivals);
+            delete rest[n.id];
+            arrivals = rest;
+        }
     }
 
     function focusedScreen(): var {
@@ -155,6 +168,9 @@ Scope {
 
             onNotification: n => {
                 n.tracked = true;
+                const seen = Object.assign({}, root.arrivals);
+                seen[n.id] = Date.now();
+                root.arrivals = seen;
                 n.closed.connect(() => root._forget(n));
                 Qt.callLater(root._trimHistory);
                 if (root.dnd && n.urgency !== NotificationUrgency.Critical) {
@@ -183,11 +199,13 @@ Scope {
                 left: root.atLeft
                 right: !root.atLeft
             }
+            // Omarchy's margins: Style.gapsOut from the screen edge and the
+            // bar (notifications/Delivery.js:87-100).
             margins {
-                top: Theme.gap
-                bottom: Theme.gap
-                left: Theme.gap
-                right: Theme.gap
+                top: Theme.gapsOut
+                bottom: Theme.gapsOut
+                left: Theme.gapsOut
+                right: Theme.gapsOut
             }
             exclusiveZone: 0
             implicitWidth: root.popupWidth
@@ -221,6 +239,7 @@ Scope {
                         notification: modelData
                         width: column.width
                         popup: true
+                        arrived: root.arrivals[modelData.id] || 0
                         timeout: root.timeoutFor(modelData)
                         onExpired: root.hidePopup(modelData)
                         onActivated: root.invokeDefault(modelData)

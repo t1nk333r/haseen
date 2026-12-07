@@ -41,7 +41,8 @@ between parts. The engineering record is `plans/`, indexed by
   notice in the file header and add a row to `NOTICE.md`. end-4 and caelestia
   are GPL-3.0 and are reference only. Never paste their code.
 - **Resource rules** are in `docs/architecture.md` §6. No polling under 2 s, no
-  blur, panels load lazily.
+  blur (one exception, owner, 2026-12-06, plan 221: the lock shows a
+  pre-rendered blurred image of the wallpaper; no live blur), panels load lazily.
 - **No visual clutter.** A new on-screen element needs a reason in its plan.
   Default to a panel opened on demand, not something always visible.
 - **Never ship optional plugins by default.** The owner approves the default

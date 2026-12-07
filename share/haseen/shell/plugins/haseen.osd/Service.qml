@@ -148,7 +148,7 @@ Scope {
         }
         _lastBrightness = v;
         if (brightnessEnabled)
-            show("\uf185", v / _maxBrightness, false);
+            show(Osd.BRIGHTNESS, v / _maxBrightness, false);
     }
 
     onBacklightDirChanged: _lastBrightness = -1
@@ -301,7 +301,8 @@ Scope {
     Timer {
         id: hideTimer
 
-        interval: 1500
+        // Omarchy's OSD stays 1200 ms (shell/plugins/osd/Osd.qml:19).
+        interval: 1200
         repeat: false
         onTriggered: root.shown = false
     }

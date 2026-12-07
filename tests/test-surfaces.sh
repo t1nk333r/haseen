@@ -93,7 +93,7 @@ assert_contains "the notification card is Omarchy's [notifications] surface" "$(
 assert_contains "and uses its 12 px side padding" "$(cat "$card")" "Theme.space(12)"
 osd="$PLUGINS/haseen.osd/CardWindow.qml"
 assert_contains "the OSD sits 67 px above the screen edge" "$(cat "$osd")" "Theme.space(67)"
-assert_contains "the OSD card is the [popups] surface" "$(cat "$osd")" "Theme.popups.border"
+assert_contains "the OSD card is the [popups] surface" "$(cat "$PLUGINS/haseen.osd/OsdCard.qml")" "Theme.popups.borderSpec"
 assert_contains "launcher is a panel (toggle via the panel host)" \
     "$(jq -r '.kinds | join(" ")' "$PLUGINS/haseen.launcher/manifest.json")" "panel"
 # Plan 117: the popups that are not panel cards follow their own Omarchy

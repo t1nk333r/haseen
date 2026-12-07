@@ -1,5 +1,6 @@
 import QtQuick
 import qs.Haseen
+import qs.Haseen.Widgets
 
 import "Layout.js" as Layout
 import "Markup.js" as Markup
@@ -11,6 +12,19 @@ import "Security.js" as Security
 // Copyright (c) 2026 Neil Jagdish Patel. haseen changes: Theme tokens instead
 // of Omarchy's Style/Color/Border kit, no MultiEffect masks (no shaders), and
 // a single-shot expiry timer instead of a 100 ms ticker.
+//
+// The card is drawn as Omarchy 4.6 draws its toast (shell/plugins/
+// notifications/Toast.qml at v4.6.0-rc2, MIT, Copyright (c) David Heinemeier
+// Hansson; plan 221): the [notifications] surface and its border spec
+// max(1, space(2)) wide, gradient included and the same for a critical card
+// (:244-252); 12 px sides, 10 px above and below a body, 7 px without one
+// (:87, :275-279); a 40 px mark (:290), the title at font.title, bold, up to
+// three lines (:427-440), the body at the same size, a shade darker
+// (Qt.darker 1.15), and the time darker still (1.4) at bodySmall (:76-77,
+// :493-501, :545-562); a close mark only under the pointer (:505-531); and
+// the buttons as a bar along the bottom edge, hairline-split segments three
+// to a line (:567-625, DeedButton.qml). One font: Omarchy sets "Liberation Sans"
+// for the title and body; haseen uses the theme's font (owner, plan 141).
 //
 // The card never decides where it goes - Layout.js does that and the scene
 // hands it a placement. What the card owns is how long it lives and what is
@@ -73,21 +87,25 @@ Item {
         return I18n.formatDate(then, "ddd");
     }
 
-    readonly property int fade: 150
+    readonly property int fade: Theme.duration(150)
     readonly property bool critical: row.urgency === 2
-    readonly property color dimColor: Theme.muted
-    readonly property color bodyColor: Theme.foreground
-    readonly property color accentColor: critical ? Theme.urgent : (row.urgency === 0 ? Theme.muted : Theme.accent)
+    readonly property color textColor: Theme.notifications.text
+    readonly property color dimColor: Qt.darker(textColor, 1.4)
+    readonly property color bodyColor: Qt.darker(textColor, 1.15)
+    readonly property color accentColor: critical ? Theme.urgent : (row.urgency === 0 ? dimColor : Theme.notifications.countdown)
     // The pager's own fontScale setting (manifest.json) multiplies the theme's
     // tokens; at its default of 1 they are the tokens.
     // fonts-ignore: scaled by the pager's fontScale setting
-    readonly property int titleSize: Math.round(Theme.font.subtitle * fontScale)
+    readonly property int titleSize: Math.round(Theme.font.title * fontScale)
     // fonts-ignore: scaled by the pager's fontScale setting
     readonly property int bodySize: Math.round(Theme.font.body * fontScale)
     // fonts-ignore: scaled by the pager's fontScale setting
+    readonly property int smallSize: Math.round(Theme.font.bodySmall * fontScale)
+    // fonts-ignore: scaled by the pager's fontScale setting
     readonly property int captionSize: Math.round(Theme.font.caption * fontScale)
     readonly property bool hasBody: String(row.body || "").length > 0
-    readonly property real contentPaddingY: hasBody ? 10 : 7
+    readonly property real contentPaddingY: hasBody ? Theme.space(10) : Theme.space(7)
+    readonly property int sidePadding: Theme.space(12)
     // A card behind the front one in a collapsed deck is a shape, not a message.
     readonly property bool showsContent: expanded || place.front === true
     // Two lines while scanning; the body opens when the deck is open, or on
@@ -141,57 +159,15 @@ Item {
         return out;
     }
 
-    // Marks on the headline say "there is something here" without costing
-    // height: a key, a link, a phone, a cursor for sender actions.
-    readonly property var marks: {
-        const out = [];
-        if (String(row.code || ""))
-            out.push("\u{f0306}");
-        if (String(row.link || ""))
-            out.push(row.meeting ? "\u{f0567}" : "\u{f0339}");
-        if (String(row.phone || ""))
-            out.push("\u{f03f2}");
-        if (actions.length > 0)
-            out.push("\u{f0cfd}");
-        return out;
-    }
+    // Marks on the headline. The bar says for itself that a card can be
+    // acted on; a verification code is marked even where the bar is hidden
+    // (Omarchy, Toast.qml:131-137).
+    readonly property var marks: String(row.code || "") ? ["\u{f0306}"] : []
 
-    // Measure the real buttons: reserve More before admitting each action.
-    readonly property var actionWidths: {
-        const widths = [];
-        for (let i = 0; i < deedMeasures.count; i++) {
-            const button = deedMeasures.itemAt(i);
-            if (button)
-                widths.push(button.implicitWidth);
-        }
-        return widths;
-    }
-    readonly property int fits: {
-        const widths = actionWidths;
-        const gap = deedRow.spacing;
-        const available = deedArea.width;
-        if (widths.length !== allDeeds.length)
-            return 0;
-        let total = 0;
-        for (let i = 0; i < widths.length; i++)
-            total += widths[i] + (i ? gap : 0);
-        if (total <= available)
-            return widths.length;
-        let used = moreMeasure.implicitWidth;
-        let count = 0;
-        for (const w of widths) {
-            if (used + gap + w > available)
-                break;
-            used += gap + w;
-            count++;
-        }
-        return count;
-    }
-    readonly property var deeds: allDeeds.slice(0, fits)
-    readonly property var spare: allDeeds.slice(fits)
-
-    property bool deedsOpen: false
     property bool menuOpen: false
+    // The pager's actionsAlign setting and `align` verb: the bar now spans
+    // the card, so where its buttons start no longer changes (plan 221).
+    // Kept so the setting and the verb still answer.
     property string actionsAlign: "right"
     property var snoozeOptions: []
 
@@ -222,10 +198,6 @@ Item {
 
     function doDeed(deed) {
         const kind = String(deed.kind || "");
-        if (kind === "more") {
-            deedsOpen = !deedsOpen;
-            return;
-        }
         if (kind === "snooze") {
             menuOpen = false;
             snoozeRequested(Number(deed.value));
@@ -330,7 +302,7 @@ Item {
     // ---------------------------------------------------- what the scene reads
     readonly property real textBlock: headline.height + (hasBody ? column.spacing + bodyBox.height : 0)
     readonly property real restingBlock: headline.height + (hasBody ? column.spacing + bodyBox.restHeight : 0)
-    readonly property real fixedHeight: plate.border.width * 2 + contentPaddingY * 2 + Math.max(thumb.height, textBlock)
+    readonly property real fixedHeight: plate.inset * 2 + contentPaddingY * 2 + Math.max(thumb.height, textBlock)
     // The height this card's *state* implies; the deck lays out from this.
     readonly property real targetHeight: fixedHeight + deedArea.wanted
     // And the height the scene says it is right now, on the way there.
@@ -357,15 +329,18 @@ Item {
     // wrong side of that fence (binding loops). `enabled` refuses the pointer.
     enabled: !place.hidden
 
-    Rectangle {
+    // PanelSurface draws Omarchy's BorderSurface: a flat border on the
+    // rectangle, a gradient one as a ring above it.
+    PanelSurface {
         id: plate
+
+        readonly property int inset: borderInset
 
         width: body.width
         height: body.height
-        radius: Theme.radius
-        color: Theme.surface
-        border.color: card.critical ? Theme.urgent : Theme.border
-        border.width: Math.max(1, Theme.borderWidth)
+        padding: 0
+        color: Theme.notifications.background
+        borderSpec: Theme.notifications.borderSpec
     }
 
     Item {
@@ -384,10 +359,10 @@ Item {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            anchors.leftMargin: plate.border.width + 12
-            anchors.rightMargin: plate.border.width + 12
-            anchors.topMargin: plate.border.width + card.contentPaddingY
-            spacing: 12
+            anchors.leftMargin: plate.inset + card.sidePadding
+            anchors.rightMargin: plate.inset + card.sidePadding
+            anchors.topMargin: plate.inset + card.contentPaddingY
+            spacing: Theme.space(12)
 
             // Every notification gets a mark: the sender's image, else the
             // resolved icon, else the first letter of its source.
@@ -405,7 +380,7 @@ Item {
                 }
                 property int pick: 0
 
-                width: 40
+                width: Theme.space(40)
                 height: width
                 y: Math.max(0, (card.restingBlock - height) / 2)
                 opacity: card.showsContent ? 1 : 0
@@ -424,13 +399,12 @@ Item {
                     }
                 }
 
+                // The lettered tile: Omarchy's normal fill, no outline.
                 Rectangle {
                     anchors.fill: parent
                     radius: Theme.radius
                     visible: picture.status !== Image.Ready
-                    color: Theme.surfaceAlt
-                    border.color: card.accentColor
-                    border.width: 1
+                    color: Theme.normalFillFor(card.textColor, card.accentColor, Theme.urgent)
 
                     Text {
                         anchors.centerIn: parent
@@ -460,8 +434,8 @@ Item {
                     // A sender's own file may be rewritten at the same path
                     // (cover art), which a cached copy would hide.
                     cache: String(source).indexOf("image://icon//") !== 0
-                    sourceSize.width: 80
-                    sourceSize.height: 80
+                    sourceSize.width: thumb.width * 2
+                    sourceSize.height: thumb.height * 2
                 }
             }
 
@@ -469,7 +443,7 @@ Item {
                 id: column
 
                 width: layoutRow.width - thumb.width - layoutRow.spacing
-                spacing: 3
+                spacing: Theme.space(3)
 
                 // Title, how many this one stands for, when it arrived.
                 Item {
@@ -490,10 +464,10 @@ Item {
 
                         anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
-                        width: Math.max(1, parent.width - rightSide.width - (badge.visible ? badge.width + 6 : 0) - (titleMarks.visible ? titleMarks.width + 7 : 0) - 8)
+                        width: Math.max(1, parent.width - rightSide.width - (badge.visible ? badge.width + 6 : 0) - (titleMarks.visible ? titleMarks.width + Theme.space(7) : 0) - Theme.space(8))
                         textFormat: Text.PlainText
                         text: String(card.row.summary || "")
-                        color: card.critical ? Theme.urgent : Theme.foreground
+                        color: card.textColor
                         font.family: Theme.fontFamily
                         font.pixelSize: card.titleSize
                         font.bold: true
@@ -528,7 +502,8 @@ Item {
 
                                 textFormat: Text.PlainText
                                 text: modelData
-                                color: Theme.foreground
+                                color: card.textColor
+                                opacity: 0.9
                                 font.family: Theme.fontMono
                                 font.pixelSize: card.bodySize
                             }
@@ -545,9 +520,7 @@ Item {
                         width: badgeText.implicitWidth + 10
                         height: badgeText.implicitHeight + 2
                         radius: Theme.radius
-                        color: Theme.surfaceAlt
-                        border.color: card.accentColor
-                        border.width: 1
+                        color: Theme.normalFillFor(card.textColor, card.accentColor, Theme.urgent)
 
                         Text {
                             id: badgeText
@@ -600,34 +573,63 @@ Item {
                                 opacity: card.hovered ? 0 : 1
                                 visible: opacity > 0.01
                                 font.family: Theme.fontFamily
-                                font.pixelSize: card.captionSize
+                                font.pixelSize: card.smallSize
 
                                 Behavior on opacity {
                                     NumberAnimation {
                                         duration: card.fade
+                                        easing.type: Easing.InOutQuad
                                     }
                                 }
                             }
 
-                            PagerButton {
+                            // Omarchy's close mark: a plain cross that
+                            // crossfades in under the pointer. Right-click
+                            // opens the sender menu, as before.
+                            Item {
                                 id: shut
 
-                                anchors.centerIn: parent
-                                text: "\u2715"
-                                horizontalPadding: 4
-                                verticalPadding: 2
-                                implicitWidth: implicitHeight
-                                fontSize: card.captionSize
-                                hot: card.hoverOn(shut)
+                                readonly property bool hot: card.hoverOn(shut)
+
+                                anchors.right: parent.right
+                                anchors.verticalCenter: parent.verticalCenter
+                                implicitWidth: closeMark.implicitWidth + Theme.space(6)
+                                implicitHeight: closeMark.implicitHeight
+                                width: implicitWidth
+                                height: implicitHeight
                                 enabled: card.hovered
                                 opacity: card.hovered ? 1 : 0
                                 visible: opacity > 0.01
-                                onClicked: card.dismissed()
-                                onRightClicked: card.menuOpen = !card.menuOpen
 
                                 Behavior on opacity {
                                     NumberAnimation {
                                         duration: card.fade
+                                        easing.type: Easing.InOutQuad
+                                    }
+                                }
+
+                                Text {
+                                    id: closeMark
+
+                                    anchors.centerIn: parent
+                                    textFormat: Text.PlainText
+                                    text: "\u2715"
+                                    color: shut.hot ? card.textColor : card.dimColor
+                                    font.family: Theme.fontFamily
+                                    // fonts-ignore: Omarchy's close mark, caption * 1.44 (Toast.qml:522)
+                                    font.pixelSize: Math.round(card.captionSize * 1.44)
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    anchors.margins: -Theme.space(3)
+                                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: mouse => {
+                                        if (mouse.button === Qt.RightButton)
+                                            card.menuOpen = !card.menuOpen;
+                                        else
+                                            card.dismissed();
                                     }
                                 }
                             }
@@ -639,7 +641,7 @@ Item {
                     id: metrics
 
                     font.family: Theme.fontFamily
-                    font.pixelSize: card.bodySize
+                    font.pixelSize: card.titleSize
                 }
 
                 // Rich text cannot elide, so a body beyond the current line cap
@@ -671,10 +673,10 @@ Item {
                         width: parent.width
                         visible: !bodyBox.overflow
                         textFormat: Text.RichText
-                        text: Markup.colourLinks(String(card.row.bodyRich || ""), String(Theme.accent))
+                        text: Markup.colourLinks(String(card.row.bodyRich || ""), String(Theme.notifications.countdown))
                         color: card.bodyColor
                         font.family: Theme.fontFamily
-                        font.pixelSize: card.bodySize
+                        font.pixelSize: card.titleSize
                         wrapMode: Text.Wrap
                         // Second gate on the same rule as Markup.js; the
                         // browser gets its own scope, not the shell's (plan 074).
@@ -696,245 +698,218 @@ Item {
                         text: String(card.row.bodyLine || "")
                         color: card.bodyColor
                         font.family: Theme.fontFamily
-                        font.pixelSize: card.bodySize
+                        font.pixelSize: card.titleSize
                         wrapMode: Text.Wrap
                         maximumLineCount: card.bodyLines
                         elide: Text.ElideRight
                     }
                 }
 
-                // The space under the body does one job at a time: the action
-                // row (under the pointer in an open deck), the More list, the
-                // middle-click menu, or the reply field. A critical card on
-                // show keeps its row up without the pointer: its action can
-                // be the only way to stop what it announces (the battery's
-                // Cancel), so it must never hide behind a hover.
-                Item {
-                    id: deedArea
+            }
+        }
 
-                    readonly property bool rowShown: card.allDeeds.length > 0 && ((card.hovered && card.expanded) || (card.critical && card.showsContent))
-                    readonly property string mode: card.replying ? "reply" : card.menuOpen ? "menu" : card.deedsOpen ? "list" : rowShown ? "row" : ""
-                    readonly property real contentHeight: mode === "reply" ? replyBox.height : mode === "menu" ? menuColumn.implicitHeight : mode === "list" ? deedColumn.implicitHeight : mode === "row" ? deedRow.implicitHeight : 0
-                    readonly property real wanted: mode === "" ? 0 : contentHeight + 7
+        // The space along the bottom edge does one job at a time: the button
+        // bar, the middle-click menu, or the reply field. Omarchy's bar
+        // (Toast.qml:567-625): a hairline above, equal segments split by
+        // hairlines, three to a line, a short last line stretched across. On
+        // the front card of a collapsed deck, or under the pointer in an open
+        // one. A critical card keeps its bar up in an open deck as well: its
+        // action can be the only way to stop what it announces (the
+        // battery's Cancel), so it must never hide behind a hover.
+        Item {
+            id: deedArea
 
-                    width: parent.width
-                    height: Math.max(0, card.drawnHeight - card.fixedHeight)
-                    visible: height > 0
-                    clip: true
+            readonly property bool rowShown: card.allDeeds.length > 0 && card.showsContent && (card.expanded ? (card.hovered || card.critical) : card.place.front === true)
+            readonly property string mode: card.replying ? "reply" : card.menuOpen ? "menu" : rowShown ? "row" : ""
+            readonly property int columns: Math.max(1, Math.min(3, card.allDeeds.length))
+            readonly property int rows: Math.ceil(card.allDeeds.length / columns)
+            readonly property real rule: 1
+            readonly property color ruleColor: Qt.rgba(card.dimColor.r, card.dimColor.g, card.dimColor.b, 0.35)
+            readonly property real segmentHeight: Theme.spacing.controlHeight + Theme.space(6)
+            readonly property real barHeight: rows * (rule + segmentHeight)
+            readonly property real menuHeight: card.menuDeeds.length * (rule + segmentHeight)
+            readonly property real wanted: mode === "reply" ? replyBox.wanted : mode === "menu" ? menuHeight : mode === "row" ? barHeight : 0
 
-                    // Measured offscreen so `fits` knows the real widths.
-                    Item {
-                        visible: false
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.leftMargin: plate.inset
+            anchors.rightMargin: plate.inset
+            anchors.bottomMargin: plate.inset
+            height: Math.max(0, card.drawnHeight - card.fixedHeight)
+            visible: height > 0
+            clip: true
 
-                        Repeater {
-                            id: deedMeasures
+            Item {
+                id: deedRow
 
-                            model: card.allDeeds
+                anchors.bottom: parent.bottom
+                width: parent.width
+                height: deedArea.barHeight
+                opacity: deedArea.mode === "row" ? 1 : 0
+                visible: opacity > 0.01
 
-                            DeedButton {
-                                required property var modelData
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: card.fade
+                        easing.type: Easing.InOutQuad
+                    }
+                }
 
-                                deed: modelData
-                                toast: card
-                            }
-                        }
+                Repeater {
+                    model: card.allDeeds
 
-                        DeedButton {
-                            id: moreMeasure
+                    DeedButton {
+                        required property var modelData
+                        required property int index
 
-                            deed: ({
-                                    kind: "more",
-                                    label: I18n.tr("More"),
-                                    value: ""
-                                })
-                            toast: card
-                        }
+                        readonly property int line: Math.floor(index / deedArea.columns)
+                        readonly property int slot: index % deedArea.columns
+                        readonly property int perLine: line < deedArea.rows - 1 ? deedArea.columns : card.allDeeds.length - line * deedArea.columns
+                        // Where the segment starts in reading order; the first
+                        // action sits on the right in a right-to-left card.
+                        readonly property real start: Math.round(slot * deedRow.width / perLine)
+
+                        deed: modelData
+                        toast: card
+                        rule: deedArea.rule
+                        ruleColor: deedArea.ruleColor
+                        leftRule: slot > 0
+                        width: Math.round((slot + 1) * deedRow.width / perLine) - start
+                        x: card.LayoutMirroring.enabled ? deedRow.width - start - width : start
+                        y: line * (deedArea.rule + deedArea.segmentHeight)
+                        height: deedArea.rule + deedArea.segmentHeight
+                    }
+                }
+            }
+
+            // Middle-click: what to do about this sender, one full-width
+            // segment per choice. Drawn in the card, not as a popup: the
+            // surface is clipped.
+            Column {
+                id: menuColumn
+
+                anchors.bottom: parent.bottom
+                width: parent.width
+                opacity: deedArea.mode === "menu" ? 1 : 0
+                visible: opacity > 0.01
+
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: card.fade
+                        easing.type: Easing.InOutQuad
+                    }
+                }
+
+                Repeater {
+                    model: card.menuOpen ? card.menuDeeds : []
+
+                    DeedButton {
+                        required property var modelData
+
+                        deed: modelData
+                        toast: card
+                        rule: deedArea.rule
+                        ruleColor: deedArea.ruleColor
+                        width: menuColumn.width
+                        height: deedArea.rule + deedArea.segmentHeight
+                    }
+                }
+            }
+
+            // Typing an answer, in the card the message arrived in.
+            Item {
+                id: replyBox
+
+                readonly property real wanted: replyField.implicitHeight + card.contentPaddingY
+
+                anchors.bottom: parent.bottom
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.leftMargin: card.sidePadding
+                anchors.rightMargin: card.sidePadding
+                height: card.replying ? wanted : 0
+                visible: height > 0
+                clip: true
+                onVisibleChanged: {
+                    if (visible)
+                        replyInput.forceActiveFocus();
+                }
+
+                Rectangle {
+                    id: replyField
+
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    height: implicitHeight
+                    implicitHeight: replyInput.implicitHeight + Theme.space(10)
+                    radius: Theme.radius
+                    color: Theme.normalFillFor(card.textColor, Theme.accent, Theme.urgent)
+                    border.color: replyInput.activeFocus ? Theme.notifications.countdown : card.dimColor
+                    border.width: 1
+
+                    Text {
+                        anchors.fill: replyInput
+                        visible: replyInput.text.length === 0
+                        textFormat: Text.PlainText
+                        text: card.replyError ? I18n.tr(card.replyError) : I18n.tr("Reply to %1", String(card.row.replyTo || card.row.summary || ""))
+                        color: card.replyError ? Theme.urgent : card.dimColor
+                        font: replyInput.font
+                        elide: Text.ElideRight
                     }
 
-                    Row {
-                        id: deedRow
+                    TextInput {
+                        id: replyInput
 
-                        anchors.bottom: parent.bottom
-                        anchors.right: card.actionsAlign === "right" ? parent.right : undefined
-                        anchors.left: card.actionsAlign === "right" ? undefined : parent.left
-                        spacing: 6
-                        opacity: deedArea.mode === "row" ? 1 : 0
-                        visible: opacity > 0.01
-
-                        Behavior on opacity {
-                            NumberAnimation {
-                                duration: card.fade
-                            }
-                        }
-
-                        Repeater {
-                            model: card.deeds
-
-                            DeedButton {
-                                required property var modelData
-
-                                deed: modelData
-                                toast: card
-                            }
-                        }
-
-                        DeedButton {
-                            visible: card.spare.length > 0
-                            deed: ({
-                                    kind: "more",
-                                    label: I18n.tr("More"),
-                                    value: ""
-                                })
-                            toast: card
-                        }
-                    }
-
-                    // Typing an answer, in the card the message arrived in.
-                    Item {
-                        id: replyBox
-
-                        width: parent.width
-                        height: card.replying ? replyField.implicitHeight + 3 : 0
-                        visible: height > 0
-                        anchors.bottom: parent.bottom
-                        clip: true
-                        onVisibleChanged: {
-                            if (visible)
-                                replyInput.forceActiveFocus();
-                        }
-
-                        Rectangle {
-                            id: replyField
-
-                            anchors.fill: parent
-                            anchors.topMargin: 3
-                            implicitHeight: replyInput.implicitHeight + 10
-                            radius: Theme.radius
-                            color: Theme.background
-                            border.color: replyInput.activeFocus ? Theme.accent : Theme.border
-                            border.width: 1
-
-                            Text {
-                                anchors.fill: replyInput
-                                visible: replyInput.text.length === 0
-                                textFormat: Text.PlainText
-                                text: card.replyError ? I18n.tr(card.replyError) : I18n.tr("Reply to %1", String(card.row.replyTo || card.row.summary || ""))
-                                color: card.replyError ? Theme.urgent : Theme.muted
-                                font: replyInput.font
-                                elide: Text.ElideRight
-                            }
-
-                            TextInput {
-                                id: replyInput
-
-                                // Trailing edge is left for right-to-left text.
-                                readonly property bool isRtl: {
-                                    const t = text;
-                                    for (let i = 0; i < t.length;) {
-                                        const c = t.codePointAt(i);
-                                        i += c > 0xFFFF ? 2 : 1;
-                                        if (c <= 0x7F && !(c >= 0x41 && c <= 0x5A) && !(c >= 0x61 && c <= 0x7A))
-                                            continue;
-                                        if (c <= 0x024F)
-                                            return false;
-                                        if ((c >= 0x0590 && c <= 0x08FF) || (c >= 0xFB50 && c <= 0xFDFF) || (c >= 0xFE70 && c <= 0xFEFF))
-                                            return true;
-                                        return false;
-                                    }
+                        // Trailing edge is left for right-to-left text.
+                        readonly property bool isRtl: {
+                            const t = text;
+                            for (let i = 0; i < t.length;) {
+                                const c = t.codePointAt(i);
+                                i += c > 0xFFFF ? 2 : 1;
+                                if (c <= 0x7F && !(c >= 0x41 && c <= 0x5A) && !(c >= 0x61 && c <= 0x7A))
+                                    continue;
+                                if (c <= 0x024F)
                                     return false;
-                                }
-
-                                anchors.verticalCenter: parent.verticalCenter
-                                x: 8 + (sendButton.visible && isRtl ? sendButton.width + 6 : 0)
-                                width: parent.width - 16 - (sendButton.visible ? sendButton.width + 6 : 0)
-                                color: Theme.foreground
-                                selectionColor: Theme.selection
-                                font.family: Theme.fontFamily
-                                font.pixelSize: card.bodySize
-                                clip: true
-                                onAccepted: {
-                                    card.replySent(text);
-                                    text = "";
-                                }
-                                Keys.onEscapePressed: {
-                                    text = "";
-                                    card.replyCancelled();
-                                }
+                                if ((c >= 0x0590 && c <= 0x08FF) || (c >= 0xFB50 && c <= 0xFDFF) || (c >= 0xFE70 && c <= 0xFEFF))
+                                    return true;
+                                return false;
                             }
+                            return false;
+                        }
 
-                            PagerButton {
-                                id: sendButton
-
-                                x: replyInput.isRtl ? 4 : parent.width - width - 4
-                                anchors.verticalCenter: parent.verticalCenter
-                                visible: replyInput.text.length > 0
-                                text: I18n.tr("Send")
-                                bordered: false
-                                trackHover: true
-                                fontSize: card.bodySize
-                                onClicked: {
-                                    card.replySent(replyInput.text);
-                                    replyInput.text = "";
-                                }
-                            }
+                        anchors.verticalCenter: parent.verticalCenter
+                        x: 8 + (sendButton.visible && isRtl ? sendButton.width + 6 : 0)
+                        width: parent.width - 16 - (sendButton.visible ? sendButton.width + 6 : 0)
+                        color: card.textColor
+                        selectionColor: Theme.selection
+                        font.family: Theme.fontFamily
+                        font.pixelSize: card.bodySize
+                        clip: true
+                        onAccepted: {
+                            card.replySent(text);
+                            text = "";
+                        }
+                        Keys.onEscapePressed: {
+                            text = "";
+                            card.replyCancelled();
                         }
                     }
 
-                    Column {
-                        id: deedColumn
+                    PagerButton {
+                        id: sendButton
 
-                        anchors.bottom: parent.bottom
-                        width: parent.width
-                        spacing: 4
-                        opacity: deedArea.mode === "list" ? 1 : 0
-                        visible: opacity > 0.01
-
-                        Behavior on opacity {
-                            NumberAnimation {
-                                duration: card.fade
-                            }
-                        }
-
-                        Repeater {
-                            model: card.deedsOpen ? card.allDeeds : []
-
-                            DeedButton {
-                                required property var modelData
-
-                                deed: modelData
-                                toast: card
-                                wide: true
-                            }
-                        }
-                    }
-
-                    // Middle-click: what to do about this sender. Drawn in the
-                    // card, not as a popup: the surface is clipped.
-                    Column {
-                        id: menuColumn
-
-                        anchors.bottom: parent.bottom
-                        width: parent.width
-                        spacing: 4
-                        opacity: deedArea.mode === "menu" ? 1 : 0
-                        visible: opacity > 0.01
-
-                        Behavior on opacity {
-                            NumberAnimation {
-                                duration: card.fade
-                            }
-                        }
-
-                        Repeater {
-                            model: card.menuOpen ? card.menuDeeds : []
-
-                            DeedButton {
-                                required property var modelData
-
-                                deed: modelData
-                                toast: card
-                                wide: true
-                            }
+                        x: replyInput.isRtl ? 4 : parent.width - width - 4
+                        anchors.verticalCenter: parent.verticalCenter
+                        visible: replyInput.text.length > 0
+                        text: I18n.tr("Send")
+                        bordered: false
+                        trackHover: true
+                        fontSize: card.bodySize
+                        onClicked: {
+                            card.replySent(replyInput.text);
+                            replyInput.text = "";
                         }
                     }
                 }
@@ -946,12 +921,12 @@ Item {
             visible: card.showCountdown && card.duration > 0 && card.place.front === true && card.remaining > 0 && !card.expanded
             anchors.left: parent.left
             anchors.bottom: parent.bottom
-            anchors.leftMargin: plate.border.width + 7
-            anchors.bottomMargin: plate.border.width
+            anchors.leftMargin: plate.inset + 7
+            anchors.bottomMargin: plate.inset
             height: 2
             radius: 1
             color: card.accentColor
-            width: visible ? Math.max(0, (body.width - plate.border.width * 2 - 14) * card.countdown) : 0
+            width: visible ? Math.max(0, (body.width - plate.inset * 2 - 14) * card.countdown) : 0
         }
 
         // Clicks on the card, underneath its own controls. Right dismisses,

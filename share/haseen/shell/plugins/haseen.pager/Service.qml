@@ -47,7 +47,11 @@ Scope {
     property bool hideSettingsAction: true
     property string displayMode: "active"   // active | specific | all
     property string displayName: ""
-    property int edgeSpacing: 12
+    // Omarchy's margin from the screen edge and the bar: Style.gapsOut, half
+    // of Hyprland's gaps_out (notifications/Delivery.js:87-100; plan 221).
+    // The edgeSpacing setting overrides it; its default of -1 follows it.
+    property int edgeSetting: -1
+    readonly property int edgeSpacing: edgeSetting >= 0 ? edgeSetting : Theme.gapsOut
     property bool showCountdown: false
     property string avoidFullscreen: "off"  // off | all | steam
     property bool offerSnoozeWhenSharing: true
@@ -61,7 +65,10 @@ Scope {
     property int sourceLimit: 8
     property int heldPerSource: 10
     property int recentCount: 5
-    property int cardWidth: 380
+    // Omarchy's card is space(380) wide (notifications/Service.qml:75): the
+    // width setting is in the theme's unscaled pixels, scaled with its font.
+    property int widthSetting: 380
+    readonly property int cardWidth: Theme.space(widthSetting)
 
     function _setting(key: string, fallback: var): var {
         const v = settings ? settings[key] : undefined;
@@ -88,7 +95,7 @@ Scope {
         // does not pass through a transient specific-without-a-name state.
         displayName = String(_setting("displayName", "") || "");
         displayMode = mode === "specific" || mode === "all" ? mode : "active";
-        edgeSpacing = _clamp(_setting("edgeSpacing", 12), 0, 64, 12);
+        edgeSetting = _clamp(_setting("edgeSpacing", -1), -1, 64, -1);
         showCountdown = _setting("showCountdown", false) === true;
         const avoid = String(_setting("avoidFullscreen", "off"));
         avoidFullscreen = avoid === "all" || avoid === "steam" ? avoid : "off";
@@ -104,7 +111,7 @@ Scope {
         sourceLimit = _clamp(_setting("sourceLimit", 8), 2, 20, 8);
         heldPerSource = _clamp(_setting("heldPerSource", 10), 3, 25, 10);
         recentCount = _clamp(_setting("recentCount", 5), 1, 20, 5);
-        cardWidth = _clamp(_setting("width", 380), 240, 800, 380);
+        widthSetting = _clamp(_setting("width", 380), 240, 800, 380);
         // Empty means "none chosen", not "no snoozing".
         const chosen = _setting("snoozeDurations", null);
         snoozeChoices = Array.isArray(chosen) && chosen.length > 0 ? chosen.map(String) : ["30", "60", "240", "tomorrow"];
@@ -387,12 +394,15 @@ Scope {
     readonly property int normalDuration: 8000
     readonly property int maxDuration: 30000
 
+    // Omarchy's rule (notifications/Service.qml:158-168): low 5 s, normal
+    // 8 s, critical never; a sender's own timeout counts, but never shorter
+    // than its urgency's and never past 30 s.
     function durationFor(urgency, requested) {
         if (urgency === NotificationUrgency.Critical)
             return 0;        // never expires
         const base = urgency === NotificationUrgency.Low ? lowDuration : normalDuration;
         if (requested > 0)
-            return Math.min(requested, maxDuration);
+            return Math.min(maxDuration, Math.max(base, requested));
         return base;
     }
 
@@ -1229,8 +1239,13 @@ Scope {
     // One clock for the whole deck. Every card's position, scale, opacity and
     // height is a function of where the layout wants it, where it was when
     // that last changed, and how far through the move we are.
-    readonly property var sceneCurve: [0.21, 1.02, 0.73, 1.0, 1.0, 1.0]
-    readonly property int sceneDuration: 320
+    // Omarchy's scene (notifications/Service.qml:466-471): Style.easeOut,
+    // 250 ms for a card arriving or the deck moving, 200 ms for one leaving
+    // (plan 221).
+    readonly property var sceneCurve: Theme.easeOut
+    readonly property int arriveDuration: 250
+    readonly property int leaveDuration: 200
+    property int sceneDuration: arriveDuration
     property real t: 1
     property var was: ({})
     property real deckWas: 0
@@ -1285,7 +1300,8 @@ Scope {
         retarget(undefined, undefined, snap, deckNow);
     }
 
-    function retarget(seedKey, seed, snap, deckNow) {
+    function retarget(seedKey, seed, snap, deckNow, duration) {
+        sceneDuration = duration > 0 ? duration : arriveDuration;
         if (!snap) {
             snap = snapshot();
             deckNow = deckHeight;
@@ -1299,10 +1315,12 @@ Scope {
         sceneRun.restart();
     }
 
+    // Where a leaving card goes: Omarchy's travel, space(24) up from where it
+    // was, fading out (notifications/Service.qml:825-834).
     function restingPlace(key) {
         const prev = was[key];
         return {
-            y: prev ? prev.y : 0,
+            y: (prev ? prev.y : 0) - Theme.space(24),
             scale: prev ? prev.scale : 1,
             opacity: 0,
             height: prev ? prev.height : 0,
@@ -1346,7 +1364,8 @@ Scope {
             expanded: expanded,
             openDeck: stacking === "source" ? openDeck : undefined,
             gap: gap,
-            deckGap: gap * 2,
+            // Omarchy's space between decks (notifications/Service.qml:561).
+            deckGap: Theme.space(11),
             heightOf: key => service.heights[key] || 58
         });
     }
@@ -1528,10 +1547,11 @@ Scope {
             } else {
                 service.pinDeckDisplay();
                 toasts.insert(0, next);
-                // Where it comes from: above its landing place, transparent.
+                // Where it comes from: Omarchy's travel, space(24) above its
+                // landing place, transparent.
                 const landing = service.layout.placements[key];
                 service.retarget(key, {
-                    y: (landing ? landing.y : 0) - 30,
+                    y: (landing ? landing.y : 0) - Theme.space(24),
                     scale: landing ? landing.scale : 1,
                     opacity: 0,
                     height: landing ? landing.height : 0
@@ -1573,7 +1593,7 @@ Scope {
         const next = Object.assign({}, leaving);
         next[key] = reason || "dismissed";
         leaving = next;
-        retarget(key, snap[key], snap, deckNow);
+        retarget(key, snap[key], snap, deckNow, leaveDuration);
     }
 
     function finishClose(key, reason) {

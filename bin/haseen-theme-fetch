@@ -190,6 +190,7 @@ for name in "${names[@]}"; do
         if [[ -e $THEME_BACKGROUND_LINK ]]; then
             say "background: $(readlink "$THEME_BACKGROUND_LINK")"
             theme_background_reload
+            theme_lock_background_refresh
         fi
     fi
 done
