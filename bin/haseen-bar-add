@@ -46,7 +46,7 @@ to="${REST[1]}"
 [[ $id =~ $PLUGIN_ID_RE ]] || die "not a plugin id: $id"
 [[ -z $BEFORE || $BEFORE =~ $PLUGIN_ID_RE ]] || die "not a plugin id: $BEFORE"
 dir="$(plugin_resolve "$id")"
-plugin_field "$dir" '.kinds | index("bar-widget") != null' | grep -qx true ||
+grep -qx true < <(plugin_field "$dir" '.kinds | index("bar-widget") != null') ||
     die "$id is not a bar widget"
 
 # Read and write are one transaction (see haseen bar move).

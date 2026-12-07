@@ -135,7 +135,7 @@ pactl_sinks() {
 
 sink_matching() { pactl_sinks | awk -v p="$1" '$2 ~ p {print $2; exit}'; }
 
-sink_present() { pactl_sinks | awk '{print $2}' | grep -qx "$1"; }
+sink_present() { grep -qx "$1" < <(pactl_sinks | awk '{print $2}'); }
 
 speaker_sink_present() { [[ -n "$(sink_matching "$sink_pattern")" ]]; }
 

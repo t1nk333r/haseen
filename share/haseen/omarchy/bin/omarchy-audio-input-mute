@@ -20,7 +20,7 @@ EOF
 parse_common_flags "$@"
 export DRY_RUN
 
-muted() { wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null | grep -q MUTED; }
+muted() { grep -q MUTED < <(wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null); }
 
 was_muted=false
 if muted; then was_muted=true; fi

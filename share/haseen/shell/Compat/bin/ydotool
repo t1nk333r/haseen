@@ -35,6 +35,7 @@ passthrough() {
     IFS=: read -ra dirs <<<"$PATH"
     for dir in "${dirs[@]}"; do
         [[ -n $dir && $(readlink -f "$dir" 2>/dev/null) != "$self" && -x $dir/ydotool ]] || continue
+        # shellcheck disable=SC2093 # the loop ends on the first match; fail runs when none is found
         exec "$dir/ydotool" "$@"
     done
     fail "only 'ydotool key' is provided under haseen; install ydotool for '${1:-}'"

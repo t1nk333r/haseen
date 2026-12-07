@@ -192,7 +192,7 @@ else
     for entry in "$HASEEN_PATH"/*; do
         [[ $(basename "$entry") == i18n ]] || ln -s "$entry" "$tree/$(basename "$entry")"
     done
-    cp -r "$HASEEN_PATH/i18n" "$tree/i18n"
+    cp -R "$HASEEN_PATH/i18n" "$tree/i18n"
     jq '.["%1 test files"] = {zero: "لا ملفات", one: "ملف واحد", two: "ملفان", few: "%1 ملفات", many: "%1 ملفًا", other: "%1 ملف"}' \
         "$HASEEN_PATH/i18n/ar/shell.json" >"$tree/i18n/ar/shell.json"
     # Omarchy's own catalogs, as its package would install them.

@@ -215,7 +215,7 @@ esac'
     # EVENT_AT seconds (0: never); RESULT lines land in OUTPUT.
     qs_run() {
         local sig=hst$$ pid status=0
-        rm -rf "$RUNTIME/hypr" "$RUNTIME/run"
+        rm -rf "${RUNTIME:?}/hypr" "${RUNTIME:?}/run"
         mkdir -p "$RUNTIME/hypr/$sig" "$RUNTIME/run"
         chmod 700 "$RUNTIME/run"
         ln -s "$RUNTIME/hypr" "$RUNTIME/run/hypr"
