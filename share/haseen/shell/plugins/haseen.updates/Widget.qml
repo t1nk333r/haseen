@@ -52,7 +52,8 @@ BarButton {
     implicitWidth: active ? contentWidth : 0
     glyph: failed ? "\u{F0026}" : "\u{F0BAF}"
     text: Model.countLabel(result, settings.splitAur === true)
-    color: failed ? Theme.urgent : Theme.barForeground
+    // A failed check wants attention: the bar's active colour (plan 220).
+    color: failed ? Theme.bar.active : Theme.barForeground
 
     // The tooltip the Omarchy widget had and the port dropped: the summary
     // and the first `listLines` packages (plan 119).

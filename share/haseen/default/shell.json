@@ -1,11 +1,10 @@
 {
   "bar": {
     "position": "top",
-    "height": 28,
     "transparent": false,
     "mist": false,
     "left": ["haseen.logo", "haseen.workspaces"],
-    "center": ["haseen.clock", "haseen.media"],
+    "center": ["haseen.indicators", "haseen.clock", "haseen.weather", "haseen.media"],
     "right": [
       "haseen.tray",
       "haseen.privacy",
@@ -13,11 +12,10 @@
       "haseen.pager",
       "haseen.prayers",
       "haseen.sysusage",
-      "haseen.weather",
       "haseen.gestures",
-      "haseen.audio",
       "haseen.bluetooth",
       "haseen.network",
+      "haseen.audio",
       "haseen.battery"
     ],
     "overflow": [],

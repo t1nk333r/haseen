@@ -32,8 +32,8 @@
     },
     "temperature": {
       "type": "boolean",
-      "default": true,
-      "description": "Show the temperature beside the icon in the bar"
+      "default": false,
+      "description": "Show the temperature left of the icon in the bar"
     },
     "debugIpc": {
       "type": "boolean",

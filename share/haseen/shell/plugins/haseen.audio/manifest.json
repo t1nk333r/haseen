@@ -18,6 +18,11 @@
       "default": 0.05,
       "description": "Volume change per scroll step (0-1)"
     },
+    "showPercentage": {
+      "type": "boolean",
+      "default": false,
+      "description": "Show the volume left of the icon in the bar"
+    },
     "debugIpc": {
       "type": "boolean",
       "default": false,

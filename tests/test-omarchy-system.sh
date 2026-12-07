@@ -291,8 +291,10 @@ assert_status "transparent takes true, false or toggle" 1 "$STATUS"
 capture fk omarchy-bar put omarchy.clock
 assert_eq "a widget already in the bar stays where it is" "0 omarchy.clock is on the bar " "$STATUS $OUTPUT $(<"$CALLS")"
 capture fk omarchy-bar put omarchy.kblayout --after omarchy.clock --dry-run
+# The default centre is Omarchy's since plan 220: indicators, clock,
+# weather, media.
 assert_eq "put places after the anchor in the anchor's section" \
-    "haseen-bar-add [haseen.kblayout] [center] [--before] [haseen.media] [--dry-run]" "$(<"$CALLS")"
+    "haseen-bar-add [haseen.kblayout] [center] [--before] [haseen.weather] [--dry-run]" "$(<"$CALLS")"
 : >"$CALLS"
 fk omarchy-bar put omarchy.kblayout --before omarchy.nowhere >/dev/null
 assert_eq "put without a usable anchor goes to the usual spot" "haseen-bar-add [haseen.kblayout] [center]" "$(<"$CALLS")"
@@ -303,7 +305,7 @@ fk omarchy-bar move omarchy.clock --after omarchy.network >/dev/null
 assert_eq "move maps ids, --index and --after onto haseen bar move" \
     "haseen-bar-move [haseen.battery] [left] [--before] [haseen.logo]
 haseen-bar-move [haseen.media] [left]
-haseen-bar-move [haseen.clock] [right] [--before] [haseen.battery]" "$(<"$CALLS")"
+haseen-bar-move [haseen.clock] [right] [--before] [haseen.audio]" "$(<"$CALLS")"
 capture fk omarchy-bar move omarchy.clock --before omarchy.nowhere
 assert_status "move refuses an anchor the bar does not carry" 1 "$STATUS"
 assert_contains "and says which" "$OUTPUT" "could not find target widget"

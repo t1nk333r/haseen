@@ -1,9 +1,9 @@
 import QtQuick
 import qs.Haseen
-import qs.Compat as Compat
+import qs.Haseen.Widgets
 
-// One bar widget on one bar (plan 112): its plugin slot, its hover
-// highlight, and what a press on it can start. Each bar keeps one of these
+// One bar widget on one bar (plan 112): its plugin slot, its tooltip, its
+// open-panel mark, and what a press on it can start. Each bar keeps one of these
 // per shown widget (BarStrip.qml's pool), in whatever section the widget
 // sits, and moves it by reparenting: into its section's cell
 // (BarSection.qml), into the overflow panel's cell while that is open
@@ -15,8 +15,14 @@ import qs.Compat as Compat
 // `property bool vertical` gets it set and sizes its own height; any other
 // widget gets a square cell, clipped, so it stays inside the bar.
 //
-// Every shown widget gets a hover highlight unless it sets
-// `barHoverHighlight: false` (haseen.workspaces).
+// No hover fill: Omarchy's bar shows hover with a pointing hand and a
+// tooltip only (plan 220). A widget that declares `property bool inBar`
+// (BarButton does) gets it set, so it draws itself as a bar button.
+//
+// The open-panel mark (BarOpenMark.qml, after Omarchy's Bar.qml) shows while
+// the shell's open panel is this widget's: its own id, or the one it names
+// in `barPanel` (the clock opens the calendar), on this bar's screen. Only in
+// the bar: a widget in the overflow panel has no inner edge to mark.
 //
 // A press belongs to the widget: a click, the wheel, the right and middle
 // buttons and a double click reach it exactly as without the bar around it.
@@ -49,6 +55,9 @@ PluginSlot {
     readonly property real length: host.vertical ? height : width
     readonly property bool fixed: host.fixedIds.indexOf(modelData) >= 0
     readonly property bool draggable: shown && !fixed && !(item && item.barDraggable === false)
+    readonly property string panelId: item && typeof item.barPanel === "string" ? item.barPanel : modelData
+    readonly property bool inBarCell: parent !== null && parent === host.sectionCells[modelData]
+    readonly property bool panelOpen: shown && inBarCell && host.dragId !== modelData && (host.openPanels || []).indexOf(panelId) >= 0 && (!host.panelScreen || !host.screen || host.panelScreen === host.screen.name)
 
     parent: host.hostFor(modelData)
     pluginId: modelData
@@ -64,6 +73,11 @@ PluginSlot {
     // After the load settles: assigning while the Loader is still parenting
     // and sizing the new item trips a binding-loop warning.
     onItemChanged: Qt.callLater(() => {
+        // inBar before vertical: the other order reported a binding loop on
+        // a BarButton's implicitHeight in a side bar (measured offscreen,
+        // plan 220).
+        if (item !== null && ("inBar" in item))
+            item.inBar = true;
         adapts = item !== null && ("vertical" in item);
         if (adapts)
             item.vertical = Qt.binding(() => slot.host.vertical);
@@ -78,33 +92,24 @@ PluginSlot {
         host.forget(modelData);
     }
 
-    // Hover highlight for every widget, native or compat, drawn behind it
-    // with BarButton's tint and insets, so a BarButton widget looks as it
-    // always did. On the slot itself, not on the item above the widget: a
-    // HoverHandler there takes the hover from the widget's own MouseArea.
+    // On the slot itself, not on an item above the widget: a HoverHandler
+    // there takes the hover from the widget's own MouseArea.
     HoverHandler {
         id: hover
     }
 
     // A widget of haseen's own asks for Omarchy's hover tooltip by setting
     // `barTooltip` (plan 119); adapted widgets keep their own via the compat
-    // host. Same window, delay and placement as the adapted ones.
+    // host. Omarchy's delay and look (BarTooltip.qml, plan 220).
     readonly property string tooltipText: item && typeof item.barTooltip === "string" ? item.barTooltip : ""
-    Compat.Tooltip {
-        target: hover.hovered && slot.tooltipText !== "" ? slot : null
+    BarTooltip {
+        target: slot
+        shown: hover.hovered && !slot.panelOpen && slot.host.dragId === ""
         text: slot.tooltipText
     }
 
-    Rectangle {
-        anchors.fill: parent
-        anchors.topMargin: slot.host.vertical ? 0 : 3
-        anchors.bottomMargin: slot.host.vertical ? 0 : 3
-        anchors.leftMargin: slot.host.vertical ? 3 : 0
-        anchors.rightMargin: slot.host.vertical ? 3 : 0
-        z: -1
-        radius: Theme.radius
-        color: Theme.surfaceAlt
-        visible: hover.hovered && !(slot.item && slot.item.barHoverHighlight === false)
+    BarOpenMark {
+        shown: slot.panelOpen
     }
 
     // Arrange mode (Bar.qml): this takes the press, so the widget never sees

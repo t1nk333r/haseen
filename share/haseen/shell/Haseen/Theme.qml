@@ -138,6 +138,11 @@ Singleton {
         return reduceMotion ? 0 : ms;
     }
 
+    // A strong ease-out, for anything appearing or moving in answer to the
+    // pointer: it starts at once and settles without a bounce (Omarchy's
+    // Style.qml:369-371). Easing.Bezier's bezierCurve.
+    readonly property var easeOut: [0.23, 1.0, 0.32, 1.0, 1.0, 1.0]
+
     // Not under Hyprland (a test, a greeter session): hyprctl has nothing to
     // ask, so nothing runs and the fallbacks stay.
     function refresh(): void {

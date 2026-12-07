@@ -24,7 +24,13 @@ import "BarDrag.js" as BarDrag
 // While a widget is dragged its cell folds away too (its ghost follows the
 // pointer) and the section the drop would land in opens a room of the
 // widget's length where it would land (BarDrag.rows), so its neighbours
-// make way as the pointer moves.
+// make way as the pointer moves. The room is Omarchy's RoomOutline
+// (shell/plugins/bar/Bar.qml, v4.6.0-rc2, lines 2636-2645; MIT, Copyright
+// (c) David Heinemeier Hansson; plan 220): a faint outline in the bar's
+// foreground, inset a pixel, nothing filled.
+//
+// No spacing between cells: each widget's cell carries its own margins
+// (BarButton's iconSlot), as Omarchy's bar puts none between widgets.
 Grid {
     id: section
 
@@ -61,7 +67,7 @@ Grid {
     // Column count only (no `rows`): flipping both at once briefly asks for
     // a 1x1 grid and Qt warns.
     columns: vertical ? 1 : Math.max(1, rows.length)
-    spacing: Math.round(Theme.gap / 2)
+    spacing: section.host.spacing
     // Neighbours glide aside while a drag moves the room, and only then.
     move: host.dragId !== "" ? roomMove : null
 
@@ -109,15 +115,13 @@ Grid {
             // The room: where the dragged widget would land.
             Rectangle {
                 anchors.fill: parent
-                anchors.topMargin: section.vertical ? 0 : 3
-                anchors.bottomMargin: section.vertical ? 0 : 3
-                anchors.leftMargin: section.vertical ? 3 : 0
-                anchors.rightMargin: section.vertical ? 3 : 0
+                anchors.margins: Theme.space(1)
                 visible: cell.room
-                radius: Theme.radius
-                color: Qt.rgba(Theme.selection.r, Theme.selection.g, Theme.selection.b, 0.35)
-                border.color: Theme.accent
-                border.width: Theme.borderWidth
+                radius: Math.min(Theme.cornerRadius, Math.min(width, height) / 2)
+                color: "transparent"
+                border.color: Theme.barForeground
+                border.width: 1
+                opacity: section.host.transparent ? 0.22 : 0.32
             }
         }
     }

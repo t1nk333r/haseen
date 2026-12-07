@@ -216,7 +216,7 @@ shell's own helpers: `qs ipc`, `wl-copy`, `haseen` CLI writes, probes.
   - `ClockDayName`: pure date-format handling shared by the `haseen.clock` widget and calendar panel.
   - `I18n`: the interface language (§5.8): `tr`, `tn`, `mark`, `formatDate`, `formatNumber`, `rightToLeft`, `locale`, `menuEntry`; its catalogs and `~/.config/haseen/language` are watched.
   - `SecurityRoute`: the one-shot page/item hand-off from the menu's Security rows to the optional `haseen.security` panel (plan 088); `shell/Haseen/SecurityEvidence.js` validates the VAPT CLI's JSON for both, so neither plugin imports the other's files.
-- `qs.Haseen.Widgets` — shared primitives (`BarButton`, `Glyph`, `PanelSurface`, `BrandImage`, `Pill`, `TrackBar`) and, since plan 115, Omarchy's panel controls on Theme tokens: `PanelButton` (Omarchy's `Button`), `PanelSwitch` (`ToggleSwitch`), `PanelSectionHeader`, `PanelSeparator`, `CursorSurface` and `BorderRing` (a gradient border); since plan 152, `SkewCarousel` and `SkewSlice`, Omarchy's image-picker carousel and its slanted slice, with the arithmetic in `Carousel.js`. The `Panel` prefix keeps them from shadowing a plugin's own `Button.qml` or `ToggleSwitch.qml`: an explicit module import outranks the plugin directory's implicit one.
+- `qs.Haseen.Widgets` — shared primitives (`BarButton`, `Glyph`, `PanelSurface`, `BrandImage`, `Pill`, `TrackBar`) and, since plan 115, Omarchy's panel controls on Theme tokens: `PanelButton` (Omarchy's `Button`), `PanelSwitch` (`ToggleSwitch`), `PanelSectionHeader`, `PanelSeparator`, `CursorSurface` and `BorderRing` (a gradient border); since plan 152, `SkewCarousel` and `SkewSlice`, Omarchy's image-picker carousel and its slanted slice, with the arithmetic in `Carousel.js`; since plan 220, the bar's own primitives after Omarchy's: `BarButton`'s bar look (`inBar`, set by `BarSlot`: an iconSlot cell, the label left of the icon, no hover fill, the 0.9 press), `OpticalGlyph` (an icon's ink scaled to `Theme.barMetrics.iconSize`), `BarOpenMark` (the 2 px accent mark on a widget whose panel is open) and `BarTooltip` (400 ms before the first tooltip, at once for 400 ms after one hides, shared through the `BarTooltipWarmth` singleton). The `Panel` prefix keeps them from shadowing a plugin's own `Button.qml` or `ToggleSwitch.qml`: an explicit module import outranks the plugin directory's implicit one.
 - Compat modules: the code lives in `shell/Compat/{Omarchy,Dms}/`. Quickshell 0.3.1 resolves `import qs.X.Y` only to `<shell dir>/X/Y` (`qsintercept.cpp`), so six relative symlinks at the shell root expose the foreign module names: `Commons`, `Ui` (Omarchy) and `Common`, `Services`, `Widgets`, `Modules` (DMS). They are **only** for adapted plugins (§5.4). Native code never imports them, and a test enforces this.
 
 ### 5.2 Plugin manifest (`manifest.json`, schema `share/haseen/shell/plugin.schema.json`)
@@ -231,7 +231,7 @@ shell's own helpers: `qs ipc`, `wl-copy`, `haseen` CLI writes, probes.
   "kinds": ["bar-widget"],
   "entry": { "bar-widget": "Widget.qml" },
   "settings": {
-    "format": { "type": "string", "default": "HH:mm", "description": "Qt date format" },
+    "format": { "type": "string", "default": "dddd HH:mm", "description": "Qt date format" },
     "showDayName": { "type": "boolean", "description": "Unset follows the date format" }
   },
   "permissions": []
@@ -285,8 +285,8 @@ shell's own helpers: `qs ipc`, `wl-copy`, `haseen` CLI writes, probes.
 
 ```json
 {
-  "bar": { "position": "top|bottom|left|right", "height": 28, "transparent": false, "mist": false,
-           "left": ["haseen.workspaces"], "center": ["haseen.clock", "haseen.media"], "right": ["haseen.tray", "…"],
+  "bar": { "position": "top|bottom|left|right", "height": 26, "transparent": false, "mist": false,
+           "left": ["haseen.workspaces"], "center": ["haseen.indicators", "haseen.clock", "…"], "right": ["haseen.tray", "…"],
            "overflow": [], "pinned": [] },
   "frame": { "enabled": false, "thickness": 6 },
   "branding": { "mark": "kufic|shield|gate" },
@@ -321,8 +321,24 @@ mist`, plan 211), a strip neither theme colour can carry gets
 behind a transparent bar (no blur), and keeps the theme's text.
 
 A bar widget that is invisible (`visible: false`, also inside an Omarchy or
-DMS host) or reports `implicitWidth` 0 gets a zero-size slot: no room, no
-spacing, no hover highlight and no press area.
+DMS host) or reports `implicitWidth` 0 gets a zero-size slot: no room and no
+press area.
+
+**The bar's look (plan 220, after Omarchy 4.6's bar).** 26 px high on a top
+or bottom bar unless `bar.height` says otherwise; the sections sit 8 px from
+the ends with nothing between widgets, each icon in a fixed iconSlot cell
+(`Theme.barMetrics`) with its ink normalised to the icon size; status widgets
+are icon-only, their figures left of the icon when a widget's
+`showPercentage` (the weather's `temperature`) asks for them. No hover fill:
+a pointing hand and, after 400 ms, Omarchy's tooltip; a press shrinks the
+mark to 0.9. A muted, off, paused or disconnected state keeps
+`Theme.barForeground` and changes only the glyph; a state that wants
+attention takes `Theme.bar.active`. While a widget's panel is open, a 2 px
+accent mark sits on its inner edge (`BarSlot.qml` reads `openPanels` from
+`shell.qml`; a widget opening another plugin's panel names it in
+`barPanel`). The default order is Omarchy's: indicators, clock and weather
+in the centre (media after them), and the right section ends with
+bluetooth, network, audio, battery.
 
 **Tray anchor.** `haseen.tray` anchors the right section: when listed in
 `bar.right` it is always drawn first there, whatever its index, and nothing is
@@ -785,7 +801,7 @@ locale (`LANG`), other apps and terminal output are left alone, and
   - type: `Theme.font.family resolvedFamily menuFamily baseSize caption bodySmall body subtitle title heading display displayLarge iconSmall icon iconLarge` (10 11 12 13 14 16 24 28 11 14 18 px at base 12); `fontFamily` = `fontMono`; `fontSize` = `font.baseSize`; `fontPx(mult)`. Every built-in text element takes its pixel size from these tokens (or `barMetrics.iconFont` in the bar) and its family from `fontFamily`/`fontMono`; `Theme.fontSize` is left to geometry. `tools/fonts.py check` (lint, `tests/test-shell.sh`) enforces it, with `// fonts-ignore: <why>` for full-screen surfaces and Arabic script (plan 141).
   - spacing: `Theme.spacing.hairline xxs xs sm md lg xl xxl xxxl huge` (1 2 3 4 6 8 10 12 14 18) and `controlGap controlPaddingX controlPaddingY inputPaddingY controlHeight popupRowHeight dropdownWidth searchableDropdownWidth numberFieldWidth searchablePopupMinHeight rowGap rowPaddingX labelGap panelGap panelPadding popupPadding`; `space(px)`, `spaceReal(px)` scale with `[spacing] scale` and the base size.
   - bar: `Theme.barMetrics.sizeHorizontal sizeVertical iconSlot iconCanvas iconFont iconSize statusSlot` (26 28 27 16 13 12 21); the bar's own thickness is still `Config.barHeight`.
-  - geometry and motion: `Theme.radius` (= `cornerRadius`) mirrors Hyprland's `decoration:rounding`; `Theme.gapsOut` is half of `general:gaps_out` (5 before Hyprland answers), the gap between a panel and the bar or screen edge; `Theme.reduceMotion` is `animations:enabled` off, and `Theme.duration(ms)` is then 0. Read with `hyprctl -j getoption` on start and on Hyprland's `configreloaded`, which `haseen theme set` triggers through `hyprctl reload`; nothing polls. Hyprland holds the theme's rounding and the user's overrides (plan 114).
+  - geometry and motion: `Theme.radius` (= `cornerRadius`) mirrors Hyprland's `decoration:rounding`; `Theme.gapsOut` is half of `general:gaps_out` (5 before Hyprland answers), the gap between a panel and the bar or screen edge; `Theme.reduceMotion` is `animations:enabled` off, and `Theme.duration(ms)` is then 0; `Theme.easeOut` is Omarchy's bezier for motion that answers the pointer. Read with `hyprctl -j getoption` on start and on Hyprland's `configreloaded`, which `haseen theme set` triggers through `hyprctl reload`; nothing polls. Hyprland holds the theme's rounding and the user's overrides (plan 114).
   - `qs.Haseen.Widgets`: `PanelSurface` is Omarchy's panel card (`[popups]` background, active border 2 px with its gradient through `BorderRing`, `Theme.radius`, 14 px padding inside the border); `PanelPopup` fades it in over 140 ms and places it `Theme.gapsOut` off the bar. `Pill` is Omarchy's bordered `Button` (the network panel's band pills), `TrackBar` its `PanelSlider`; `PanelButton`, `PanelSwitch`, `PanelSectionHeader`, `PanelSeparator` and `CursorSurface` are Omarchy's `Button`, `ToggleSwitch`, `PanelSectionHeader`, `PanelSeparator` and `CursorSurface`, rendered pixel for pixel like Omarchy's own in the real engine (plan 115).
 - **Hooks:** `~/.config/haseen/hooks/<event>` and `<event>.d/*`, run by `haseen hook run <event> [args]`. Events: `theme-set` (`haseen theme set`, with the theme's name), `post-update` (`haseen update`), `post-boot` (Hyprland's start) and `layer-applied` (`haseen layer apply`, once for each layer it applies, with the layer's name; plan 200). `tests/test-core.sh` checks that every event `haseen hook install` accepts has a caller.
 - **Generated themes:** two commands turn an image into an ordinary user theme (`~/.config/haseen/themes/<name>/colors.toml` plus the image as its background), on demand only. `haseen theme wallpaper` uses haseen's own extractor (`haseen-palette`, plan 034); its link to the image replaces the one an earlier run made (never a picture of the user's own under the link's name, which is refused), and the image becomes the background remembered for that theme (plan 194). `haseen theme generate` runs matugen (Material You, an optional package called as a program with `--json hex --dry-run` and haseen's `share/haseen/layers/theme/matugen.toml`). It maps the Material roles onto `colors.toml` keys and takes the ANSI hues from matugen custom colours. Foreground, accent and selection are held to plan 064's contrast floors. Neither command overwrites a theme of the user's own or writes under a stock theme's name: each replaces only a `colors.toml` whose first line is its own mark (plan 194 for `haseen theme wallpaper`). Its panel `haseen.themegen` (image strip, scheme, dark/light, swatches and a mock desktop, Save/Apply; menu Style › Theme Generator) is off by default (plan 067).

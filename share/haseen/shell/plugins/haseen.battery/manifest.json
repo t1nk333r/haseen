@@ -15,10 +15,10 @@
     "panel": "Panel.qml"
   },
   "settings": {
-    "low": {
-      "type": "number",
-      "default": 15,
-      "description": "Percentage at which the bar level turns urgent"
+    "showPercentage": {
+      "type": "boolean",
+      "default": false,
+      "description": "Show the charge left of the icon in the bar"
     },
     "warnAt": {
       "type": "integer",

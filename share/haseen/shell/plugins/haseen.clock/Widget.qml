@@ -6,7 +6,15 @@ import qs.Haseen.Widgets
 // SystemClock ticks on the minute boundary (or the second, only when the
 // format shows seconds), and only while the bar is visible. ClockSync's
 // resync re-reads the time at once after a resume or a timezone change. A left click
-// toggles the calendar panel (settings.calendar, default haseen.calendar).
+// toggles the calendar panel (settings.calendar, default haseen.calendar),
+// which the open-panel mark then underlines (barPanel, BarSlot.qml).
+//
+// Omarchy's clock (shell/plugins/panels/clock/BarWidget.qml, v4.6.0-rc2,
+// lines 17-19 and 163-176; MIT, Copyright (c) David Heinemeier Hansson; plan
+// 220): "dddd HH:mm" by default (the owner chose "Sunday 14:05",
+// 2026-12-06), 8.75 px either side, the figures centred (BarButton), and a
+// label that is read, not pressed, so it does not shrink under a click.
+// showDayName still hides or adds the day name (ClockDayName).
 BarButton {
     id: root
 
@@ -17,11 +25,15 @@ BarButton {
 
     readonly property string format: {
         const key = vertical ? "verticalFormat" : "format";
-        const fallback = vertical ? "HH\nmm" : "HH:mm";
+        const fallback = vertical ? "HH\nmm" : "dddd HH:mm";
         const source = typeof settings[key] === "string" && settings[key] !== "" ? settings[key] : fallback;
         return ClockDayName.effectiveFormat(source, ClockSettings.effectiveSetting(settings.showDayName), vertical);
     }
     readonly property string calendar: typeof settings.calendar === "string" ? settings.calendar : "haseen.calendar"
+    readonly property string barPanel: calendar
+
+    horizontalMargin: 8.75
+    pressable: false
 
     // Day and month names in the interface language (plan 109); the format
     // setting is the owner's and stays as written.
