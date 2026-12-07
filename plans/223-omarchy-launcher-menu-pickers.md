@@ -427,3 +427,19 @@ do (§4 above).
     touch `run_cold`.
 - `tools/lint.sh` with shellcheck 0.12.0, `tools/check-docs.sh` and
   `tools/i18n.py check` are clean.
+
+## Follow-up after the merge
+
+The third review (pull request #182) approved with four small notes, fixed
+in a follow-up pull request:
+
+- `omarchy-menu-emoji-insert --help` still said it typed with Shift+Insert;
+  it now names both keys (Ctrl+Shift+V in a terminal, Shift+Insert
+  anywhere else).
+- A comment in `haseen.clipboard/History.qml` left over-long by a rewrap.
+- An empty `hyprctl -j activewindow` reply (`{}`, no window has focus)
+  pressed Shift+Insert into nothing. It now fails closed like the other
+  unreadable replies: no key, the text stays copied, and the notice shows.
+  `tests/test-menu-cards.sh` and `tests/test-omarchy-menu.sh` test it.
+- `tests/test-menu-cards.sh` checks footclient, WezTerm and haseen's
+  floating terminal class against the terminal tag pattern too.

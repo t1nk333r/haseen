@@ -86,7 +86,7 @@ stub cliphist "case \$1 in list) printf '2\tsecond entry\n1\tfirst entry\n' ;; *
 stub wl-copy "cat >/dev/null; printf 'wl-copy\n' >>'$LOG'"
 stub wtype "l=wtype; for a; do l=\"\$l|\$a\"; done; printf '%s\n' \"\$l\" >>'$LOG'"
 # Never the live compositor's answer: a Wayland window.
-stub hyprctl "printf '{\"xwayland\": false}\n'"
+stub hyprctl "printf '{\"class\": \"firefox\", \"xwayland\": false}\n'"
 harness="$SANDBOX/shell"
 mkdir -p "$harness"
 for entry in "$HASEEN_PATH"/shell/*; do
@@ -283,11 +283,15 @@ declare -A WIN=(
     [firefox]='{"class":"firefox","xwayland":false,"tags":[]}'
     [nautilus]='{"class":"org.gnome.Nautilus","xwayland":false,"tags":["files*"]}'
     [xwayland]='{"class":"steam","xwayland":true,"tags":[]}'
+    [footclient]='{"class":"footclient","xwayland":false,"tags":["terminal*"]}'
+    [wezterm]='{"class":"org.wezfurlong.wezterm","xwayland":false,"tags":["terminal*"]}'
+    [floating]='{"class":"haseen.floating","xwayland":false,"tags":["terminal*"]}'
+    [empty]='{}'
 )
 # The tag those windows carry is the window rule's: every terminal class
 # above matches it, the others do not.
 tag_re="$(sed -n '/name = "haseen_terminal_tag"/,/tag = "+terminal"/s/^.*class = "\(.*\)" }.*$/\1/p' "$HASEEN_PATH/default/hypr/windowrules.lua" | sed 's/\\\\/\\/g')"
-for w in foot kitty ghostty alacritty firefox nautilus; do
+for w in foot footclient kitty ghostty alacritty wezterm floating firefox nautilus; do
     class="$(jq -r .class <<<"${WIN[$w]}")"
     tagged="$(jq -r '.tags | index("terminal*") != null' <<<"${WIN[$w]}")"
     assert_eq "windowrules.lua tags $class as a terminal: $tagged" "$tagged" \
@@ -343,7 +347,7 @@ for kind in clip emoji; do
     done
     # Not pasted: the text stays copied, no key is pressed (wtype fails only
     # where it was tried), and one low-urgency notice says how to paste it.
-    for c in "none foot" "fail foot" "fail firefox" "ok xwayland" "ok none" "ok fail" "ok hang" "ok bad"; do
+    for c in "none foot" "fail foot" "fail firefox" "ok xwayland" "ok empty" "ok none" "ok fail" "ok hang" "ok bad"; do
         read -r wt hy <<<"$c"
         paste_run "$kind-$wt-$hy" "$wt" "$hy" "$script" "$line"
         at="$kind, wtype $wt, hyprctl $hy"

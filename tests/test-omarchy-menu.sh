@@ -478,7 +478,7 @@ assert_contains "an unknown theme" "$OUTPUT" "no haseen theme no-such-theme"
 sandbox omarchy-menu-dry
 stub wl-copy 'echo "STUB-CALLED: wl-copy" >&2; exit 97'
 stub wtype 'echo "STUB-CALLED: wtype" >&2; exit 97'
-stub hyprctl "printf '{\"xwayland\": false}\\n'"
+stub hyprctl "printf '{\"class\": \"firefox\", \"xwayland\": false}\\n'"
 capture "$OMA/bin/omarchy-menu-emoji-insert" "x" --dry-run
 assert_contains "emoji-insert copies through run" "$OUTPUT" "DRYRUN: wl-copy"
 assert_contains "and types it through run (owner, 2026-12-07, plan 223)" "$OUTPUT" "DRYRUN: wtype -M shift -k Insert -m shift"
@@ -488,8 +488,8 @@ assert_dry_pure "menu-emoji-insert" "$OUTPUT"
 # and hyprctl, so the real ones never reach the live desktop and "wtype is not
 # installed" can be staged; each run's stubs come first. A terminal (the
 # "terminal" tag windowrules.lua gives it) gets Ctrl+Shift+V, any other
-# window Shift+Insert; where it cannot type, or the hyprctl read fails, hangs
-# or is not JSON, no key is pressed and one notice says to paste. The emoji
+# window Shift+Insert; where it cannot type, no window has focus, or the
+# hyprctl read fails, hangs or is not JSON, no key is pressed and one notice says to paste. The emoji
 # is hostile (a leading dash, quotes, a command substitution, backticks, a
 # newline): it reaches wl-copy as the one argument after `--`, wtype only
 # presses keys, and nothing in it runs.
@@ -506,6 +506,7 @@ declare -A WIN=(
     [kitty]='{"class":"kitty","xwayland":false,"tags":["terminal*"]}'
     [firefox]='{"class":"firefox","xwayland":false,"tags":[]}'
     [xwayland]='{"class":"steam","xwayland":true,"tags":[]}'
+    [empty]='{}'
 )
 # insert_run NAME WTYPE HYPRCTL — WTYPE ok, fail or none; HYPRCTL a window
 # above, none, fail (exits 1), hang (past the second) or bad (not JSON).
@@ -543,7 +544,7 @@ for w in foot kitty firefox; do
     assert_eq "emoji-insert, a $w window: copied as one argument, $keyname, no notice" "0 same same|" \
         "$(cat "$run/status") $(same_args "$run/wl-copy.argv" --type text/plain -- "$hostile") $(same_args "$run/wtype.argv" "${want[@]}")|$(calls)"
 done
-for c in "none foot" "fail foot" "ok xwayland" "ok none" "ok fail" "ok hang" "ok bad"; do
+for c in "none foot" "fail foot" "ok xwayland" "ok empty" "ok none" "ok fail" "ok hang" "ok bad"; do
     read -r wt hy <<<"$c"
     insert_run "$wt-$hy" "$wt" "$hy"
     at="emoji-insert, wtype $wt, hyprctl $hy"
