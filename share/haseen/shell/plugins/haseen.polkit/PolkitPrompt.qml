@@ -179,34 +179,53 @@ Item {
                     }
 
                     // "Wrong" while the failure flashes and "Checking…"
-                    // while polkit answers. Otherwise PAM's error, then its
-                    // question when it asks for something other than the
-                    // password ("Verification code:", "PIN:"), then its
-                    // message, then Omarchy's "Enter password".
+                    // while polkit answers. Otherwise PAM's question when it
+                    // asks for something other than the password
+                    // ("Verification code:", "PIN:"), then its error, then
+                    // its message, then Omarchy's "Enter password". The
+                    // question comes before the error: the flow keeps PAM's
+                    // last message until another replaces it, so after
+                    // pam_fprintd's "Failed to match fingerprint" a code
+                    // prompt would otherwise read as that failure, in red.
                     Text {
                         id: placeholder
+
+                        readonly property var hint: {
+                            if (prompt.service.errorFlash)
+                                return {
+                                    text: I18n.tr("Wrong"),
+                                    error: true
+                                };
+                            if (prompt.service.submitted)
+                                return {
+                                    text: I18n.tr("Checking…"),
+                                    error: false
+                                };
+                            if (prompt.service.inputPrompt !== "")
+                                return {
+                                    text: prompt.service.inputPrompt,
+                                    error: false
+                                };
+                            const note = prompt.flow ? prompt.flow.supplementaryMessage : "";
+                            if (note !== "")
+                                return {
+                                    text: note,
+                                    error: prompt.flow.supplementaryIsError
+                                };
+                            return {
+                                text: I18n.tr("Enter password"),
+                                error: false
+                            };
+                        }
 
                         objectName: "polkitPlaceholder"
                         anchors.left: parent.left
                         anchors.right: parent.right
                         anchors.verticalCenter: parent.verticalCenter
                         visible: input.text.length === 0
-                        text: {
-                            if (prompt.service.errorFlash)
-                                return I18n.tr("Wrong");
-                            if (prompt.service.submitted)
-                                return I18n.tr("Checking…");
-                            const note = prompt.flow ? prompt.flow.supplementaryMessage : "";
-                            if (note !== "" && prompt.flow.supplementaryIsError)
-                                return note;
-                            if (prompt.service.inputPrompt !== "")
-                                return prompt.service.inputPrompt;
-                            if (note !== "")
-                                return note;
-                            return I18n.tr("Enter password");
-                        }
+                        text: hint.text
                         textFormat: Text.PlainText
-                        color: prompt.service.errorFlash || (prompt.flow && prompt.flow.supplementaryIsError) ? Theme.polkit.textError : Theme.polkit.text
+                        color: hint.error ? Theme.polkit.textError : Theme.polkit.text
                         opacity: prompt.service.errorFlash ? 1 : 0.36
                         font.family: prompt.fontFamily
                         font.pixelSize: Theme.font.iconLarge

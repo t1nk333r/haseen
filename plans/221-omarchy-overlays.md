@@ -241,10 +241,14 @@ prompt on the [polkit] tokens: the scrim in `polkit.scrim`, a card
 min(space(312), max(space(260), width - gapsOut*2)) by fieldHeight +
 2 * panelPadding = 78, border spec max(1, space(2)) (border-error on a
 failure), one row with the padlock U+F023 in `polkit.accent` and the field
-(U+2022 dots, a 2 x 24 cursor, and at 0.36 PAM's error, then its question
-when it asks for something other than the password — "Verification code:",
-"PIN:"; pam_unix's "Password:" reads as Omarchy's "Enter password" — then
-its message, then "Enter password"), polkit's message in a pill 10 px above, a Cancel pill
+(U+2022 dots, a 2 x 24 cursor, and at 0.36 PAM's question when it asks for
+something other than the password — "Verification code:", "PIN:";
+pam_unix's "Password:" reads as Omarchy's "Enter password" — then its
+error in text-error or its message, then "Enter password"). The question
+comes before the error because Quickshell's AuthFlow keeps
+`supplementaryMessage` and `supplementaryIsError` until another message
+replaces them: after pam_fprintd's "Failed to match fingerprint" the code
+prompt would otherwise read as that failure, in red (review, PR #179), polkit's message in a pill 10 px above, a Cancel pill
 10 px below once the pointer moves 8 px or the scrim is clicked, and a
 square with U+F0237 while PAM waits on a finger. A failure (`flow`'s
 `authenticationFailed`) flashes border-error and text-error, says "Wrong"
@@ -314,7 +318,12 @@ audit's item 20) and the wallpaper transition (item 17, plan 223).
   an RGBA 8K PNG (`srgba`) also renders at 1 GiB.
 - `tests/test-polkit.sh` (new): 32/32. With three mutations (the identity
   line at more than one, no read-only during the flash, fingerprint mode
-  while an answer is wanted) it fails 5 of 32.
+  while an answer is wanted) it fails 5 of 32. Then 41/41 with the
+  placeholder's order and colour (no message, a message, an error, a stale
+  error before a new question, a message before one), Enter submitting and
+  nothing sent while polkit asks for nothing. Each mutation fails it: the
+  message above the question 39/41, no error colour 40/41, the error first
+  40/41, no `onAccepted` 34/41, no `isResponseRequired` guard 38/41.
 - `tests/test-lock.sh`: 68/68, including the new background harness
   (a record naming the current background shows the picture, a stale one
   falls back) and `fingerprintUnavailable` after the reader is given up on.
