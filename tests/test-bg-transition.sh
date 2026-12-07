@@ -663,6 +663,17 @@ check_frames() { # check_frames EFFECT SCALE LABEL
     assert_eq "fading out at t=1 shows only the new image, no old one through it$at" yes "$(near "$(pixel "$f3" 10 10 "$2")" 0,0,255)"
     MID="$f1"
 }
+# The wipe's band at 0.6 (MID), on either renderer.
+wipe_band() { # wipe_band SCALE LABEL
+    local at=$2
+    assert_eq "$at: the new image inside the band" yes "$(near "$(pixel "$MID" 70 90 "$1")" 0,0,255)"
+    assert_eq "$at: the old image left of it" yes "$(near "$(pixel "$MID" 40 90 "$1")" 255,0,0)"
+    assert_eq "$at: the old image right of it" yes "$(near "$(pixel "$MID" 290 90 "$1")" 255,0,0)"
+    assert_eq "$at: slanted, the top edge further right (old at 60,10)" yes "$(near "$(pixel "$MID" 60 10 "$1")" 255,0,0)"
+    assert_eq "$at: slanted, the bottom edge further left (new at 45,170)" yes "$(near "$(pixel "$MID" 45 170 "$1")" 0,0,255)"
+    assert_eq "$at: the band reaches past x 275 at the top (new at 276,10)" yes "$(near "$(pixel "$MID" 276 10 "$1")" 0,0,255)"
+    assert_eq "$at: and stops before it at the bottom (old at 262,170)" yes "$(near "$(pixel "$MID" 262 170 "$1")" 255,0,0)"
+}
 for scale in 1 1.25; do
     draw_run contagion "$scale" software
     assert_eq "software at $scale: no ShaderEffect is created" \
@@ -683,14 +694,7 @@ for scale in 1 1.25; do
     assert_eq "software at $scale: the wipe loads without a warning" "" \
         "$(grep -iE 'warning|TypeError|ReferenceError|Cannot' <<<"$draw_out" | grep -v RESULT || true)"
     check_frames omarchy "$scale" "software wipe, scale $scale"
-    at="software wipe at $scale, mid"
-    assert_eq "$at: the new image inside the band" yes "$(near "$(pixel "$MID" 70 90 "$scale")" 0,0,255)"
-    assert_eq "$at: the old image left of it" yes "$(near "$(pixel "$MID" 40 90 "$scale")" 255,0,0)"
-    assert_eq "$at: the old image right of it" yes "$(near "$(pixel "$MID" 290 90 "$scale")" 255,0,0)"
-    assert_eq "$at: slanted, the top edge further right (old at 60,10)" yes "$(near "$(pixel "$MID" 60 10 "$scale")" 255,0,0)"
-    assert_eq "$at: slanted, the bottom edge further left (new at 45,170)" yes "$(near "$(pixel "$MID" 45 170 "$scale")" 0,0,255)"
-    assert_eq "$at: the band reaches past x 275 at the top (new at 276,10)" yes "$(near "$(pixel "$MID" 276 10 "$scale")" 0,0,255)"
-    assert_eq "$at: and stops before it at the bottom (old at 262,170)" yes "$(near "$(pixel "$MID" 262 170 "$scale")" 255,0,0)"
+    wipe_band "$scale" "software wipe at $scale, mid"
 done
 
 # The shader needs a GL context: offscreen, Qt makes one through an X
@@ -726,6 +730,20 @@ for scale in 1 1.25; do
         assert_eq "$at: mid already shows the new one" yes "$(awk -v v="$newer" 'BEGIN { print (v > 0.05) ? "yes" : "no" }')"
         assert_eq "$at: no grid of the old image between cells" yes "$(awk -v v="$(thin "$MID")" 'BEGIN { print (v < 0.002) ? "yes" : "no" }')"
     done
+    # Omarchy's wipe on the GPU path (plan 223): no shader there either, and
+    # the layer is not flipped, unlike the software renderer's.
+    draw_run omarchy "$scale" rhi "$HASEEN_GL_DISPLAY"
+    drawn="$(sed -n 's/^.*RESULT drawn //p' <<<"$draw_out")"
+    if [[ $(jq -r .software <<<"${drawn:-{\}}" 2>/dev/null) != false ]]; then
+        echo "  (no GL context on $HASEEN_GL_DISPLAY: the wipe was not drawn)" >&2
+        continue
+    fi
+    at="rhi omarchy, scale $scale"
+    assert_eq "$at: no ShaderEffect is created" "false false" "$(jq -r '"\(.shader) \(.loaded)"' <<<"$drawn")"
+    assert_eq "$at: loads without a warning" "" \
+        "$(grep -iE 'warning|TypeError|ReferenceError|Cannot' <<<"$draw_out" | grep -v RESULT || true)"
+    check_frames omarchy "$scale" "$at"
+    wipe_band "$scale" "$at, mid"
 done
 
 # A second change in the same shell (plan 161, found live on luna): Qt keeps

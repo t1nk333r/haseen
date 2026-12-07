@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Io
+import qs.Haseen
 import "Cliphist.js" as Cliphist
 
 // cliphist access shared by the panel and the launcher provider: list on
@@ -15,6 +16,9 @@ Scope {
     property bool loaded: false
     // False when `cliphist list` could not run (not installed).
     property bool available: true
+    // The paste's fallback notice goes through haseen's notification
+    // command, as the battery warnings do.
+    readonly property string notifyBin: Paths.haseenPath.replace(/\/share\/haseen\/?$/, "") + "/bin/haseen-notification-send"
 
     function refresh(): void {
         lister.running = false;
@@ -27,14 +31,15 @@ Scope {
             Quickshell.execDetached(["sh", "-c", "printf '%s\\n' \"$1\" | cliphist decode | wl-copy", "sh", entry.line]);
     }
 
-    // Copies it, then, where wtype is installed, presses Shift+Insert in the
-    // window that has the keyboard once the panel has gone, as Omarchy's
-    // omarchy-clipboard-paste-text and -paste-file do (0.15 s, Shift+Insert).
-    // Without wtype the entry is only copied. Detached, so it outlives the
-    // panel that closes on the same key.
+    // Copies it, then presses Shift+Insert in the window that has the
+    // keyboard once the panel has gone, as Omarchy's
+    // omarchy-clipboard-paste-text does (Cliphist.pasteScript); where it
+    // cannot, the entry stays copied and one low-urgency notice says how to
+    // paste it. Detached, so it outlives the panel that closes on the same
+    // key.
     function paste(entry: var): void {
         if (entry)
-            Quickshell.execDetached(["sh", "-c", Cliphist.pasteScript(), "sh", entry.line]);
+            Quickshell.execDetached(["sh", "-c", Cliphist.pasteScript(), "sh", entry.line, notifyBin, I18n.tr("Copied"), I18n.tr("Paste it with Ctrl+V, or Ctrl+Shift+V in a terminal.")]);
     }
 
     // `cliphist wipe`: every entry, after the panel's confirm.

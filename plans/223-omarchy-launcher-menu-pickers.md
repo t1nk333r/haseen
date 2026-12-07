@@ -9,8 +9,9 @@
   every background change. The host is untouched (below); what a user sees
   at once is that the launcher, clipboard and emoji picker open as centred
   cards on the menu's colours, Enter in the clipboard and the emoji picker
-  pastes where wtype is installed, the menu's root reads "Appearance" third,
-  and a new background arrives with Omarchy's slanted wipe.
+  pastes (where it cannot, it copies and says so), the menu's root reads
+  "Appearance" third, and a new background arrives with Omarchy's slanted
+  wipe.
 - **Depends on**: 219 (FilterInput, Theme.easeOut, PanelCard), 152 and 156
   (the carousel and SkewSlice), 161 (the wallpaper transition), 122 and 123
   (the launcher on the menu's card, no dim), 042 (the clipboard preview)
@@ -36,6 +37,17 @@ and the wallpaper transition on Omarchy 4.5's QML (`/usr/share/omarchy/shell`,
 pacman `omarchy 4.5.0-3`), in the order of the design audit
 (`audit-launcher-menu-pickers.md`, 36 findings), minus the owner's
 exclusions. The audit's lines were rechecked against main at 674621c.
+
+## Decision (owner, 2026-12-07): typing keys
+
+The first review of PR #182 asked whether haseen may type into other
+windows, which plan 018 had refused ("haseen never injects keys, so the
+emoji is only copied"). The owner chose "Paste and type, as Omarchy
+(Recommended)": "Enter pastes the clipboard entry and types the emoji with
+wtype. Shift+Enter only copies. Without wtype, or when typing fails, it
+copies and shows a short notice. Plan 018's rule is marked superseded."
+Plan 018 carries that note. The rejected answers are under Rejected
+options.
 
 ## What changed
 
@@ -151,11 +163,14 @@ first. A click pastes.
 The paste is Omarchy's (`bin/omarchy-clipboard-paste-text`, `--shift-insert`;
 `bin/omarchy-clipboard-paste-file`): copy back, wait 0.15 s for the panel
 to go and the window under it to take the keyboard, then `wtype -M shift -k
-Insert -m shift`. Where wtype is not installed the entry is only copied
-(`Cliphist.pasteScript`). Plan 018 rejected wtype ("haseen never injects
-keys"); haseen's own `omarchy-clipboard-paste-text` port already presses
-keys with wtype (plan 204), and this brief asks for Omarchy's paste, so it
-follows that port.
+Insert -m shift` (`Cliphist.pasteScript`), as the owner decided on
+2026-12-07 (above). The entry never reaches wtype, which presses keys only.
+Where it cannot paste (wtype is not installed; wtype exits non-zero, as it
+does without the virtual-keyboard protocol; or `hyprctl -j activewindow`
+reports an XWayland window, where Shift+Insert pastes the primary
+selection) the entry stays copied and `haseen-notification-send` shows one
+low-urgency notice, "Copied" / "Paste it with Ctrl+V, or Ctrl+Shift+V in a
+terminal." (en and ar).
 
 ### 5. The emoji picker
 
@@ -165,7 +180,12 @@ borderless query line, cells of `max(44, display + md)` px, one highlight
 and the hovered cell at 8% at once), Left and Right wrapping, Up and Down a
 row, PageUp and PageDown a page, the glyph empty state. Enter types the
 emoji as `omarchy-menu-emoji-insert` does (wl-copy, 0.15 s, Shift+Insert
-through wtype), falling back to copy. The grid still lists every emoji
+through wtype), with the clipboard's fallback: the same script after the
+copy (`Cliphist.pasteTail`, which the emoji panel carries word for word and
+a test compares), so the emoji stays copied and the notice reads "Copied:
+😀". `share/haseen/omarchy/bin/omarchy-menu-emoji-insert` does the same
+(wl-copy, 0.15 s, Shift+Insert, the notice through `i18n`), with the emoji
+one argument after `--`. The grid still lists every emoji
 (plan 197), not Omarchy's first 1000. The `columns` and `rows` settings
 went: the card's width sets the columns.
 
@@ -206,6 +226,12 @@ own length: 840 ms for `omarchy`, 1800 ms for the others.
 
 ## Rejected options
 
+- **Keep copy-only** (plan 018 stands) and **typing behind a setting, off by
+  default**: the owner's other two answers on 2026-12-07 (above).
+- **ydotool** for typing: it writes to `/dev/uinput`, which plan 093
+  refuses; wtype uses the compositor's virtual-keyboard protocol and needs
+  no device access.
+
 - **Shading unselected slices at 0.42, as Omarchy does** (brief item 5,
   audit 11). The owner asked on 2026-11-01 for the pickers "like omarchy but
   without the diming" (plan 152), and Omarchy's picker has no other dim than
@@ -238,7 +264,15 @@ own length: 840 ms for `omarchy`, 1800 ms for the others.
 ## Owner steps
 
 None to install. wtype is in Omarchy's own package set; where it is
-missing, Enter in the clipboard and the emoji picker copies only. After
+missing, or cannot type into the window, Enter in the clipboard and the
+emoji picker copies and a notice says to paste with Ctrl+V. An older
+shell.json that still sets the removed `columns` and `rows` (haseen.emoji,
+haseen.imagepicker) or `maxRows` and `previewHeight` (haseen.clipboard)
+needs no edit: `Plugins.settingsFor` passes them through, no panel reads
+them, and nothing validates a user's plugin settings against the manifest
+(`haseen plugin validate` checks the plugin directory and reports the three
+plugins `ok`). `tests/test-menu-cards.sh` loads the emoji and clipboard
+cards with those keys set and finds no warning. After
 `haseen update`: SUPER + SPACE and SUPER + D open the same card, ALT + V the
 clipboard card, and the next background change shows the wipe. To keep the
 earlier transitions: `"plugins": {"haseen.background": {"settings":

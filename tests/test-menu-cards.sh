@@ -12,8 +12,13 @@
 # gradient: the card draws that gradient as a ring, Escape clears a query
 # before it closes, the launcher shows a description only under a query in a
 # 58 px row, the emoji grid wraps Left and Right, the clipboard asks before
-# Shift+Delete clears it and pastes on Enter through wtype, and the menu's
-# search leaves disabled rows out.
+# Shift+Delete clears it and pastes on Enter through wtype (Shift+Enter only
+# copies), and the menu's search leaves disabled rows out. Then the paste
+# and emoji scripts on their own, on a PATH of stubs: where wtype is
+# missing, fails or the window is XWayland the text is copied and one notice
+# says how to paste it, and a hostile entry is data, never code. Settings an
+# older shell.json still sets (columns, rows, maxRows, previewHeight) load
+# without a warning.
 
 PLUGINS="$HASEEN_PATH/shell/plugins"
 W="$HASEEN_PATH/shell/Haseen/Widgets"
@@ -63,7 +68,10 @@ mkdir -p "$state" "$XDG_CONFIG_HOME/haseen" "$SANDBOX/run"
 chmod 700 "$SANDBOX/run"
 jq -n '{mode: "dark", background: "#101010", foreground: "#d0d0d0", accent: "#3366ff", urgent: "#cc3333", fontSize: 12, radius: 6,
     shellValues: {"menu.border": "#ff0000 #00ff00 45deg"}}' >"$state/shell.json"
-printf '{"bar":{"left":[],"center":[],"right":[]},"services":[]}\n' >"$XDG_CONFIG_HOME/haseen/shell.json"
+# Settings plan 223 removed, as an older shell.json may still set them.
+jq -n '{bar: {left: [], center: [], right: []}, services: [], plugins: {
+    "haseen.emoji": {settings: {columns: 9, rows: 6}},
+    "haseen.clipboard": {settings: {maxRows: 8, previewHeight: 200}}}}' >"$XDG_CONFIG_HOME/haseen/shell.json"
 cat >"$XDG_CONFIG_HOME/haseen/menu.jsonc" <<'JSONC'
 {
   // A disabled row and an enabled one that both match "fixture".
@@ -75,6 +83,8 @@ LOG="$SANDBOX/argv.log"
 stub cliphist "case \$1 in list) printf '2\tsecond entry\n1\tfirst entry\n' ;; *) printf '%s\n' \"cliphist|\$*\" >>'$LOG' ;; esac"
 stub wl-copy "cat >/dev/null; printf 'wl-copy\n' >>'$LOG'"
 stub wtype "l=wtype; for a; do l=\"\$l|\$a\"; done; printf '%s\n' \"\$l\" >>'$LOG'"
+# Never the live compositor's answer: a Wayland window.
+stub hyprctl "printf '{\"xwayland\": false}\n'"
 harness="$SANDBOX/shell"
 mkdir -p "$harness"
 for entry in "$HASEEN_PATH"/shell/*; do
@@ -84,6 +94,7 @@ cat >"$harness/shell.qml" <<'QML'
 import QtQuick
 import Quickshell
 import qs.Haseen
+import "plugins/haseen.clipboard/Cliphist.js" as Cliphist
 ShellRoot {
     id: probe
 
@@ -158,6 +169,10 @@ ShellRoot {
                 probe.key(probe.emoji, Qt.Key_Right);
                 probe.put("wrapRight", grid.currentIndex);
                 probe.put("cell", probe.emoji.cell);
+                probe.put("insertScript", probe.emoji.insertScript);
+                probe.put("pasteScript", Cliphist.pasteScript());
+                probe.put("pasteTail", Cliphist.pasteTail());
+                probe.put("staleEmoji", [probe.emoji.settings.columns, probe.emoji.columns > 0]);
                 probe.emoji.accept(0);
                 probe.emoji.destroy();
 
@@ -171,6 +186,10 @@ ShellRoot {
                 probe.key(probe.clip, Qt.Key_End);
                 probe.put("end", probe.find(probe.clip, c => c.highlightMoveDuration !== undefined).currentIndex);
                 probe.key(probe.clip, Qt.Key_Return);
+                probe.key(probe.clip, Qt.Key_Return, Qt.ShiftModifier);
+                probe.key(probe.clip, Qt.Key_Delete, Qt.ShiftModifier);
+                probe.put("confirmed", probe.key(probe.clip, Qt.Key_Return));
+                probe.put("wiped", probe.clip.results.length);
                 probe.step = 3;
             } else if (probe.step >= 3 && probe.step < 10) {
                 probe.step++;
@@ -230,9 +249,91 @@ assert_eq "clipboard: End jumps to the last entry" "1" "$(r .end)"
 ARGV="$(cat "$LOG" 2>/dev/null || true)"
 assert_contains "emoji: Enter types the emoji with Shift+Insert" "$ARGV" "wtype|-M|shift|-k|Insert|-m|shift"
 assert_contains "clipboard: Enter decodes the entry back" "$ARGV" "cliphist|decode"
-assert_eq "clipboard and emoji: each copies, then pastes once" "2 2" "$(grep -c '^wl-copy' <<<"$ARGV") $(grep -c '^wtype' <<<"$ARGV")"
-assert_not_contains "clipboard: nothing was wiped" "$ARGV" "cliphist|wipe"
+assert_eq "emoji Enter, clipboard Enter and Shift+Enter copy; only the two Enters press keys" "3 2" \
+    "$(grep -c '^wl-copy' <<<"$ARGV") $(grep -c '^wtype' <<<"$ARGV")"
+assert_eq "clipboard: Shift+Delete, then Enter, clears the history" "[true,0]" "$(r '[.confirmed, .wiped]')"
+assert_eq "clipboard: and runs cliphist wipe, once" "1" "$(grep -c '^cliphist|wipe' <<<"$ARGV")"
+assert_eq "an older shell.json's emoji columns load and are not used" "[9,true]" "$(r .staleEmoji)"
+assert_eq "the emoji insert's tail is the clipboard paste's, word for word" "true" \
+    "$(r '.pasteTail as $t | .insertScript | endswith($t)')"
 assert_eq "menu: search leaves the disabled row out" '["Fixture On"]' "$(r .search)"
 assert_eq "menu: rounds at Theme.radius" "true" "$(r '.radius[0] == .radius[1]')"
 assert_eq "the cards load without a warning" "" \
     "$(grep -E 'qml.*(TypeError|ReferenceError|Cannot|Binding loop|Unable to assign)' <<<"$OUTPUT" | grep -vE 'haseen.(launcher|menu)/Panel.qml.*Binding loop detected for property "(results|implicitWidth|implicitHeight)"' || true)"
+
+# --- the paste and the emoji insert, on their own ---------------------------------
+# Each run gets a PATH of its own: the few tools the scripts call and stubs,
+# nothing else from /usr/bin, so no real wtype or hyprctl reaches the live
+# desktop, and "wtype is not installed" can be staged. The stubs record their
+# argv and stdin NUL-separated, so a newline in the text stays visible.
+paste_script="$(jq -r '.pasteScript // empty' <<<"${RESULT:-null}")"
+insert_script="$(jq -r '.insertScript // empty' <<<"${RESULT:-null}")"
+assert_eq "the engine handed over the paste script and the emoji insert" "yes yes" \
+    "$([[ -n $paste_script ]] && echo yes || echo no) $([[ -n $insert_script ]] && echo yes || echo no)"
+hint="Paste it with Ctrl+V, or Ctrl+Shift+V in a terminal."
+# paste_run NAME WTYPE HYPRCTL SCRIPT TEXT — WTYPE is ok, fail or none;
+# HYPRCTL is wayland, xwayland or none. Leaves the run's files in $run.
+paste_run() {
+    run="$SANDBOX/paste-$1"
+    mkdir -p "$run/bin"
+    local t
+    for t in cat grep sleep; do ln -s "$(PATH=/usr/bin command -v "$t")" "$run/bin/$t"; done
+    printf '#!/bin/sh\ncat >"%s/decode.in"\nprintf decoded\n' "$run" >"$run/bin/cliphist"
+    printf '#!/bin/sh\nprintf "%%s\\0" "$@" >"%s/wl-copy.argv"\ncat >"%s/copied"\n' "$run" "$run" >"$run/bin/wl-copy"
+    printf '#!/bin/sh\nprintf "%%s\\0" "$@" >"%s/notice"\n' "$run" >"$run/notify"
+    case $2 in
+    ok) printf '#!/bin/sh\nprintf "%%s\\0" "$@" >"%s/wtype.argv"\n' "$run" >"$run/bin/wtype" ;;
+    fail) printf '#!/bin/sh\nprintf "%%s\\0" "$@" >"%s/wtype.argv"\nexit 1\n' "$run" >"$run/bin/wtype" ;;
+    esac
+    case $3 in
+    wayland) printf '#!/bin/sh\nprintf %s\n' "'{\"xwayland\": false}'" >"$run/bin/hyprctl" ;;
+    xwayland) printf '#!/bin/sh\nprintf %s\n' "'{\"xwayland\": true}'" >"$run/bin/hyprctl" ;;
+    esac
+    for t in "$run"/bin/* "$run/notify"; do [[ -L $t ]] || chmod +x "$t"; done
+    (cd "$run" && env -i PATH="$run/bin" /bin/sh -c "$4" sh "$5" "$run/notify" "Copied" "$hint") >"$run/out" 2>&1
+    echo $? >"$run/status"
+}
+nul() { printf '%s\0' "$@"; }
+same() { # same FILE ARGS... — FILE holds exactly ARGS, NUL-separated
+    if [[ -f $1 ]] && cmp -s "$1" <(nul "${@:2}"); then echo same; else echo differs; fi
+}
+keys=(-M shift -k Insert -m shift)
+line=$'7\tsecond entry'
+for case in "none wayland" "fail wayland" "ok xwayland"; do
+    read -r w h <<<"$case"
+    paste_run "clip-$w-$h" "$w" "$h" "$paste_script" "$line"
+    at="clipboard paste, wtype $w, $h window"
+    assert_eq "$at: exits 0" "0" "$(cat "$run/status")"
+    assert_eq "$at: the entry is copied back" "decoded" "$(cat "$run/copied" 2>/dev/null)"
+    assert_eq "$at: one low-urgency notice says how to paste it" same \
+        "$(same "$run/notice" -u low -t 3000 Copied "$hint")"
+done
+assert_eq "clipboard paste, wtype fails: it was tried with Shift+Insert" same "$(same "$SANDBOX/paste-clip-fail-wayland/wtype.argv" "${keys[@]}")"
+assert_eq "clipboard paste, XWayland window: no key is pressed" "absent" \
+    "$([[ -e $SANDBOX/paste-clip-ok-xwayland/wtype.argv ]] && echo present || echo absent)"
+paste_run clip-ok-none ok none "$paste_script" "$line"
+assert_eq "clipboard paste without hyprctl: Shift+Insert, no notice" "same absent" \
+    "$(same "$run/wtype.argv" "${keys[@]}") $([[ -e $run/notice ]] && echo present || echo absent)"
+
+# A hostile entry: quotes, a command substitution, backticks, a leading dash
+# (and, for the emoji, a newline). It reaches cliphist and wl-copy as data;
+# wtype only ever presses the keys, so the text never reaches it; and nothing
+# in it runs.
+hostile=$'9\t-x \'"; $(touch pwned) `touch pwned2` $HOME'
+paste_run clip-hostile ok wayland "$paste_script" "$hostile"
+assert_eq "hostile entry: cliphist reads exactly the line" same "$(cmp -s "$run/decode.in" <(printf '%s\n' "$hostile") && echo same || echo differs)"
+assert_eq "hostile entry: wtype gets the keys and nothing else" same "$(same "$run/wtype.argv" "${keys[@]}")"
+assert_eq "hostile entry: nothing in it ran" "0" "$(find "$run" -name 'pwned*' | wc -l)"
+emoji_hostile=$'-n \'"$(touch pwned)`touch pwned2`\nline 2'
+paste_run emoji-hostile none wayland "$insert_script" "$emoji_hostile"
+assert_eq "emoji insert, no wtype: the text is copied byte for byte" same \
+    "$(cmp -s "$run/copied" <(printf '%s' "$emoji_hostile") && echo same || echo differs)"
+assert_eq "emoji insert: wl-copy is told only the type" same "$(same "$run/wl-copy.argv" --type text/plain)"
+assert_eq "emoji insert, no wtype: the notice" same "$(same "$run/notice" -u low -t 3000 Copied "$hint")"
+assert_eq "emoji insert: nothing in the text ran" "0" "$(find "$run" -name 'pwned*' | wc -l)"
+paste_run emoji-fail fail wayland "$insert_script" "😀"
+assert_eq "emoji insert, wtype fails: copied, tried, and the notice" "😀 same same" \
+    "$(cat "$run/copied") $(same "$run/wtype.argv" "${keys[@]}") $(same "$run/notice" -u low -t 3000 Copied "$hint")"
+paste_run emoji-ok ok wayland "$insert_script" "😀"
+assert_eq "emoji insert with wtype: Shift+Insert and no notice" "same absent" \
+    "$(same "$run/wtype.argv" "${keys[@]}") $([[ -e $run/notice ]] && echo present || echo absent)"

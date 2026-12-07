@@ -1,24 +1,51 @@
 #!/usr/bin/env bash
-# omarchy-menu-emoji-insert — puts EMOJI on the clipboard for pasting.
+# omarchy-menu-emoji-insert — types EMOJI into the focused window.
 # Adapted from Omarchy bin/omarchy-menu-emoji-insert (MIT, Copyright (c)
 # David Heinemeier Hansson), which copies it for a moment and types
-# Shift+Insert with wtype. haseen never types keys for the user (plan 018:
-# the emoji picker only copies), so the emoji stays on the clipboard, as
-# haseen.emoji leaves it, and a short low-urgency toast says to paste it
-# (plan 093).
+# Shift+Insert with wtype. haseen does the same as its emoji picker (owner,
+# 2026-12-07, plan 223, superseding plan 018's copy-only rule) and leaves the
+# emoji on the clipboard, as haseen.emoji does. Where it cannot type (no
+# wtype, wtype fails without the virtual-keyboard protocol, or the focused
+# window is XWayland, where Shift+Insert pastes the primary selection) one
+# short low-urgency notice says to paste it (plan 093).
 set -Eeuo pipefail
 # shellcheck source=../lib.sh
 source "$(dirname "$(readlink -f "$0")")/../lib.sh"
+# shellcheck source=../../lib/i18n.sh
+source "$HASEEN_PATH/lib/i18n.sh"
 omarchy_help "Usage: omarchy-menu-emoji-insert <emoji> [--dry-run]
 
-haseen's answer to Omarchy's command: copies EMOJI to the clipboard (haseen
-does not type it into the window: paste it with Ctrl+V)." "$@"
+haseen's answer to Omarchy's command: copies EMOJI to the clipboard and types
+it into the focused window with Shift+Insert (wtype). Where it cannot type, it
+stays copied and a notice says to paste it." "$@"
 parse_common_flags "$@"
 
 emoji="${REST[0]:-}"
 [[ -n $emoji ]] || exit 0
 require_cmds wl-copy
 run wl-copy --type text/plain -- "$emoji"
-flags=(-u low -t 2000)
-$DRY_RUN && flags+=(--dry-run)
-haseen_cmd notification-send "${flags[@]}" "Copied $emoji" "Paste it with Ctrl+V" >/dev/null 2>&1 || true
+
+notice() {
+    local flags=(-u low -t 3000)
+    $DRY_RUN && flags+=(--dry-run)
+    haseen_cmd notification-send "${flags[@]}" "$(i18n "Copied: %1" "$emoji")" \
+        "$(i18n "Paste it with Ctrl+V, or Ctrl+Shift+V in a terminal.")" >/dev/null 2>&1 || true
+}
+
+# Shift+Insert pastes the primary selection in an X client, not the emoji.
+xwayland_focused() {
+    command -v hyprctl >/dev/null 2>&1 || return 1
+    grep -q '"xwayland": *true' <<<"$(hyprctl -j activewindow 2>/dev/null || true)"
+}
+
+if ! command -v wtype >/dev/null 2>&1; then
+    notice
+    exit 0
+fi
+# The menu that called this lets go of the keyboard first (Omarchy: 0.15 s).
+$DRY_RUN || sleep 0.15
+if xwayland_focused; then
+    notice
+    exit 0
+fi
+run wtype -M shift -k Insert -m shift || notice

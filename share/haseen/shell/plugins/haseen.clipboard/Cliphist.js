@@ -154,15 +154,27 @@ function cacheDir(runtimeDir) {
 // `private DIR`: a real directory (not a link), ours, mode 0700.
 const PRIVATE = "private() { [ -d \"$1\" ] && [ ! -L \"$1\" ] && [ -O \"$1\" ] && [ \"$(stat -c %a -- \"$1\")\" = 700 ]; }\n";
 
-// The paste (History.paste): the line goes in as $1. Copy the entry back;
-// then, only where wtype is installed, wait for the panel to close and the
-// window under it to take the keyboard, and press Shift+Insert, which
-// terminals and other apps alike read as paste (Omarchy's
-// omarchy-clipboard-paste-text --shift-insert). Without wtype it stays on
-// the clipboard.
+// The paste (History.paste), as Omarchy's omarchy-clipboard-paste-text
+// --shift-insert does it (owner, 2026-12-07, plan 223): the line goes in as
+// $1 and the entry is copied back. Then, once the panel has gone and the
+// window under it has the keyboard (0.15 s), Shift+Insert, which terminals
+// and other apps alike read as paste. The entry never reaches wtype: it
+// presses keys only. Where it cannot paste (no wtype, wtype fails, which it
+// does without the virtual-keyboard protocol, or an XWayland window, where
+// Shift+Insert pastes the primary selection) the entry stays copied and
+// $2 (haseen-notification-send) shows $3 and $4 as one low-urgency notice.
 function pasteScript() {
-    return "printf '%s\\n' \"$1\" | cliphist decode | wl-copy || exit; " +
-        "command -v wtype >/dev/null 2>&1 || exit 0; sleep 0.15; exec wtype -M shift -k Insert -m shift";
+    return "printf '%s\\n' \"$1\" | cliphist decode | wl-copy || exit; " + pasteTail();
+}
+
+// What follows the copy, shared by the paste and by haseen.emoji's insert
+// (its Panel.qml carries the same text): $2..$4 as above.
+function pasteTail() {
+    return "n=$2 s=$3 b=$4; " +
+        "note() { \"$n\" -u low -t 3000 \"$s\" \"$b\" >/dev/null 2>&1 || :; }; " +
+        "command -v wtype >/dev/null 2>&1 || { note; exit 0; }; sleep 0.15; " +
+        "if command -v hyprctl >/dev/null 2>&1 && hyprctl -j activewindow 2>/dev/null | grep -q '\"xwayland\": *true'; then note; exit 0; fi; " +
+        "wtype -M shift -k Insert -m shift || note";
 }
 
 // The one image decode, shared by the row thumbnail and the pane: argv for a

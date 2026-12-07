@@ -10,8 +10,9 @@ import "Cliphist.js" as Cliphist
 // desktop, 875 x 600, the list on the left and the selected entry in full on
 // the right behind a hairline. No dim behind it (owner, 2026-10-25, plan
 // 123). Type to search; Up/Down (Tab) move, Home and End jump; Enter pastes
-// the entry into the window that had the keyboard, where wtype is installed,
-// and copies it otherwise; Shift+Enter only copies; Delete removes the
+// the entry into the window that had the keyboard (where it cannot, the
+// entry is copied and a notice says how to paste it); Shift+Enter only
+// copies; Delete removes the
 // entry, Shift+Delete clears the whole history after a confirm; Escape
 // clears the query, then closes. A click pastes. Image entries show a
 // thumbnail decoded on demand into $XDG_RUNTIME_DIR/haseen-clipboard/, a

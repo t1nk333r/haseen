@@ -195,7 +195,7 @@ Not recommended, though no plan rejects them: taskbar/running apps (works agains
 | Settings GUI / keybind editor / ~90-tab hub | DMS, end-4, caelestia, noctalia | plan 045 "Rejected: A settings GUI" |
 | Blur, shaders, blurred live wallpaper, audio visualiser (cava) | DMS, caelestia, noctalia | §6 (no blur, no shaders; the border wipe is the one continuous animation) |
 | Automatic colour generation on wallpaper change | DMS, end-4, caelestia, noctalia | §6; plan 008 (matugen not installed for runtime). On-demand generation is plan 067 |
-| Typing emoji by injecting keys | end-4 (Ydotool), Omarchy `omarchy-menu-emoji-insert` | plan 018 (wtype rejected) |
+| Typing emoji by injecting keys with ydotool | end-4 (Ydotool) | plan 093 (no uinput); haseen types with wtype as Omarchy does (plan 223, superseding plan 018) |
 | One full-screen drawer/frame window | caelestia drawers | plan 015 |
 | Menu button as a separate widget | Omarchy | plan 016 (later the `haseen.logo` mark opens the menu, plan 070) |
 | walker / elephant / fastfetch | Omarchy | plan 038 |

@@ -11,8 +11,9 @@ import "EmojiSearch.js" as EmojiSearch
 // 123). Type to filter; Left and Right move one emoji and wrap at the ends,
 // Up and Down a row, PageUp and PageDown a page; Enter (or a click) types
 // the emoji into the window that had the keyboard, as Omarchy's
-// omarchy-menu-emoji-insert does, where wtype is installed, and leaves it
-// copied either way; Escape clears the query, then closes. Emoji data and
+// omarchy-menu-emoji-insert does, and leaves it copied either way; where it
+// cannot type, a notice says how to paste it. Escape clears the query, then
+// closes. Emoji data and
 // search are adapted from Omarchy shell/plugins/emojis (MIT, Copyright (c)
 // David Heinemeier Hansson). Opened with
 // `haseen shell ipc panel toggle haseen.emoji`. The panel is lazy, so the
@@ -42,16 +43,28 @@ Item {
     readonly property int cell: Math.max(MenuMetrics.space(44), Theme.font.display + Theme.spacing.md)
     readonly property int columns: Math.max(1, Math.floor(grid.width / cell))
 
-    // The emoji goes on the clipboard; then, only where wtype is installed,
-    // Shift+Insert pastes it once the panel has gone and the window under it
-    // has the keyboard again (omarchy-menu-emoji-insert: 0.15 s,
-    // Shift+Insert). Detached, so it outlives the panel.
+    // The emoji goes on the clipboard; then Shift+Insert types it once the
+    // panel has gone and the window under it has the keyboard again, as
+    // Omarchy's omarchy-menu-emoji-insert does (0.15 s, Shift+Insert; owner,
+    // 2026-12-07, plan 223). Where it cannot (no wtype, wtype fails, an
+    // XWayland window) the emoji stays copied and one low-urgency notice says
+    // how to paste it. The tail after the copy is haseen.clipboard's
+    // Cliphist.pasteTail, word for word: $2 the notification command, $3 and
+    // $4 the notice. Detached, so it outlives the panel.
+    readonly property string notifyBin: Paths.haseenPath.replace(/\/share\/haseen\/?$/, "") + "/bin/haseen-notification-send"
+    readonly property string insertScript: "printf '%s' \"$1\" | wl-copy --type text/plain || exit; " +
+        "n=$2 s=$3 b=$4; " +
+        "note() { \"$n\" -u low -t 3000 \"$s\" \"$b\" >/dev/null 2>&1 || :; }; " +
+        "command -v wtype >/dev/null 2>&1 || { note; exit 0; }; sleep 0.15; " +
+        "if command -v hyprctl >/dev/null 2>&1 && hyprctl -j activewindow 2>/dev/null | grep -q '\"xwayland\": *true'; then note; exit 0; fi; " +
+        "wtype -M shift -k Insert -m shift || note"
+
     function accept(index: int): void {
         const item = results[index];
         if (!item)
             return;
         lastCopied = item.e;
-        Quickshell.execDetached(["sh", "-c", "printf '%s' \"$1\" | wl-copy --type text/plain || exit; command -v wtype >/dev/null 2>&1 || exit 0; sleep 0.15; exec wtype -M shift -k Insert -m shift", "sh", item.e]);
+        Quickshell.execDetached(["sh", "-c", insertScript, "sh", item.e, notifyBin, I18n.tr("Copied: %1", item.e), I18n.tr("Paste it with Ctrl+V, or Ctrl+Shift+V in a terminal.")]);
         close();
     }
 

@@ -477,9 +477,65 @@ assert_contains "an unknown theme" "$OUTPUT" "no haseen theme no-such-theme"
 
 sandbox omarchy-menu-dry
 stub wl-copy 'echo "STUB-CALLED: wl-copy" >&2; exit 97'
+stub wtype 'echo "STUB-CALLED: wtype" >&2; exit 97'
+stub hyprctl "printf '{\"xwayland\": false}\\n'"
 capture "$OMA/bin/omarchy-menu-emoji-insert" "x" --dry-run
 assert_contains "emoji-insert copies through run" "$OUTPUT" "DRYRUN: wl-copy"
+assert_contains "and types it through run (owner, 2026-12-07, plan 223)" "$OUTPUT" "DRYRUN: wtype -M shift -k Insert -m shift"
 assert_dry_pure "menu-emoji-insert" "$OUTPUT"
+
+# Typing for real, on stubs. The PATH holds every /usr/bin command but wtype
+# and hyprctl, so the real ones never reach the live desktop and "wtype is not
+# installed" can be staged; each run's stubs come first. The emoji is hostile
+# (a leading dash, quotes, a command substitution, backticks, a newline): it
+# reaches wl-copy as the one argument after `--`, wtype only presses keys,
+# and nothing in it runs.
+sandbox omarchy-menu-emoji-insert
+fake_tree haseen-notification-send
+mask="$SANDBOX/mask"
+mkdir -p "$mask"
+for f in /usr/bin/*; do
+    case ${f##*/} in wtype | hyprctl) ;; *) ln -s "$f" "$mask/" ;; esac
+done
+hostile=$'-x \'"$(touch pwned)`touch pwned2`\nline 2'
+# insert_run NAME WTYPE HYPRCTL — WTYPE ok, fail or none; HYPRCTL wayland,
+# xwayland or none.
+insert_run() {
+    run="$SANDBOX/insert-$1"
+    mkdir -p "$run/bin"
+    printf '#!/bin/sh\nprintf "%%s\\0" "$@" >"%s/wl-copy.argv"\n' "$run" >"$run/bin/wl-copy"
+    case $2 in
+    ok) printf '#!/bin/sh\nprintf "%%s\\0" "$@" >"%s/wtype.argv"\n' "$run" >"$run/bin/wtype" ;;
+    fail) printf '#!/bin/sh\nprintf "%%s\\0" "$@" >"%s/wtype.argv"\nexit 1\n' "$run" >"$run/bin/wtype" ;;
+    esac
+    case $3 in
+    wayland) printf '#!/bin/sh\nprintf %s\n' "'{\"xwayland\": false}'" >"$run/bin/hyprctl" ;;
+    xwayland) printf '#!/bin/sh\nprintf %s\n' "'{\"xwayland\": true}'" >"$run/bin/hyprctl" ;;
+    esac
+    chmod +x "$run"/bin/*
+    : >"$CALLS"
+    (cd "$run" && env PATH="$run/bin:$mask" HASEEN_PATH="$FAKE/share/haseen" "$OMA/bin/omarchy-menu-emoji-insert" "$hostile") >"$run/out" 2>&1
+    echo $? >"$run/status"
+}
+same_args() { # same_args FILE ARGS... — FILE holds exactly ARGS, NUL-separated
+    if [[ -f $1 ]] && cmp -s "$1" <(printf '%s\0' "${@:2}"); then echo same; else echo differs; fi
+}
+notice="haseen-notification-send [-u] [low] [-t] [3000] [Copied: $hostile] [Paste it with Ctrl+V, or Ctrl+Shift+V in a terminal.]"
+for case in "none wayland" "fail wayland" "ok xwayland"; do
+    read -r w h <<<"$case"
+    insert_run "$w-$h" "$w" "$h"
+    at="emoji-insert, wtype $w, $h window"
+    assert_eq "$at: exits 0" "0" "$(cat "$run/status")"
+    assert_eq "$at: the emoji is copied as one argument" same "$(same_args "$run/wl-copy.argv" --type text/plain -- "$hostile")"
+    assert_eq "$at: one low-urgency notice says to paste it" "$notice" "$(calls)"
+    assert_eq "$at: nothing in the emoji ran" "0" "$(find "$run" -name 'pwned*' | wc -l)"
+done
+assert_eq "emoji-insert, wtype fails: it tried Shift+Insert" same "$(same_args "$SANDBOX/insert-fail-wayland/wtype.argv" -M shift -k Insert -m shift)"
+assert_eq "emoji-insert, XWayland window: no key is pressed" "absent" \
+    "$([[ -e $SANDBOX/insert-ok-xwayland/wtype.argv ]] && echo present || echo absent)"
+insert_run ok-wayland ok wayland
+assert_eq "emoji-insert with wtype: Shift+Insert, and no notice" "same|" \
+    "$(same_args "$run/wtype.argv" -M shift -k Insert -m shift)|$(calls)"
 for cmd in "omarchy-refresh-tmux --dry-run" "omarchy-refresh-herdr --dry-run" \
     "omarchy-refresh-config tmux/tmux.conf --dry-run" "omarchy-notification-time --dry-run"; do
     read -r -a words <<<"$cmd"

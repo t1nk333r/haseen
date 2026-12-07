@@ -32,7 +32,7 @@ import "../haseen.imagepicker/Images.js" as Images
 // field and Backspace back one stage. Escape closes only Quick Look when it is
 // open; otherwise the panel host closes the panel. The panel opens in the
 // middle of the screen (`placement` "center"). Open with `haseen shell ipc
-// panel toggle haseen.themegen` or menu Style › Theme Generator.
+// panel toggle haseen.themegen` or menu Appearance › Theme Generator.
 //
 // Every colour comes from the CLI's --json preview: the mapping and the
 // readability clamp live in bin/haseen-theme-generate only. Nothing runs
