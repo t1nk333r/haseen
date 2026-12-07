@@ -1238,6 +1238,8 @@
   "Show the Wi-Fi password": "Show the Wi-Fi password",
   "Show verified file choices": "Show verified file choices",
   "Shown": "Shown",
+  "Shows the tool's documentation in a terminal, or runs only its reviewed help command, then opens an ordinary interactive shell there. haseen does not run the tool itself or type it into the shell, and opens no network port.": "Shows the tool's documentation in a terminal, or runs only its reviewed help command, then opens an ordinary interactive shell there. haseen does not run the tool itself or type it into the shell, and opens no network port.",
+  "Shows the tool's documentation in a terminal, or runs only its reviewed help command. haseen does not run the tool itself and opens no network port.": "Shows the tool's documentation in a terminal, or runs only its reviewed help command. haseen does not run the tool itself and opens no network port.",
   "Shrink height": "Shrink height",
   "Shrink width": "Shrink width",
   "Shuffle": "Shuffle",

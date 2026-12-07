@@ -278,7 +278,7 @@ function shouldOfferRule(state, config, host, entry, promptAfter) {
 // ------------------------------------------------------------------ ranking
 
 // Subsequence match, the way fzf reads a query: "chdes" finds
-// "Chrome — Design Studio". Scoring rewards runs of adjacent characters and
+// "Chrome (Design Studio)". Scoring rewards runs of adjacent characters and
 // matches that start a word, so typing "des" ranks "Design" above a profile
 // that merely contains d, e and s scattered across it.
 function fuzzyScore(text, query) {
@@ -457,9 +457,28 @@ function launchArgv(entry, urls, flags) {
 
 // ----------------------------------------------------------------- migration
 
+// The label a profile row had before plan 218: "Browser — Profile" where it
+// now reads "Browser (Profile)", with the scanner's " (2)" duplicate suffix
+// kept after it. "" for a row with no profile, whose label never changed.
+function legacyLabel(entry) {
+  var label = stringValue(entry.label)
+  var browser = stringValue(entry.browser)
+  if (!browser || entry.generic === true) return ""
+  var suffix = ""
+  var duplicate = /^(.*\)) (\(\d+\))$/.exec(label)
+  if (duplicate) {
+    label = duplicate[1]
+    suffix = " " + duplicate[2]
+  }
+  var head = browser + " ("
+  if (label.length <= head.length + 1 || label.indexOf(head) !== 0 || label.charAt(label.length - 1) !== ")") return ""
+  return browser + " — " + label.slice(head.length, -1) + suffix
+}
+
 // Import the v2 bash chooser's rules file. Its target was a case-insensitive
 // substring of the menu label, so resolve it against the live entries the same
-// way the old script did: first label that contains it.
+// way the old script did: first label that contains it. A rule written against
+// the old "Chrome — Work" form still finds "Chrome (Work)".
 function migrateLegacyRules(text, entries) {
   var rules = []
   var lines = stringValue(text).split("\n")
@@ -471,7 +490,7 @@ function migrateLegacyRules(text, entries) {
     var pattern = parts[0].toLowerCase()
     var target = parts.slice(1).join(" ").toLowerCase()
     for (var e = 0; e < entries.length; e++) {
-      if (entries[e].label.toLowerCase().indexOf(target) >= 0) {
+      if (entries[e].label.toLowerCase().indexOf(target) >= 0 || legacyLabel(entries[e]).toLowerCase().indexOf(target) >= 0) {
         rules.push({ pattern: pattern, entryId: entries[e].id, learned: false })
         break
       }
@@ -584,6 +603,7 @@ if (typeof module !== "undefined" && module.exports) {
     launchPrefix: launchPrefix,
     launchArgv: launchArgv,
     isPrivateFlag: isPrivateFlag,
+    legacyLabel: legacyLabel,
     migrateLegacyRules: migrateLegacyRules,
     adoptRenamedEntries: adoptRenamedEntries
   }

@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import qs.Haseen
 import qs.Haseen.Widgets
+import "../../Haseen/BorderGeometry.js" as Geometry
 
 // The lock screen itself: the blurred background, clock, date, password
 // field and a preview banner. Shared by the session-lock surfaces and the
@@ -70,7 +71,13 @@ Rectangle {
     // a failure (v4.6.0-rc2 LockView.qml:43-45), whether or not it has focus.
     readonly property color fieldBorder: root.errorState ? Theme.lock.borderError : Theme.lock.borderActive
     readonly property var fieldBorderSpec: root.errorState ? _lockBorder("border-error", Theme.lock.borderError) : _lockBorder("border-active", Theme.lock.borderActive)
-    readonly property bool gradientBorder: !!(fieldBorderSpec.gradient && fieldBorderSpec.gradient.enabled)
+    // A gradient, or widths that differ per side, which Rectangle.border
+    // cannot paint: a BorderRing then (plan 224).
+    readonly property bool ringBorder: Geometry.needsOverlay(fieldBorderSpec)
+    // The outline's widest side, outlineThickness unless the theme sets
+    // [lock] widths, which Omarchy's field draws too (LockView.qml:43-45,
+    // 187-192); the text clears it.
+    readonly property int fieldBorderInset: Math.max(0, fieldBorderSpec.widths ? Geometry.maxWidth(fieldBorderSpec.widths) : fieldBorderSpec.width || 0)
     readonly property string fieldText: root.busy ? I18n.tr("Checking…") : root.errorState ? root.messageText : I18n.tr("Enter Password")
     // Shrink the dots to fit once the password outgrows the field, so every
     // keystroke stays visible — otherwise long passwords clip with no
@@ -127,6 +134,7 @@ Rectangle {
         return {
             color: fade(spec.color),
             width: spec.width,
+            widths: spec.widths,
             gradient: {
                 colors: spec.gradient.colors.map(fade),
                 angle: spec.gradient.angle,
@@ -219,15 +227,16 @@ Rectangle {
     Rectangle {
         id: field
 
+        objectName: "lockField"
         anchors.centerIn: parent
         width: root.fieldWidth
         height: root.fieldHeight
         radius: Theme.radius
         color: Theme.lock.background
-        // A flat outline on the rectangle; a gradient one as a ring above it
-        // (BorderRing), as PanelSurface draws its card.
-        border.color: root.gradientBorder ? "transparent" : root.fieldBorderSpec.color
-        border.width: root.gradientBorder ? 0 : root.outlineThickness
+        // A flat, even outline on the rectangle; a gradient or per-side one
+        // as a ring above it (BorderRing), as PanelSurface draws its card.
+        border.color: root.ringBorder ? "transparent" : root.fieldBorderSpec.color
+        border.width: root.ringBorder ? 0 : root.fieldBorderInset
         clip: true
 
         transform: Translate {
@@ -269,7 +278,7 @@ Rectangle {
 
         Loader {
             anchors.fill: parent
-            active: root.gradientBorder
+            active: root.ringBorder
             z: 1
 
             sourceComponent: BorderRing {
@@ -282,8 +291,8 @@ Rectangle {
             id: input
 
             anchors.fill: parent
-            anchors.leftMargin: root.outlineThickness + root.fieldInset + root.fingerprintReserve
-            anchors.rightMargin: root.outlineThickness + root.fieldInset + root.fingerprintReserve
+            anchors.leftMargin: root.fieldBorderInset + root.fieldInset + root.fingerprintReserve
+            anchors.rightMargin: root.fieldBorderInset + root.fieldInset + root.fingerprintReserve
             verticalAlignment: TextInput.AlignVCenter
             horizontalAlignment: TextInput.AlignHCenter
             echoMode: TextInput.Password
@@ -344,7 +353,7 @@ Rectangle {
 
             objectName: "fingerprintHint"
             anchors.right: parent.right
-            anchors.rightMargin: root.outlineThickness + root.fieldInset
+            anchors.rightMargin: root.fieldBorderInset + root.fieldInset
             anchors.verticalCenter: parent.verticalCenter
             visible: root.fingerprintShown
             // nf-md-fingerprint, or nf-md-fingerprint_off for a reader that
