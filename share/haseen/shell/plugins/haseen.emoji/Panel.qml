@@ -59,7 +59,7 @@ Item {
         "note() { \"$n\" -u low -t 3000 \"$s\" \"$b\" >/dev/null 2>&1 || :; }; " +
         "command -v wtype >/dev/null 2>&1 || { note; exit 0; }; sleep 0.15; " +
         "w=$(timeout 1 hyprctl -j activewindow 2>/dev/null) || { note; exit 0; }; " +
-        "k=$(printf '%s' \"$w\" | jq -r 'if .xwayland == true then \"x\" elif (.class // \"\") == \"\" then \"n\" elif ((.tags // []) | map(rtrimstr(\"*\")) | index(\"terminal\")) != null then \"t\" else \"g\" end' 2>/dev/null) || k=; " +
+        "k=$(printf '%s' \"$w\" | jq -r 'if .xwayland == true then \"x\" elif (.address // \"\") == \"\" then \"n\" elif ((.tags // []) | map(rtrimstr(\"*\")) | index(\"terminal\")) != null then \"t\" else \"g\" end' 2>/dev/null) || k=; " +
         "case $k in t) wtype -M ctrl -M shift -k v -m shift -m ctrl || note ;; g) wtype -M shift -k Insert -m shift || note ;; *) note ;; esac"
 
     function accept(index: int): void {

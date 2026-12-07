@@ -166,10 +166,11 @@ const PRIVATE = "private() { [ -d \"$1\" ] && [ ! -L \"$1\" ] && [ -O \"$1\" ] &
 // and any other window Shift+Insert. The entry never reaches wtype: it
 // presses keys only. It fails closed: no wtype, wtype failing (as it does
 // without the virtual-keyboard protocol), an XWayland window (where neither
-// is sure to paste the clipboard), no focused window (an empty reply), or a
+// is sure to paste the clipboard), no focused window (a reply without an
+// address; a window without a class still gets Shift+Insert), or a
 // `hyprctl -j activewindow` read that fails, takes over a second or is not
-// JSON jq can read, and no key is pressed. The entry stays copied and $2 (haseen-notification-send) shows
-// $3 and $4 as one low-urgency notice.
+// JSON jq can read, and no key is pressed. The entry stays copied and $2
+// (haseen-notification-send) shows $3 and $4 as one low-urgency notice.
 function pasteScript() {
     return "printf '%s\\n' \"$1\" | cliphist decode | wl-copy || exit; " + pasteTail();
 }
@@ -182,7 +183,7 @@ function pasteTail() {
         "note() { \"$n\" -u low -t 3000 \"$s\" \"$b\" >/dev/null 2>&1 || :; }; " +
         "command -v wtype >/dev/null 2>&1 || { note; exit 0; }; sleep 0.15; " +
         "w=$(timeout 1 hyprctl -j activewindow 2>/dev/null) || { note; exit 0; }; " +
-        "k=$(printf '%s' \"$w\" | jq -r 'if .xwayland == true then \"x\" elif (.class // \"\") == \"\" then \"n\" elif ((.tags // []) | map(rtrimstr(\"*\")) | index(\"terminal\")) != null then \"t\" else \"g\" end' 2>/dev/null) || k=; " +
+        "k=$(printf '%s' \"$w\" | jq -r 'if .xwayland == true then \"x\" elif (.address // \"\") == \"\" then \"n\" elif ((.tags // []) | map(rtrimstr(\"*\")) | index(\"terminal\")) != null then \"t\" else \"g\" end' 2>/dev/null) || k=; " +
         "case $k in t) wtype -M ctrl -M shift -k v -m shift -m ctrl || note ;; g) wtype -M shift -k Insert -m shift || note ;; *) note ;; esac";
 }
 

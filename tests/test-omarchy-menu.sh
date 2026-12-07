@@ -478,7 +478,7 @@ assert_contains "an unknown theme" "$OUTPUT" "no haseen theme no-such-theme"
 sandbox omarchy-menu-dry
 stub wl-copy 'echo "STUB-CALLED: wl-copy" >&2; exit 97'
 stub wtype 'echo "STUB-CALLED: wtype" >&2; exit 97'
-stub hyprctl "printf '{\"class\": \"firefox\", \"xwayland\": false}\\n'"
+stub hyprctl "printf '{\"address\": \"0x1\", \"class\": \"firefox\", \"xwayland\": false}\\n'"
 capture "$OMA/bin/omarchy-menu-emoji-insert" "x" --dry-run
 assert_contains "emoji-insert copies through run" "$OUTPUT" "DRYRUN: wl-copy"
 assert_contains "and types it through run (owner, 2026-12-07, plan 223)" "$OUTPUT" "DRYRUN: wtype -M shift -k Insert -m shift"
@@ -488,9 +488,9 @@ assert_dry_pure "menu-emoji-insert" "$OUTPUT"
 # and hyprctl, so the real ones never reach the live desktop and "wtype is not
 # installed" can be staged; each run's stubs come first. A terminal (the
 # "terminal" tag windowrules.lua gives it) gets Ctrl+Shift+V, any other
-# window Shift+Insert; where it cannot type, no window has focus, or the
-# hyprctl read fails, hangs or is not JSON, no key is pressed and one notice says to paste. The emoji
-# is hostile (a leading dash, quotes, a command substitution, backticks, a
+# window Shift+Insert, a window without a class too; where it cannot type,
+# no window has focus, or the hyprctl read fails, hangs or is not JSON, no
+# key is pressed and one notice says to paste. The emoji is hostile (a leading dash, quotes, a command substitution, backticks, a
 # newline): it reaches wl-copy as the one argument after `--`, wtype only
 # presses keys, and nothing in it runs.
 sandbox omarchy-menu-emoji-insert
@@ -502,11 +502,12 @@ for f in /usr/bin/*; do
 done
 hostile=$'-x \'"$(touch pwned)`touch pwned2`\nline 2'
 declare -A WIN=(
-    [foot]='{"class":"foot","xwayland":false,"tags":["terminal*"]}'
-    [kitty]='{"class":"kitty","xwayland":false,"tags":["terminal*"]}'
-    [firefox]='{"class":"firefox","xwayland":false,"tags":[]}'
-    [xwayland]='{"class":"steam","xwayland":true,"tags":[]}'
+    [foot]='{"address":"0x1","class":"foot","xwayland":false,"tags":["terminal*"]}'
+    [kitty]='{"address":"0x1","class":"kitty","xwayland":false,"tags":["terminal*"]}'
+    [firefox]='{"address":"0x1","class":"firefox","xwayland":false,"tags":[]}'
+    [xwayland]='{"address":"0x1","class":"steam","xwayland":true,"tags":[]}'
     [empty]='{}'
+    [classless]='{"address":"0x1","class":"","xwayland":false,"tags":[]}'
 )
 # insert_run NAME WTYPE HYPRCTL — WTYPE ok, fail or none; HYPRCTL a window
 # above, none, fail (exits 1), hang (past the second) or bad (not JSON).
@@ -538,9 +539,9 @@ same_args() { # same_args FILE ARGS... — FILE holds exactly ARGS, NUL-separate
 }
 absent() { [[ -e $1 ]] && echo present || echo absent; }
 notice="haseen-notification-send [-u] [low] [-t] [3000] [Copied: $hostile] [Paste it with Ctrl+V, or Ctrl+Shift+V in a terminal.]"
-for w in foot kitty firefox; do
+for w in foot kitty firefox classless; do
     insert_run "ok-$w" ok "$w"
-    if [[ $w == firefox ]]; then want=(-M shift -k Insert -m shift) keyname=Shift+Insert; else want=(-M ctrl -M shift -k v -m shift -m ctrl) keyname=Ctrl+Shift+V; fi
+    if [[ $w == firefox || $w == classless ]]; then want=(-M shift -k Insert -m shift) keyname=Shift+Insert; else want=(-M ctrl -M shift -k v -m shift -m ctrl) keyname=Ctrl+Shift+V; fi
     assert_eq "emoji-insert, a $w window: copied as one argument, $keyname, no notice" "0 same same|" \
         "$(cat "$run/status") $(same_args "$run/wl-copy.argv" --type text/plain -- "$hostile") $(same_args "$run/wtype.argv" "${want[@]}")|$(calls)"
 done

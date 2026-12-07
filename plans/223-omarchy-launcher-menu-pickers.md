@@ -440,6 +440,10 @@ in a follow-up pull request:
 - An empty `hyprctl -j activewindow` reply (`{}`, no window has focus)
   pressed Shift+Insert into nothing. It now fails closed like the other
   unreadable replies: no key, the text stays copied, and the notice shows.
-  `tests/test-menu-cards.sh` and `tests/test-omarchy-menu.sh` test it.
+  The test is for the window's address, not its class: Hyprland 0.56.2
+  reports a Wayland client without an app id as `"class": ""` with a real
+  address, and such a window, which can never carry the terminal tag, still
+  gets Shift+Insert. `tests/test-menu-cards.sh` and
+  `tests/test-omarchy-menu.sh` test both.
 - `tests/test-menu-cards.sh` checks footclient, WezTerm and haseen's
   floating terminal class against the terminal tag pattern too.
