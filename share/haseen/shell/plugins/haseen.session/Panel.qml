@@ -182,8 +182,9 @@ Column {
         armed = "";
     }
 
-    width: Theme.fontSize * 16
-    spacing: 2
+    // Omarchy's default panel card, 280 px (Ui/KeyboardPanel.qml:46).
+    width: Theme.panelWidth(280)
+    spacing: Theme.space(2)
     focus: true
 
     Keys.onUpPressed: shift(-1)
@@ -221,18 +222,28 @@ Column {
     Repeater {
         model: root.actions
 
-        delegate: BarButton {
+        // Panel buttons (plan 222): the keyboard's row has the hover-cursor
+        // fill, the pointer moves it, an armed row asks again in the urgent
+        // colour.
+        delegate: PanelButton {
             required property var modelData
             required property int index
 
             readonly property bool isArmed: root.armed === modelData.id
 
             width: root.width
-            height: Theme.fontSize * 2.4
-            glyph: modelData.glyph
+            leftAlign: true
+            verticalPadding: Theme.spacing.controlPaddingY + Theme.space(2)
+            iconText: modelData.glyph
             text: I18n.tr(isArmed ? modelData.confirm : modelData.label, modelData.bootLabel || "")
-            color: isArmed ? Theme.urgent : Theme.foreground
-            highlighted: root.current === index
+            foreground: isArmed ? Theme.urgent : Theme.foreground
+            hasCursor: root.current === index
+            onHovered: on => {
+                if (on && root.current !== index) {
+                    root.current = index;
+                    root.armed = "";
+                }
+            }
             onClicked: {
                 root.current = index;
                 root.run(modelData.id);

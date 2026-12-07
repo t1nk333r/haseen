@@ -376,7 +376,7 @@ assert_eq "it asks the sidecar for system samples every 3 s while open" \
 assert_contains "no daemon: it says so" "$(state 0 '.texts | join("|")')" "haseen-sidecar is not running"
 assert_eq "no daemon: no cards" "false" "$(state 0 .usage.visible)"
 assert_eq "the header, the readings and the notes" \
-    "Your computer|Uptime 17 h 58 min|Processor|7 %|load 1.35 · 8 threads|last 90 s|50 %|Memory|42 %|6.5 of 15.4 GiB|50 %|Temperature|Cool|40 °C|Storage|76 %|49.6 GiB free of 176.1" \
+    "Your computer|UPTIME 17 H 58 MIN|Processor|7 %|load 1.35 · 8 threads|last 90 s|50 %|Memory|42 %|6.5 of 15.4 GiB|50 %|Temperature|Cool|40 °C|Storage|76 %|49.6 GiB free of 176.1" \
     "$(state 1 '.texts | join("|")')"
 assert_eq "the history holds 87 s of fake clock and the live frame" "30 30" "$(state 1 '"\(.cpu) \(.temp)"')"
 assert_eq "the processor card is on the left in English" "true" "$(state 1 '.usage.x < .tempCard.x')"
@@ -391,8 +391,10 @@ else
     assert_eq "scale 1: the processor line crosses its whole graph" 10 "$(strips "$SANDBOX/panel-1.png" "$(state 1 .cpuGraph)" 1 "$accent")"
     assert_eq "scale 1: the temperature line too" 10 "$(strips "$SANDBOX/panel-1.png" "$(state 1 .tempGraph)" 1 "$accent")"
     panel_run 1.25 "$SANDBOX/panel-125.png"
+    # The panel is whole pixels (PanelHero rounds up, plan 222), and Qt
+    # rounds half a device pixel up: 382 px is 477.5 at 1.25, drawn as 478.
     assert_eq "scale 1.25: the picture is the whole panel" \
-        "$(state 1 '.size | map(. * 1.25 | floor) | "\(.[0])x\(.[1])"')" "$(magick identify -format '%wx%h' "$SANDBOX/panel-125.png")"
+        "$(state 1 '.size | map(. * 1.25 | round) | "\(.[0])x\(.[1])"')" "$(magick identify -format '%wx%h' "$SANDBOX/panel-125.png")"
     assert_eq "scale 1.25: the processor line crosses its whole graph" 10 "$(strips "$SANDBOX/panel-125.png" "$(state 1 .cpuGraph)" 1.25 "$accent")"
     assert_eq "scale 1.25: the temperature line too" 10 "$(strips "$SANDBOX/panel-125.png" "$(state 1 .tempGraph)" 1.25 "$accent")"
 fi

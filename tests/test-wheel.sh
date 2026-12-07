@@ -99,7 +99,7 @@ ShellRoot {
 
     FloatingWindow {
         implicitWidth: 320
-        implicitHeight: 120
+        implicitHeight: 200
         visible: true
 
         Column {
@@ -120,6 +120,14 @@ ShellRoot {
                 glyph: "x"
                 label: "Speakers"
             }
+
+            // As the panel's Output and Input rows: no label.
+            Audio.VolumeRow {
+                id: slider
+
+                width: 300
+                audio: node
+            }
         }
 
         Item {
@@ -137,6 +145,18 @@ ShellRoot {
                 trackbar: probe.phases(bar, () => bar.value, () => bar.value = 0.5),
                 volume: probe.phases(row, () => node.volume, () => node.volume = 0.5)
             };
+            // A right-click on a bare slider row (the output and input rows,
+            // which have no glyph of their own) mutes and unmutes; a left
+            // click moves the volume and never mutes (plan 222).
+            node.muted = false;
+            const muteSeen = [];
+            events.mouseClick(slider, slider.width / 2, slider.height / 2, Qt.RightButton, Qt.NoModifier, -1);
+            muteSeen.push(node.muted);
+            events.mouseClick(slider, slider.width / 2, slider.height / 2, Qt.RightButton, Qt.NoModifier, -1);
+            muteSeen.push(node.muted);
+            events.mouseClick(slider, slider.width * 0.25, slider.height / 2, Qt.LeftButton, Qt.NoModifier, -1);
+            muteSeen.push(node.muted);
+            probe.out.mute = muteSeen;
             console.warn("RESULT " + JSON.stringify(probe.out));
             Qt.quit();
         }
@@ -153,4 +173,6 @@ QML
         "[50,50,55,50,60]" "$(jq -c .trackbar <<<"${RESULT:-null}")"
     assert_eq "VolumeRow: sideways and zero deltas move nothing; fractions add up to 5 % a notch" \
         "[50,50,55,50,60]" "$(jq -c .volume <<<"${RESULT:-null}")"
+    assert_eq "VolumeRow: a right-click mutes the input or output row and a second unmutes; a left click does not mute" \
+        "[true,false,false]" "$(jq -c .mute <<<"${RESULT:-null}")"
 fi

@@ -1,7 +1,7 @@
 // Adapted from Omarchy shell/plugins/panels/network/Panel.qml (NetworkRow).
 // MIT, Copyright (c) David Heinemeier Hansson.
 // haseen: presentational only (the panel owns actions and NetworkManager
-// signals), theme tokens, hover hint instead of tooltips.
+// signals), haseen widgets and theme tokens.
 import QtQuick
 import qs.Haseen
 import qs.Haseen.Widgets
@@ -10,8 +10,11 @@ import "Model.js" as Model
 // One Wi-Fi network. A single line normally; expands into a passphrase
 // prompt (plus an identity field for WPA-Enterprise) when the panel opens
 // one for it. The typed text lives in the panel, because a scan rebuilds the
-// rows and would otherwise drop it.
-Item {
+// rows and would otherwise drop it. Drawn as Omarchy's row (plan 222,
+// network/Panel.qml:1969-2335): the hover-cursor fill under the pointer, the
+// selected fill while connected, the signal glyph at title size, a lock or,
+// on a saved network under the pointer, Forget in the urgent colour.
+CursorSurface {
     id: row
 
     required property var net
@@ -33,28 +36,19 @@ Item {
     signal identityEdited(string text)
     signal passwordEdited(string text)
     signal submitted
-    signal hint(string text)
 
     readonly property bool forgetVisible: canForget && (!requiresCredentials || rightMouse.containsMouse)
-    readonly property color statusColor: failed ? Theme.urgent : warning ? Theme.warning : busy || net.connected ? Theme.foreground : Theme.muted
+    readonly property color statusColor: failed || warning ? Theme.urgent : busy || net.connected ? Theme.foreground : Qt.darker(Theme.foreground, 1.5)
     readonly property bool canSubmit: passwordText.length > 0 && (!enterprise || identityText.length > 0) && !panelBusy
 
-    implicitHeight: body.height + (passwordOpen ? prompt.height + Theme.gap : 0)
+    implicitHeight: body.height + (passwordOpen ? prompt.height + Theme.spacing.md * 2 : 0)
+    current: net.connected
+    hasCursor: (rowMouse.containsMouse || rightMouse.containsMouse) && !passwordOpen
+    clip: true
 
     function submit(): void {
         if (canSubmit)
             row.submitted();
-    }
-
-    Rectangle {
-        anchors.fill: body
-        radius: Theme.radius
-        // Not Theme.selection: themes may set it to the accent, which hides
-        // the accent glyph and the text on top.
-        color: Theme.surfaceAlt
-        border.color: row.net.connected ? Theme.accent : "transparent"
-        border.width: Theme.borderWidth
-        visible: row.net.connected || rowMouse.containsMouse || row.passwordOpen
     }
 
     MouseArea {
@@ -71,25 +65,30 @@ Item {
         id: body
 
         width: parent.width
-        height: Math.round(Theme.fontSize * 2.6)
+        height: Math.max(icon.implicitHeight, info.implicitHeight, right.height) + Theme.spacing.rowPaddingX
 
-        Glyph {
+        Text {
             id: icon
 
             anchors.left: parent.left
-            anchors.leftMargin: Theme.gap
+            anchors.leftMargin: Theme.space(10)
             anchors.verticalCenter: parent.verticalCenter
-            width: Theme.fontSize * 2
-            glyph: Model.wifiIconFor(row.net.signal)
-            color: row.net.connected ? Theme.accent : row.statusColor
+            textFormat: Text.PlainText
+            text: Model.wifiIconFor(row.net.signal)
+            color: row.statusColor
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.font.title
         }
 
         Column {
+            id: info
+
             anchors.left: icon.right
-            anchors.leftMargin: Theme.gap
+            anchors.leftMargin: Theme.space(10)
             anchors.right: right.visible ? right.left : parent.right
-            anchors.rightMargin: Theme.gap
+            anchors.rightMargin: right.visible ? Theme.space(8) : Theme.space(10)
             anchors.verticalCenter: parent.verticalCenter
+            spacing: Theme.space(1)
 
             Text {
                 width: parent.width
@@ -99,6 +98,7 @@ Item {
                 elide: Text.ElideRight
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.font.body
+                font.bold: row.net.connected
             }
 
             Text {
@@ -119,26 +119,28 @@ Item {
             id: right
 
             anchors.right: parent.right
-            anchors.rightMargin: Theme.gap
+            anchors.rightMargin: Theme.space(10)
             anchors.verticalCenter: parent.verticalCenter
-            width: Theme.fontSize * 1.8
+            width: Theme.space(22)
             height: width
             visible: row.requiresCredentials || row.canForget
 
             Rectangle {
                 anchors.fill: parent
                 radius: Theme.radius
-                color: "transparent"
-                border.color: Theme.urgent
-                border.width: Theme.borderWidth
                 visible: rightMouse.containsMouse && row.canForget
+                color: Theme.hoverFillFor(Theme.urgent, Theme.urgent)
+                border.color: Theme.hoverBorderFor(Theme.urgent, Theme.urgent)
+                border.width: Theme.hoverBorderWidth
             }
 
-            Glyph {
+            Text {
                 anchors.centerIn: parent
-                glyph: row.forgetVisible ? "\u{F0159}" : "\u{F033E}"
-                color: row.forgetVisible ? Theme.urgent : Theme.muted
-                font.pixelSize: Theme.font.body
+                textFormat: Text.PlainText
+                text: row.forgetVisible ? "\u{F0159}" : "\u{F033E}"
+                color: row.forgetVisible ? Theme.urgent : Theme.dim(Theme.foreground)
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.font.subtitle
             }
 
             MouseArea {
@@ -148,8 +150,12 @@ Item {
                 hoverEnabled: true
                 enabled: row.canForget && !row.panelBusy
                 cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                onContainsMouseChanged: row.hint(containsMouse ? I18n.tr("Forget network") : "")
                 onClicked: row.forgetRequested()
+            }
+
+            PanelToolTip {
+                visible: rightMouse.containsMouse
+                text: I18n.tr("Forget network")
             }
         }
     }
@@ -196,7 +202,7 @@ Item {
                 anchors.verticalCenter: parent.verticalCenter
                 visible: input.text === ""
                 text: field.placeholder
-                color: Theme.muted
+                color: Theme.dim(Theme.foreground)
                 font: input.font
             }
         }
@@ -209,11 +215,11 @@ Item {
 
         visible: row.passwordOpen
         anchors.top: body.bottom
-        anchors.topMargin: Theme.gap
+        anchors.topMargin: Theme.spacing.md
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.leftMargin: Theme.gap
-        anchors.rightMargin: Theme.gap
+        anchors.leftMargin: Theme.space(10)
+        anchors.rightMargin: Theme.space(10)
         height: fields.height
 
         Column {
@@ -275,15 +281,15 @@ Item {
             }
         }
 
-        BarButton {
+        PanelActionButton {
             id: connect
 
             anchors.right: parent.right
             anchors.bottom: fields.bottom
-            height: Math.round(Theme.fontSize * 2.2)
             visible: !row.busy && !row.failed
-            glyph: "\u{F012C}"
-            color: row.canSubmit ? Theme.accent : Theme.muted
+            enabled: row.canSubmit
+            iconText: "\u{F012C}"
+            tooltipText: I18n.tr("Connect")
             onClicked: row.submit()
         }
     }

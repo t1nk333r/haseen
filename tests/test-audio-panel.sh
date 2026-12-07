@@ -88,6 +88,11 @@ Window {
         eq("zero", "Silenced", A.outputVolumeName(0, false));
         eq("half", "Steady groove", A.outputVolumeName(0.5, false));
         eq("full", "Concert hall", A.outputVolumeName(1, false));
+        // The hero's glyph (plan 222): headphones at any level, else the
+        // bar widget's speaker set.
+        eq("hero glyph: headphones", "\u{F02CB}", A.outputGlyph(buds, 0.2, true));
+        eq("hero glyph: muted and silent", ["\u{EEE8}", "\u{EEE8}"], [A.outputGlyph(speaker, 0.8, true), A.outputGlyph(speaker, 0, false)]);
+        eq("hero glyph: low, middle, high", ["\u{F026}", "\u{F027}", "\u{F028}"], [0.2, 0.5, 0.9].map(v => A.outputGlyph(speaker, v, false)));
         eq("clamp high", 1, A.clampVolume(1.4));
         eq("clamp junk", 0, A.clampVolume("x"));
 
@@ -112,7 +117,7 @@ if [[ -x $QML ]]; then
     while read -r line; do
         assert_eq "js: ${line#*UNIT-FAIL }" "" "fail"
     done < <(grep 'UNIT-FAIL' <<<"$units" || true)
-    assert_eq "js unit count" "25" "$(grep -c 'UNIT-PASS' <<<"$units")"
+    assert_eq "js unit count" "28" "$(grep -c 'UNIT-PASS' <<<"$units")"
 else
     _fail "qml runner missing: $QML"
 fi

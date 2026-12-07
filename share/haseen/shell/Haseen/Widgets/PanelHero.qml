@@ -45,7 +45,9 @@ Item {
 
     width: parent ? parent.width : implicitWidth
     implicitWidth: Math.max(iconLoader.implicitWidth, iconSlot) + Theme.space(14) + Math.max(titleText.implicitWidth + (detailPill.visible ? detailPill.implicitWidth + Theme.space(8) : 0), metaText.implicitWidth) + trailingInset
-    implicitHeight: Math.max(iconLoader.implicitHeight, heroLabels.implicitHeight, trailingLoader.implicitHeight)
+    // Whole pixels, so everything under the hero stays on the pixel grid
+    // (the software renderer blurs a row that starts between two).
+    implicitHeight: Math.ceil(Math.max(iconLoader.implicitHeight, heroLabels.implicitHeight, trailingLoader.implicitHeight))
 
     Component {
         id: glyph

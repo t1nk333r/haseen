@@ -4,7 +4,6 @@ import Quickshell
 import Quickshell.Io
 import qs.Haseen
 import qs.Haseen.Widgets
-import qs.Ui
 import "Model.js" as Model
 
 // The weather panel, from Omarchy's (shell/plugins/panels/weather/Panel.qml;
@@ -13,7 +12,11 @@ import "Model.js" as Model
 // at the row's end, feels/wind/humidity on the next line, then two tabs:
 // the coming hours and five days with their ranges on a shared scale, or a
 // 24-hour temperature curve and three days. The body keeps the taller tab's
-// height, so switching never resizes the panel.
+// height, so switching never resizes the panel. Plan 222 lays it out as
+// Omarchy's again: the icon and temperature on the left, the location over
+// feels/wind/humidity in stacked columns on the right, hairline dividers, and
+// the hero on haseen's largest type role rather than Omarchy's oversized
+// 64/56 px (plan 141).
 // Click the location (or press Enter) to search a city (Open-Meteo
 // geocoding); an empty search returns to automatic (GeoClue, else IP).
 // The data comes from the haseen.weather service (role `weather`).
@@ -162,8 +165,10 @@ Column {
             cancelEditingLocation();
     }
 
-    width: Theme.fontSize * 28
-    spacing: Math.round(Theme.gap * 1.5)
+    // Omarchy's weather card is 480 px, its rows 14 px apart
+    // (weather/Panel.qml:544,569).
+    width: Theme.panelWidth(480)
+    spacing: Theme.space(14)
     Component.onCompleted: keyCatcher.forceActiveFocus()
 
     Item {
@@ -185,131 +190,175 @@ Column {
         visible: root.service === null
         wrapMode: Text.WordWrap
         text: I18n.tr("The weather service is not running (enable haseen.weather in shell.json).")
-        color: Theme.muted
+        color: Qt.darker(Theme.foreground, 1.5)
         font.family: Theme.fontFamily
         font.pixelSize: Theme.font.body
     }
 
-    // ---- Hero: icon and temperature, the condition and today's high and
-    // low beside them, the location at the row's end.
+    // ---- Hero: the icon and temperature, the condition and today's high and
+    // low under it; the location over feels, wind and humidity on the right
+    // (weather/Panel.qml:571-802).
     Item {
         width: parent.width
-        height: Math.max(heroLeft.height, locationLabel.height)
+        height: Math.max(heroLeft.height, heroRight.height)
         visible: root.service !== null
 
         Row {
             id: heroLeft
 
             anchors.left: parent.left
+            anchors.leftMargin: Theme.space(16)
             anchors.verticalCenter: parent.verticalCenter
-            spacing: Theme.gap
+            spacing: Theme.space(16)
 
-            Glyph {
+            Text {
                 anchors.verticalCenter: parent.verticalCenter
-                glyph: root.service && root.service.label ? root.service.label : "—"
-                color: Theme.accent
-                font.pixelSize: Theme.font.display
-            }
-
-            // The number and its unit read "21°C" in every language.
-            Row {
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: 1
-                LayoutMirroring.enabled: false
-
-                Text {
-                    id: tempBig
-
-                    textFormat: Text.PlainText
-                    text: root.service && root.service.reportTempNum ? root.service.reportTempNum : "—"
-                    color: Theme.foreground
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.font.display
-                    font.bold: true
-                }
-
-                Text {
-                    anchors.top: tempBig.top
-                    anchors.topMargin: Math.round(Theme.gap / 2)
-                    textFormat: Text.PlainText
-                    text: root.hasCurrent ? root.service.tempUnit : ""
-                    color: Theme.muted
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.font.bodySmall
-                }
+                textFormat: Text.PlainText
+                text: root.service && root.service.label ? root.service.label : "—"
+                color: Theme.foreground
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.font.displayLarge
             }
 
             Column {
                 anchors.verticalCenter: parent.verticalCenter
-                visible: root.hasCurrent
-                spacing: 2
+                spacing: Theme.space(2)
 
-                Text {
-                    textFormat: Text.PlainText
-                    text: root.service ? root.service.condition : ""
-                    color: Theme.foreground
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.font.body
+                // The number and its unit read "21°C" in every language.
+                Row {
+                    spacing: Theme.space(2)
+                    LayoutMirroring.enabled: false
+
+                    Text {
+                        id: tempBig
+
+                        textFormat: Text.PlainText
+                        text: root.service && root.service.reportTempNum ? root.service.reportTempNum : "—"
+                        color: Theme.foreground
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.font.displayLarge
+                        font.bold: true
+                    }
+
+                    Text {
+                        anchors.top: tempBig.top
+                        anchors.topMargin: Theme.space(4)
+                        textFormat: Text.PlainText
+                        text: root.hasCurrent ? root.service.tempUnit : ""
+                        color: Theme.foreground
+                        font.family: Theme.fontFamily
+                        font.pixelSize: Theme.font.title
+                    }
                 }
 
                 Text {
                     readonly property var range: root.service ? root.service.todayRange : null
                     readonly property string high: range ? (root.imperial ? range.maxF : range.maxC) : ""
                     readonly property string low: range ? (root.imperial ? range.minF : range.minC) : ""
+                    readonly property string condition: root.service ? root.service.condition : ""
 
-                    visible: high !== "" && low !== ""
+                    visible: root.hasCurrent && text !== ""
+                    width: Math.min(implicitWidth, root.width - heroRight.width - Theme.space(52) - tempBig.x)
+                    elide: Text.ElideRight
                     textFormat: Text.PlainText
-                    text: I18n.tr("H %1°  L %2°", high, low)
-                    color: Theme.muted
+                    text: high !== "" && low !== "" ? (condition !== "" ? condition + " · " : "") + I18n.tr("H %1°  L %2°", high, low) : condition
+                    color: Qt.darker(Theme.foreground, 1.5)
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.font.bodySmall
                 }
             }
         }
 
-        // Anchored to the row's end, so a mirrored panel (plan 109) puts it
-        // on the left.
-        Row {
-            id: locationLabel
+        Column {
+            id: heroRight
 
+            width: Math.max(Theme.space(190), stats.implicitWidth)
             anchors.right: parent.right
-            anchors.top: parent.top
-            visible: !root.editingLocation
-            spacing: Math.round(Theme.gap / 2)
+            anchors.rightMargin: Theme.space(20)
+            anchors.verticalCenter: parent.verticalCenter
+            spacing: Theme.space(12)
 
-            TapHandler {
-                onTapped: root.startEditingLocation()
+            Row {
+                id: locationLabel
+
+                visible: !root.editingLocation
+                spacing: Theme.space(6)
+
+                TapHandler {
+                    onTapped: root.startEditingLocation()
+                }
+                HoverHandler {
+                    id: locationHover
+
+                    cursorShape: Qt.PointingHandCursor
+                }
+                // Where the forecast comes from and when it was fetched.
+                PanelToolTip {
+                    visible: locationHover.hovered && text !== ""
+                    text: root.sourceText()
+                }
+
+                Text {
+                    id: marker
+
+                    anchors.verticalCenter: parent.verticalCenter
+                    textFormat: Text.PlainText
+                    text: "\u{F041}" // nf-fa-map_marker
+                    color: Theme.dim(Theme.foreground)
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.font.body
+                }
+
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: Math.max(0, Math.min(implicitWidth, heroRight.width - marker.width - Theme.space(6)))
+                    textFormat: Text.PlainText
+                    text: root.service && root.service.reportLocation !== "" ? root.service.reportLocation.toUpperCase() : I18n.tr("SET LOCATION")
+                    color: Theme.dim(Theme.foreground)
+                    elide: Text.ElideRight
+                    font.family: Theme.fontFamily
+                    font.pixelSize: Theme.font.body
+                    font.letterSpacing: 1
+                }
             }
-            HoverHandler {
-                id: locationHover
 
-                cursorShape: Qt.PointingHandCursor
-            }
-            // Where the forecast comes from and when it was fetched.
-            PanelToolTip {
-                visible: locationHover.hovered && text !== ""
-                text: root.sourceText()
-            }
+            // Feels, wind and humidity: a label over its value, 36 px apart.
+            Row {
+                id: stats
 
-            Glyph {
-                id: marker
+                visible: root.hasCurrent && !root.editingLocation
+                spacing: Theme.space(36)
 
-                anchors.verticalCenter: parent.verticalCenter
-                glyph: "" // nf-fa-map_marker
-                color: Theme.muted
-                font.pixelSize: Theme.font.caption
-            }
+                Repeater {
+                    model: [
+                        { label: I18n.mark("FEELS"), value: root.service ? root.service.reportFeels : "" },
+                        { label: I18n.mark("WIND"), value: root.service ? root.service.reportWind : "" },
+                        { label: I18n.mark("HUMID"), value: root.service ? root.service.reportHumidity : "" }
+                    ]
 
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                width: Math.max(0, Math.min(implicitWidth, root.width - heroLeft.width - marker.width - Theme.gap * 2))
-                textFormat: Text.PlainText
-                text: root.service && root.service.reportLocation !== "" ? root.service.reportLocation.toUpperCase() : I18n.tr("SET LOCATION")
-                color: Theme.muted
-                elide: Text.ElideRight
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.font.caption
-                font.letterSpacing: 1
+                    delegate: Column {
+                        required property var modelData
+
+                        spacing: Theme.space(5)
+
+                        Text {
+                            textFormat: Text.PlainText
+                            text: I18n.tr(modelData.label)
+                            color: Qt.darker(Theme.foreground, 1.5)
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.font.bodySmall
+                            font.letterSpacing: 1
+                        }
+
+                        Text {
+                            textFormat: Text.PlainText
+                            text: modelData.value
+                            color: Theme.foreground
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.font.title
+                        }
+                    }
+                }
             }
         }
     }
@@ -377,7 +426,7 @@ Column {
                 verticalAlignment: Text.AlignVCenter
                 visible: locationField.text === ""
                 text: I18n.tr("Search city (empty = automatic)")
-                color: Theme.muted
+                color: Qt.darker(Theme.foreground, 1.5)
                 elide: Text.ElideRight
                 font: locationField.font
             }
@@ -391,12 +440,12 @@ Column {
             height: width
             anchors.verticalCenter: parent.verticalCenter
             radius: Theme.radius
-            color: !root.savingLocation && clearArea.containsMouse ? Theme.selection : "transparent"
+            color: !root.savingLocation && clearArea.containsMouse ? Theme.hoverFill : "transparent"
 
             Glyph {
                 anchors.centerIn: parent
                 glyph: root.savingLocation ? "\u{f0996}" : "✕"
-                color: Theme.muted
+                color: Qt.darker(Theme.foreground, 1.5)
                 font.pixelSize: Theme.font.body
 
                 RotationAnimator on rotation {
@@ -417,45 +466,10 @@ Column {
                 cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                 onClicked: root.clearLocation()
             }
-        }
-    }
 
-    // ---- Feels, wind and humidity on one line; wraps if a language needs it.
-    Flow {
-        width: parent.width
-        visible: root.hasCurrent && !root.editingLocation
-        spacing: Theme.gap * 2
-
-        Repeater {
-            model: [
-                { label: I18n.mark("FEELS"), value: root.service ? root.service.reportFeels : "" },
-                { label: I18n.mark("WIND"), value: root.service ? root.service.reportWind : "" },
-                { label: I18n.mark("HUMID"), value: root.service ? root.service.reportHumidity : "" }
-            ]
-
-            delegate: Row {
-                required property var modelData
-
-                spacing: Math.round(Theme.gap / 2)
-
-                Text {
-                    anchors.baseline: statValue.baseline
-                    text: I18n.tr(modelData.label)
-                    color: Theme.muted
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.font.caption
-                    font.letterSpacing: 1
-                }
-
-                Text {
-                    id: statValue
-
-                    textFormat: Text.PlainText
-                    text: modelData.value
-                    color: Theme.foreground
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.font.body
-                }
+            PanelToolTip {
+                visible: clearArea.containsMouse
+                text: I18n.tr("Use the automatic location")
             }
         }
     }
@@ -468,7 +482,7 @@ Column {
         Repeater {
             model: root.locationSuggestions
 
-            delegate: Rectangle {
+            delegate: CursorSurface {
                 id: suggestion
 
                 required property var modelData
@@ -476,8 +490,7 @@ Column {
 
                 width: root.width
                 height: suggestionRow.implicitHeight + Theme.gap
-                radius: Theme.radius
-                color: index === root.suggestionIndex ? Theme.selection : "transparent"
+                hasCursor: index === root.suggestionIndex
 
                 Row {
                     id: suggestionRow
@@ -500,7 +513,7 @@ Column {
                         visible: text !== ""
                         textFormat: Text.PlainText
                         text: suggestion.modelData.description
-                        color: Theme.muted
+                        color: Qt.darker(Theme.foreground, 1.5)
                         font.family: Theme.fontFamily
                         font.pixelSize: Theme.font.caption
                     }
@@ -521,14 +534,23 @@ Column {
         width: parent.width
         visible: root.service !== null && !root.hasCurrent
         text: I18n.tr("Fetching forecast…")
-        color: Theme.muted
+        color: Qt.darker(Theme.foreground, 1.5)
         font.family: Theme.fontFamily
         font.pixelSize: Theme.font.bodySmall
         font.italic: true
     }
 
-    // ---- The tabs: a segmented control, the selected tab in the accent.
+    // A hairline between now and the forecast (weather/Panel.qml:867-873).
     Rectangle {
+        visible: root.hasCurrent
+        width: parent.width
+        height: Theme.spacing.hairline
+        color: Theme.foreground
+        opacity: 0.12
+    }
+
+    // ---- The tabs: two equal pills, the selected one on the selected fill.
+    Row {
         id: tabBar
 
         readonly property int fiveDays: Math.min(5, root.forecastDays.length)
@@ -536,54 +558,22 @@ Column {
 
         visible: root.hasCurrent
         width: parent.width
-        height: Theme.font.body + Theme.gap * 2
-        radius: Theme.radius
-        color: "transparent"
-        border.width: Theme.borderWidth
-        border.color: Theme.border
+        spacing: Theme.space(6)
 
-        Row {
-            anchors.fill: parent
-            anchors.margins: Theme.borderWidth + 1
+        Repeater {
+            model: [
+                tabBar.fiveDays > 0 ? I18n.tn("Hourly · %1 day", "Hourly · %1 days", tabBar.fiveDays) : I18n.tr("Hourly"),
+                tabBar.threeDays > 0 ? I18n.tn("Curve · %1 day", "Curve · %1 days", tabBar.threeDays) : I18n.tr("Curve")
+            ]
 
-            Repeater {
-                model: [
-                    tabBar.fiveDays > 0 ? I18n.tn("Hourly · %1 day", "Hourly · %1 days", tabBar.fiveDays) : I18n.tr("Hourly"),
-                    tabBar.threeDays > 0 ? I18n.tn("Curve · %1 day", "Curve · %1 days", tabBar.threeDays) : I18n.tr("Curve")
-                ]
+            delegate: Pill {
+                required property string modelData
+                required property int index
 
-                delegate: Rectangle {
-                    id: tabCell
-
-                    required property string modelData
-                    required property int index
-                    readonly property bool selected: index === root.tab
-
-                    width: (tabBar.width - (Theme.borderWidth + 1) * 2) / 2
-                    height: parent.height
-                    radius: Math.max(0, Theme.radius - Theme.borderWidth - 1)
-                    color: selected ? Theme.accent : (tabArea.containsMouse ? Theme.selection : "transparent")
-
-                    Text {
-                        anchors.centerIn: parent
-                        width: Math.min(implicitWidth, parent.width - Theme.gap)
-                        elide: Text.ElideRight
-                        textFormat: Text.PlainText
-                        text: tabCell.modelData
-                        color: tabCell.selected ? Theme.accentFg : Theme.muted
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.font.bodySmall
-                    }
-
-                    MouseArea {
-                        id: tabArea
-
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.setTab(tabCell.index)
-                    }
-                }
+                width: (tabBar.width - tabBar.spacing) / 2
+                text: modelData
+                active: index === root.tab
+                onClicked: root.setTab(index)
             }
         }
     }
@@ -608,7 +598,7 @@ Column {
                 visible: !root.hasHours
                 width: parent.width
                 text: I18n.tr("No hourly forecast")
-                color: Theme.muted
+                color: Qt.darker(Theme.foreground, 1.5)
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.font.bodySmall
                 font.italic: true
@@ -637,7 +627,7 @@ Column {
                             verticalAlignment: Text.AlignVCenter
                             textFormat: Text.PlainText
                             text: slot.modelData.hour
-                            color: slot.modelData.now ? Theme.accent : Theme.muted
+                            color: slot.modelData.now ? Theme.accent : Qt.darker(Theme.foreground, 1.5)
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.font.caption
                         }
@@ -663,8 +653,9 @@ Column {
             Rectangle {
                 visible: root.forecastDays.length > 0
                 width: parent.width
-                height: Theme.borderWidth
-                color: Theme.border
+                height: Theme.spacing.hairline
+                color: Theme.foreground
+                opacity: 0.12
             }
 
             // Day, icon, low, the range on the days' shared scale, high.
@@ -715,7 +706,7 @@ Column {
                             horizontalAlignment: Text.AlignRight
                             textFormat: Text.PlainText
                             text: Model.bareTempForDay(dayRow.modelData, "min", root.imperial)
-                            color: Theme.muted
+                            color: Qt.darker(Theme.foreground, 1.5)
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.font.bodySmall
                         }
@@ -732,7 +723,8 @@ Column {
                             Rectangle {
                                 anchors.fill: parent
                                 radius: height / 2
-                                color: Theme.border
+                                color: Theme.foreground
+                                opacity: 0.12
                             }
 
                             Rectangle {
@@ -783,7 +775,7 @@ Column {
                     anchors.centerIn: parent
                     visible: !root.hasHours
                     text: I18n.tr("No hourly forecast")
-                    color: Theme.muted
+                    color: Qt.darker(Theme.foreground, 1.5)
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.font.bodySmall
                     font.italic: true
@@ -865,7 +857,7 @@ Column {
                             x: point.at[0] - width / 2
                             y: root.curveTop + root.curveHeight + Theme.gap * 1.5
                             glyph: point.modelData.icon
-                            color: Theme.muted
+                            color: Qt.darker(Theme.foreground, 1.5)
                             font.pixelSize: Theme.font.icon
                         }
 
@@ -874,7 +866,7 @@ Column {
                             y: root.curveTop + root.curveHeight + Theme.gap * 1.5 + Theme.font.icon + 4
                             textFormat: Text.PlainText
                             text: point.modelData.hour
-                            color: point.modelData.now ? Theme.accent : Theme.muted
+                            color: point.modelData.now ? Theme.accent : Qt.darker(Theme.foreground, 1.5)
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.font.caption
                         }
@@ -885,8 +877,9 @@ Column {
             Rectangle {
                 visible: root.forecastDays.length > 0
                 width: parent.width
-                height: Theme.borderWidth
-                color: Theme.border
+                height: Theme.spacing.hairline
+                color: Theme.foreground
+                opacity: 0.12
             }
 
             // Three days in equal columns: the name over icon, high and low.
@@ -908,7 +901,7 @@ Column {
                             anchors.horizontalCenter: parent.horizontalCenter
                             textFormat: Text.PlainText
                             text: root.dayName(day.modelData.date).toUpperCase()
-                            color: Theme.muted
+                            color: Qt.darker(Theme.foreground, 1.5)
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.font.caption
                             font.letterSpacing: 1
@@ -937,7 +930,7 @@ Column {
                                 anchors.verticalCenter: parent.verticalCenter
                                 textFormat: Text.PlainText
                                 text: Model.bareTempForDay(day.modelData, "min", root.imperial)
-                                color: Theme.muted
+                                color: Qt.darker(Theme.foreground, 1.5)
                                 font.family: Theme.fontFamily
                                 font.pixelSize: Theme.font.bodySmall
                             }
