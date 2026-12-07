@@ -236,24 +236,37 @@ or off reading and its layout-code cell.
 The prompt moves into `PolkitPrompt.qml`, and what it shows (submitted,
 the flash and shake, the Cancel pill, fingerprint mode, PAM's question) into
 `PolkitState.qml`, so `tests/test-polkit.sh` builds both offscreen with a
-stub flow; the agent and the `PanelWindow` stay in the Service. It is Omarchy's compact
-prompt on the [polkit] tokens: the scrim in `polkit.scrim`, a card
-min(space(312), max(space(260), width - gapsOut*2)) by fieldHeight +
-2 * panelPadding = 78, border spec max(1, space(2)) (border-error on a
-failure), one row with the padlock U+F023 in `polkit.accent` and the field
-(U+2022 dots, a 2 x 24 cursor, and at 0.36 PAM's question when it asks for
-something other than the password — "Verification code:", "PIN:";
-pam_unix's "Password:" reads as Omarchy's "Enter password" — then its
-error in text-error or its message, then "Enter password"). The question
-comes before the error because Quickshell's AuthFlow keeps
-`supplementaryMessage` and `supplementaryIsError` until another message
-replaces them: after pam_fprintd's "Failed to match fingerprint" the code
-prompt would otherwise read as that failure, in red (review, PR #179), polkit's message in a pill 10 px above, a Cancel pill
-10 px below once the pointer moves 8 px or the scrim is clicked, and a
-square with U+F0237 while PAM waits on a finger. A failure (`flow`'s
-`authenticationFailed`) flashes border-error and text-error, says "Wrong"
-for 1200 ms (a marked ui-timeout) and shakes -8 / 8 / 0 px over 35 / 50 / 55
-ms (none with animations off).
+stub flow; the agent and the `PanelWindow` stay in the Service. It is
+Omarchy's compact prompt on the [polkit] tokens:
+
+- the scrim in `polkit.scrim`;
+- a card min(space(312), max(space(260), width - gapsOut*2)) by fieldHeight
+  + 2 * panelPadding = 78, border spec max(1, space(2)) (border-error on a
+  failure), holding one row: the padlock U+F023 in `polkit.accent` and the
+  field, with U+2022 dots and a 2 x 24 cursor;
+- polkit's message in a pill 10 px above the card;
+- a Cancel pill 10 px below once the pointer moves 8 px or the scrim is
+  clicked;
+- a square with U+F0237 while PAM waits on a finger;
+- a failure (`flow`'s `authenticationFailed`) flashes border-error and
+  text-error, says "Wrong" for 1200 ms (a marked ui-timeout) and shakes
+  -8 / 8 / 0 px over 35 / 50 / 55 ms (none with animations off).
+
+The empty field reads, at 0.36: "Wrong" during the flash, "Checking…" while
+polkit answers, then PAM's question when it asks for something other than
+the password ("Verification code:", "PIN:"), then PAM's error in text-error
+or its message, then Omarchy's "Enter password". pam_unix's "Password:"
+reads as "Enter password". The question comes before the error because
+Quickshell's AuthFlow keeps `supplementaryMessage` and
+`supplementaryIsError` until another message replaces them: after
+pam_fprintd's "Failed to match fingerprint", the code prompt would
+otherwise read as that failure, in red (review, PR #179).
+
+Only the English "Password:" (any case, with or without the colon) counts
+as the plain password prompt. A translated one ("Passwort:", or Arabic)
+shows as a question, and so comes before a fresh PAM message, which it can
+hide. Nothing is lost for safety: the field still asks for the password,
+in PAM's own words (review, PR #179).
 
 Omarchy dims the screen behind this prompt; the owner declined a dimmed
 backdrop for the menu, the launcher and the pickers only, so the polkit
@@ -261,8 +274,8 @@ prompt follows Omarchy.
 
 Unchanged: the flow calls (`submit`, `cancelAuthenticationRequest`, the
 identity, now the pill's second line: "As root" for one, "As alice  (click
-to switch)" and the cycle for several), Escape cancels, the field is disabled until polkit asks and
-takes focus when it opens, the window's namespace `haseen-polkit` and its
+to switch)" and the cycle for several), Escape cancels, the field is
+disabled until polkit asks and takes focus when it opens, the window's namespace `haseen-polkit` and its
 exclusive keyboard. Fingerprint mode reads PAM's message (no input asked and
 a message about a finger) where Omarchy parses `/etc/pam.d/polkit-1`.
 
