@@ -194,6 +194,14 @@ Window {
         eq("week start locale", 1, C.weekStart("locale", 1));
         eq("week start junk", 0, C.weekStart("blursday", 7));
         eq("weekday order", [1, 2, 3, 4, 5, 6, 0], C.weekdayOrder(1));
+        // The weekend from each region's own working days, as QML's Locale
+        // gives them (0 Sunday), never a fixed Saturday and Sunday (plan 222).
+        const weekend = loc => [0, 1, 2, 3, 4, 5, 6].filter(d => C.isWeekend(d, Qt.locale(loc).weekDays));
+        eq("weekend: Saturday and Sunday in en_US", [0, 6], weekend("en_US"));
+        eq("weekend: Saturday and Sunday in de_DE", [0, 6], weekend("de_DE"));
+        eq("weekend: Friday and Saturday in ar_SA, Sunday worked", [5, 6], weekend("ar_SA"));
+        eq("weekend: Friday and Saturday in he_IL", [5, 6], weekend("he_IL"));
+        eq("weekend: nothing known, nothing dimmed", [false, false], [C.isWeekend(0, []), C.isWeekend(6, null)]);
         // Published phases (UTC): the formula is good to about a day.
         eq("moon: the reference new moon", "New Moon", Moon.phase(Date.UTC(2000, 0, 6, 18, 14)).name);
         eq("moon: full moon of 25 January 2024", "Full Moon", Moon.phase(Date.UTC(2024, 0, 25, 17, 54)).name);
@@ -228,7 +236,7 @@ if [[ -x $QML ]]; then
     while read -r line; do
         assert_eq "js: ${line#*UNIT-FAIL }" "" "fail"
     done < <(grep 'UNIT-FAIL' <<<"$units" || true)
-    assert_eq "js unit count" "59" "$(grep -c 'UNIT-PASS' <<<"$units")"
+    assert_eq "js unit count" "64" "$(grep -c 'UNIT-PASS' <<<"$units")"
 else
     _fail "qml runner missing: $QML"
 fi

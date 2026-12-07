@@ -960,7 +960,11 @@ Column {
     Component {
         id: heroActions
 
+        // Hidden when every child is, so the hero gives the title the room
+        // it would otherwise keep for an empty row (PanelHero reserves the
+        // trailing control's width while it is visible).
         Row {
+            visible: root.canShareWifi || !!root.info.iface || (root.networkManagerAvailable && root.wifiStationAvailable)
             spacing: Theme.space(8)
 
             PanelActionButton {

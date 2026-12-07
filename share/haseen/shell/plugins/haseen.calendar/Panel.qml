@@ -55,8 +55,9 @@ Column {
     readonly property int weekColumnWidth: Theme.space(32)
     readonly property int gutterWidth: Theme.space(14)
     readonly property bool viewingToday: year === today.getFullYear() && month === today.getMonth()
-    // The region's working days, Qt's numbering (1 Monday .. 7 Sunday): the
-    // rest are the weekend, Saturday and Sunday or Friday and Saturday.
+    // The region's working days, numbered as a cell's weekday (0 Sunday ..
+    // 6 Saturday): the rest are the weekend, Saturday and Sunday or Friday
+    // and Saturday (Cal.isWeekend).
     readonly property var workDays: Qt.locale().weekDays
     readonly property var clockSettings: Plugins.settingsFor("haseen.clock")
     readonly property string clockFormat: {
@@ -78,7 +79,7 @@ Column {
     }
 
     function isWeekend(weekday: int): bool {
-        return workDays.indexOf(weekday === 0 ? 7 : weekday) < 0;
+        return Cal.isWeekend(weekday, workDays);
     }
 
     // Omarchy's clock card is 560 px (clock/Panel.qml:254).

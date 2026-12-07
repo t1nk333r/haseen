@@ -201,6 +201,15 @@ assert_contains "the re-check runs only while open on a restricted link" "$panel
 assert_contains "signing in runs haseen network portal in its own scope" "$panel" 'Apps.launch([binDir + "/haseen-network-portal"]);'
 assert_eq "the panel never opens a URL itself" "" "$(grep -nE 'xdg-open|launch-browser|openUrlExternally|https?://' "$PLUGIN/Panel.qml" || true)"
 assert_eq "the bar widget never re-checks" "" "$(grep -nE 'checkConnectivity|Timer' "$PLUGIN/Widget.qml" || true)"
+# The hero's action row hides when all three of its controls do, so the hero
+# keeps no room for it (plan 222). A Row cannot read its children's
+# visibility without a binding loop, so it repeats their three conditions.
+hero_row="$(sed -n '/id: heroActions/,/PanelActionButton {/p' "$PLUGIN/Panel.qml" | sed -n 's/^ *visible: //p')"
+hero_kids="$(sed -n '/id: heroActions/,/^    }$/p' "$PLUGIN/Panel.qml" | sed -n 's/^                visible: //p' | paste -sd '|')"
+assert_eq "the hero's action row shows only while one of its controls does" \
+    "root.canShareWifi|!!root.info.iface|root.networkManagerAvailable && root.wifiStationAvailable" "$hero_kids"
+assert_eq "and its own visibility is any of theirs" \
+    "root.canShareWifi || !!root.info.iface || (root.networkManagerAvailable && root.wifiStationAvailable)" "$hero_row"
 
 # --- haseen network portal: open the page, re-check until online ----------------
 sandbox network-portal
