@@ -20,9 +20,10 @@ source "$(dirname "$(readlink -f "$0")")/../lib.sh"
 source "$HASEEN_PATH/lib/i18n.sh"
 omarchy_help "Usage: omarchy-menu-emoji-insert <emoji> [--dry-run]
 
-haseen's answer to Omarchy's command: copies EMOJI to the clipboard and types
-it into the focused window with Shift+Insert (wtype). Where it cannot type, it
-stays copied and a notice says to paste it." "$@"
+haseen's answer to Omarchy's command: copies EMOJI to the clipboard and
+pastes it into the focused window with wtype: Ctrl+Shift+V in a terminal,
+Shift+Insert anywhere else. Where it cannot paste, it stays copied and a
+notice says how." "$@"
 parse_common_flags "$@"
 
 emoji="${REST[0]:-}"
@@ -38,13 +39,14 @@ notice() {
 }
 
 # paste_keys — t (a terminal: Ctrl+Shift+V), g (any other window:
-# Shift+Insert) or nothing (XWayland, or the read failed: press no key), from
-# one `hyprctl -j activewindow` read held to a second.
+# Shift+Insert) or nothing (XWayland, no focused window: no address, or the
+# read failed: press no key), from one `hyprctl -j activewindow` read held to
+# a second.
 paste_keys() {
     local w k
     command -v jq >/dev/null 2>&1 || return 0
     w="$(timeout 1 hyprctl -j activewindow 2>/dev/null)" || return 0
-    k="$(jq -r 'if .xwayland == true then "x" elif ((.tags // []) | map(rtrimstr("*")) | index("terminal")) != null then "t" else "g" end' \
+    k="$(jq -r 'if .xwayland == true then "x" elif (.address // "") == "" then "n" elif ((.tags // []) | map(rtrimstr("*")) | index("terminal")) != null then "t" else "g" end' \
         <<<"$w" 2>/dev/null)" || return 0
     printf '%s\n' "$k"
 }

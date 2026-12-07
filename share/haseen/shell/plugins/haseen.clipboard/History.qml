@@ -35,8 +35,8 @@ Scope {
     // keyboard once the panel has gone (Ctrl+Shift+V in a terminal,
     // Shift+Insert elsewhere), as Omarchy's omarchy-clipboard-paste-text
     // does (Cliphist.pasteScript); where it cannot, the entry stays copied
-    // and one low-urgency notice says how to paste it. Detached, so it outlives the panel that closes on the same
-    // key.
+    // and one low-urgency notice says how to paste it. Detached, so it
+    // outlives the panel that closes on the same key.
     function paste(entry: var): void {
         if (entry)
             Quickshell.execDetached(["sh", "-c", Cliphist.pasteScript(), "sh", entry.line, notifyBin, I18n.tr("Copied"), I18n.tr("Paste it with Ctrl+V, or Ctrl+Shift+V in a terminal.")]);

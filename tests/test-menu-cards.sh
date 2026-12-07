@@ -86,7 +86,7 @@ stub cliphist "case \$1 in list) printf '2\tsecond entry\n1\tfirst entry\n' ;; *
 stub wl-copy "cat >/dev/null; printf 'wl-copy\n' >>'$LOG'"
 stub wtype "l=wtype; for a; do l=\"\$l|\$a\"; done; printf '%s\n' \"\$l\" >>'$LOG'"
 # Never the live compositor's answer: a Wayland window.
-stub hyprctl "printf '{\"xwayland\": false}\n'"
+stub hyprctl "printf '{\"address\": \"0x1\", \"class\": \"firefox\", \"xwayland\": false}\n'"
 harness="$SANDBOX/shell"
 mkdir -p "$harness"
 for entry in "$HASEEN_PATH"/shell/*; do
@@ -276,18 +276,23 @@ hint="Paste it with Ctrl+V, or Ctrl+Shift+V in a terminal."
 # The focused windows hyprctl -j activewindow describes: the class, and the
 # tags Hyprland's window rules gave it ("terminal" from windowrules.lua).
 declare -A WIN=(
-    [foot]='{"class":"foot","xwayland":false,"tags":["terminal*"]}'
-    [kitty]='{"class":"kitty","xwayland":false,"tags":["terminal*"]}'
-    [ghostty]='{"class":"com.mitchellh.ghostty","xwayland":false,"tags":["terminal*"]}'
-    [alacritty]='{"class":"Alacritty","xwayland":false,"tags":["terminal*"]}'
-    [firefox]='{"class":"firefox","xwayland":false,"tags":[]}'
-    [nautilus]='{"class":"org.gnome.Nautilus","xwayland":false,"tags":["files*"]}'
-    [xwayland]='{"class":"steam","xwayland":true,"tags":[]}'
+    [foot]='{"address":"0x1","class":"foot","xwayland":false,"tags":["terminal*"]}'
+    [kitty]='{"address":"0x1","class":"kitty","xwayland":false,"tags":["terminal*"]}'
+    [ghostty]='{"address":"0x1","class":"com.mitchellh.ghostty","xwayland":false,"tags":["terminal*"]}'
+    [alacritty]='{"address":"0x1","class":"Alacritty","xwayland":false,"tags":["terminal*"]}'
+    [firefox]='{"address":"0x1","class":"firefox","xwayland":false,"tags":[]}'
+    [nautilus]='{"address":"0x1","class":"org.gnome.Nautilus","xwayland":false,"tags":["files*"]}'
+    [xwayland]='{"address":"0x1","class":"steam","xwayland":true,"tags":[]}'
+    [footclient]='{"address":"0x1","class":"footclient","xwayland":false,"tags":["terminal*"]}'
+    [wezterm]='{"address":"0x1","class":"org.wezfurlong.wezterm","xwayland":false,"tags":["terminal*"]}'
+    [floating]='{"address":"0x1","class":"haseen.floating","xwayland":false,"tags":["terminal*"]}'
+    [empty]='{}'
+    [classless]='{"address":"0x1","class":"","xwayland":false,"tags":[]}'
 )
 # The tag those windows carry is the window rule's: every terminal class
 # above matches it, the others do not.
 tag_re="$(sed -n '/name = "haseen_terminal_tag"/,/tag = "+terminal"/s/^.*class = "\(.*\)" }.*$/\1/p' "$HASEEN_PATH/default/hypr/windowrules.lua" | sed 's/\\\\/\\/g')"
-for w in foot kitty ghostty alacritty firefox nautilus; do
+for w in foot footclient kitty ghostty alacritty wezterm floating firefox nautilus; do
     class="$(jq -r .class <<<"${WIN[$w]}")"
     tagged="$(jq -r '.tags | index("terminal*") != null' <<<"${WIN[$w]}")"
     assert_eq "windowrules.lua tags $class as a terminal: $tagged" "$tagged" \
@@ -335,15 +340,17 @@ for kind in clip emoji; do
     if [[ $kind == clip ]]; then script=$paste_script copied=decoded; else script=$insert_script copied=$line; fi
     # Pasted: Ctrl+Shift+V in a terminal (foot reads Shift+Insert as the
     # primary selection), Shift+Insert anywhere else; no notice.
-    for w in foot kitty ghostty alacritty firefox nautilus; do
+    # A window without a class (a Wayland client with no app id) cannot carry
+    # the terminal tag, so it gets Shift+Insert too.
+    for w in foot kitty ghostty alacritty firefox nautilus classless; do
         paste_run "$kind-ok-$w" ok "$w" "$script" "$line"
-        if [[ $w == firefox || $w == nautilus ]]; then want=("${apps[@]}") keyname=Shift+Insert; else want=("${terms[@]}") keyname=Ctrl+Shift+V; fi
+        if [[ $w == firefox || $w == nautilus || $w == classless ]]; then want=("${apps[@]}") keyname=Shift+Insert; else want=("${terms[@]}") keyname=Ctrl+Shift+V; fi
         assert_eq "$kind, a $w window: copied, $keyname, no notice" "$copied same absent" \
             "$(cat "$run/copied" 2>/dev/null) $(same "$run/wtype.argv" "${want[@]}") $(absent "$run/notice")"
     done
     # Not pasted: the text stays copied, no key is pressed (wtype fails only
     # where it was tried), and one low-urgency notice says how to paste it.
-    for c in "none foot" "fail foot" "fail firefox" "ok xwayland" "ok none" "ok fail" "ok hang" "ok bad"; do
+    for c in "none foot" "fail foot" "fail firefox" "ok xwayland" "ok empty" "ok none" "ok fail" "ok hang" "ok bad"; do
         read -r wt hy <<<"$c"
         paste_run "$kind-$wt-$hy" "$wt" "$hy" "$script" "$line"
         at="$kind, wtype $wt, hyprctl $hy"
