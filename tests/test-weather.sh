@@ -28,12 +28,13 @@ assert_status "weather validates" 0 "$STATUS"
 assert_contains "weather ok" "$OUTPUT" "ok: haseen.weather (builtin:"
 assert_dry_pure "plugin validate" "$OUTPUT"
 assert_eq "kinds" "service,bar-widget,panel" "$(jq -r '.kinds | join(",")' "$PLUGIN/manifest.json")"
-# Plan 180: the temperature beside the bar icon, on unless turned off.
-assert_eq "the bar's temperature is on by default" "true" "$(jq -r '.settings.temperature.default' "$PLUGIN/manifest.json")"
+# Plan 180 put the temperature beside the bar icon; plan 220 (the owner chose
+# icon-only status widgets, 2026-12-06) leaves it off until asked for.
+assert_eq "the bar's temperature is off by default" "false" "$(jq -r '.settings.temperature.default' "$PLUGIN/manifest.json")"
 assert_contains "the curve asks for antialiased curves on the GPU scene graph" "$(cat "$PLUGIN/Panel.qml")" \
     'preferredRendererType: Shape.CurveRenderer'
-assert_contains "the pill shows it unless settings.temperature is false" "$(cat "$PLUGIN/Widget.qml")" \
-    'text: settings.temperature !== false && service && service.reportTempNum !== "" ? service.reportTempNum + "°" : ""'
+assert_contains "the pill shows it only when settings.temperature is true" "$(cat "$PLUGIN/Widget.qml")" \
+    'text: settings.temperature === true && service && service.reportTempNum !== "" ? service.reportTempNum + "°" : ""'
 assert_eq "manual location empty by default (GeoClue, else IP)" "" "$(jq -r '.settings.location.default' "$PLUGIN/manifest.json")"
 assert_eq "debug hook off by default" "false" "$(jq -r '.settings.debugIpc.default' "$PLUGIN/manifest.json")"
 # On by default (owner, 2026-11-24, plan 190): the shipped shell.json puts it in
@@ -43,8 +44,9 @@ assert_eq "debug hook off by default" "false" "$(jq -r '.settings.debugIpc.defau
 DEFAULT_CFG="$HASEEN_PATH/default/shell.json"
 assert_eq "on by default: not switched off in the shipped shell.json" "null" \
     "$(jq -c '.plugins["haseen.weather"].enabled' "$DEFAULT_CFG")"
-assert_eq "in the default bar and services" "true true" \
-    "$(jq -r '[(.bar.right | index("haseen.weather") != null), (.services | index("haseen.weather") != null)] | join(" ")' "$DEFAULT_CFG")"
+# Plan 220: beside the clock, as in Omarchy's bar.
+assert_eq "in the default bar's centre and services" "true true" \
+    "$(jq -r '[(.bar.center | index("haseen.weather") != null), (.services | index("haseen.weather") != null)] | join(" ")' "$DEFAULT_CFG")"
 assert_eq "no location in the shipped default" "" "$(jq -r '.plugins["haseen.weather"].settings.location' "$DEFAULT_CFG")"
 
 # --- fakes: GeoClue's where-am-i and curl ------------------------------------
@@ -397,17 +399,20 @@ ShellRoot {
         return s;
     }
 
-    // The bar pill on the same service: the temperature beside the icon,
-    // none with settings.temperature false or without a service.
+    // The bar pill on the same service: the temperature beside the icon with
+    // settings.temperature true, none unset (plan 220), false or without a
+    // service.
     function pillState(): var {
         const c = Qt.createComponent("file://$PLUGIN/Widget.qml");
-        const on = c.createObject(probe, { pluginId: "haseen.weather", service: svc });
+        const on = c.createObject(probe, { pluginId: "haseen.weather", service: svc, settings: { temperature: true } });
+        const unset = c.createObject(probe, { pluginId: "haseen.weather", service: svc });
         const off = c.createObject(probe, { pluginId: "haseen.weather", service: svc, settings: { temperature: false } });
         const none = c.createObject(probe, { pluginId: "haseen.weather", service: null });
-        if (!on || !off || !none)
+        if (!on || !unset || !off || !none)
             return { error: c.errorString() };
-        const s = { on: on.text, off: off.text, offGlyph: off.glyph !== "", none: none.text, noneVisible: none.visible };
+        const s = { on: on.text, unset: unset.text, off: off.text, offGlyph: off.glyph !== "", none: none.text, noneVisible: none.visible };
         on.destroy();
+        unset.destroy();
         off.destroy();
         none.destroy();
         return s;
@@ -508,6 +513,7 @@ EOF
     assert_eq "panel: mirrored, on the first tab Left selects the second" "1,0" "$(sr .panel.keysMirroredFirst)"
     assert_eq "pill: built on the service" "null" "$(sr .pill.error)"
     assert_eq "pill: the temperature beside the icon" "19°" "$(sr .pill.on)"
+    assert_eq "pill: icon-only while settings.temperature is unset" "" "$(sr .pill.unset)"
     assert_eq "pill: none with settings.temperature false, the icon stays" "|true" "$(sr '"\(.pill.off)|\(.pill.offGlyph)"')"
     assert_eq "pill: nothing without a service" "|false" "$(sr '"\(.pill.none)|\(.pill.noneVisible)"')"
     assert_eq "GeoClue: area name from wttr.in" "Berlin" "$(sr .location)"

@@ -6,7 +6,10 @@ import qs.Haseen.Widgets
 // haseen.logo: the selected mark (Branding, `haseen branding mark`) as a bar
 // cell; a left click toggles the menu (top level unless settings.menu names a
 // path), as Omarchy's bar logo does. On by default, first in bar.left (plan
-// 070, owner-approved).
+// 070, owner-approved). At the bar's icon size in an iconSlot cell, as
+// Omarchy's menu mark (shell/plugins/menu/BarWidget.qml, v4.6.0-rc2; MIT,
+// Copyright (c) David Heinemeier Hansson; plan 220), so it is no bigger than
+// the icons beside it.
 BarButton {
     id: root
 
@@ -17,8 +20,8 @@ BarButton {
 
     readonly property string menuPath: typeof settings.menu === "string" ? settings.menu : ""
 
-    implicitWidth: mark.width + padding * 2
-    implicitHeight: vertical ? mark.height + padding * 2 : (parent ? parent.height : Theme.fontSize * 2)
+    implicitWidth: vertical ? Config.barThickness : Math.max(slotSize, Math.ceil(mark.width + slotSize - Theme.barMetrics.iconSize))
+    implicitHeight: vertical ? slotSize : (parent ? parent.height : Config.barThickness)
 
     onClicked: button => {
         if (button === Qt.LeftButton)
@@ -29,8 +32,8 @@ BarButton {
         id: mark
 
         anchors.centerIn: parent
-        // The 16 px grid drawing stays crisp at whole multiples of 16.
-        height: 16 * Math.max(1, Math.round((Theme.fontSize + 2) / 16))
+        height: Theme.barMetrics.iconSize
+        scale: root.pressScale
         path: Branding.symbolicPath
         // barForeground: readable on a transparent bar too.
         color: root.color

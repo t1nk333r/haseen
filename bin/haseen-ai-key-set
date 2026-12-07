@@ -23,7 +23,7 @@ parse_common_flags "$@"
 }
 name="${REST[0]}"
 ai_load_config
-ai_cfg '.endpoints[$n] | type == "object"' --arg n "$name" | grep -qx true ||
+grep -qx true < <(ai_cfg '.endpoints[$n] | type == "object"' --arg n "$name") ||
     die "unknown endpoint '$name' (known: $(ai_cfg '.endpoints // {} | keys | join(", ")'))"
 ref="$(ai_cfg '.endpoints[$n].keyRef // ""' --arg n "$name")"
 [[ -n $ref ]] || die "endpoint '$name' has no \"keyRef\"; add \"keyRef\": \"$name\" to endpoints.$name in $AI_USER_CONFIG"

@@ -115,6 +115,14 @@ Singleton {
         return Qt.alpha(foreground, Ink.readableAlpha(foreground, bg, Ink.SUBTLE, Ink.MIN_RATIO));
     }
 
+    // Captions, meta lines and labels under a title: the colour they sit
+    // beside, darkened, as Omarchy's panels write Qt.darker(fg, 1.4)
+    // (Ui/PanelHero.qml:23, plugins/panels/audio/Panel.qml:880). Not muted,
+    // a fixed palette colour that ignores what it is drawn next to.
+    function dim(c: color): color {
+        return Qt.darker(c, 1.4);
+    }
+
     // fg at alpha painted over an opaque bg, as one opaque colour.
     function over(fg: color, alpha: real, bg: color): color {
         const c = Ink.over(fg, alpha, bg);
@@ -318,9 +326,9 @@ Singleton {
         return Geometry.canonicalColor(String(value || "").trim(), opacity);
     }
 
-    // A border as { color, width, gradient: { colors, angle, enabled } }:
-    // Omarchy's Border.surfaceSpec (Border.qml:106-150, uniform widths only)
-    // and controlSpec (Border.qml:204-215). A gradient keeps its stops' own
+    // A border as { color, width, widths, gradient: { colors, angle, enabled } }:
+    // Omarchy's Border.surfaceSpec (Border.qml:106-150) and controlSpec
+    // (Border.qml:204-215). A gradient keeps its stops' own
     // alphas times the section's border alpha.
     function _borderValue(raw: string, fallbackColor: var, opacity: real): var {
         const s = raw.length > 0 ? raw : "";
@@ -342,10 +350,24 @@ Singleton {
         };
     }
 
+    // `widths` is { top, right, bottom, left }: the width key, which takes one
+    // to four CSS-style values, then the per-side `-top`/`-right`/`-bottom`/
+    // `-left` keys over it (Border.qml:111-121). `width` stays the top width
+    // for the callers that only ever draw a uniform border.
+    function surfaceWidths(section: string, key: string, fallbackWidth: int): var {
+        const base = key === "border" ? "border-width" : key + "-width";
+        const side = s => {
+            const own = shellValues[section + "." + base + "-" + s];
+            return own !== undefined ? own : (key === "border" ? undefined : shellValues[section + ".border-width-" + s]);
+        };
+        const raw = shellValues[section + "." + base] !== undefined ? shellValues[section + "." + base] : (key === "border" ? undefined : shellValues[section + ".border-width"]);
+        return Geometry.withSideOverrides(Geometry.parseWidthSpec(raw, fallbackWidth), side("top"), side("right"), side("bottom"), side("left"));
+    }
+
     function surfaceSpec(section: string, key: string, fallbackColor: var, fallbackWidth: int): var {
         const r = _borderValue(_resolveRef(shellValues[section + "." + key]), fallbackColor, pickAlpha(section + "." + key + "-alpha", 1.0));
-        const w = Geometry.parseWidthSpec(shellValues[section + "." + (key === "border" ? "border-width" : key + "-width")], fallbackWidth);
-        return { color: r.color, width: w.top, gradient: r.gradient };
+        const w = surfaceWidths(section, key, fallbackWidth);
+        return { color: r.color, width: w.top, widths: w, gradient: r.gradient };
     }
 
     function controlSpec(state: string, fg: var, accentColor: var): var {
@@ -708,6 +730,12 @@ Singleton {
         readonly property int iconFont: root.barToken("icon-font", 13)
         readonly property int iconSize: Math.min(iconCanvas, root.barToken("icon-size", 12))
         readonly property int statusSlot: root.barToken("status-slot", 21)
+        // A calibrated notch cutout in logical px, 0 to derive it (Omarchy's
+        // Style.qml:346-352): physical alignment, so never scaled with the font.
+        readonly property int notchHeight: {
+            const n = Number(root.shellValues["bar.notch-height"]);
+            return isFinite(n) && n > 0 ? Math.round(n) : 0;
+        }
     }
 
     FileView {

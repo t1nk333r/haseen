@@ -614,14 +614,14 @@ add_browser() { # desktop-id
     # (`-P`), and its directory never appears in argv.
     if [[ $family == firefox ]]; then profile_arg=$profile_name
     else profile_arg=$profile_dir ; fi
-    emit "$entry_key:$profile_dir" "$icon  $name — $profile_name" \
+    emit "$entry_key:$profile_dir" "$name ($profile_name)" \
       "$name" "$family" "$program" "$profile_arg" "$icon" "$generic" \
       "$profile_default" "${EXEC_ARGV[@]}"
   done
 
   # An unreadable or profile-less install still deserves one plain entry:
   # a browser you cannot launch at all is worse than one without profile names.
-  (( ${#rows[@]} )) || emit "$entry_key:" "$icon  $name" "$name" "$family" \
+  (( ${#rows[@]} )) || emit "$entry_key:" "$name" "$name" "$family" \
     "$program" "" "$icon" true false "${EXEC_ARGV[@]}"
 
   # FORK (t1nk33r): upstream emitted one more row here — a "manage profiles"

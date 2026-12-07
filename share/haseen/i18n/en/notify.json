@@ -74,8 +74,6 @@
   "Swipes and pinches work again.": "Swipes and pinches work again.",
   "The copy in %1 now wins over haseen's updates.": "The copy in %1 now wins over haseen's updates.",
   "The current theme's colours go into the boot image first.": "The current theme's colours go into the boot image first.",
-  "The recorder had to be killed; the file may be damaged": "The recorder had to be killed; the file may be damaged",
-  "The recorder had to be killed; the video may be damaged": "The recorder had to be killed; the video may be damaged",
   "Touchpad disabled": "Touchpad disabled",
   "Touchpad enabled": "Touchpad enabled",
   "Touchpad gestures off": "Touchpad gestures off",
@@ -95,6 +93,8 @@
   },
   "ffmpeg exited (%1)": "ffmpeg exited (%1)",
   "gpu-screen-recorder exited (%1)": "gpu-screen-recorder exited (%1)",
+  "haseen force-stopped the recorder. Check the file for damage.": "haseen force-stopped the recorder. Check the file for damage.",
+  "haseen force-stopped the recorder. Check the video for damage.": "haseen force-stopped the recorder. Check the video for damage.",
   "haseen: %1 new changes": {
     "one": "haseen: %1 new change",
     "other": "haseen: %1 new changes"

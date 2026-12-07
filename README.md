@@ -2,22 +2,22 @@
 
 [![ci](https://github.com/t1nk333r/haseen/actions/workflows/ci.yml/badge.svg)](https://github.com/t1nk333r/haseen/actions/workflows/ci.yml)
 
-حصين (*haseen*, "fortified"): a clean, low-resource desktop that installs on
-top of **CachyOS** (plain Arch works too). It is built on
+حصين (*haseen*, "fortified"): a desktop that installs on top of
+**CachyOS** (plain Arch works too). It is built on
 Hyprland (Lua config) and a small Quickshell shell of its own, and it can load
 add-ons made for Omarchy and DankMaterialShell.
 
-- **Clean.** Every part is an opt-in layer. The default is `base chaotic omarchy-repo desktop theme shell`.
-- **No clutter.** One thin bar. A slim frame around the screen is off by default; set `frame.enabled` in your `shell.json` to draw it. Double-click the bar to make it transparent; its text then takes a colour that contrasts with the wallpaper. The tray hides behind a chevron until you hover over it or pin it. Indicators (privacy dots, stay-awake, do-not-disturb) appear only while something is active. Everything else is a panel opened on demand: menu, launcher, notifications, AI, clipboard, calendar, Wi-Fi, Bluetooth.
-- **Light.** The idle shell, with every default widget, measures 176 MiB RSS / 123 MiB PSS with ~0 % CPU on the reference laptop (omarchy-shell beside it: 630 MiB). Sampling lives in one small Rust daemon (`haseen-sidecar`, 3 MiB), not in QML timers: several widgets share one sampler, nothing is read while nothing is shown, and without the daemon the features that need it hide.
-- **Extendable with AI.** Plugins are a `manifest.json` plus QML, checked against a JSON schema (`haseen plugin new/validate/enable`). An agent skill (`haseen ai skill install`) teaches coding agents to do this safely.
+- **Layers.** Every part is an opt-in layer. The default is `base chaotic omarchy-repo desktop theme shell`.
+- **One thin bar.** The bar is the only thing always on screen. A slim frame around the screen is off by default; set `frame.enabled` in your `shell.json` to draw it. Double-click the bar to make it transparent; its text then takes a colour that contrasts with the wallpaper. The tray hides behind a chevron until you hover over it or pin it. Indicators (privacy dots, stay-awake, do-not-disturb) appear only while something is active. Everything else is a panel opened on demand: menu, launcher, notifications, AI, clipboard, calendar, Wi-Fi, Bluetooth.
+- **Memory use.** The idle shell, with every default widget, measures 176 MiB RSS / 123 MiB PSS with ~0 % CPU on the reference laptop (omarchy-shell beside it: 630 MiB). Sampling lives in one small Rust daemon (`haseen-sidecar`, 3 MiB), not in QML timers: several widgets share one sampler, nothing is read while nothing is shown, and without the daemon the features that need it hide.
+- **Plugins, written with AI.** Plugins are a `manifest.json` plus QML, checked against a JSON schema (`haseen plugin new/validate/enable`). An agent skill (`haseen ai skill install`) teaches coding agents haseen's plugin rules: the schema, the dry-run contract and where plugins may write.
 - **Local AI.** Ollama or llama.cpp, listening on 127.0.0.1 only, with a chat panel in the shell.
-- **Secure Boot for Windows dual boot.** sbctl keys are enrolled **with** Microsoft's (2011 and 2023 CAs) and the firmware's, so Windows and anti-cheat keep working. The Limine config hash is enrolled, and a pacman hook re-signs after updates. `haseen boot list` shows what the firmware can start and the power menu has a row per other system: it sets `BootNext` and reboots, so Windows starts once without touching the boot order.
-- **Omarchy and DMS add-ons.** All 23 Omarchy themes are included; their backgrounds are fetched on first use from a pinned commit. Omarchy's menu, workspaces and ttfx screensaver are ported. The compatibility host supports Omarchy bar widgets, panels, services and overlays while preserving their original directories; DMS bar-widget compatibility is unchanged. Imported plugins are opt-in, not sandboxed, and may require their original helper/config backends. DMS can replace the shell entirely (`haseen shell use dms`).
+- **Secure Boot for Windows dual boot.** `haseen secureboot setup` enrolls the sbctl keys **with** Microsoft's (2011 and 2023 CAs) and the firmware's, so Windows and anti-cheat keep working. It also enrolls the Limine config hash, and a pacman hook re-signs after updates. `haseen boot list` shows what the firmware can start and the power menu has a row per other system: it sets `BootNext` and reboots, so Windows starts once without touching the boot order.
+- **Omarchy and DMS add-ons.** All 23 Omarchy themes are included; haseen fetches their backgrounds on first use from a pinned commit. Omarchy's menu, workspaces and ttfx screensaver are ported. The compatibility host supports Omarchy bar widgets, panels, services and overlays while preserving their original directories; DMS bar-widget compatibility is unchanged. Imported plugins are opt-in and not sandboxed. Some need their original helper or config backends. DMS can replace the shell entirely (`haseen shell use dms`).
 - **Everyday tools.** Screenshots, screen recording, OCR, QR, colour picker, emoji, reminders, night light, stay awake, do not disturb, CPU/RAM/GPU usage, iPhone-style privacy dots (green camera, orange mic, red recording/share, blue location), media, weather, clipboard history, Flatpak-first app installs.
-- **Keys you can see.** `SUPER + F1` opens a searchable sheet of the bindings the compositor actually has, grouped by the section they were written under (`haseen keybinds` prints the same in a terminal). Menu Learn › Keybindings lists them Omarchy's way, and Enter runs the one you pick; Learn › Tmux lists tmux's keys with your config.
-- **Upgrades that are not reinstalls.** `haseen migrate` runs one-off upgrade steps once per user and records them in your state dir; a login notice offers to run what is pending. `install.sh` also seeds haseen's user defaults (`haseen seed user`) on every run: only files you do not have yet are written.
-- **Knows your machine.** `haseen hw match` reads the firmware's DMI identity and lists the quirks that apply to it, from one table; `haseen hw apply` runs each matched fix once and records it, and a quirk nobody has written yet is reported, not hidden.
+- **A keybinding sheet.** `SUPER + F1` opens a searchable sheet of the bindings the compositor actually has, grouped by the section they were written under (`haseen keybinds` prints the same in a terminal). Menu Learn › Keybindings lists them Omarchy's way, and Enter runs the one you pick; Learn › Tmux lists tmux's keys with your config.
+- **Upgrades in place.** `haseen migrate` runs one-off upgrade steps once per user and records them in your state dir; a login notice offers to run what is pending. `install.sh` also seeds haseen's user defaults (`haseen seed user`) on every run: only files you do not have yet are written.
+- **Hardware quirks.** `haseen hw match` reads the firmware's DMI identity and lists the quirks that apply to it, from one table; `haseen hw apply` runs each matched fix once and records it, and a quirk nobody has written yet is reported, not hidden.
 - **Defaults:**
   - Theme: `haseen`, haseen's own theme: HANCORE's Greek Noir with the "akane" border wipe (formerly `greek-noir-akane`, which still works as a name).
   - Cursor: Bibata Modern Ice at 20 px.
@@ -83,7 +83,7 @@ hooks: owned-unit controls, consent-gated foreground local servers and
 typed-fingerprint CA trust ([local action contract](docs/vapt.md#explicit-services-and-local-helpers-plan-088)).
 The built-in `haseen.security` panel is **off by default**; enable it with
 `haseen plugin enable haseen.security` and open Setup › Security › VAPT
-workstation. Rows inspect first and previews change nothing. The terminal asks
+Workstation. Rows inspect first and previews change nothing. The terminal asks
 before a service start or restart, a local server, a non-loopback listener or a
 CA trust change; Stop and the remote desktop client have no prompt. The panel
 never claims success or runs anything during discovery

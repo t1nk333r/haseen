@@ -171,7 +171,7 @@ stop_recording() {
     if alive "$sup"; then
         alive "$gsr" && kill -KILL "$gsr" 2>/dev/null
         kill -TERM "$sup" 2>/dev/null || true
-        notify -u critical "$(i18n "Screen recording error")" "$(i18n "The recorder had to be killed; the video may be damaged")"
+        notify -u critical "$(i18n "Screen recording error")" "$(i18n "haseen force-stopped the recorder. Check the video for damage.")"
     fi
     echo "Recording stopped"
 }

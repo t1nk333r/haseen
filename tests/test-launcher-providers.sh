@@ -491,7 +491,7 @@ QML
     for want in "@ Windows" ": Emoji search" "/ Commands" "? Web search"; do
         assert_contains "the empty launcher lists the prefix $want" "$(r .help)" "$want"
     done
-    assert_eq "web: one row for the query" '["Search “a b&c”"]' "$(r .web)"
+    assert_eq "web: one row for the query" '["Search \"a b&c\""]' "$(r .web)"
     assert_contains "web: Enter opens xdg-open through Apps.launch (its own scope)" "$ARGV" \
         "systemd-run|--user|--scope|--slice=app-graphical.slice|--collect|--quiet|--unit=app-haseen-haseen_websearch-"
     assert_contains "web: the URL is the template with the encoded query" "$ARGV" "|--|xdg-open|https://duckduckgo.com/?q=a%20b%26c"

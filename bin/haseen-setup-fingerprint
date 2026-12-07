@@ -57,7 +57,7 @@ pam_prepend() {
 # so never against a fixture tree.
 finger_enrolled() {
     ! in_sysroot && have fprintd-list &&
-        fprintd-list "${USER:-$(id -un)}" 2>/dev/null | grep -qE '^[[:space:]]*-[[:space:]]*#[0-9]+:'
+        grep -qE '^[[:space:]]*-[[:space:]]*#[0-9]+:' < <(fprintd-list "${USER:-$(id -un)}" 2>/dev/null)
 }
 
 in_floating_terminal "$@"
@@ -68,7 +68,7 @@ parse_common_flags "$@"
 }
 require_not_root
 
-if ! $DRY_RUN && ! in_sysroot && have lsusb && ! lsusb 2>/dev/null | grep -qiE 'fingerprint|synaptics|goodix|elan|validity|egis|focaltech'; then
+if ! $DRY_RUN && ! in_sysroot && have lsusb && ! grep -qiE 'fingerprint|synaptics|goodix|elan|validity|egis|focaltech' < <(lsusb 2>/dev/null); then
     warn "no fingerprint reader recognised on USB; continuing anyway"
 fi
 confirm "Enable fingerprint authentication for sudo, polkit and the lock screen?" || exit 1

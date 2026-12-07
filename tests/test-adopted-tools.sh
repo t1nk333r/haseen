@@ -232,8 +232,8 @@ export HASEEN_BROWSER_DESKTOP_DIRS="$apps"
 # The fallback asks in a terminal when it has one; this machine may.
 export TERMINAL=no-such-terminal
 capture haseen browser picker --list
-assert_eq "the shim lists every browser, never itself" "🧭  Alpha
-🧭  Beta" "$OUTPUT"
+assert_eq "the shim lists every browser, never itself" "Alpha
+Beta" "$OUTPUT"
 # A shell that answers: qs replies with a pid, writes the argv and releases
 # the FIFO, as the service does.
 stub qs 'req=$7; sel=$(jq -r .selectionFile "$req"); done=$(jq -r .doneFile "$req"); jq -c "{urls, flags}" "$req" >"$(dirname "$0")/request.seen"; printf "%s\0" /opt/beta --profile-directory=Work "$(jq -r ".urls[0]" "$req")" >"$sel"; printf "x\n" 1<>"$done"; echo $$'

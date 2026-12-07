@@ -188,17 +188,17 @@ function statusFailure(status, bodyText) {
 
   if (code === 401 || code === 403)
     return detail === ""
-      ? failure(N_("Todoist rejected the API token — check it in Settings."))
-      : failure(N_("Todoist rejected the API token — check it in Settings. (%1)"), [detail])
+      ? failure(N_("Todoist rejected the API token. Check it in Settings."))
+      : failure(N_("Todoist rejected the API token. Check it in Settings. (%1)"), [detail])
   if (code === 404)
     return detail === ""
-      ? failure(N_("That task is gone — it was deleted or completed somewhere else."))
-      : failure(N_("That task is gone — it was deleted or completed somewhere else. (%1)"), [detail])
+      ? failure(N_("That task is gone. It was deleted or completed somewhere else."))
+      : failure(N_("That task is gone. It was deleted or completed somewhere else. (%1)"), [detail])
   if (code === 429) {
     var wait = retryDelaySeconds(parseJsonOrNull(bodyText))
     return wait > 0
-      ? failure(N_n("Todoist is rate limiting this widget — try again in %1s.", "Todoist is rate limiting this widget — try again in %1s."), [], wait)
-      : failure(N_("Todoist is rate limiting this widget — try again in a moment."))
+      ? failure(N_n("Todoist is rate limiting this widget. Try again in %1s.", "Todoist is rate limiting this widget. Try again in %1s."), [], wait)
+      : failure(N_("Todoist is rate limiting this widget. Try again in a moment."))
   }
   if (code >= 500)
     return detail === ""
@@ -242,7 +242,7 @@ function exitFailure(exitCode, stderrText) {
   var text = String(stderrText || "")
   if (text.indexOf("Could not resolve host") !== -1 || text.indexOf("Couldn't connect") !== -1
     || text.indexOf("Failed to connect") !== -1 || text.indexOf("Network is unreachable") !== -1)
-    return failure(N_("Couldn't reach Todoist — check your connection."))
+    return failure(N_("Couldn't reach Todoist. Check your connection."))
   if (exitCode === 28) return failure(N_("Todoist took too long to respond."))
   var firstLine = text.split("\n")[0]
   return firstLine !== ""

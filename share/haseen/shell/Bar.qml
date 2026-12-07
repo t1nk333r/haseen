@@ -40,6 +40,10 @@ PanelWindow {
     readonly property real extent: strip.extent
     // The nook's widget while it is in this bar (it registers itself).
     property Item nookItem: null
+    // The shell's open panels and their screen (shell.qml's openPanels and
+    // panelScreen), read for the open-panel mark (BarSlot.qml, plan 220).
+    property var openPanels: []
+    property string panelScreen: ""
 
     // The strip's state, for shell.qml, the overflow panel and the nook.
     readonly property var fit: strip.fit
@@ -68,6 +72,15 @@ PanelWindow {
 
     function unregisterCell(id: string, item: Item): void {
         strip.unregisterCell(id, item);
+    }
+
+    // For shell.qml: where a panel a key opened hangs (BarStrip.openerFor).
+    function barIds(): var {
+        return strip.barIds();
+    }
+
+    function openerFor(id: string): var {
+        return strip.openerFor(id);
     }
 
     function toggleOverflowFrom(item: Item): void {
@@ -101,7 +114,10 @@ PanelWindow {
     implicitHeight: thickness
     exclusionMode: ExclusionMode.Normal
     exclusiveZone: thickness
-    color: transparent ? Qt.rgba(Theme.background.r, Theme.background.g, Theme.background.b, 0) : Theme.background
+    // Omarchy's bar colour, Theme.bar.background ([bar] background and its
+    // alpha; Bar.qml:129 at v4.6.0-rc2, plan 220), or nothing over the
+    // wallpaper.
+    color: transparent ? Qt.rgba(Theme.bar.background.r, Theme.bar.background.g, Theme.bar.background.b, 0) : Theme.bar.background
     WlrLayershell.namespace: "haseen-bar"
     // Quickshell picks an opaque buffer when the first colour is opaque, and
     // transparency would then render black. Ask for alpha up front.
@@ -112,11 +128,14 @@ PanelWindow {
     // The strip's 15 s watchdog ends a drag nothing finishes.
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
-    // The owner's frame cross-fades with the bar over 420 ms (t1nk33r.screen-frame).
+    // Omarchy's bar fades over 250 ms OutCubic (Bar.qml:135-137 at
+    // v4.6.0-rc2, plan 220).
+    // With the screen frame on, the bar is its thick edge and fades with the
+    // rest of it over 420 ms InOutCubic (FrameEdge.qml, t1nk33r.screen-frame).
     Behavior on color {
         ColorAnimation {
-            duration: 420
-            easing.type: Easing.InOutCubic
+            duration: Theme.duration(Config.frameEnabled ? 420 : 250)
+            easing.type: Config.frameEnabled ? Easing.InOutCubic : Easing.OutCubic
         }
     }
 
@@ -130,6 +149,9 @@ PanelWindow {
         hidden: bar.hidden
         panel: overflowLoader.item
         nookItem: bar.nookItem
+        transparent: bar.transparent
+        openPanels: bar.openPanels
+        panelScreen: bar.panelScreen
         onTransparencyToggleRequested: bar.transparencyToggleRequested()
         onWidgetPressed: opener => bar.widgetPressed(opener)
         onOverflowEditRequested: (verb, id) => bar.overflowEditRequested(verb, id)

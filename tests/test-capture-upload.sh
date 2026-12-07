@@ -114,7 +114,7 @@ assert_contains "haseen commands lists search screen with its args" "$OUTPUT" "h
 assert_contains "and its summary" "$OUTPUT" "Circle to search"
 capture haseen upload --help
 assert_contains "help says imgur registration is closed" "$OUTPUT" "closed new client"
-assert_contains "help says 0x0 is disabled" "$OUTPUT" "DISABLED uploads"
+assert_contains "help says 0x0 is disabled" "$OUTPUT" "Upstream has disabled uploads"
 assert_contains "help names the credentials file" "$OUTPUT" "upload.toml"
 capture haseen upload
 assert_status "upload with no file is a usage error" 2 "$STATUS"

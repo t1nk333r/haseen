@@ -9,7 +9,8 @@ import qs.Haseen
 // follows it back. While pressed the knob follows the pointer. With `live`
 // false (seeking, a DDC monitor) a drag only moves the knob and `moved` fires
 // once, on release, so a drag is one write, not one per pixel. `steps` > 0
-// snaps the knob to that many even steps (a 3-level keyboard backlight).
+// snaps the knob to that many even steps (a 3-level keyboard backlight) and,
+// above one, notches the track at each (plan 219).
 // Read-only without `enabled`. Under LayoutMirroring (a right-to-left
 // interface, plan 109) the bar fills from the right; a seek bar that must
 // run with time sets LayoutMirroring.enabled false on itself.
@@ -36,8 +37,11 @@ Item {
         return steps > 0 ? Math.round(v * steps) / steps : v;
     }
 
+    // The track sits knobSize / 2 in from each end, so the knob's centre
+    // reaches both ends without the knob leaving the bar (PanelSlider.qml:
+    // 47-60); x is measured from the bar's own left edge.
     function drag(x: real): void {
-        const fraction = x / Math.max(1, width);
+        const fraction = (x - track.x) / Math.max(1, track.width);
         const next = snap(clamp(mirrored ? 1 - fraction : fraction));
         const changed = next !== dragValue;
         dragValue = next;
@@ -45,46 +49,98 @@ Item {
             bar.moved(dragValue);
     }
 
+    // Where `fraction` of the way along the track is, in the bar's x.
+    function trackX(fraction: real): real {
+        return track.x + track.width * (mirrored ? 1 - fraction : fraction);
+    }
+
     // PanelSlider.qml:18-19,39: a 4 px track, a 14 px knob, 22 px tall.
     readonly property int trackHeight: Math.max(4, Math.round(Theme.spacing.controlHeight * 0.11))
     readonly property int knobSize: Math.max(14, Math.round(Theme.spacing.controlHeight * 0.38))
     readonly property bool hot: mouse.containsMouse || dragging
+    // Notches at each step when there are several (a 3-level backlight shows
+    // 0, 1, 2 and 3), cut into the track in the bar's background, so only
+    // the part crossing the track shows (PanelSlider.qml:22-27,78-89).
+    readonly property int tickCount: steps > 1 ? steps + 1 : 0
+    readonly property color ringColor: Theme.bar.background
 
     implicitHeight: Math.max(Theme.space(22), knobSize + Theme.spacing.md)
 
     // The track is the selected fill and the filled part the foreground
-    // (PanelSlider.qml:14-15,51-74); a read-only bar fills in muted.
+    // (PanelSlider.qml:14-15,51-76); a read-only bar fills in muted. The fill
+    // and the knob glide to a new value over 140 ms, except under the
+    // pointer, where they follow it at once (:72-75,102-105).
     Rectangle {
         id: track
 
+        objectName: "trackBarTrack"
         anchors.verticalCenter: parent.verticalCenter
-        width: parent.width
+        x: bar.knobSize / 2
+        width: Math.max(0, parent.width - bar.knobSize)
         height: bar.trackHeight
         radius: height / 2
         color: Theme.selectedFill
 
         Rectangle {
+            id: fill
+
+            objectName: "trackBarFill"
             x: bar.mirrored ? parent.width - width : 0
             width: parent.width * bar.shown
             height: parent.height
             radius: parent.radius
             color: bar.enabled ? Theme.foreground : Theme.muted
+
+            Behavior on width {
+                enabled: !bar.dragging
+                NumberAnimation {
+                    duration: Theme.duration(140)
+                    easing.type: Easing.OutCubic
+                }
+            }
         }
     }
 
-    // A foreground knob ringed in the card's background, 15 % larger while
-    // hovered or dragged (PanelSlider.qml:90-109).
+    Repeater {
+        model: bar.tickCount
+
+        Rectangle {
+            required property int index
+
+            objectName: "trackBarTick"
+            anchors.verticalCenter: track.verticalCenter
+            x: bar.trackX(index / (bar.tickCount - 1)) - width / 2
+            width: Math.max(1, Theme.space(2))
+            height: bar.trackHeight + Theme.space(4)
+            radius: 1
+            color: bar.ringColor
+        }
+    }
+
+    // A foreground knob ringed in the bar's background, 15 % larger while
+    // hovered or dragged (PanelSlider.qml:91-110).
     Rectangle {
+        id: knob
+
+        objectName: "trackBarKnob"
         visible: bar.enabled
-        anchors.verticalCenter: parent.verticalCenter
-        x: Math.max(0, Math.min(bar.width - width, bar.width * (bar.mirrored ? 1 - bar.shown : bar.shown) - width / 2))
+        anchors.verticalCenter: track.verticalCenter
+        x: bar.trackX(bar.shown) - width / 2
         width: bar.knobSize
         height: width
         radius: width / 2
         color: Theme.foreground
         border.width: Math.max(1, Theme.space(2))
-        border.color: Theme.popups.background
+        border.color: bar.ringColor
         scale: bar.hot ? 1.15 : 1.0
+
+        Behavior on x {
+            enabled: !bar.dragging
+            NumberAnimation {
+                duration: Theme.duration(140)
+                easing.type: Easing.OutCubic
+            }
+        }
 
         Behavior on scale {
             NumberAnimation {

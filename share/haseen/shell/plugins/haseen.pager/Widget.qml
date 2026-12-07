@@ -70,9 +70,12 @@ BarButton {
     visible: revealed
     implicitWidth: visible ? contentWidth : 0
     // nf-md-monitor-share for a sharing offer, bell-off for silenced,
-    // bell-sleep for snoozed, a plain bell otherwise.
+    // bell-sleep for snoozed, a plain bell otherwise. The glyph alone tells
+    // silenced and snoozed apart, in the bar's colour; a sharing offer waits
+    // on an answer and takes the bar's active colour, as Omarchy colours a
+    // state that wants attention (plan 220).
     glyph: sharingOfferPending ? "\u{f1483}" : silenced ? "\u{f009b}" : (globalSnoozed || snoozedSources > 0) ? "\u{f00a0}" : "\u{f009a}"
-    color: sharingOfferPending ? Theme.accent : silenced ? Theme.urgent : (globalSnoozed || snoozedSources > 0) ? Theme.accent : Theme.barForeground
+    color: sharingOfferPending ? Theme.bar.active : Theme.barForeground
     text: heldCount > 0 ? String(heldCount) : ""
     // The resting bell is dim only while Recent and Held Back are empty.
     opacity: hasState || heldCount > 0 || sharingOfferPending || recentCount > 0 ? 1 : 0.6

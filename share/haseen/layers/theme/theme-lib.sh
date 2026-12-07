@@ -694,13 +694,13 @@ theme_stage() {
     local name="$1" stock="$THEME_STOCK_DIR/$1" user="$THEME_USER_DIR/$1" dropped
     rm -rf "$THEME_NEXT_PATH"
     mkdir -p "$THEME_NEXT_PATH"
-    [[ -d $stock ]] && cp -r -- "$stock"/. "$THEME_NEXT_PATH"/
+    [[ -d $stock ]] && cp -R -- "$stock"/. "$THEME_NEXT_PATH"/
     if theme_from_repo "$user"; then
         _theme_copy_filtered "$user" "$THEME_NEXT_PATH"
         dropped="$(theme_denied_list "$user" | grep -viE '(^|/)(readme|license|changelog)[^/]*$|\.(md|txt)$' || true)"
         [[ -z $dropped ]] || warn "ignored in $user (installed themes cannot ship code or terminal configs): $(echo "$dropped" | tr '\n' ' ')"
     elif [[ -d $user ]]; then
-        cp -r -- "$user"/. "$THEME_NEXT_PATH"/
+        cp -R -- "$user"/. "$THEME_NEXT_PATH"/
         rm -rf "$THEME_NEXT_PATH/.git"
     fi
     if ! theme_colors_valid "$THEME_NEXT_PATH/colors.toml"; then

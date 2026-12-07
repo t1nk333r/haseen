@@ -9,7 +9,8 @@ import "Media.js" as Media
 // Shows the playing player, else a paused one; takes no room without a
 // player. Left click toggles play/pause, a right or middle click opens the
 // haseen.media panel (plan 078), wheel up/down = previous/next. In a
-// vertical bar only the play/pause glyph shows.
+// vertical bar only the play/pause glyph shows. Paused keeps the bar colour:
+// the glyph says it (plan 220).
 BarButton {
     id: root
 
@@ -30,7 +31,8 @@ BarButton {
 
     glyph: player && player.isPlaying ? "\uf04c" : "\uf04b"
     text: vertical ? "" : Media.truncate(full, typeof settings.maxLength === "number" ? settings.maxLength : 40)
-    color: player && player.isPlaying ? Theme.barForeground : Theme.muted
+    // Playing or paused, the bar's colour: the glyph says which.
+    color: Theme.barForeground
     implicitWidth: player ? contentWidth : 0
 
     onClicked: button => {

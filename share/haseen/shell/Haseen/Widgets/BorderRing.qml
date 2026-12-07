@@ -1,14 +1,16 @@
 // Adapted from Omarchy shell/Ui/BorderOverlay.qml.
 // MIT, Copyright (c) David Heinemeier Hansson.
-// haseen: one uniform width, a Theme border spec ({ color, width, gradient }).
+// haseen: a Theme border spec ({ color, width, widths, gradient }); a spec
+// without `widths` is drawn `width` wide on every side.
 import QtQuick
 import QtQuick.Shapes
 import "../BorderGeometry.js" as Geometry
 
 // A border drawn as a filled ring, for a gradient (a theme whose Hyprland
-// active border is one: hackerman, last-horizon, solitude), which
-// Rectangle.border cannot paint. Flat borders stay on Rectangle.border (see
-// PanelSurface). Visual only; it takes no input.
+// active border is one: hackerman, last-horizon, solitude), or for widths
+// that differ per side, neither of which Rectangle.border can paint. Flat,
+// even borders stay on Rectangle.border (see PanelSurface). Visual only; it
+// takes no input.
 Item {
     id: root
 
@@ -16,12 +18,13 @@ Item {
     property real radius: 0
 
     readonly property real _width: spec && spec.width > 0 ? spec.width : 0
-    readonly property var _widths: ({ top: _width, right: _width, bottom: _width, left: _width })
+    readonly property var _widths: spec && spec.widths ? spec.widths : ({ top: _width, right: _width, bottom: _width, left: _width })
+    readonly property real _widest: Geometry.maxWidth(_widths)
     readonly property var _gradient: spec && spec.gradient ? spec.gradient : ({ colors: [], angle: 0, enabled: false })
     readonly property var _colors: _gradient.enabled ? _gradient.colors : [spec ? spec.color : "transparent", spec ? spec.color : "transparent"]
     readonly property var _endpoints: Geometry.gradientEndpoints(width, height, _gradient.angle || 0)
 
-    visible: _width > 0 && width > 0 && height > 0
+    visible: _widest > 0 && width > 0 && height > 0
 
     Shape {
         anchors.fill: parent

@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Pipewire
 import qs.Haseen
+import qs.Haseen.Widgets
 import "Privacy.js" as Privacy
 
 // iPhone-style privacy dots, event-driven and hidden (zero size) while
@@ -204,47 +205,11 @@ Item {
         }
     }
 
-    // Hover list of who uses what; the window exists only while hovered.
-    LazyLoader {
-        active: mouse.containsMouse && root.summary !== ""
-
-        PopupWindow {
-            // Opens away from the bar edge, whichever edge that is.
-            readonly property string pos: Config.barPosition
-            readonly property int away: pos === "bottom" ? Edges.Top : pos === "left" ? Edges.Right : pos === "right" ? Edges.Left : Edges.Bottom
-
-            visible: true
-            color: "transparent"
-            anchor.item: root
-            anchor.edges: away
-            anchor.gravity: away
-            anchor.margins.top: pos === "top" ? Theme.gap : 0
-            anchor.margins.bottom: pos === "bottom" ? Theme.gap : 0
-            anchor.margins.left: pos === "left" ? Theme.gap : 0
-            anchor.margins.right: pos === "right" ? Theme.gap : 0
-            implicitWidth: Math.ceil(label.implicitWidth) + Theme.gap * 2
-            implicitHeight: Math.ceil(label.implicitHeight) + Theme.gap * 2
-
-            Rectangle {
-                anchors.fill: parent
-                color: Theme.surface
-                radius: Theme.radius
-                border.width: Theme.borderWidth
-                border.color: Theme.border
-                // The tooltip's own window; the bar itself is never mirrored.
-                LayoutMirroring.enabled: I18n.rightToLeft
-                LayoutMirroring.childrenInherit: true
-
-                Text {
-                    id: label
-                    anchors.centerIn: parent
-                    text: root.summaryText
-                    textFormat: Text.PlainText
-                    color: Theme.foreground
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.font.body
-                }
-            }
-        }
+    // Hover list of who uses what (BarTooltip: Omarchy's delay and look,
+    // plan 220); the window exists only while it shows.
+    BarTooltip {
+        target: root
+        shown: mouse.containsMouse
+        text: root.summaryText
     }
 }

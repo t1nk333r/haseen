@@ -225,14 +225,14 @@ assert_contains "list: default bar widget enabled" "$(grep '^haseen.clock ' <<<"
 sandbox shell-override
 P="$XDG_CONFIG_HOME/haseen/plugins"
 mkdir -p "$P"
-cp -r "$SHELL_DIR/plugins/haseen.clock" "$P/"
+cp -R "$SHELL_DIR/plugins/haseen.clock" "$P/"
 jq '.name = "My Clock"' "$SHELL_DIR/plugins/haseen.clock/manifest.json" >"$P/haseen.clock/manifest.json"
 capture haseen plugin list
 assert_contains "override marked user*" "$(grep '^haseen.clock ' <<<"$OUTPUT")" "user*"
 assert_contains "override name wins" "$(grep '^haseen.clock ' <<<"$OUTPUT")" "My Clock"
 capture haseen plugin info haseen.clock
 assert_contains "info: user origin" "$OUTPUT" "origin:      user ($P/haseen.clock)"
-assert_contains "info: settings default" "$OUTPUT" 'format (string) default="HH:mm"'
+assert_contains "info: settings default" "$OUTPUT" 'format (string) default="dddd HH:mm"'
 
 # --- new -> validate -------------------------------------------------------
 sandbox shell-new

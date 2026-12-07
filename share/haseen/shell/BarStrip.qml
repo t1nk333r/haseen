@@ -66,6 +66,12 @@ Item {
     property var panel: null
     // The nook's widget while it is in this bar (it registers on the window).
     property Item nookItem: null
+    // The bar draws over the wallpaper (Bar.qml): the drag outlines fade.
+    property bool transparent: false
+    // The shell's open panels and the name of the screen they show on
+    // (shell.qml), for each slot's open-panel mark (BarSlot.qml).
+    property var openPanels: []
+    property string panelScreen: ""
 
     // The bar's length along its edge, as the popups measure it.
     readonly property real extent: (vertical ? height : width) - 2 * overlap
@@ -81,7 +87,13 @@ Item {
     property var poolIds: []
     readonly property string nookId: "haseen.nook"
     readonly property bool nookHosted: Config.isEnabled(nookId) && Plugins.componentUrl(nookId, "bar-widget") !== "" && shownIds.indexOf(nookId) >= 0
-    readonly property int spacing: Math.round(Theme.gap / 2)
+    // None between widgets, as in Omarchy's bar (4.5's Bar.qml:2594-2595,
+    // GridLayout rowSpacing and columnSpacing 0): each cell carries its own
+    // margins (plan 220).
+    readonly property int spacing: 0
+    // The sections' distance from the bar's ends (4.5's Bar.qml:1953,1962,
+    // Style.space(8)).
+    readonly property int edgeMargin: Theme.space(8)
     // Across the bar: the size every slot takes that way.
     readonly property real cross: vertical ? track.width : track.height
     // Ids that never move.
@@ -309,18 +321,33 @@ Item {
     // opens belongs. The overflow panel's window spans the same edge from
     // that origin (without the overlap), so a widget in it is measured the
     // same way and its own panel opens under it.
-    function reportPress(slot: Item): void {
-        const inBar = inTrack(slot);
-        if (!inBar)
-            overflowPressTime = Date.now();
+    function openerOf(slot: Item): var {
         const c = slot.mapToItem(null, slot.width / 2, slot.height / 2);
-        widgetPressed({
+        return {
             screen: screen,
             position: position,
-            centre: (vertical ? c.y : c.x) - (inBar ? overlap : 0),
+            centre: (vertical ? c.y : c.x) - (inTrack(slot) ? overlap : 0),
             extent: extent,
-            time: Date.now()
-        });
+            time: Date.now(),
+            id: slot.modelData
+        };
+    }
+
+    function reportPress(slot: Item): void {
+        if (!inTrack(slot))
+            overflowPressTime = Date.now();
+        widgetPressed(openerOf(slot));
+    }
+
+    // The ids shown on the bar itself now, not in the overflow panel.
+    function barIds(): var {
+        return hidden ? [] : Object.keys(slots).filter(id => slots[id] && slots[id].shown && inTrack(slots[id]));
+    }
+
+    // The widget `id` measured as a press on it would be, for a panel a key
+    // opened (plan 219), or null when it is not on the bar.
+    function openerFor(id: string): var {
+        return barIds().indexOf(id) >= 0 ? openerOf(slots[id]) : null;
     }
 
     function arrangeClicked(id: string): void {
@@ -630,10 +657,10 @@ Item {
         id: track
 
         anchors.fill: parent
-        anchors.leftMargin: strip.vertical ? 0 : Theme.gap + strip.overlap
-        anchors.rightMargin: strip.vertical ? 0 : Theme.gap + strip.overlap
-        anchors.topMargin: strip.vertical ? Theme.gap + strip.overlap : 0
-        anchors.bottomMargin: strip.vertical ? Theme.gap + strip.overlap : 0
+        anchors.leftMargin: strip.vertical ? 0 : strip.edgeMargin + strip.overlap
+        anchors.rightMargin: strip.vertical ? 0 : strip.edgeMargin + strip.overlap
+        anchors.topMargin: strip.vertical ? strip.edgeMargin + strip.overlap : 0
+        anchors.bottomMargin: strip.vertical ? strip.edgeMargin + strip.overlap : 0
         visible: !strip.hidden
 
         // Where a slot waits while no cell is its (between one section's
@@ -718,6 +745,7 @@ Item {
             width: strip.vertical ? parent.width : implicitWidth
             height: strip.vertical ? implicitHeight : parent.height
             vertical: strip.vertical
+            inBar: true
             visible: strip.dragArmed || (strip.nookHosted ? strip.arranging : strip.fit.button || strip.overflowOpen)
             glyph: strip.overflowGlyph
             highlighted: strip.overflowOpen || (strip.drop !== null && strip.drop.section === "overflow")

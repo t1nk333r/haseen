@@ -294,7 +294,7 @@ function fuzzyScore(text, query) {
     score += 1
     if (found === previousMatch + 1) score += 4
     var before = found > 0 ? haystack.charAt(found - 1) : " "
-    if (before === " " || before === "—" || before === "-" || before === ".") score += 3
+    if (before === " " || before === "(" || before === "—" || before === "-" || before === ".") score += 3
     previousMatch = found
     index = found + 1
   }

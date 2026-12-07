@@ -203,7 +203,7 @@ shell's own helpers: `qs ipc`, `wl-copy`, `haseen` CLI writes, probes.
 
 ### 5.1 QML modules
 
-- `qs.Haseen` (`shell/Haseen/`) — singletons:
+- `qs.Haseen` (`shell/Haseen/`) holds the singletons:
   - `Theme`: tokens from `~/.local/state/haseen/current/theme/shell.json`, watched, in Omarchy 4.5's vocabulary and values; its radius and edge gap follow Hyprland (§7, plan 115).
   - `Config`: `default/shell.json` deep-merged with `~/.config/haseen/shell.json`, watched.
   - `Paths`: path constants.
@@ -216,7 +216,7 @@ shell's own helpers: `qs ipc`, `wl-copy`, `haseen` CLI writes, probes.
   - `ClockDayName`: pure date-format handling shared by the `haseen.clock` widget and calendar panel.
   - `I18n`: the interface language (§5.8): `tr`, `tn`, `mark`, `formatDate`, `formatNumber`, `rightToLeft`, `locale`, `menuEntry`; its catalogs and `~/.config/haseen/language` are watched.
   - `SecurityRoute`: the one-shot page/item hand-off from the menu's Security rows to the optional `haseen.security` panel (plan 088); `shell/Haseen/SecurityEvidence.js` validates the VAPT CLI's JSON for both, so neither plugin imports the other's files.
-- `qs.Haseen.Widgets` — shared primitives (`BarButton`, `Glyph`, `PanelSurface`, `BrandImage`, `Pill`, `TrackBar`) and, since plan 115, Omarchy's panel controls on Theme tokens: `PanelButton` (Omarchy's `Button`), `PanelSwitch` (`ToggleSwitch`), `PanelSectionHeader`, `PanelSeparator`, `CursorSurface` and `BorderRing` (a gradient border); since plan 152, `SkewCarousel` and `SkewSlice`, Omarchy's image-picker carousel and its slanted slice, with the arithmetic in `Carousel.js`. The `Panel` prefix keeps them from shadowing a plugin's own `Button.qml` or `ToggleSwitch.qml`: an explicit module import outranks the plugin directory's implicit one.
+- `qs.Haseen.Widgets` holds the shared primitives (`BarButton`, `Glyph`, `PanelSurface`, `BrandImage`, `Pill`, `TrackBar`) and, since plan 115, Omarchy's panel controls on Theme tokens: `PanelButton` (Omarchy's `Button`), `PanelSwitch` (`ToggleSwitch`), `PanelSectionHeader`, `PanelSeparator`, `CursorSurface` and `BorderRing` (a gradient border); since plan 152, `SkewCarousel` and `SkewSlice`, Omarchy's image-picker carousel and its slanted slice, with the arithmetic in `Carousel.js`; since plan 219, `PanelHero` (a panel's head: display glyph, bold title, uppercase caption in `Theme.dim()`, a trailing control), `PanelActionButton` (a borderless square icon button, `urgent` and `outlined` variants), `PanelToolTip` (Omarchy's 400 ms hint) and `FilterInput` (a search line with its caret hidden at the end that takes input-method text), with `TrackBar` drawn as Omarchy's PanelSlider and `PanelButton` and `Pill` giving to 0.97 under a press. Since plan 220 it also holds the bar's own primitives after Omarchy's: `BarButton`'s bar look (`inBar`, set by `BarSlot`: an iconSlot cell, the label left of the icon, no hover fill, the 0.9 press), `OpticalGlyph` (an icon's ink scaled to `Theme.barMetrics.iconSize`), `BarOpenMark` (the 2 px accent mark on a widget whose panel is open) and `BarTooltip` (400 ms before the first tooltip, at once for 400 ms after one hides, shared through the `BarTooltipWarmth` singleton). `Theme.easeOut` is Omarchy's ease-out curve for motion that answers the pointer. The `Panel` prefix keeps them from shadowing a plugin's own `Button.qml` or `ToggleSwitch.qml`: an explicit module import outranks the plugin directory's implicit one.
 - Compat modules: the code lives in `shell/Compat/{Omarchy,Dms}/`. Quickshell 0.3.1 resolves `import qs.X.Y` only to `<shell dir>/X/Y` (`qsintercept.cpp`), so six relative symlinks at the shell root expose the foreign module names: `Commons`, `Ui` (Omarchy) and `Common`, `Services`, `Widgets`, `Modules` (DMS). They are **only** for adapted plugins (§5.4). Native code never imports them, and a test enforces this.
 
 ### 5.2 Plugin manifest (`manifest.json`, schema `share/haseen/shell/plugin.schema.json`)
@@ -231,7 +231,7 @@ shell's own helpers: `qs ipc`, `wl-copy`, `haseen` CLI writes, probes.
   "kinds": ["bar-widget"],
   "entry": { "bar-widget": "Widget.qml" },
   "settings": {
-    "format": { "type": "string", "default": "HH:mm", "description": "Qt date format" },
+    "format": { "type": "string", "default": "dddd HH:mm", "description": "Qt date format" },
     "showDayName": { "type": "boolean", "description": "Unset follows the date format" }
   },
   "permissions": []
@@ -241,7 +241,7 @@ shell's own helpers: `qs ipc`, `wl-copy`, `haseen` CLI writes, probes.
 - `id`: `^[a-z0-9-]+(\.[a-z0-9-]+)+$`. Built-in plugins use `haseen.*`; user plugins use `<user>.*`.
 - `kinds` (each kind needs an `entry`):
   - `bar-widget`: an `Item` placed in a bar section.
-  - `panel`: an `Item` the host shows in a popup surface. Toggle it with `panel toggle <id>`. A toggle within 1.5 s of a press on a bar widget opens the popup centred under (or beside) that widget on its screen, clamped to the bar; any other toggle centres it on the bar edge of the focused screen (`share/haseen/shell/PanelPlacement.js`).
+  - `panel`: an `Item` the host shows in a popup surface. Toggle it with `panel toggle <id>`. A toggle within 1.5 s of a press on a bar widget opens the popup centred under (or beside) that widget on its screen, clamped to the bar; any other toggle (a key, the CLI, the menu) opens it under the panel's own widget on the focused screen's bar, the widget whose press last opened it or else the one with the panel's id, and centres it on the bar edge when neither is on the bar (`share/haseen/shell/PanelPlacement.js`, plan 219). The card (`PanelCard.qml`) fades and grows in over 180 ms and goes in 120 ms before the window is destroyed, animates height changes over 200 ms, and is capped to the screen less a top or bottom bar and gapsOut off each end, scrolling inside; the popup sits on the overlay layer, over a fullscreen window.
   - `service`: a non-visual object created once at startup.
   - `launcher-provider`: a `QtObject` with `prefix: string` and `function query(text): [{title, subtitle, icon, exec(): void}]`.
     Prefixes in use: `>` clipboard history (haseen.clipboard), `=` calculator (haseen.calculator); off by default (plan 081): `@` windows (haseen.windows, `hyprctl dispatch` focus), `:` emoji (haseen.emojisearch, haseen.emoji's list, wl-copy), `/` menu commands (haseen.commands, MenuModel.js leaves; a `when`/`disabled` row only once its guard answered, from the menu's cache or one batch per open) and `?` web search (haseen.websearch, http(s) `url` template, `xdg-open` through `Apps.launch`, no request from the shell).
@@ -285,8 +285,8 @@ shell's own helpers: `qs ipc`, `wl-copy`, `haseen` CLI writes, probes.
 
 ```json
 {
-  "bar": { "position": "top|bottom|left|right", "height": 28, "transparent": false, "mist": false,
-           "left": ["haseen.workspaces"], "center": ["haseen.clock", "haseen.media"], "right": ["haseen.tray", "…"],
+  "bar": { "position": "top|bottom|left|right", "height": 26, "transparent": false, "mist": false,
+           "left": ["haseen.workspaces"], "center": ["haseen.indicators", "haseen.clock", "…"], "right": ["haseen.tray", "…"],
            "overflow": [], "pinned": [] },
   "frame": { "enabled": false, "thickness": 6 },
   "branding": { "mark": "kufic|shield|gate" },
@@ -321,8 +321,24 @@ mist`, plan 211), a strip neither theme colour can carry gets
 behind a transparent bar (no blur), and keeps the theme's text.
 
 A bar widget that is invisible (`visible: false`, also inside an Omarchy or
-DMS host) or reports `implicitWidth` 0 gets a zero-size slot: no room, no
-spacing, no hover highlight and no press area.
+DMS host) or reports `implicitWidth` 0 gets a zero-size slot: no room and no
+press area.
+
+**The bar's look (plan 220, after Omarchy 4.6's bar).** 26 px high on a top
+or bottom bar unless `bar.height` says otherwise; the sections sit 8 px from
+the ends with nothing between widgets, each icon in a fixed iconSlot cell
+(`Theme.barMetrics`) with its ink normalised to the icon size; status widgets
+are icon-only, their figures left of the icon when a widget's
+`showPercentage` (the weather's `temperature`) asks for them. No hover fill:
+a pointing hand and, after 400 ms, Omarchy's tooltip; a press shrinks the
+mark to 0.9. A muted, off, paused or disconnected state keeps
+`Theme.barForeground` and changes only the glyph; a state that wants
+attention takes `Theme.bar.active`. While a widget's panel is open, a 2 px
+accent mark sits on its inner edge (`BarSlot.qml` reads `openPanels` from
+`shell.qml`; a widget opening another plugin's panel names it in
+`barPanel`). The default order is Omarchy's: indicators, clock and weather
+in the centre (media after them), and the right section ends with
+bluetooth, network, audio, battery.
 
 **Tray anchor.** `haseen.tray` anchors the right section: when listed in
 `bar.right` it is always drawn first there, whatever its index, and nothing is
@@ -607,7 +623,7 @@ Smoke tests drive the UI through these, never through injected input.
 
 ### 5.6 haseen-sidecar
 
-`core/sidecar/` (Rust, plan 167; it replaced the Go daemon of plan 032 and answers as it did, byte for byte, but for the differences plan 167 lists: an idle exit up to 1 s sooner, the later of two clients' GPU choices, `bad json` past 100 levels of nesting, and a theme's pace clamped to one frame of 100 ms, with `inf` asking for no wipe; since plan 199 it also stops `nvidia-smi` when the last sysusage subscriber leaves and forgets its CPU, process and GPU baselines over a gap, so the first sample after one is -1, not an average over the gap) builds `haseen-sidecar` into `share/haseen/sidecar/` with `cargo build --release --locked` (`tools/build-sidecar.sh`), in a target directory outside the tree (`$CARGO_TARGET_DIR`, else `$XDG_CACHE_HOME/haseen/sidecar-target`). Its one dependency is `libc`. A machine without a working cargo, or whose compiler cannot build the crate, fetches the binary from the `sidecar-v<share/haseen/VERSION>` release, checked against its `SHA256SUMS` (plan 127), so an install needs no toolchain — `tools/release-sidecar.sh` publishes static musl builds for `linux/amd64` and `linux/arm64`, and runs each one's `-version` (arm64 under `qemu-aarch64-static`) before it uploads. `qs.Haseen.Sidecar` (`shell/Haseen/Sidecar.qml`) starts it on demand and talks JSON lines over `$XDG_RUNTIME_DIR/haseen/sidecar.sock` (`core/sidecar/src/proto.rs`). The daemon greets with its capabilities, runs a stream only while some client subscribes to it, and exits 5 minutes after its last client leaves. `haseen sidecar status` (`bin/haseen-sidecar`) shows the binary, the socket and the border wipe's state; without socat it tells a live socket from a stale one with `ss`, and `stop` sends SIGTERM (plan 199).
+`core/sidecar/` (Rust, plan 167; it replaced the Go daemon of plan 032 and answers as it did, byte for byte, but for the differences plan 167 lists: an idle exit up to 1 s sooner, the later of two clients' GPU choices, `bad json` past 100 levels of nesting, and a theme's pace clamped to one frame of 100 ms, with `inf` asking for no wipe; since plan 199 it also stops `nvidia-smi` when the last sysusage subscriber leaves and forgets its CPU, process and GPU baselines over a gap, so the first sample after one is -1, not an average over the gap) builds `haseen-sidecar` into `share/haseen/sidecar/` with `cargo build --release --locked` (`tools/build-sidecar.sh`), in a target directory outside the tree (`$CARGO_TARGET_DIR`, else `$XDG_CACHE_HOME/haseen/sidecar-target`). Its one dependency is `libc`. A machine without a working cargo, or whose compiler cannot build the crate, fetches the binary from the `sidecar-v<share/haseen/VERSION>` release, checked against its `SHA256SUMS` (plan 127), so an install needs no toolchain. `tools/release-sidecar.sh` publishes static musl builds for `linux/amd64` and `linux/arm64`, and runs each one's `-version` (arm64 under `qemu-aarch64-static`) before it uploads. `qs.Haseen.Sidecar` (`shell/Haseen/Sidecar.qml`) starts it on demand and talks JSON lines over `$XDG_RUNTIME_DIR/haseen/sidecar.sock` (`core/sidecar/src/proto.rs`). The daemon greets with its capabilities, runs a stream only while some client subscribes to it, and exits 5 minutes after its last client leaves. `haseen sidecar status` (`bin/haseen-sidecar`) shows the binary, the socket and the border wipe's state; without socat it tells a live socket from a stale one with `ss`, and `stop` sends SIGTERM (plan 199).
 
 | stream | what | subscriber |
 |---|---|---|
@@ -801,7 +817,7 @@ locale (`LANG`), other apps and terminal output are left alone, and
   - The transition (plan 161, on by default): `theme_background_reload` reads the image swaybg shows from its main process's `--image` (`haseen theme set` keeps that file past the theme swap, which deletes it, and passes it in), asks the shell's `background` target to `begin` with it and the new image, waits up to 1.2 s until `state` reads covered, restarts swaybg, and says `shown`. haseen.background's service (`Transition.qml`) opens one cover per screen on the Bottom layer (namespace `haseen-background-transition`, no Hyprland layer animation by the default `windowrules.lua`), decoded at the screen's size (one decode for screens of one size) and shown like swaybg's `fill`, plays the effect from the old image to the new one, and fades out over two renders of the same picture 0.5 s after `shown` at the earliest, or 3 s after the effect ended without one. Setting `transition`: `auto` (contagion and outline in turn), `contagion`, `outline`, `fade` or `none`; `transitionDuration` 1800 ms. Skipped while `animations:enabled` is off and in the `game` context. One reload runs at a time (a lock beside the background link), and a change during a change keeps the covers on screen. Every step is best effort: without a haseen shell, under DMS or past a bound, swaybg restarts as before.
   - Each theme keeps its background (plan 106, after Omarchy's #7718): as a theme is left, `haseen theme set` records the image `current/background` shows in `~/.local/state/haseen/theme-backgrounds/<theme>`, and switching back restores it while the file exists; a theme never shown before starts on its first image. Every way a theme becomes current runs `haseen theme set` (`haseen theme install`, the generated themes, `omarchy-theme-set`).
   - The pin is Omarchy `v4.5.0-rc1` (plan 106): it adds the Starship theme (colours only; its four SpaceX photographs are fetched like every other image) and puts Liftoff first in Tokyo Night. Migration `1792681032-tokyo-night-liftoff.sh` renames the cached Tokyo Night copies and the picks that name them.
-  - Pickers on Omarchy's keys: the panels `haseen.themepicker` (SUPER + CTRL + SHIFT + SPACE, menu Style › Theme) and `haseen.background` (SUPER + CTRL + SPACE, menu Style › Background). Both open Omarchy's image-picker carousel over the whole screen, without its scrim or the shade on unselected slices (plan 152). `SkewSlice` cuts the slant without a shader. It draws the content into a layer with the inverse shear and shears the layer back. On the software renderer it renders that layer unflipped and flips the content itself, because Qt 6.12's software renderer loses part of a flipped layer at any scale other than 1 (plan 156). Each slice decodes at the selected item's size times its window's pixel ratio. The theme picker shows a theme's picture as Omarchy's switcher finds it, a preview, else the first background (plan 158). The user's theme comes first, then a stock preview from the cache of `haseen theme fetch` or the installed Omarchy's own themes (`$OMARCHY_PATH/themes`, read in place), then a stock background. `bg next` is SUPER + CTRL + ALT + SPACE and Style › Next background.
+  - Pickers on Omarchy's keys: the panels `haseen.themepicker` (SUPER + CTRL + SHIFT + SPACE, menu Style › Theme) and `haseen.background` (SUPER + CTRL + SPACE, menu Style › Background). Both open Omarchy's image-picker carousel over the whole screen, without its scrim or the shade on unselected slices (plan 152). `SkewSlice` cuts the slant without a shader. It draws the content into a layer with the inverse shear and shears the layer back. On the software renderer it renders that layer unflipped and flips the content itself, because Qt 6.12's software renderer loses part of a flipped layer at any scale other than 1 (plan 156). Each slice decodes at the selected item's size times its window's pixel ratio. The theme picker shows a theme's picture as Omarchy's switcher finds it, a preview, else the first background (plan 158). The user's theme comes first, then a stock preview from the cache of `haseen theme fetch` or the installed Omarchy's own themes (`$OMARCHY_PATH/themes`, read in place), then a stock background. `bg next` is SUPER + CTRL + ALT + SPACE and Style › Next Background.
   - `~/.config/haseen/font` overrides `fontMono`.
 
 

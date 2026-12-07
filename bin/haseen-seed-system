@@ -74,7 +74,7 @@ root_is_btrfs() {
     local fstab
     fstab="$(sysroot_path /etc/fstab)"
     [[ -r $fstab ]] || return 1
-    awk '$1 !~ /^#/ && $2 == "/" { print $3 }' "$fstab" | grep -qx btrfs
+    grep -qx btrfs < <(awk '$1 !~ /^#/ && $2 == "/" { print $3 }' "$fstab")
 }
 
 # snapper_configs FILE — the names FILE's SNAPPER_CONFIGS lists, on one line.

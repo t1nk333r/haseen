@@ -26,7 +26,7 @@ HASEEN_INLINE=1 haseen_cmd install package "${flags[@]}" "${packages[@]}" || exi
 
 user="$(id -un)"
 added_group=false
-if ! id -nG "$user" | tr ' ' '\n' | grep -qx gamemode; then
+if ! grep -qx gamemode < <(id -nG "$user" | tr ' ' '\n'); then
     run_root usermod -aG gamemode "$user"
     added_group=true
 fi

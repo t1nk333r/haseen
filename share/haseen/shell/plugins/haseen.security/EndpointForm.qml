@@ -44,7 +44,7 @@ Column {
         root.requested(value(), preview);
     }
     Label { id: title; width: parent.width; heading: true; entryHeading: true; text: root.capability ? {listener: I18n.tr("TCP listener"), "http-server": I18n.tr("Directory server"), "enumeration-host": I18n.tr("Selected file server")}[root.capability.id] : I18n.tr("Unavailable helper") }
-    Label { width: parent.width; text: root.capability ? Model.text(root.capability.reason) : I18n.tr("No capability evidence") }
+    Label { width: parent.width; text: root.capability ? Model.text(root.capability.reason) : I18n.tr("Capability not verified") }
     Field { id: address; width: parent.width; label: I18n.tr("Local bind address"); text: root.draft.address; onEdited: root.changed(root.value()); onCommitted: { root.changed(root.value()); error = Model.addressError(text); } onSubmitted: root.submit(false) }
     ActionButton { id: chooser; width: parent.width; text: root.showAddresses ? I18n.tr("Hide local interface addresses") : I18n.tr("Choose local interface address"); onClicked: { root.changed(root.value()); root.showAddresses = !root.showAddresses; if (root.showAddresses) root.chooseAddresses(); } }
     // At the start of the form: on the right in a mirrored panel.
@@ -73,7 +73,7 @@ Column {
         onInspected: itemId => { selection.text = itemId; root.changed(root.value()); }
     }
     Label { width: parent.width; text: I18n.tr(root.error) }
-    Label { width: parent.width; text: I18n.tr("Only literal local addresses; no DNS or probes. Loopback is local-only. Non-loopback and wildcard exposure requires terminal confirmation. Runs in that terminal until stopped with Ctrl+C.") }
+    Label { width: parent.width; text: I18n.tr("Enter a literal local address. haseen does no DNS lookups or probes. A loopback address is reachable only from this computer. The terminal asks you to confirm any other address, including a wildcard. The helper runs in that terminal until you stop it with Ctrl+C.") }
     ActionButton { width: parent.width; text: I18n.tr("Preview"); enabled: root.capability && root.capability.installed && !Model.member(root.capability.state, ["missing", "unknown", "refused"]); onClicked: root.submit(true) }
     ActionButton { width: parent.width; text: I18n.tr("Review"); enabled: root.capability && root.capability.installed && !Model.member(root.capability.state, ["missing", "unknown", "refused"]); onClicked: root.submit(false) }
 }

@@ -73,7 +73,7 @@ assert_not_contains "kanagawa: no Omarchy-only helper call" "$(<"$HASEEN_PATH/th
 # A copy of share/haseen whose manifest describes images this test serves.
 themes2_sandbox themes2-fetch
 share="$SANDBOX/share"
-cp -r "$REPO/share/haseen" "$share"
+cp -R "$REPO/share/haseen" "$share"
 export HASEEN_PATH="$share"
 mirror="$SANDBOX/mirror"
 m="$mirror/$PIN/themes"

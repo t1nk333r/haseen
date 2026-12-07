@@ -146,7 +146,7 @@ assert_eq "an image name in capitals counts" "$HOME/Pictures/SHOT.PNG" "$(shown)
 # names; the cache holds copies under the old ones.
 themes_sandbox themes45-migrate
 share="$SANDBOX/share"
-cp -r "$REPO/share/haseen" "$share"
+cp -R "$REPO/share/haseen" "$share"
 export HASEEN_PATH="$share"
 tn="$CACHE/tokyo-night/backgrounds"
 sha() { printf '%s' "$1" | sha256sum | cut -d' ' -f1; }
@@ -187,7 +187,7 @@ assert_eq "re-run: link" "$tn/4-sunset-lake.webp" "$(shown)"
 
 themes_sandbox themes45-migrate-empty
 share="$SANDBOX/share"
-cp -r "$REPO/share/haseen" "$share"
+cp -R "$REPO/share/haseen" "$share"
 export HASEEN_PATH="$share"
 run_migration
 assert_status "no Tokyo Night cache: nothing to do" 0 "$STATUS"
