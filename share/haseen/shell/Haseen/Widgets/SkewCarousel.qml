@@ -1,7 +1,7 @@
 // Adapted from Omarchy shell/plugins/image-picker/ImagePicker.qml.
 // MIT, Copyright (c) David Heinemeier Hansson.
-// haseen: no scrim and no shade over unselected slices. The background and
-// theme pickers share this widget (plan 152).
+// haseen: no shade over unselected slices. The background, theme and image
+// pickers share this widget (plans 152, 223).
 import QtQuick
 import Quickshell
 import qs.Haseen
@@ -18,14 +18,19 @@ import "Carousel.js" as Carousel
 // filter first, then emits dismissed(). Keys the carousel does not use go to
 // its parent.
 //
-// Omarchy dims the screen behind the picker and shades every slice but the
-// selected one. This carousel does neither, at the owner's request
-// (2026-11-01), so it opens over the desktop as it is, as the menu does.
+// Omarchy's picker shades every slice but the selected one with the
+// background colour at 0.42 (ImagePicker.qml:822-825); it draws nothing
+// over the screen behind it. The owner asked for the carousel "without the
+// diming" (2026-11-01, plan 152), so no slice is shaded and it opens over the
+// desktop as it is, as the menu does.
 //
 // Each slice holds one `slice` component, which it loads only while the
 // slice is on screen or within Carousel.PRELOAD slices of it. The Loader
 // that holds the component has `modelIndex` and `selected`, and sizes it to
-// the slice.
+// the slice. A component with a `ready` property (its picture decoded or
+// failed) holds the carousel back until every slice on screen is ready, or
+// for at most 400 ms, so it appears in one frame rather than picture by
+// picture (ImagePicker.qml:652-664, plan 223).
 Item {
     id: root
 
@@ -73,6 +78,20 @@ Item {
     // past the card into its padding.
     readonly property int reach: compact ? Carousel.fitReach(strip.width, geometry, Carousel.COMPACT_STEPS) : Carousel.reach(strip.width, geometry)
     readonly property bool hasSelection: shown.indexOf(currentIndex) >= 0
+    // Set once and kept: every slice on screen is ready, or the fallback
+    // ran out. A filter or a move later never hides it again.
+    property bool revealed: false
+
+    function checkReveal(): void {
+        if (revealed || names.length === 0)
+            return;
+        for (let i = 0; i < slices.count; i++) {
+            const s = slices.itemAt(i);
+            if (s && s.visible && !s.settled)
+                return;
+        }
+        revealed = true;
+    }
     readonly property string label: {
         if (notice !== "")
             return notice;
@@ -102,6 +121,17 @@ Item {
     implicitWidth: Carousel.cardWidth(geometry, areaWidth)
     implicitHeight: topMargin + geometry.expandedHeight + bottomChrome
     focus: true
+    // Nothing to wait for without items: a notice shows at once.
+    opacity: revealed || names.length === 0 ? 1 : 0
+    onNamesChanged: Qt.callLater(checkReveal)
+
+    // haseen:ui-timeout
+    Timer {
+        interval: 400
+        repeat: false
+        running: !root.revealed && root.names.length > 0
+        onTriggered: root.revealed = true
+    }
 
     // Left and Right follow the screen. In a right-to-left carousel the next
     // item sits on the left, so Left moves forward.
@@ -149,6 +179,8 @@ Item {
         height: root.geometry.expandedHeight
 
         Repeater {
+            id: slices
+
             model: root.names.length
 
             delegate: SkewSlice {
@@ -160,6 +192,11 @@ Item {
                 readonly property int rel: position - root.selectedPosition
                 readonly property bool selected: position >= 0 && index === root.currentIndex
                 readonly property var place: Carousel.slot(rel, strip.width, root.mirrored, root.geometry)
+                readonly property bool settled: picture.status === Loader.Ready && (picture.item.ready === undefined || picture.item.ready === true)
+
+                onSettledChanged: if (settled)
+                    root.checkReveal()
+                onVisibleChanged: Qt.callLater(root.checkReveal)
 
                 visible: position >= 0 && Math.abs(rel) <= root.reach
                 x: place.x
@@ -174,6 +211,8 @@ Item {
                 onClicked: selected ? root.activated(index) : root.select(index)
 
                 Loader {
+                    id: picture
+
                     readonly property int modelIndex: item.index
                     readonly property bool selected: item.selected
 

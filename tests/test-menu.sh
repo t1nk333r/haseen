@@ -57,8 +57,8 @@ JSON="$(menu_json)"
 ids="$(jq -r 'keys[]' <<<"$JSON")"
 # Plan 068 "Merged tree": Omarchy 4's tree in its order, on haseen commands,
 # with haseen's own rows kept.
-assert_eq "root: Omarchy's sections, in Omarchy's order" \
-    "apps learn trigger style setup install remove update about system" \
+assert_eq "root: Omarchy's sections, in Omarchy's order (Appearance third since plan 223)" \
+    "apps learn style trigger setup install remove update about system" \
     "$(jq -r 'keys_unsorted[] | select(contains(".") | not)' <<<"$JSON" | paste -sd' ')"
 for id in apps learn trigger style setup install remove update about system \
     learn.keybindings learn.hyprland learn.arch learn.neovim learn.bash learn.tmux-keybindings learn.herdr-keybindings \

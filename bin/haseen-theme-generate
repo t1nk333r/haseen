@@ -55,7 +55,7 @@ short.
                generator panel's preview)
 
 Needs matugen (haseen install package matugen). The panel is haseen.themegen:
-haseen plugin enable haseen.themegen, then menu Style > Theme Generator.
+haseen plugin enable haseen.themegen, then menu Appearance > Theme Generator.
 EOF
 }
 

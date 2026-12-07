@@ -76,6 +76,7 @@ These are the Trigger groups the owner chose. Screen recording also drives the r
 **Rejected.**
 
 - `wtype` emoji insertion: haseen never injects keys, so the emoji is only copied.
+  Superseded by plan 223 (owner, 2026-12-07): the emoji picker and the clipboard type with wtype, as Omarchy does.
 - `localsend-cli`: it is an interactive TUI.
 - Omarchy's curl/fast.com network meter: haseen uses a real speed-test CLI instead.
 - Omarchy's toggles directory, which needs a placeholder file: haseen uses a Lua include of a directory that may be missing.

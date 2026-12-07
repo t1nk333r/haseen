@@ -194,7 +194,8 @@ Item {
 
             width: parent.width
             text: root.meta
-            color: Theme.muted
+            color: Theme.menu.text
+            opacity: 0.52
             elide: Text.ElideRight
             maximumLineCount: 1
             textFormat: Text.PlainText
@@ -208,19 +209,12 @@ Item {
             width: parent.width
             height: Math.max(0, parent.height - metaLine.height - stack.spacing)
 
-            Rectangle {
-                anchors.fill: parent
-                radius: Theme.radius
-                color: Theme.surfaceAlt
-                border.color: Theme.border
-                border.width: Theme.borderWidth
-            }
-
+            // Plain on the card, as Omarchy's clipboard shows the entry
+            // (Clipboard.qml:567-583): no box of its own.
             Flickable {
                 id: flick
 
                 anchors.fill: parent
-                anchors.margins: Theme.gap
                 visible: !root.isImage && root.notice === ""
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
@@ -232,11 +226,11 @@ Item {
 
                     width: flick.width
                     text: root.body
-                    color: Theme.foreground
-                    wrapMode: Text.Wrap
+                    color: Theme.menu.text
+                    wrapMode: Text.WrapAnywhere
                     textFormat: Text.PlainText
-                    font.family: Theme.fontMono
-                    font.pixelSize: Theme.font.body
+                    font.family: Theme.font.menuFamily
+                    font.pixelSize: Theme.font.title
                 }
             }
 
@@ -247,10 +241,10 @@ Item {
                 readonly property real ratio: flick.contentHeight > 0 ? Math.min(1, flick.height / flick.contentHeight) : 1
 
                 anchors.right: parent.right
-                anchors.rightMargin: Math.round(Theme.gap / 2)
+                anchors.rightMargin: 0
                 width: Math.max(2, Math.round(Theme.borderWidth * 2))
                 radius: width / 2
-                color: Theme.muted
+                color: Theme.alpha(Theme.menu.text, 0.36)
                 visible: flick.visible && ratio < 1
                 height: Math.max(width * 2, flick.height * ratio)
                 y: flick.y + (flick.height - height) * (flick.contentHeight > flick.height ? flick.contentY / (flick.contentHeight - flick.height) : 0)
@@ -258,10 +252,10 @@ Item {
 
             Image {
                 anchors.fill: parent
-                anchors.margins: Theme.gap
                 visible: root.isImage && root.notice === ""
                 source: root.imageReady ? Paths.fileUrl(root.imagePath) : ""
                 fillMode: Image.PreserveAspectFit
+                verticalAlignment: Image.AlignTop
                 asynchronous: true
                 cache: false
                 // The decoded pixmap is bounded by the pane, not by the file.
@@ -271,10 +265,10 @@ Item {
 
             Text {
                 anchors.fill: parent
-                anchors.margins: Theme.gap
                 visible: root.notice !== ""
                 text: root.notice
-                color: Theme.muted
+                color: Theme.menu.text
+                opacity: 0.7
                 wrapMode: Text.WordWrap
                 textFormat: Text.PlainText
                 font.family: Theme.fontFamily

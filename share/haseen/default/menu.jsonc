@@ -37,8 +37,8 @@
   // Root Menu
   "apps": {"icon":"󰀻","label":"Apps","aliases":["app","applications"],"provider":"apps"},
   "learn": {"icon":"󰧑","label":"Learn"},
+  "style": {"icon":"","label":"Appearance","aliases":["appearance"]},
   "trigger": {"icon":"󱓞","label":"Trigger"},
-  "style": {"icon":"","label":"Style"},
   "setup": {"icon":"","label":"Setup","aliases":["settings"]},
   "install": {"icon":"󰉉","label":"Install","provider":"catalog-install"},
   "remove": {"icon":"󰭌","label":"Remove","aliases":["uninstall"],"provider":"catalog-remove"},

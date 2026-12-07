@@ -6,10 +6,12 @@ import "Transition.js" as Transition
 // (covering the screen, centred). Plain QtQuick, so the tests draw it in a
 // bare window on either renderer.
 //
-// contagion and outline draw through ShaderView.qml on a GPU scene graph.
-// fade, and every effect on the software renderer (GraphicsInfo.Software),
-// is a crossfade of the two images, and there ShaderView.qml is never
-// created. If the shader fails to build, the crossfade takes over.
+// omarchy is Omarchy's slanted wipe from the middle outward (SlantWipe.qml),
+// drawn without a shader, so on either renderer (plan 223). contagion and
+// outline draw through ShaderView.qml on a GPU scene graph. fade, and those
+// two on the software renderer (GraphicsInfo.Software), is a crossfade of
+// the two images, and there ShaderView.qml is never created. If the shader
+// fails to build, the crossfade takes over.
 //
 // Two image slots, not an old and a new Image: when a change follows a
 // change, the next old image is usually the one the last change ended on,
@@ -35,6 +37,9 @@ Item {
     readonly property bool shaderFailed: shaderLoader.status === Loader.Error || (shaderLoader.item !== null && shaderLoader.item.failed)
     readonly property bool useShader: wantsShader && !shaderFailed
     readonly property bool shaderLoaded: shaderLoader.item !== null
+    // The wipe draws the new picture inside its band until the band covers
+    // the screen; from then the new slot shows it plain.
+    readonly property bool wiping: effect === "omarchy" && progress < 1
 
     // Which slot plays which part (place()).
     property Image oldPicture: slotA
@@ -118,8 +123,8 @@ Item {
         // The outline reads blurred copies of the new image from its mipmaps.
         mipmap: view.wantsShader
         z: isNew ? 1 : 0
-        visible: !view.useShader && (isNew || view.progress < 1)
-        opacity: isNew ? view.progress : 1
+        visible: !view.useShader && (isNew ? !view.wiping : view.progress < 1)
+        opacity: isNew && view.effect !== "omarchy" ? view.progress : 1
     }
 
     Image {
@@ -137,8 +142,35 @@ Item {
         smooth: true
         mipmap: view.wantsShader
         z: isNew ? 1 : 0
-        visible: !view.useShader && (isNew || view.progress < 1)
-        opacity: isNew ? view.progress : 1
+        visible: !view.useShader && (isNew ? !view.wiping : view.progress < 1)
+        opacity: isNew && view.effect !== "omarchy" ? view.progress : 1
+    }
+
+    // The wipe's own copy of the new picture: the same file at the same
+    // size, so Qt's image cache hands it the slot's decode rather than
+    // decoding it again. Created only for the omarchy effect.
+    Loader {
+        anchors.fill: parent
+        z: 1
+        active: view.effect === "omarchy" && !view.placing
+        visible: view.wiping
+
+        sourceComponent: SlantWipe {
+            progress: view.progress
+
+            Image {
+                width: view.width
+                height: view.height
+                source: view.newPicture.source
+                sourceSize: view.decodeSize
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                cache: true
+                retainWhileLoading: true
+                autoTransform: true
+                smooth: true
+            }
+        }
     }
 
     // A component, not a URL: the file's type is checked with the rest, and

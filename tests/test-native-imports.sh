@@ -14,13 +14,12 @@
 SHELL_DIR="$HASEEN_PATH/shell"
 FOREIGN='^[[:space:]]*\.?import[[:space:]]+qs\.(Commons|Ui|Common|Services|Widgets|Modules)([.[:space:]]|$)'
 
-# One known breach left, removed by plan 223, still open: the launcher takes
-# BorderSurface and Border from qs.Commons and qs.Ui. Drop the line when that
-# plan merges; the test fails once a listed file is clean, so the list cannot
-# outlive the breach. Plan 222 (#180) removed the weather panel's.
-ALLOWED=(
-    plugins/haseen.launcher/Panel.qml
-)
+# Known breaches, each with the plan that removes it. None is left: plan 222
+# (#180) removed the weather panel's and plan 223 the launcher's (it took
+# BorderSurface and Border from qs.Commons and qs.Ui). A file listed here is
+# let through, and the test fails once a listed file is clean, so an entry
+# cannot outlive its breach.
+ALLOWED=()
 
 # native_breaches ROOT: one "relative/path:line:text" per foreign import in
 # ROOT's native QML and JS.
@@ -36,7 +35,13 @@ native_breaches() {
 }
 
 breaches="$(native_breaches "$SHELL_DIR")"
-unlisted="$(grep -vF -f <(printf '%s:\n' "${ALLOWED[@]}") <<<"$breaches" || true)"
+# An empty list lets nothing through: `printf` of no paths would print a
+# bare ":" pattern, which every breach line matches.
+if ((${#ALLOWED[@]})); then
+    unlisted="$(grep -vF -f <(printf '%s:\n' "${ALLOWED[@]}") <<<"$breaches" || true)"
+else
+    unlisted="$breaches"
+fi
 assert_eq "no native file imports a compat module" "" "${unlisted//$'\n'/ | }"
 for f in "${ALLOWED[@]}"; do
     assert_contains "allow-listed $f still breaches (drop it from ALLOWED once clean)" "$breaches" "$f:"

@@ -2,25 +2,29 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import qs.Haseen
+import qs.Haseen.Widgets
 import "Images.js" as Images
 
-// haseen.imagepicker: the images in a few directories as a grid of thumbnails.
-// Type to filter, arrows (or Tab) move, Enter or a click runs the configured
-// command with the image's path appended and closes; Escape closes (the panel
-// host handles it). Open with
+// haseen.imagepicker: the images in a few directories in Omarchy's image
+// picker carousel (SkewCarousel, plan 223), over the desktop with no dim, as
+// the background and theme pickers draw it. Type to filter by name, Left and
+// Right (or Tab) move, Enter or a click on the selected image runs the
+// configured command with the image's path appended and closes; Escape
+// clears the filter, then closes. Open with
 // `haseen shell ipc panel toggle haseen.imagepicker`.
 //
 // Adapted from Omarchy shell/plugins/image-picker (MIT, Copyright (c) David
 // Heinemeier Hansson): a directory of images, picked by name, handed to
-// whoever asked for one. haseen drops the overlay, the carousel and the
-// thumbnail cache: this is a panel, Qt decodes each visible image once at
-// thumbnail size, and the default action is `haseen theme bg set`, so the
-// picked image goes through the same background state as the CLI. With that
-// default the scan lists only the types the command takes (no AVIF).
+// whoever asked for one. haseen drops the thumbnail cache: Qt decodes each
+// image on screen or next to it once, at the selected item's size, and the
+// default action is `haseen theme bg set`, so the picked image goes through
+// the same background state as the CLI. With that default the scan lists
+// only the types the command takes (no AVIF).
 //
 // Nothing runs until the panel opens: one `find` over the configured
-// directories, then one asynchronous decode per visible card.
-Column {
+// directories, then one asynchronous decode per slice on screen or next to
+// it.
+Item {
     id: root
 
     // Contract (architecture 5.2): every entry component gets these.
@@ -33,17 +37,10 @@ Column {
     readonly property var dirs: Images.directories(Array.isArray(settings.directories) && settings.directories.length > 0 ? settings.directories : ["~/Pictures", "~/Pictures/Wallpapers", Paths.userConfig + "/backgrounds"], Paths.home)
     readonly property int depth: typeof settings.depth === "number" && settings.depth >= 1 ? Math.round(settings.depth) : 3
     readonly property int limit: typeof settings.limit === "number" && settings.limit >= 1 ? Math.round(settings.limit) : 400
-    readonly property int columns: typeof settings.columns === "number" && settings.columns >= 1 ? Math.round(settings.columns) : 4
-    readonly property int rows: typeof settings.rows === "number" && settings.rows >= 1 ? Math.round(settings.rows) : 3
-    readonly property bool showLabels: settings.labels !== false
-    readonly property int cardWidth: Theme.fontSize * 14
-    readonly property int cellWidth: cardWidth + Theme.gap * 2
-    readonly property int cellHeight: Math.round(cardWidth * 9 / 16) + (showLabels ? Theme.fontSize * 2 : 0) + Theme.gap * 2
 
     property var images: []
-    property string query: ""
     property string notice: ""
-    readonly property var results: Images.filter(images, query)
+    readonly property var paths: images.map(i => i.path)
 
     readonly property bool customCommand: Array.isArray(settings.command) && settings.command.length > 0
 
@@ -62,7 +59,7 @@ Column {
     }
 
     function apply(index: int): void {
-        const image = results[index];
+        const image = images[index];
         if (!image)
             return;
         const argv = applyCommand(image.path);
@@ -76,25 +73,15 @@ Column {
         close();
     }
 
-    // `step`, not `move`: Column already has a `move` transition property.
-    function step(delta: int): void {
-        if (results.length === 0)
-            return;
-        grid.currentIndex = Math.max(0, Math.min(results.length - 1, grid.currentIndex + delta));
-    }
-
-    onResultsChanged: grid.currentIndex = 0
-
-    width: columns * cellWidth
-    spacing: Theme.gap
-    focus: true
+    implicitWidth: carousel.implicitWidth
+    implicitHeight: carousel.implicitHeight
 
     Component.onCompleted: {
         if (dirs.length === 0)
             notice = I18n.tr("no directories configured");
         else
             scanProc.running = true;
-        input.forceActiveFocus();
+        carousel.forceActiveFocus();
     }
 
     // Test hook (settings.debugIpc): filter, move and accept over IPC while
@@ -104,24 +91,26 @@ Column {
         enabled: root.settings.debugIpc === true
 
         function setQuery(text: string): void {
-            input.text = text;
+            carousel.setFilter(text);
         }
 
         function move(delta: int): void {
-            root.step(delta);
+            carousel.move(delta < 0 ? -1 : 1);
         }
 
         function accept(): void {
-            root.apply(grid.currentIndex);
+            if (carousel.hasSelection)
+                root.apply(carousel.currentIndex);
         }
 
         function state(): string {
+            const image = carousel.hasSelection ? root.images[carousel.currentIndex] : null;
             return JSON.stringify({
                 dirs: root.dirs,
                 count: root.images.length,
-                shown: root.results.length,
-                current: root.results[grid.currentIndex] ? root.results[grid.currentIndex].path : "",
-                command: root.results[grid.currentIndex] ? root.applyCommand(root.results[grid.currentIndex].path) : [],
+                shown: carousel.shown.length,
+                current: image ? image.path : "",
+                command: image ? root.applyCommand(image.path) : [],
                 notice: root.notice
             });
         }
@@ -159,108 +148,59 @@ Column {
         }
     }
 
-    Row {
-        width: parent.width
-        spacing: Theme.gap
-
-        Text {
-            id: title
-
-            text: I18n.tr("Images")
-            color: Theme.foreground
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.font.title
-            font.bold: true
-        }
-
-        Text {
-            anchors.baseline: title.baseline
-            width: parent.width - title.width - Theme.gap
-            text: root.notice !== "" ? root.notice : I18n.tr("Enter applies · Esc closes")
-            color: root.notice !== "" ? Theme.urgent : Theme.muted
-            elide: Text.ElideRight
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.font.bodySmall
-        }
+    // A click away from the picker closes it. The carousel's card takes the
+    // clicks that land on it.
+    MouseArea {
+        anchors.fill: parent
+        onClicked: root.close()
     }
 
-    Rectangle {
-        width: parent.width
-        height: Theme.fontSize * 2.4
-        radius: Theme.radius
-        color: Theme.surfaceAlt
-        border.color: Theme.accent
-        border.width: Theme.borderWidth
+    SkewCarousel {
+        id: carousel
 
-        TextInput {
-            id: input
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        screen: root.screen
+        // A narrower carousel in a panel card, for the `center` and `bar`
+        // placements.
+        compact: (root.settings.placement || "overlay") !== "overlay"
+        names: root.paths
+        filterable: true
+        showLabels: root.settings.labels !== false
+        notice: root.notice
+        onActivated: index => root.apply(index)
+        onDismissed: root.close()
 
-            anchors.fill: parent
-            anchors.leftMargin: Theme.gap * 1.5
-            anchors.rightMargin: Theme.gap * 1.5
-            verticalAlignment: TextInput.AlignVCenter
-            focus: true
-            color: Theme.foreground
-            selectionColor: Theme.selection
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.font.body
-            onTextChanged: root.query = text
-            onAccepted: root.apply(grid.currentIndex)
-            Keys.onUpPressed: root.step(-root.columns)
-            Keys.onDownPressed: root.step(root.columns)
-            Keys.onTabPressed: root.step(1)
-            Keys.onBacktabPressed: root.step(-1)
-            // Left and Right move on screen: in a mirrored (right-to-left)
-            // panel the grid runs from the right, so Left is the next image.
-            Keys.onLeftPressed: event => {
-                if (cursorPosition === 0 || text === "")
-                    root.step(grid.LayoutMirroring.enabled ? 1 : -1);
-                else
-                    event.accepted = false;
-            }
-            Keys.onRightPressed: event => {
-                if (cursorPosition === text.length)
-                    root.step(grid.LayoutMirroring.enabled ? -1 : 1);
-                else
-                    event.accepted = false;
-            }
-        }
-    }
+        // One image, decoded at the selected item's size, so selecting a
+        // slice needs no second decode. The theme's background colour fills
+        // the slice until the decode finishes.
+        slice: Component {
+            Item {
+                id: picture
 
-    GridView {
-        id: grid
+                // The Loader that holds this item has the model index.
+                readonly property string path: root.paths[parent ? parent.modelIndex : -1] || ""
+                // Decoded, failed or nothing to decode: the carousel shows
+                // itself once every slice on screen says so.
+                readonly property bool ready: path === "" || photo.status === Image.Ready || photo.status === Image.Error
 
-        width: root.columns * root.cellWidth
-        height: Math.max(1, Math.min(Math.ceil(root.results.length / root.columns), root.rows)) * root.cellHeight
-        cellWidth: root.cellWidth
-        cellHeight: root.cellHeight
-        clip: true
-        keyNavigationWraps: false
-        boundsBehavior: Flickable.StopAtBounds
-        highlightMoveDuration: 0
-        model: root.results
-        onCurrentIndexChanged: positionViewAtIndex(currentIndex, GridView.Contain)
+                Rectangle {
+                    anchors.fill: parent
+                    color: Theme.background
+                }
 
-        delegate: Item {
-            id: cell
+                Image {
+                    id: photo
 
-            required property var modelData
-            required property int index
-
-            width: root.cellWidth
-            height: root.cellHeight
-
-            ImageCard {
-                x: Theme.gap
-                y: Theme.gap
-                width: root.cardWidth
-                path: cell.modelData.path
-                label: cell.modelData.label
-                showLabel: root.showLabels
-                selected: cell.GridView.isCurrentItem
-                pixelRatio: root.screen && root.screen.devicePixelRatio ? root.screen.devicePixelRatio : 1
-                onHovered: grid.currentIndex = cell.index
-                onPicked: root.apply(cell.index)
+                    anchors.fill: parent
+                    source: picture.path !== "" ? Paths.fileUrl(picture.path) : ""
+                    sourceSize.width: Math.round(carousel.geometry.expandedWidth * carousel.pixelRatio)
+                    sourceSize.height: Math.round(carousel.geometry.expandedHeight * carousel.pixelRatio)
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    cache: false
+                }
             }
         }
     }

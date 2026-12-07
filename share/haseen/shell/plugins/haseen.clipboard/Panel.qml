@@ -5,23 +5,31 @@ import qs.Haseen
 import qs.Haseen.Widgets
 import "Cliphist.js" as Cliphist
 
-// Clipboard history (cliphist), newest first. Type to search, arrows move,
-// Enter or a click copies the entry back (`cliphist decode | wl-copy`) and
-// closes, Delete or the trash button removes it. Image entries show a
+// Clipboard history (cliphist), newest first, on Omarchy's clipboard card
+// (shell/plugins/clipboard/Clipboard.qml, plan 223): centred over the
+// desktop, 875 x 600, the list on the left and the selected entry in full on
+// the right behind a hairline. No dim behind it (owner, 2026-10-25, plan
+// 123). Type to search; Up/Down (Tab) move, Home and End jump; Enter pastes
+// the entry into the window that had the keyboard (where it cannot, the
+// entry is copied and a notice says how to paste it); Shift+Enter only
+// copies; Delete removes the
+// entry, Shift+Delete clears the whole history after a confirm; Escape
+// clears the query, then closes. A click pastes. Image entries show a
 // thumbnail decoded on demand into $XDG_RUNTIME_DIR/haseen-clipboard/, a
 // private (0700) cache removed when the panel closes; without
 // XDG_RUNTIME_DIR no image is decoded (Cliphist.imageCommand). ALT + V opens
 // it (share/haseen/default/hypr/binds.lua), as does
 // `haseen shell ipc panel toggle haseen.clipboard`.
 //
-// Ctrl+P (or the eye button) toggles the preview pane, which shows the
-// selected entry in full: `cliphist list` collapses whitespace and truncates
-// a text preview to 100 characters, so the list alone cannot tell two long
-// entries apart. The toggle is persisted to shell.json as
-// `plugins."haseen.clipboard".settings.preview`. PageUp/PageDown scroll the
-// pane. The pane lives in a Loader bound to that setting, so a preview that
-// is off decodes nothing; Preview.qml documents the size bounds.
-Column {
+// Ctrl+P toggles the preview pane (on by default, owner, 2026-10-08, plan
+// 042): `cliphist list` collapses whitespace and truncates a text preview to
+// 100 characters, so the list alone cannot tell two long entries apart. The
+// toggle is persisted to shell.json as
+// `plugins."haseen.clipboard".settings.preview`; with it off the list takes
+// the whole card. PageUp/PageDown scroll the pane. The pane lives in a
+// Loader bound to that setting, so a preview that is off decodes nothing;
+// Preview.qml documents the size bounds.
+Item {
     id: root
 
     // Contract (architecture 5.2): every entry component gets these.
@@ -35,16 +43,27 @@ Column {
     }
     readonly property bool recording: service !== null && service.available
     readonly property string thumbDir: Cliphist.cacheDir(Quickshell.env("XDG_RUNTIME_DIR"))
-    readonly property int maxRows: typeof settings.maxRows === "number" && settings.maxRows >= 3 ? Math.round(settings.maxRows) : 10
-    readonly property int rowHeight: Math.round(Theme.fontSize * 2.2)
-    readonly property int imageHeight: Theme.fontSize * 6
     property string query: ""
     readonly property var results: Cliphist.filter(history.entries, query)
+    // Shift+Delete asks first; Enter clears, anything else keeps.
+    property bool confirmingClear: false
+
+    // The whole screen to draw on (placement "overlay"); otherwise the card's
+    // rows inside the panel host's card.
+    readonly property bool overlay: settings.placement === "overlay"
+    readonly property int gapsOut: Theme.gapsOut
+    readonly property int areaWidth: overlay && width > 0 ? width : (screen ? screen.width : 0)
+    readonly property int areaHeight: overlay && height > 0 ? height : (screen ? screen.height : 0)
+    // Omarchy's card and rows (Clipboard.qml:38-40).
+    readonly property int designWidth: typeof settings.width === "number" && settings.width >= 280 ? settings.width : 875
+    readonly property int designHeight: typeof settings.height === "number" && settings.height >= 200 ? settings.height : 600
+    readonly property int cardWidth: areaWidth > 0 ? Math.min(MenuMetrics.space(designWidth), areaWidth - gapsOut * 2) : MenuMetrics.space(designWidth)
+    readonly property int cardHeight: areaHeight > 0 ? Math.min(MenuMetrics.space(designHeight), areaHeight - gapsOut * 2) : MenuMetrics.space(designHeight)
+    readonly property int rowHeight: Math.max(MenuMetrics.space(50), Theme.font.body + Theme.font.caption + Theme.spacing.rowPaddingX * 2)
 
     // Preview pane, on by default (owner, 2026-10-08): the list alone shows
     // only cliphist's truncated one-line previews.
     readonly property bool previewOn: settings.preview !== false
-    readonly property int previewHeight: typeof settings.previewHeight === "number" && settings.previewHeight >= 80 ? Math.round(settings.previewHeight) : 220
     readonly property int maxBytes: Cliphist.limit(settings.previewMaxBytes, 8388608)
     readonly property int maxPixels: Cliphist.limit(settings.previewMaxPixels, 12000000)
     readonly property string settingsCli: Paths.haseenPath + "/../../bin/haseen-plugin-settings"
@@ -53,6 +72,14 @@ Column {
         const win = QsWindow.window;
         if (win && typeof win.closeRequested === "function")
             win.closeRequested();
+    }
+
+    function paste(index: int): void {
+        const entry = results[index];
+        if (!entry)
+            return;
+        history.paste(entry);
+        close();
     }
 
     function copy(index: int): void {
@@ -69,9 +96,19 @@ Column {
             history.remove(entry);
     }
 
+    function clearAll(): void {
+        confirmingClear = false;
+        history.clear();
+    }
+
     function shift(delta: int): void {
         if (results.length > 0)
             list.currentIndex = (list.currentIndex + delta + results.length) % results.length;
+    }
+
+    function jump(index: int): void {
+        if (results.length > 0)
+            list.currentIndex = Math.max(0, Math.min(index, results.length - 1));
     }
 
     // The runtime layer repaints the panel on the key itself; `haseen plugin
@@ -97,10 +134,59 @@ Column {
             previewPane.item.scroll(direction);
     }
 
-    onResultsChanged: list.currentIndex = Math.min(Math.max(list.currentIndex, 0), results.length - 1)
+    // Omarchy's keys (Clipboard.qml:360-400), with haseen's Ctrl+P and the
+    // pane's PageUp/PageDown. The FilterInput hands every key here first.
+    function handleKey(event: var): void {
+        const k = event.key;
+        const shiftHeld = (event.modifiers & Qt.ShiftModifier) !== 0;
+        event.accepted = true;
+        if (confirmingClear) {
+            if (k === Qt.Key_Return || k === Qt.Key_Enter)
+                clearAll();
+            else
+                confirmingClear = false;
+        } else if (k === Qt.Key_Escape) {
+            if (query !== "")
+                input.text = "";
+            else
+                close();
+        } else if (k === Qt.Key_P && (event.modifiers & Qt.ControlModifier)) {
+            togglePreview();
+        } else if (k === Qt.Key_U && event.modifiers === Qt.ControlModifier) {
+            input.text = "";
+        } else if (k === Qt.Key_Delete) {
+            if (shiftHeld)
+                confirmingClear = history.entries.length > 0;
+            else
+                remove(list.currentIndex);
+        } else if (k === Qt.Key_Up || k === Qt.Key_Backtab) {
+            shift(-1);
+        } else if (k === Qt.Key_Down || k === Qt.Key_Tab) {
+            shift(1);
+        } else if (k === Qt.Key_Home) {
+            jump(0);
+        } else if (k === Qt.Key_End) {
+            jump(results.length - 1);
+        } else if (k === Qt.Key_PageDown) {
+            scrollPreview(1);
+        } else if (k === Qt.Key_PageUp) {
+            scrollPreview(-1);
+        } else if (k === Qt.Key_Return || k === Qt.Key_Enter) {
+            if (shiftHeld)
+                copy(list.currentIndex);
+            else
+                paste(list.currentIndex);
+        } else {
+            event.accepted = false;
+        }
+    }
 
-    width: typeof settings.width === "number" && settings.width >= 280 ? settings.width : 480
-    spacing: Theme.gap
+    onResultsChanged: list.currentIndex = Math.min(Math.max(list.currentIndex, 0), results.length - 1)
+    onQueryChanged: if (input.text !== query)
+        input.text = query
+
+    implicitWidth: overlay ? MenuMetrics.space(designWidth) : card.width
+    implicitHeight: overlay ? MenuMetrics.space(designHeight) : card.height
 
     Component.onCompleted: input.forceActiveFocus()
     Component.onDestruction: {
@@ -127,6 +213,10 @@ Column {
 
         function copy(): void {
             root.copy(list.currentIndex);
+        }
+
+        function paste(): void {
+            root.paste(list.currentIndex);
         }
 
         function remove(): void {
@@ -188,220 +278,232 @@ Column {
         }
     }
 
-    Item {
-        width: parent.width
-        height: Theme.fontSize * 2
-
-        Text {
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            text: I18n.tr("Clipboard")
-            color: Theme.accent
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.font.title
-        }
-
-        Row {
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            height: parent.height
-            spacing: Theme.gap
-
-            Text {
-                anchors.verticalCenter: parent.verticalCenter
-                text: root.query === "" ? I18n.tn("%1 item", "%1 items", history.entries.length) : I18n.tr("%1 of %2", root.results.length, history.entries.length)
-                color: Theme.muted
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.font.body
-            }
-
-            BarButton {
-                height: parent.height
-                anchors.verticalCenter: parent.verticalCenter
-                glyph: root.previewOn ? "\uf06e" : "\uf070"
-                color: root.previewOn ? Theme.accent : Theme.muted
-                onClicked: root.togglePreview()
-            }
-        }
+    // No dim behind the card (owner, 2026-10-25, plan 123): a click outside
+    // it closes the panel.
+    MouseArea {
+        anchors.fill: parent
+        enabled: root.overlay
+        onClicked: root.close()
     }
 
-    Rectangle {
-        width: parent.width
-        height: Theme.fontSize * 2.4
-        radius: Theme.radius
-        color: Theme.surfaceAlt
-        border.color: input.activeFocus ? Theme.accent : Theme.border
-        border.width: Theme.borderWidth
+    MenuCard {
+        id: card
 
-        TextInput {
-            id: input
+        anchors.centerIn: root.overlay ? parent : undefined
+        // In a panel card the host's padding and border are outside it.
+        width: root.overlay ? root.cardWidth : Math.max(1, root.cardWidth - (Theme.spacing.popupPadding + MenuMetrics.borderWidth) * 2)
+        height: root.overlay ? root.cardHeight : Math.max(1, root.cardHeight - (Theme.spacing.popupPadding + MenuMetrics.borderWidth) * 2)
+        padding: root.overlay ? MenuMetrics.contentMargin : 0
+        color: root.overlay ? Theme.menu.background : "transparent"
+        borderSpec: root.overlay ? Theme.menu.borderSpec : ({ color: "transparent", width: 0 })
+
+        MouseArea {
+            anchors.fill: parent
+        }
+
+        Item {
+            id: keyCatcher
 
             anchors.fill: parent
-            anchors.leftMargin: Theme.gap * 1.5
-            anchors.rightMargin: Theme.gap * 1.5
-            verticalAlignment: TextInput.AlignVCenter
-            color: Theme.foreground
-            selectionColor: Theme.selection
-            font.family: Theme.fontFamily
-            font.pixelSize: Theme.font.subtitle
-            clip: true
-            onTextChanged: root.query = text
+            Keys.onPressed: event => root.handleKey(event)
+        }
 
-            // Runs before the specific handlers below; anything not accepted
-            // here falls through to them and then to the text field.
-            Keys.onPressed: event => {
-                if (event.key === Qt.Key_P && (event.modifiers & Qt.ControlModifier)) {
-                    root.togglePreview();
-                    event.accepted = true;
-                } else if (event.key === Qt.Key_PageDown) {
-                    root.scrollPreview(1);
-                    event.accepted = true;
-                } else if (event.key === Qt.Key_PageUp) {
-                    root.scrollPreview(-1);
-                    event.accepted = true;
+        Column {
+            anchors.fill: parent
+            anchors.topMargin: card.contentTop
+            anchors.rightMargin: card.contentRight
+            anchors.bottomMargin: card.contentBottom
+            anchors.leftMargin: card.contentLeft
+            spacing: MenuMetrics.contentSpacing
+
+            // A borderless heading-size query line, "Search clipboard…" at
+            // 0.58 until you type (Clipboard.qml:430-446). The clear-all
+            // confirm takes its place in the urgent colour.
+            Item {
+                width: parent.width
+                height: MenuMetrics.headerHeight
+
+                FilterInput {
+                    id: input
+
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: !root.confirmingClear
+                    readOnly: root.confirmingClear
+                    keyHandler: keyCatcher
+                    color: Theme.menu.text
+                    font.family: Theme.font.menuFamily
+                    font.pixelSize: MenuMetrics.headingSize
+                    onTextChanged: root.query = text
+                }
+
+                Text {
+                    anchors.fill: parent
+                    verticalAlignment: Text.AlignVCenter
+                    visible: !root.confirmingClear && input.text === "" && input.preeditText === ""
+                    text: I18n.tr("Search clipboard history") + "…"
+                    color: Theme.menu.text
+                    opacity: 0.58
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                    font.family: Theme.font.menuFamily
+                    font.pixelSize: MenuMetrics.headingSize
+                }
+
+                Text {
+                    anchors.fill: parent
+                    verticalAlignment: Text.AlignVCenter
+                    visible: root.confirmingClear
+                    text: I18n.tr("Clear the whole history? Enter clears it, any other key keeps it.")
+                    color: Theme.urgent
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                    font.family: Theme.font.menuFamily
+                    font.pixelSize: Theme.font.title
                 }
             }
-            Keys.onUpPressed: root.shift(-1)
-            Keys.onDownPressed: root.shift(1)
-            Keys.onTabPressed: root.shift(1)
-            Keys.onBacktabPressed: root.shift(-1)
-            Keys.onReturnPressed: root.copy(list.currentIndex)
-            Keys.onEnterPressed: root.copy(list.currentIndex)
-            Keys.onDeletePressed: event => {
-                if (input.text === "") {
-                    root.remove(list.currentIndex);
-                    event.accepted = true;
-                } else {
-                    event.accepted = false;
+
+            Item {
+                id: body
+
+                width: parent.width
+                height: Math.max(0, card.contentHeight - MenuMetrics.headerHeight - MenuMetrics.contentSpacing)
+
+                readonly property bool split: previewPane.active
+
+                Item {
+                    width: body.split ? Math.round(body.width / 2) : body.width
+                    height: body.height
+                    clip: true
+
+                    ListView {
+                        id: list
+
+                        anchors.fill: parent
+                        anchors.rightMargin: body.split ? MenuMetrics.contentMargin : 0
+                        visible: root.results.length > 0
+                        clip: true
+                        spacing: MenuMetrics.space(4)
+                        boundsBehavior: Flickable.StopAtBounds
+                        model: root.results
+                        currentIndex: 0
+                        highlightMoveDuration: 0
+
+                        delegate: Rectangle {
+                            id: row
+
+                            required property var modelData
+                            required property int index
+                            readonly property bool current: ListView.isCurrentItem
+                            // An image past the preview bounds stays a text
+                            // line: decoding it for a thumbnail would cost the
+                            // same pixmap as the pane. So does every image when
+                            // there is no private cache to decode it into.
+                            readonly property bool showImage: modelData.image && root.thumbDir !== "" && Cliphist.tooLarge(modelData, root.maxBytes, root.maxPixels) === ""
+                            readonly property string thumb: showImage ? root.thumbDir + "/" + modelData.id + "." + modelData.ext : ""
+                            property bool thumbReady: false
+
+                            width: ListView.view.width
+                            height: root.rowHeight
+                            radius: Theme.radius
+                            color: row.current ? Theme.menu.selectedBackground : "transparent"
+
+                            MouseArea {
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onPositionChanged: list.currentIndex = row.index
+                                onClicked: root.paste(row.index)
+                            }
+
+                            // Decoded once per id while the panel is open;
+                            // ListView only creates delegates for visible rows,
+                            // so only those decode. The pane shares this path
+                            // and this decode (Cliphist.imageCommand).
+                            Process {
+                                running: row.showImage
+                                command: Cliphist.imageCommand(row.modelData.id, row.thumb)
+                                onExited: code => row.thumbReady = code === 0
+                            }
+
+                            Row {
+                                anchors.fill: parent
+                                anchors.leftMargin: MenuMetrics.space(12)
+                                anchors.rightMargin: MenuMetrics.space(12)
+                                anchors.topMargin: MenuMetrics.space(8)
+                                anchors.bottomMargin: MenuMetrics.space(8)
+                                spacing: MenuMetrics.space(10)
+
+                                Image {
+                                    width: visible ? height : 0
+                                    height: parent.height
+                                    visible: row.showImage
+                                    source: row.thumbReady ? Paths.fileUrl(row.thumb) : ""
+                                    fillMode: Image.PreserveAspectCrop
+                                    asynchronous: true
+                                    cache: false
+                                    sourceSize.width: Math.max(1, Math.round(height))
+                                    sourceSize.height: Math.max(1, Math.round(height))
+                                }
+
+                                Text {
+                                    width: parent.width - (row.showImage ? parent.height + parent.spacing : 0)
+                                    height: parent.height
+                                    verticalAlignment: Text.AlignVCenter
+                                    text: row.modelData.preview.replace(/\s+/g, " ").trim()
+                                    color: row.current ? Theme.menu.selectedText : Theme.menu.text
+                                    opacity: row.modelData.image || row.modelData.binary ? 0.72 : 1
+                                    elide: Text.ElideRight
+                                    maximumLineCount: 1
+                                    textFormat: Text.PlainText
+                                    font.family: Theme.font.menuFamily
+                                    font.pixelSize: Theme.font.title
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Item {
+                    x: Math.round(body.width / 2)
+                    width: body.width - x
+                    height: body.height
+                    visible: body.split
+                    clip: true
+
+                    // The hairline between the panes (Clipboard.qml:548-555).
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        width: Theme.normalBorderWidth
+                        color: Theme.alpha(Theme.menu.border, 0.28)
+                    }
+
+                    // Nothing is instantiated, and nothing decodes, until the
+                    // preview is on.
+                    Loader {
+                        id: previewPane
+
+                        anchors.fill: parent
+                        anchors.leftMargin: MenuMetrics.contentMargin
+                        active: root.previewOn && root.results.length > 0
+                        sourceComponent: previewComponent
+                    }
+                }
+
+                // Omarchy's empty state, the clipboard glyph over a line
+                // (Clipboard.qml:586-607).
+                MenuEmptyState {
+                    anchors.centerIn: parent
+                    width: parent.width - MenuMetrics.contentMargin * 2
+                    visible: root.results.length === 0 && (!root.recording || history.loaded)
+                    glyph: "\u{f014c}"
+                    text: !history.available ? I18n.tr("cliphist is not installed.") : !root.recording ? I18n.tr("History is not being recorded: add haseen.clipboard to shell.json services.") : root.query === "" ? I18n.tr("Nothing copied yet.") : I18n.tr("No matches for \"%1\"", root.query.trim())
                 }
             }
-
-            Text {
-                anchors.left: parent.left
-                anchors.verticalCenter: parent.verticalCenter
-                visible: input.text === ""
-                text: I18n.tr("Search clipboard history")
-                color: Theme.muted
-                font: input.font
-            }
         }
-    }
-
-    Text {
-        width: parent.width
-        visible: !root.recording || (history.loaded && root.results.length === 0)
-        wrapMode: Text.WordWrap
-        text: !history.available ? I18n.tr("cliphist is not installed.") : !root.recording ? I18n.tr("History is not being recorded: add haseen.clipboard to shell.json services.") : root.query === "" ? I18n.tr("Nothing copied yet.") : I18n.tr("No matches.")
-        color: Theme.muted
-        font.family: Theme.fontFamily
-        font.pixelSize: Theme.font.body
-    }
-
-    ListView {
-        id: list
-
-        width: parent.width
-        height: Math.min(contentHeight, root.maxRows * root.rowHeight)
-        visible: root.results.length > 0
-        clip: true
-        boundsBehavior: Flickable.StopAtBounds
-        model: root.results
-        currentIndex: 0
-        highlightMoveDuration: 0
-
-        delegate: Item {
-            id: row
-
-            required property var modelData
-            required property int index
-            readonly property bool current: ListView.isCurrentItem
-            // An image past the preview bounds stays a text line: decoding it
-            // for a thumbnail would cost the same pixmap as the pane. So does
-            // every image when there is no private cache to decode it into.
-            readonly property bool showImage: modelData.image && root.thumbDir !== "" && Cliphist.tooLarge(modelData, root.maxBytes, root.maxPixels) === ""
-            readonly property string thumb: showImage ? root.thumbDir + "/" + modelData.id + "." + modelData.ext : ""
-            property bool thumbReady: false
-
-            width: list.width
-            height: showImage ? root.imageHeight : root.rowHeight
-
-            CursorSurface {
-                anchors.fill: parent
-                current: row.current
-                hasCursor: hover.containsMouse
-            }
-
-            MouseArea {
-                id: hover
-
-                anchors.fill: parent
-                hoverEnabled: true
-                onClicked: root.copy(row.index)
-            }
-
-            // Decoded once per id while the panel is open; ListView only
-            // creates delegates for visible rows, so only those decode. The
-            // pane shares this path and this decode (Cliphist.imageCommand).
-            Process {
-                running: row.showImage
-                command: Cliphist.imageCommand(row.modelData.id, row.thumb)
-                onExited: code => row.thumbReady = code === 0
-            }
-
-            Image {
-                anchors.left: parent.left
-                anchors.leftMargin: Theme.gap
-                anchors.verticalCenter: parent.verticalCenter
-                height: parent.height - Theme.gap
-                width: parent.width - del.width - Theme.gap * 3
-                visible: row.showImage
-                source: row.thumbReady ? Paths.fileUrl(row.thumb) : ""
-                fillMode: Image.PreserveAspectFit
-                horizontalAlignment: Image.AlignLeft
-                asynchronous: true
-                cache: false
-                sourceSize.width: Math.max(1, Math.round(width))
-                sourceSize.height: root.imageHeight
-            }
-
-            Text {
-                anchors.left: parent.left
-                anchors.leftMargin: Theme.gap
-                anchors.right: del.left
-                anchors.rightMargin: Theme.gap
-                anchors.verticalCenter: parent.verticalCenter
-                visible: !row.showImage
-                text: row.modelData.preview.replace(/\s+/g, " ").trim()
-                color: row.modelData.binary ? Theme.muted : Theme.foreground
-                elide: Text.ElideRight
-                maximumLineCount: 1
-                textFormat: Text.PlainText
-                font.family: Theme.fontFamily
-                font.pixelSize: Theme.font.body
-            }
-
-            BarButton {
-                id: del
-
-                anchors.right: parent.right
-                height: root.rowHeight
-                anchors.verticalCenter: parent.verticalCenter
-                glyph: "\uf1f8"
-                color: Theme.muted
-                onClicked: root.remove(row.index)
-            }
-        }
-    }
-
-    // Nothing is instantiated, and nothing decodes, until the preview is on.
-    Loader {
-        id: previewPane
-
-        width: parent.width
-        height: root.previewHeight
-        active: root.previewOn && root.results.length > 0
-        visible: active
-        sourceComponent: previewComponent
     }
 
     Component {

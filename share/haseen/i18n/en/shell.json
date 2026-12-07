@@ -71,10 +71,6 @@
   "%1 is a theme of yours: pick another name": "%1 is a theme of yours: pick another name",
   "%1 is back": "%1 is back",
   "%1 is down": "%1 is down",
-  "%1 items": {
-    "one": "%1 item",
-    "other": "%1 items"
-  },
   "%1 keys read off your board (accent) · dim = Wooting default · ▪ = unnamed Wooting action · blank = nothing mapped": {
     "one": "%1 key read off your board (accent) · dim = Wooting default · ▪ = unnamed Wooting action · blank = nothing mapped",
     "other": "%1 keys read off your board (accent) · dim = Wooting default · ▪ = unnamed Wooting action · blank = nothing mapped"
@@ -341,6 +337,7 @@
   "Clear filters": "Clear filters",
   "Clear notifications": "Clear notifications",
   "Clear selection": "Clear selection",
+  "Clear the whole history? Enter clears it, any other key keeps it.": "Clear the whole history? Enter clears it, any other key keeps it.",
   "Click method": "Click method",
   "Click remove again to delete it and its credentials": "Click remove again to delete it and its credentials",
   "Click the red dot to stop recording": "Click the red dot to stop recording",
@@ -381,6 +378,7 @@
   "Continuous Rapid Trigger %1 mm": "Continuous Rapid Trigger %1 mm",
   "Controller: %1": "Controller: %1",
   "Cool": "Cool",
+  "Copied": "Copied",
   "Copied: %1": "Copied: %1",
   "Copy %1": "Copy %1",
   "Copy IP": "Copy IP",
@@ -490,7 +488,6 @@
   "Enter a literal local address. haseen does no DNS lookups or probes. A loopback address is reachable only from this computer. The terminal asks you to confirm any other address, including a wildcard. The helper runs in that terminal until you stop it with Ctrl+C.": "Enter a literal local address. haseen does no DNS lookups or probes. A loopback address is reachable only from this computer. The terminal asks you to confirm any other address, including a wildcard. The helper runs in that terminal until you stop it with Ctrl+C.",
   "Enter a port.": "Enter a port.",
   "Enter an IP address": "Enter an IP address",
-  "Enter applies · Esc closes": "Enter applies · Esc closes",
   "Enter opens it on todoist.com.": "Enter opens it on todoist.com.",
   "Enter or Down: pictures · Esc closes": "Enter or Down: pictures · Esc closes",
   "Enter password": "Enter password",
@@ -609,7 +606,6 @@
   "Identity (user@domain)": "Identity (user@domain)",
   "Idle": "Idle",
   "Image": "Image",
-  "Images": "Images",
   "Images are not decoded: XDG_RUNTIME_DIR is not set, and there is no other private place to put them.": "Images are not decoded: XDG_RUNTIME_DIR is not set, and there is no other private place to put them.",
   "Images are not decoded: the image cache (or XDG_RUNTIME_DIR) is not a private directory of yours.": "Images are not decoded: the image cache (or XDG_RUNTIME_DIR) is not a private directory of yours.",
   "Import a profile first": "Import a profile first",
@@ -813,7 +809,6 @@
   "No longer shared": "No longer shared",
   "No matches": "No matches",
   "No matches for \"%1\"": "No matches for \"%1\"",
-  "No matches.": "No matches.",
   "No matching command": "No matching command",
   "No matching emoji": "No matching emoji",
   "No matching window": "No matching window",
@@ -961,6 +956,7 @@
   "Passphrase": "Passphrase",
   "Passphrase required": "Passphrase required",
   "Password": "Password",
+  "Paste it with Ctrl+V, or Ctrl+Shift+V in a terminal.": "Paste it with Ctrl+V, or Ctrl+Shift+V in a terminal.",
   "Paste your Todoist API token: Todoist › Settings › Integrations › Developer. It is kept in a private file under ~/.local/state, never in shell.json.": "Paste your Todoist API token: Todoist › Settings › Integrations › Developer. It is kept in a private file under ~/.local/state, never in shell.json.",
   "Pause": "Pause",
   "Pause all": "Pause all",
@@ -1189,7 +1185,7 @@
     "other": "Search %1 bindings"
   },
   "Search a screen region": "Search a screen region",
-  "Search applications": "Search applications",
+  "Search apps": "Search apps",
   "Search city (empty = automatic)": "Search city (empty = automatic)",
   "Search clipboard history": "Search clipboard history",
   "Search emoji": "Search emoji",

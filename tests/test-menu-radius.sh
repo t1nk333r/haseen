@@ -12,10 +12,11 @@
 # Run through tests/run.sh: it sources tests/lib.sh, whose sandbox moves HOME
 # off the live machine. Run directly, the fixtures land in the real ~/.config.
 [[ -v TESTS_RUN ]] || { echo "run it as: tests/run.sh ${BASH_SOURCE[0]}" >&2; return 2 2>/dev/null || exit 2; }
-# haseen.menu rounds its card with the frame's radius, live (plan 046): the
-# menu Panel.qml under the real engine follows a frame.radius edit in
-# ~/.config/haseen/shell.json at once, as the frame does, instead of waiting
-# for the next `haseen theme set`.
+# haseen.menu rounds its card like the windows (plan 223): at Theme.radius,
+# Hyprland's decoration:rounding, as Omarchy's menu takes Style.cornerRadius
+# (Menu.qml:125), so the owner's one radius for the menu and the windows
+# (plan 046) holds. A frame.radius edit in ~/.config/haseen/shell.json moves
+# the screen frame, live, and leaves the menu where the windows are.
 
 QS_BIN=${QS_BIN:-/usr/bin/qs}
 
@@ -59,6 +60,7 @@ ShellRoot {
                 }
                 probe.panel = c.createObject(null, { pluginId: "haseen.menu", settings: Plugins.settingsFor("haseen.menu") });
                 probe.result.frame20 = Config.frameRadius;
+                probe.result.windows = Theme.radius;
                 probe.result.menu20 = probe.panel.cornerRadius;
                 probe.phase = 1;
                 writer.running = true;
@@ -91,7 +93,8 @@ QML
     r() { jq -r "$1" <<<"$result"; }
     assert_eq "the harness made the menu panel" "null" "$(r .error)"
     assert_eq "the frame reads frame.radius 20" "20" "$(r .frame20)"
-    assert_eq "the menu rounds at the frame's 20" "20" "$(r .menu20)"
+    assert_eq "the menu rounds like the windows, not at the frame's 20" "$(r .windows)" "$(r .menu20)"
+    assert_eq "the windows' radius is not the frame's here" "no" "$([[ $(r .windows) == 20 ]] && echo yes || echo no)"
     assert_eq "an edit to 5 reaches the frame" "5" "$(r .frame5)"
-    assert_eq "and the menu, with no theme set" "5" "$(r .menu5)"
+    assert_eq "and leaves the menu like the windows" "$(r .windows)" "$(r .menu5)"
 fi

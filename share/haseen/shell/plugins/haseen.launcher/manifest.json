@@ -3,7 +3,7 @@
   "id": "haseen.launcher",
   "name": "Launcher",
   "version": "1.0.0",
-  "description": "Fuzzy application launcher; input starting with a launcher-provider prefix goes to that provider",
+  "description": "Fuzzy application launcher on the menu's card; input starting with a launcher-provider prefix goes to that provider",
   "kinds": [
     "panel"
   ],
@@ -23,8 +23,8 @@
     },
     "placement": {
       "type": "string",
-      "default": "center",
-      "description": "Where the launcher opens: center (the middle of the screen, where SUPER + SPACE's menu opens) or bar (a panel under the bar, where it opened before plan 125)"
+      "default": "overlay",
+      "description": "Where the launcher opens: overlay (the menu's card centred over the desktop, which Escape or a click outside it closes; no dim behind it), center (a panel in the middle of the screen) or bar (a panel under the bar). In a panel, Escape closes the launcher at once"
     },
     "debugIpc": {
       "type": "boolean",

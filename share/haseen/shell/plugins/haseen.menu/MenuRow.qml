@@ -7,9 +7,9 @@ import "MenuStyle.js" as Style
 // One row of haseen.menu (Panel.qml's ListView delegate), Omarchy's row: a
 // glyph or app icon in a fixed column, the label, the description under it
 // while a search runs (always in a pick list), a chevron on submenus. The
-// selected row is tinted with the foreground and draws in the accent; it
-// changes at once, with no moving highlight to lag behind or overshoot. Roles
-// come from MenuModel.displayRow and MenuModel.pickRows.
+// selected row takes the [menu] selected fill, border and text; it changes at
+// once, with no moving highlight to lag behind or overshoot. Roles come from
+// MenuModel.displayRow and MenuModel.pickRows.
 //
 // Adapted from Omarchy shell/plugins/menu/Menu.qml (MIT, Copyright (c)
 // David Heinemeier Hansson).
@@ -37,16 +37,20 @@ Rectangle {
     height: menu.rowHeightForDetail(detail)
     radius: menu.cornerRadius
     color: hasCursor ? menu.selectedBackground : "transparent"
-    // haseen's `disabled` rows (software already installed) stay readable but
-    // recede; the cursor skips them.
-    opacity: disabled ? 0.5 : 1
+    // A gradient selected border is drawn flat: Omarchy's default theme has
+    // none (selected-border alpha 0), and a row is too small to show one.
+    border.color: hasCursor && menu.rowReservedBorder > 0 ? menu.selectedBorderSpec.color : "transparent"
+    border.width: hasCursor ? menu.rowReservedBorder : 0
+    // Faded: the row is here to say the software is already installed, not
+    // to be picked (Menu.qml:1497-1499); the cursor skips it.
+    opacity: disabled ? Style.DISABLED : 1
 
     Text {
         id: glyph
 
         visible: row.hasIcon && !row.isApp
         anchors.left: parent.left
-        anchors.leftMargin: row.menu.space(8)
+        anchors.leftMargin: row.menu.rowReservedBorder + row.menu.space(8)
         y: content.y + labelText.y + (labelText.height - height) / 2
         width: row.menu.iconColumn
         text: row.icon
@@ -61,7 +65,7 @@ Rectangle {
     IconImage {
         visible: row.isApp
         anchors.left: parent.left
-        anchors.leftMargin: row.menu.space(8) + (row.menu.iconColumn - implicitSize) / 2
+        anchors.leftMargin: row.menu.rowReservedBorder + row.menu.space(8) + (row.menu.iconColumn - implicitSize) / 2
         y: content.y + labelText.y + (labelText.height - height) / 2
         implicitSize: row.menu.iconSize
         asynchronous: true
@@ -72,7 +76,7 @@ Rectangle {
         id: content
 
         anchors.left: row.hasIcon ? glyph.right : parent.left
-        anchors.leftMargin: row.hasIcon ? row.menu.space(6) : row.menu.space(18)
+        anchors.leftMargin: row.hasIcon ? row.menu.space(6) : row.menu.rowReservedBorder + row.menu.space(18)
         anchors.right: trail.left
         anchors.rightMargin: row.menu.space(6)
         anchors.verticalCenter: parent.verticalCenter
@@ -96,7 +100,8 @@ Rectangle {
             visible: row.menu.detailShown(row.detail)
             // A path reads from the right in a right-to-left menu (plan 109).
             text: I18n.rightToLeft && row.kind !== "pick" ? row.detail.replace(/ › /g, " ‹ ") : row.detail
-            color: row.hasCursor ? row.menu.detailOnSelected : row.menu.detailOnCard
+            color: row.menu.foreground
+            opacity: Style.DETAIL
             elide: Text.ElideRight
             textFormat: Text.PlainText
             font.family: row.menu.fontFamily
@@ -108,7 +113,7 @@ Rectangle {
         id: trail
 
         anchors.right: parent.right
-        anchors.rightMargin: row.menu.space(8)
+        anchors.rightMargin: row.menu.rowReservedBorder + row.menu.space(8)
         y: content.y + labelText.y + (labelText.height - height) / 2
         width: row.menu.space(14)
         text: row.submenu ? (I18n.rightToLeft ? "‹" : "›") : ""
@@ -125,7 +130,7 @@ Rectangle {
 
         anchors.fill: parent
         hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
+        cursorShape: row.disabled ? Qt.ArrowCursor : Qt.PointingHandCursor
         onEntered: row.hovered(row, {
             x: mouseArea.mouseX,
             y: mouseArea.mouseY

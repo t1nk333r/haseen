@@ -22,6 +22,9 @@ Item {
     property int decodeHeight: 0
 
     property var colours: ({})
+    // Decoded, failed or nothing to decode: SkewCarousel shows itself once
+    // every slice on screen says so (plan 223).
+    readonly property bool ready: previewPath === "" || image.status === Image.Ready || image.status === Image.Error
     readonly property bool wide: width > height
     readonly property var stripKeys: ["red", "yellow", "green", "cyan", "blue", "magenta", "accent", "foreground"]
     readonly property var ansiKeys: ({

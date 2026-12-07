@@ -22,3 +22,5 @@ PanelHero 1.0 PanelHero.qml
 PanelActionButton 1.0 PanelActionButton.qml
 PanelToolTip 1.0 PanelToolTip.qml
 FilterInput 1.0 FilterInput.qml
+MenuCard 1.0 MenuCard.qml
+MenuEmptyState 1.0 MenuEmptyState.qml

@@ -61,9 +61,9 @@ for id in "${IDS[@]}"; do
     code="$(cat "$PLUGINS/$id"/*.qml)"
     assert_contains "$id really runs something (exec)" "$code" "Process {"
 done
-# files:read is earned: the picker grids decode image files, the background
+# files:read is earned: the picker decodes image files, the background
 # panel reads the theme name, the agents panel's helper reads /proc.
-assert_contains "imagepicker reads image files" "$(cat "$PLUGINS/haseen.imagepicker/ImageCard.qml")" "Paths.fileUrl(card.path)"
+assert_contains "imagepicker reads image files" "$(cat "$PLUGINS/haseen.imagepicker/Panel.qml")" "Paths.fileUrl(picture.path)"
 assert_contains "background reads the theme name" "$(cat "$PLUGINS/haseen.background/Panel.qml")" 'Paths.userState + "/current/theme.name"'
 assert_contains "agents reads /proc" "$(cat "$PLUGINS/haseen.agents/agents-list.sh")" 'proc="${HASEEN_SYSROOT:-}/proc"'
 # Nothing here writes a file, asks the network or posts a notification, so no
