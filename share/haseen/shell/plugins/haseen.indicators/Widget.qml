@@ -211,47 +211,11 @@ Item {
         }
     }
 
-    // The hovered cell's tooltip; the window exists only while one is hovered.
-    LazyLoader {
-        active: root.tipItem !== null && root.tipText !== ""
-
-        PopupWindow {
-            // Opens away from the bar edge, whichever edge that is.
-            readonly property string pos: Config.barPosition
-            readonly property int away: pos === "bottom" ? Edges.Top : pos === "left" ? Edges.Right : pos === "right" ? Edges.Left : Edges.Bottom
-
-            visible: true
-            color: "transparent"
-            anchor.item: root.tipItem
-            anchor.edges: away
-            anchor.gravity: away
-            anchor.margins.top: pos === "top" ? Theme.gap : 0
-            anchor.margins.bottom: pos === "bottom" ? Theme.gap : 0
-            anchor.margins.left: pos === "left" ? Theme.gap : 0
-            anchor.margins.right: pos === "right" ? Theme.gap : 0
-            implicitWidth: Math.ceil(label.implicitWidth) + Theme.gap * 2
-            implicitHeight: Math.ceil(label.implicitHeight) + Theme.gap * 2
-
-            Rectangle {
-                anchors.fill: parent
-                color: Theme.surface
-                radius: Theme.radius
-                border.width: Theme.borderWidth
-                border.color: Theme.border
-                // The tooltip's own window; the bar itself is never mirrored.
-                LayoutMirroring.enabled: I18n.rightToLeft
-                LayoutMirroring.childrenInherit: true
-
-                Text {
-                    id: label
-                    anchors.centerIn: parent
-                    text: I18n.tr(root.tipText)
-                    textFormat: Text.PlainText
-                    color: Theme.foreground
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.font.body
-                }
-            }
-        }
+    // The hovered cell's tooltip (BarTooltip: Omarchy's delay and look); the
+    // window exists only while one shows.
+    BarTooltip {
+        target: root.tipItem
+        shown: root.tipItem !== null
+        text: I18n.tr(root.tipText)
     }
 }

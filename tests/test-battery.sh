@@ -236,7 +236,9 @@ Window {
         eq("rate", ["8.4 W", "12 W", ""], [8.43, -12, 0].map(M.rate));
         eq("energy", ["41.2 / 50 Wh", ""], [M.energy(41.24, 50), M.energy(1, 0)]);
         eq("health", ["88%", "", ""], [M.health(88.4, true), M.health(0, true), M.health(90, false)]);
-        eq("glyphs", ["\u{F008E}", "\u{F007E}", "\u{F0079}", "\u{F0084}"], [M.glyph(0, false), M.glyph(52, false), M.glyph(100, false), M.glyph(30, true)]);
+        eq("glyphs", ["\u{F008E}", "\u{F007E}", "\u{F0079}", "\u{F0088}"], [M.glyph(0, false), M.glyph(52, false), M.glyph(100, false), M.glyph(30, true)]);
+        // Plan 220: Omarchy's charging glyph per tenth, and its full one.
+        eq("charging glyphs", ["\u{F089C}", "\u{F089D}", "\u{F0085}", "\u{F0085}", "\u{F008B}"], [M.glyph(5, true), M.glyph(45, true), M.glyph(99, true), M.glyph(100, true, true), M.glyph(85, true, false)]);
         eq("charging states", [false, true, false, true, true], [0, 1, 2, 4, 5].map(M.isCharging));
         eq("profile names", ["power-saver", "balanced", "performance", ""], [0, 1, 2, 7].map(M.profileName));
         eq("profile labels", ["Power saver", "Balanced", "Performance"], ["power-saver", "balanced", "performance"].map(M.profileLabel));
@@ -260,7 +262,7 @@ if [[ -x $QML ]]; then
     while read -r line; do
         assert_eq "js: ${line#*UNIT-FAIL }" "" "fail"
     done < <(grep 'UNIT-FAIL' <<<"$units" || true)
-    assert_eq "js unit count" "81" "$(grep -c 'UNIT-PASS' <<<"$units")"
+    assert_eq "js unit count" "82" "$(grep -c 'UNIT-PASS' <<<"$units")"
 else
     _fail "qml runner missing: $QML"
 fi

@@ -1,12 +1,14 @@
 # shellcheck shell=bash
-# haseen:covers share/haseen/shell/Haseen/Widgets/{BarTooltip.qml,qmldir}
+# haseen:covers share/haseen/shell/Haseen/Widgets/{BarTooltip,BarTooltipWarmth}.qml
+# haseen:covers share/haseen/shell/Haseen/Widgets/qmldir
 # haseen:covers share/haseen/shell/plugins/haseen.{idle,pager}/Widget.qml
 # haseen:covers share/haseen/i18n/{ar,en}/shell.json tools/smoke-session.conf
 # Run through tests/run.sh: it sources tests/lib.sh, whose sandbox moves HOME
 # off the live machine. Run directly, the fixtures land in the real ~/.config.
 [[ -v TESTS_RUN ]] || { echo "run it as: tests/run.sh ${BASH_SOURCE[0]}" >&2; return 2 2>/dev/null || exit 2; }
 # Hover text on the bar's indicator icons (plan 207, after Omarchy 4.6's
-# b02dd992d, pull request 19205). haseen.indicators already had its tooltips;
+# b02dd992d, pull request 19205). Since plan 220 the first one waits 400 ms
+# and the next, moments after, shows at once (Omarchy's warm window). haseen.indicators already had its tooltips;
 # the default bar shows Stay Awake and Do Not Disturb through haseen.idle and
 # haseen.pager instead, which had none. Each now opens a BarTooltip while the
 # pointer is on it and only then. Qt's offscreen platform has a pointer resting
@@ -93,7 +95,10 @@ ShellRoot {
             next();
             return;
         case 1:
-            if (!waited(3))
+            // Omarchy's 400 ms before the first tooltip shows (plan 220).
+            if (waited(2) && out.idleEarly === undefined)
+                out.idleEarly = tip(idle).item !== null;
+            if (!waited(6))
                 return;
             out.idleHovered = tip(idle).shown;
             out.idleWindow = tip(idle).item !== null;
@@ -171,7 +176,10 @@ assert_eq "in a window of its own" true "$(w .idleWindow)"
 assert_eq "which goes when the pointer leaves" false "$(w .idleLeft)"
 assert_eq "the bell under Do Not Disturb names it" "Do Not Disturb on" "$(w .pagerText)"
 assert_eq "no bell tooltip until hovered" false "$(w .pagerAway)"
+# The bell was hovered 300 ms before its window was checked, under 400 ms:
+# moments after the Stay Awake tooltip hid, it showed at once.
 assert_eq "hovered, it shows" true "$(w .pagerWindow)"
+assert_eq "not before Omarchy's 400 ms delay" false "$(w .idleEarly)"
 assert_eq "with nothing held back the bell has nothing to say" "" "$(w .pagerQuietText)"
 assert_eq "and opens no window" false "$(w .pagerQuietWindow)"
 assert_not_contains "the widgets log no QML warning" "$OUTPUT" "Widgets/BarTooltip.qml"

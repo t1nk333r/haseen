@@ -11,7 +11,9 @@ import "Model.js" as Model
 // click re-reads the timezone window. Hover shows the full next-prayer line.
 //
 // Adapted from BarWidget.qml in OmaPrayers (MIT, Copyright (c) 2026 Salem
-// Sayed); see LICENSE and UPSTREAM.md beside this file.
+// Sayed); see LICENSE and UPSTREAM.md beside this file. Drawn as the rest of
+// the bar since plan 220: a bar button (the icon-only label as an icon), no
+// hover fill, a pointing hand on the strip, and the bar's tooltip.
 Item {
     id: root
 
@@ -51,7 +53,9 @@ Item {
         anchors.fill: parent
         visible: root.ready
         vertical: root.vertical
-        text: root.stripMode ? "" : root.displayText
+        inBar: true
+        glyph: !root.stripMode && root.iconOnly ? root.displayText : ""
+        text: root.stripMode || root.iconOnly ? "" : root.displayText
         color: root.tone
         opacity: root.dim
         onClicked: b => root.onClick(b)
@@ -119,18 +123,7 @@ Item {
         }
     }
 
-    // The strip has no BarButton under it: its own hover tint and clicks.
-    Rectangle {
-        anchors.fill: parent
-        anchors.topMargin: 3
-        anchors.bottomMargin: 3
-        z: -1
-        radius: Theme.radius
-        color: Theme.surfaceAlt
-        visible: root.stripMode && hover.hovered
-    }
-
-    // Passive: BarButton keeps its own hover tint in the text modes.
+    // Passive: the tooltip's hover, over the button and the strip alike.
     HoverHandler {
         id: hover
     }
@@ -138,53 +131,19 @@ Item {
     MouseArea {
         anchors.fill: parent
         enabled: root.stripMode
+        cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
         onClicked: event => root.onClick(event.button)
     }
 
-    // Hover line (next prayer, time, method); the window exists only while hovered.
-    LazyLoader {
-        active: hover.hovered && root.ready && root.host.tooltipText !== ""
-
-        PopupWindow {
-            readonly property string pos: Config.barPosition
-            readonly property int away: pos === "bottom" ? Edges.Top : pos === "left" ? Edges.Right : pos === "right" ? Edges.Left : Edges.Bottom
-
-            visible: true
-            color: "transparent"
-            anchor.item: root
-            anchor.edges: away
-            anchor.gravity: away
-            anchor.margins.top: pos === "top" ? Theme.gap : 0
-            anchor.margins.bottom: pos === "bottom" ? Theme.gap : 0
-            anchor.margins.left: pos === "left" ? Theme.gap : 0
-            anchor.margins.right: pos === "right" ? Theme.gap : 0
-            implicitWidth: Math.ceil(label.implicitWidth) + Theme.gap * 2
-            implicitHeight: Math.ceil(label.implicitHeight) + Theme.gap * 2
-
-            Rectangle {
-                anchors.fill: parent
-                // A window of its own, outside the bar: the line is in the
-                // names' language, so it mirrors with them, as the strip does
-                // (plan 109). One centred line, so nothing moves today.
-                LayoutMirroring.enabled: root.ready && root.host.isArabic
-                LayoutMirroring.childrenInherit: true
-                color: Theme.surface
-                radius: Theme.radius
-                border.width: Theme.borderWidth
-                border.color: Theme.border
-
-                Text {
-                    id: label
-
-                    anchors.centerIn: parent
-                    text: root.host ? root.host.tooltipText : ""
-                    textFormat: Text.PlainText
-                    color: Theme.foreground
-                    font.family: root.host && root.host.isArabic ? root.host.arabicFont : Theme.fontFamily
-                    font.pixelSize: Theme.font.body
-                }
-            }
-        }
+    // Hover line (next prayer, time, method); the window exists only while
+    // it shows. In the names' language, so it mirrors with them, as the strip
+    // does (plan 109).
+    BarTooltip {
+        target: root
+        shown: hover.hovered && root.ready
+        text: root.host ? root.host.tooltipText : ""
+        fontFamily: root.host && root.host.isArabic ? root.host.arabicFont : Theme.fontFamily
+        mirrored: root.ready && root.host.isArabic
     }
 }

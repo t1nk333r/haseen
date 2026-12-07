@@ -1,11 +1,14 @@
 // Adapted from Omarchy shell/plugins/bar/widgets/Tray.qml (TrayItem).
 // MIT, Copyright (c) David Heinemeier Hansson.
-// haseen: own file, theme tokens, haseen's popup tooltip. The double-click
-// for Wine items is Omarchy 4.6's (e1266465d, plan 216).
+// haseen: own file, theme tokens, the bar's tooltip (BarTooltip). The
+// double-click for Wine items is Omarchy 4.6's (e1266465d, plan 216). No
+// hover fill: an iconSize icon in an iconSlot cell and a pointing hand, as
+// Omarchy 4.6 draws it (Tray.qml:950-975; plan 220).
 import QtQuick
 import Quickshell
 import Quickshell.Services.SystemTray
 import qs.Haseen
+import qs.Haseen.Widgets
 import "Items.js" as Items
 
 // One StatusNotifier item. Left click activates it (or opens the menu of a
@@ -15,7 +18,7 @@ Item {
     id: root
 
     required property SystemTrayItem modelData
-    property int extent: Theme.fontSize + Theme.gap * 2
+    property int extent: Theme.barMetrics.iconSlot
 
     signal menuRequested(SystemTrayItem item, Item anchor, real x, real y)
 
@@ -24,18 +27,11 @@ Item {
     implicitWidth: extent
     implicitHeight: extent
 
-    Rectangle {
-        anchors.fill: parent
-        anchors.margins: 3
-        radius: Theme.radius
-        color: Theme.surfaceAlt
-        visible: mouse.containsMouse
-    }
-
     TrayIcon {
-        anchors.centerIn: parent
-        width: Theme.fontSize + 2
-        height: Theme.fontSize + 2
+        x: Math.round((parent.width - width) / 2)
+        y: Math.round((parent.height - height) / 2)
+        width: Theme.barMetrics.iconSize
+        height: Theme.barMetrics.iconSize
         icon: root.modelData.icon
     }
 
@@ -69,48 +65,12 @@ Item {
         onWheel: event => root.modelData.scroll(event.angleDelta.y, false)
     }
 
-    // Hover tooltip; the window exists only while hovered.
-    LazyLoader {
-        active: mouse.containsMouse && root.tooltip !== ""
-
-        PopupWindow {
-            readonly property string pos: Config.barPosition
-            readonly property int away: pos === "bottom" ? Edges.Top : pos === "left" ? Edges.Right : pos === "right" ? Edges.Left : Edges.Bottom
-
-            visible: true
-            color: "transparent"
-            anchor.item: root
-            anchor.edges: away
-            anchor.gravity: away
-            anchor.margins.top: pos === "top" ? Theme.gap : 0
-            anchor.margins.bottom: pos === "bottom" ? Theme.gap : 0
-            anchor.margins.left: pos === "left" ? Theme.gap : 0
-            anchor.margins.right: pos === "right" ? Theme.gap : 0
-            implicitWidth: Math.ceil(label.width) + Theme.gap * 2
-            implicitHeight: Math.ceil(label.implicitHeight) + Theme.gap * 2
-
-            Rectangle {
-                anchors.fill: parent
-                color: Theme.surface
-                radius: Theme.radius
-                border.width: Theme.borderWidth
-                border.color: Theme.border
-
-                Text {
-                    id: label
-
-                    anchors.centerIn: parent
-                    // Apps put whole sentences (or a playing track's lyrics)
-                    // in the title; wrap them instead of a screen-wide popup.
-                    width: Math.min(implicitWidth, Theme.fontSize * 30)
-                    wrapMode: Text.Wrap
-                    text: root.tooltip
-                    textFormat: Text.PlainText
-                    color: Theme.foreground
-                    font.family: Theme.fontFamily
-                    font.pixelSize: Theme.font.body
-                }
-            }
-        }
+    // Hover tooltip; the window exists only while it shows. Apps put whole
+    // sentences (or a playing track's lyrics) in the title: it wraps.
+    BarTooltip {
+        target: root
+        shown: mouse.containsMouse
+        text: root.tooltip
+        maxWidth: Theme.fontSize * 30
     }
 }

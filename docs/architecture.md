@@ -216,7 +216,7 @@ shell's own helpers: `qs ipc`, `wl-copy`, `haseen` CLI writes, probes.
   - `ClockDayName`: pure date-format handling shared by the `haseen.clock` widget and calendar panel.
   - `I18n`: the interface language (§5.8): `tr`, `tn`, `mark`, `formatDate`, `formatNumber`, `rightToLeft`, `locale`, `menuEntry`; its catalogs and `~/.config/haseen/language` are watched.
   - `SecurityRoute`: the one-shot page/item hand-off from the menu's Security rows to the optional `haseen.security` panel (plan 088); `shell/Haseen/SecurityEvidence.js` validates the VAPT CLI's JSON for both, so neither plugin imports the other's files.
-- `qs.Haseen.Widgets` holds the shared primitives (`BarButton`, `Glyph`, `PanelSurface`, `BrandImage`, `Pill`, `TrackBar`) and, since plan 115, Omarchy's panel controls on Theme tokens: `PanelButton` (Omarchy's `Button`), `PanelSwitch` (`ToggleSwitch`), `PanelSectionHeader`, `PanelSeparator`, `CursorSurface` and `BorderRing` (a gradient border); since plan 152, `SkewCarousel` and `SkewSlice`, Omarchy's image-picker carousel and its slanted slice, with the arithmetic in `Carousel.js`; since plan 219, `PanelHero` (a panel's head: display glyph, bold title, uppercase caption in `Theme.dim()`, a trailing control), `PanelActionButton` (a borderless square icon button, `urgent` and `outlined` variants), `PanelToolTip` (Omarchy's 400 ms hint) and `FilterInput` (a search line with its caret hidden at the end that takes input-method text), with `TrackBar` drawn as Omarchy's PanelSlider and `PanelButton` and `Pill` giving to 0.97 under a press. `Theme.easeOut` is Omarchy's ease-out curve for motion that answers the pointer. The `Panel` prefix keeps them from shadowing a plugin's own `Button.qml` or `ToggleSwitch.qml`: an explicit module import outranks the plugin directory's implicit one.
+- `qs.Haseen.Widgets` holds the shared primitives (`BarButton`, `Glyph`, `PanelSurface`, `BrandImage`, `Pill`, `TrackBar`) and, since plan 115, Omarchy's panel controls on Theme tokens: `PanelButton` (Omarchy's `Button`), `PanelSwitch` (`ToggleSwitch`), `PanelSectionHeader`, `PanelSeparator`, `CursorSurface` and `BorderRing` (a gradient border); since plan 152, `SkewCarousel` and `SkewSlice`, Omarchy's image-picker carousel and its slanted slice, with the arithmetic in `Carousel.js`; since plan 219, `PanelHero` (a panel's head: display glyph, bold title, uppercase caption in `Theme.dim()`, a trailing control), `PanelActionButton` (a borderless square icon button, `urgent` and `outlined` variants), `PanelToolTip` (Omarchy's 400 ms hint) and `FilterInput` (a search line with its caret hidden at the end that takes input-method text), with `TrackBar` drawn as Omarchy's PanelSlider and `PanelButton` and `Pill` giving to 0.97 under a press. Since plan 220 it also holds the bar's own primitives after Omarchy's: `BarButton`'s bar look (`inBar`, set by `BarSlot`: an iconSlot cell, the label left of the icon, no hover fill, the 0.9 press), `OpticalGlyph` (an icon's ink scaled to `Theme.barMetrics.iconSize`), `BarOpenMark` (the 2 px accent mark on a widget whose panel is open) and `BarTooltip` (400 ms before the first tooltip, at once for 400 ms after one hides, shared through the `BarTooltipWarmth` singleton). `Theme.easeOut` is Omarchy's ease-out curve for motion that answers the pointer. The `Panel` prefix keeps them from shadowing a plugin's own `Button.qml` or `ToggleSwitch.qml`: an explicit module import outranks the plugin directory's implicit one.
 - Compat modules: the code lives in `shell/Compat/{Omarchy,Dms}/`. Quickshell 0.3.1 resolves `import qs.X.Y` only to `<shell dir>/X/Y` (`qsintercept.cpp`), so six relative symlinks at the shell root expose the foreign module names: `Commons`, `Ui` (Omarchy) and `Common`, `Services`, `Widgets`, `Modules` (DMS). They are **only** for adapted plugins (§5.4). Native code never imports them, and a test enforces this.
 
 ### 5.2 Plugin manifest (`manifest.json`, schema `share/haseen/shell/plugin.schema.json`)
@@ -231,7 +231,7 @@ shell's own helpers: `qs ipc`, `wl-copy`, `haseen` CLI writes, probes.
   "kinds": ["bar-widget"],
   "entry": { "bar-widget": "Widget.qml" },
   "settings": {
-    "format": { "type": "string", "default": "HH:mm", "description": "Qt date format" },
+    "format": { "type": "string", "default": "dddd HH:mm", "description": "Qt date format" },
     "showDayName": { "type": "boolean", "description": "Unset follows the date format" }
   },
   "permissions": []
@@ -285,8 +285,8 @@ shell's own helpers: `qs ipc`, `wl-copy`, `haseen` CLI writes, probes.
 
 ```json
 {
-  "bar": { "position": "top|bottom|left|right", "height": 28, "transparent": false, "mist": false,
-           "left": ["haseen.workspaces"], "center": ["haseen.clock", "haseen.media"], "right": ["haseen.tray", "…"],
+  "bar": { "position": "top|bottom|left|right", "height": 26, "transparent": false, "mist": false,
+           "left": ["haseen.workspaces"], "center": ["haseen.indicators", "haseen.clock", "…"], "right": ["haseen.tray", "…"],
            "overflow": [], "pinned": [] },
   "frame": { "enabled": false, "thickness": 6 },
   "branding": { "mark": "kufic|shield|gate" },
@@ -321,8 +321,24 @@ mist`, plan 211), a strip neither theme colour can carry gets
 behind a transparent bar (no blur), and keeps the theme's text.
 
 A bar widget that is invisible (`visible: false`, also inside an Omarchy or
-DMS host) or reports `implicitWidth` 0 gets a zero-size slot: no room, no
-spacing, no hover highlight and no press area.
+DMS host) or reports `implicitWidth` 0 gets a zero-size slot: no room and no
+press area.
+
+**The bar's look (plan 220, after Omarchy 4.6's bar).** 26 px high on a top
+or bottom bar unless `bar.height` says otherwise; the sections sit 8 px from
+the ends with nothing between widgets, each icon in a fixed iconSlot cell
+(`Theme.barMetrics`) with its ink normalised to the icon size; status widgets
+are icon-only, their figures left of the icon when a widget's
+`showPercentage` (the weather's `temperature`) asks for them. No hover fill:
+a pointing hand and, after 400 ms, Omarchy's tooltip; a press shrinks the
+mark to 0.9. A muted, off, paused or disconnected state keeps
+`Theme.barForeground` and changes only the glyph; a state that wants
+attention takes `Theme.bar.active`. While a widget's panel is open, a 2 px
+accent mark sits on its inner edge (`BarSlot.qml` reads `openPanels` from
+`shell.qml`; a widget opening another plugin's panel names it in
+`barPanel`). The default order is Omarchy's: indicators, clock and weather
+in the centre (media after them), and the right section ends with
+bluetooth, network, audio, battery.
 
 **Tray anchor.** `haseen.tray` anchors the right section: when listed in
 `bar.right` it is always drawn first there, whatever its index, and nothing is

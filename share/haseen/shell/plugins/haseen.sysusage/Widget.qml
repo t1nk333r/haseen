@@ -5,7 +5,9 @@ import qs.Haseen.Widgets
 
 // Compact CPU / RAM / GPU percentages. Samples only while the bar shows it
 // (Sampler.active). Click opens the haseen.sysusage panel (details and top
-// processes). Values >= warnAt turn warning, >= 95 % urgent.
+// processes). Values >= warnAt turn warning, >= 95 % urgent. No hover fill,
+// a pointing hand, and each glyph's ink at the bar's icon size (OpticalGlyph),
+// as the rest of the bar since plan 220.
 Item {
     id: root
 
@@ -61,14 +63,6 @@ Item {
         gpuChoice: typeof root.settings.gpu === "string" ? root.settings.gpu : "auto"
     }
 
-    Rectangle {
-        anchors.fill: parent
-        anchors.margins: 3
-        radius: Theme.radius
-        color: Theme.surfaceAlt
-        visible: mouse.containsMouse
-    }
-
     Grid {
         id: grid
         anchors.centerIn: parent
@@ -89,10 +83,12 @@ Item {
                 horizontalItemAlignment: Grid.AlignHCenter
                 verticalItemAlignment: Grid.AlignVCenter
 
-                Glyph {
-                    glyph: root.glyphs[parent.modelData]
+                OpticalGlyph {
+                    width: Theme.barMetrics.iconCanvas
+                    height: Theme.barMetrics.iconCanvas
+                    text: root.glyphs[parent.modelData]
+                    paintedSize: Theme.barMetrics.iconSize
                     color: parent.tint
-                    font.pixelSize: Theme.barMetrics.iconFont
                 }
 
                 Text {
@@ -101,6 +97,7 @@ Item {
                     color: parent.tint
                     font.family: Theme.fontMono
                     font.pixelSize: root.vertical ? Theme.font.caption : Theme.font.body
+                    renderType: Text.NativeRendering
                     horizontalAlignment: Text.AlignRight
                     width: Math.ceil(metrics.advanceWidth)
                 }
@@ -119,6 +116,7 @@ Item {
         id: mouse
         anchors.fill: parent
         hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
         onClicked: Quickshell.execDetached(["qs", "ipc", "--pid", String(Quickshell.processId), "call", "panel", "toggle", root.pluginId])
     }
 }

@@ -274,6 +274,8 @@ ShellRoot {
                 screen: screenScope.modelData
                 hidden: shell.barHidden
                 transparent: barText.active
+                openPanels: shell.openPanels
+                panelScreen: shell.panelScreen ? shell.panelScreen.name : ""
                 onTransparencyToggleRequested: shell.setTransparent("toggle")
                 onWidgetPressed: opener => shell.barPress = opener
                 onOverflowEditRequested: (verb, id) => shell.editOverflow(verb, id, true)

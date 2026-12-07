@@ -7,7 +7,12 @@ import "Model.js" as Model
 
 // UPower display device (D-Bus signals). implicitWidth 0 without a laptop
 // battery, so the bar slot disappears entirely. A left click opens the
-// haseen.battery panel (plan 076).
+// haseen.battery panel (plan 076). Icon-only, as Omarchy's power button
+// (shell/plugins/panels/power/Panel.qml:26,455-460 and Model.js:71-84,
+// v4.6.0-rc2; MIT, Copyright (c) David Heinemeier Hansson): one glyph per
+// tenth, a charging one per tenth while charging, the bar colour at every
+// level (the low-battery warning is the battery service's notification);
+// settings.showPercentage puts the charge left of the icon (plan 220).
 BarButton {
     id: root
 
@@ -20,14 +25,13 @@ BarButton {
     readonly property bool present: device !== null && device.ready && device.isLaptopBattery && device.isPresent
     readonly property int percent: present ? Math.round(device.percentage * 100) : 0
     readonly property bool charging: present && Model.isCharging(device.state)
-    readonly property real low: typeof settings.low === "number" ? settings.low : 15
+    readonly property bool full: present && Model.stateKey(device.state) === "full"
 
     visible: present
     implicitWidth: present ? contentWidth : 0
 
-    glyph: Model.glyph(percent, charging)
-    text: percent + "%"
-    color: !charging && percent <= low ? Theme.urgent : Theme.barForeground
+    glyph: Model.glyph(percent, charging, full)
+    text: settings.showPercentage === true ? percent + "%" : ""
 
     onClicked: button => {
         if (button === Qt.LeftButton)
