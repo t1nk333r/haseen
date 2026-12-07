@@ -154,6 +154,17 @@ function cacheDir(runtimeDir) {
 // `private DIR`: a real directory (not a link), ours, mode 0700.
 const PRIVATE = "private() { [ -d \"$1\" ] && [ ! -L \"$1\" ] && [ -O \"$1\" ] && [ \"$(stat -c %a -- \"$1\")\" = 700 ]; }\n";
 
+// The paste (History.paste): the line goes in as $1. Copy the entry back;
+// then, only where wtype is installed, wait for the panel to close and the
+// window under it to take the keyboard, and press Shift+Insert, which
+// terminals and other apps alike read as paste (Omarchy's
+// omarchy-clipboard-paste-text --shift-insert). Without wtype it stays on
+// the clipboard.
+function pasteScript() {
+    return "printf '%s\\n' \"$1\" | cliphist decode | wl-copy || exit; " +
+        "command -v wtype >/dev/null 2>&1 || exit 0; sleep 0.15; exec wtype -M shift -k Insert -m shift";
+}
+
 // The one image decode, shared by the row thumbnail and the pane: argv for a
 // Process that decodes entry `id` to `path` (`<cacheDir>/<id>.<ext>`). The
 // runtime dir and the cache must both be private; the cache is created 0700

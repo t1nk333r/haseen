@@ -9,10 +9,11 @@
 [[ -v TESTS_RUN ]] || { echo "run it as: tests/run.sh ${BASH_SOURCE[0]}" >&2; return 2 2>/dev/null || exit 2; }
 # haseen.menu's view (plan 068), under the real Qt JS engine: an asynchronous
 # guard answer updates a real ListModel in place, keeps the selected row and
-# its delegate; and secondary text (menu descriptions, launcher subtitles)
-# reads at 3:1 on normal and selected rows in every stock theme, computed
-# from each theme's rendered shell.json with the shell's own colour code
-# (Haseen/Ink.js through Theme.subtle, MenuStyle.js).
+# its delegate; and Theme.subtle's secondary text, which panels use, reads
+# at 3:1 on normal and selected rows in every stock theme, computed from
+# each theme's rendered shell.json with the shell's own colour code
+# (Haseen/Ink.js). The menu and the launcher draw descriptions at Omarchy's
+# plain 0.52 since plan 223 (MenuStyle.js DETAIL).
 
 MENU="$HASEEN_PATH/shell/plugins/haseen.menu"
 INK="$HASEEN_PATH/shell/Haseen/Ink.js"
@@ -171,10 +172,10 @@ Window {
             const bg = hex(t.background), fg = hex(t.foreground);
             const menuSelected = Ink.over(fg, S.SELECTED_FILL, bg);
             const checks = {
-                "menu description, selected row": menuSelected,
-                "menu description, card": bg,
-                "launcher subtitle, selected row": hex(t.selection),
-                "launcher subtitle, panel": hex(t.surface)
+                "subtle text, a row selected at the menu's fill": menuSelected,
+                "subtle text, the background": bg,
+                "subtle text, the selection": hex(t.selection),
+                "subtle text, a panel surface": hex(t.surface)
             };
             for (const name in checks) {
                 const s = subtleRatio(fg, checks[name]);
@@ -184,7 +185,7 @@ Window {
         // Where Omarchy's own alpha already reads, it is kept as is.
         const haseen = themes.filter(t => t.t === "haseen")[0];
         const hbg = hex(haseen.background), hfg = hex(haseen.foreground);
-        eq("haseen: Omarchy's 0.52 kept on the selected menu row", 0.52, subtleRatio(hfg, Ink.over(hfg, S.SELECTED_FILL, hbg)).alpha);
+        eq("haseen: Omarchy's 0.52 kept on a row selected at the menu's fill", 0.52, subtleRatio(hfg, Ink.over(hfg, S.SELECTED_FILL, hbg)).alpha);
     }
 }
 EOF

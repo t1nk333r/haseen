@@ -1,6 +1,6 @@
 # shellcheck shell=bash
 # haseen:covers share/haseen/shell/Haseen/Widgets/{Carousel.js,SkewSlice.qml,SkewCarousel.qml,qmldir}
-# haseen:covers share/haseen/shell/plugins/haseen.{background,themepicker}/**
+# haseen:covers share/haseen/shell/plugins/haseen.{background,themepicker,imagepicker}/**
 # Run through tests/run.sh: it sources tests/lib.sh, whose sandbox moves HOME
 # off the live machine. Run directly, the fixtures land in the real ~/.config.
 [[ -v TESTS_RUN ]] || { echo "run it as: tests/run.sh ${BASH_SOURCE[0]}" >&2; return 2 2>/dev/null || exit 2; }
@@ -10,7 +10,9 @@
 # (SkewSlice.qml) on the software renderer the shell uses, at scales 1, 1.25
 # and 2, and reads its pixels back. That proves the slant cuts the picture
 # without a shader and leaves it upright and whole (plan 156). It also checks
-# that both pickers use the carousel, dim nothing and open as overlays, and
+# that the three pickers use the carousel, dim nothing and open as overlays
+# (the image picker since plan 223), that the carousel waits for its
+# pictures and shows itself in one frame (plan 223), and
 # that the theme picker finds each theme's picture in the order Omarchy's
 # switcher does (plan 158).
 
@@ -21,7 +23,7 @@ QML_BIN=${QML_BIN:-/usr/lib/qt6/bin/qml}
 sandbox carousel
 
 # --- the pickers use the carousel, open as overlays, dim nothing -----------------
-for id in haseen.background haseen.themepicker; do
+for id in haseen.background haseen.themepicker haseen.imagepicker; do
     entry="$(cat "$PLUGINS/$id/Panel.qml")"
     assert_contains "$id draws the shared carousel" "$entry" "SkewCarousel {"
     assert_eq "$id opens over the whole screen" "overlay" "$(jq -r '.settings.placement.default' "$PLUGINS/$id/manifest.json")"
@@ -46,8 +48,17 @@ for f in "$W/SkewSlice.qml" "$W/SkewCarousel.qml" "$W/Carousel.js"; do
     assert_contains "$(basename "$f") keeps the Omarchy MIT notice" "$(cat "$f")" "MIT, Copyright (c) David"
 done
 # Every slice decodes at the selected size, never the file's own.
-for id in haseen.background haseen.themepicker; do
+for id in haseen.background haseen.themepicker haseen.imagepicker; do
     assert_contains "$id decodes at the selected item's size" "$(cat "$PLUGINS/$id"/*.qml)" "carousel.geometry.expandedWidth * carousel.pixelRatio"
+done
+
+# Omarchy's one-frame reveal (ImagePicker.qml:652-664): every slice on
+# screen says it is ready, or 400 ms pass.
+car="$(cat "$W/SkewCarousel.qml")"
+assert_contains "the carousel stays hidden until it is revealed" "$car" "opacity: revealed || names.length === 0 ? 1 : 0"
+assert_contains "the reveal has a 400 ms fallback" "$car" "interval: 400"
+for id in haseen.background haseen.themepicker haseen.imagepicker; do
+    assert_contains "$id's slice says when its picture is ready" "$(cat "$PLUGINS/$id"/*.qml)" "readonly property bool ready:"
 done
 
 # The theme picker shows the picture Omarchy's switcher shows, and also

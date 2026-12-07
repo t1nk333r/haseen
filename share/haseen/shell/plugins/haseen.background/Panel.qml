@@ -231,6 +231,9 @@ Item {
 
                 // The Loader that holds this item has the model index.
                 readonly property string path: root.backgrounds[parent ? parent.modelIndex : -1] || ""
+                // Decoded, failed or nothing to decode: the carousel shows
+                // itself once every slice on screen says so (plan 223).
+                readonly property bool ready: path === "" || photo.status === Image.Ready || photo.status === Image.Error
 
                 Rectangle {
                     anchors.fill: parent
@@ -238,6 +241,8 @@ Item {
                 }
 
                 Image {
+                    id: photo
+
                     anchors.fill: parent
                     source: picture.path !== "" ? Paths.fileUrl(picture.path) : ""
                     sourceSize.width: Math.round(carousel.geometry.expandedWidth * carousel.pixelRatio)

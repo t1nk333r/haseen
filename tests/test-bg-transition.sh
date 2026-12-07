@@ -34,7 +34,7 @@ capture haseen plugin validate haseen.background
 assert_status "background validates" 0 "$STATUS"
 assert_eq "a panel and a service" "panel service" "$(jq -r '.kinds | join(" ")' "$BG/manifest.json")"
 assert_eq "the service is Transition.qml" "Transition.qml" "$(jq -r '.entry.service' "$BG/manifest.json")"
-assert_eq "auto by default, 1.8 s" "auto 1800" "$(jq -r '[.settings.transition.default, .settings.transitionDuration.default] | map(tostring) | join(" ")' "$BG/manifest.json")"
+assert_eq "auto by default, each effect's own length" "auto 0" "$(jq -r '[.settings.transition.default, .settings.transitionDuration.default] | map(tostring) | join(" ")' "$BG/manifest.json")"
 assert_eq "the default shell.json starts the service" "true" "$(jq '.services | index("haseen.background") != null' "$HASEEN_PATH/default/shell.json")"
 assert_eq "no transition setting overridden in the defaults" "null" "$(jq '.plugins["haseen.background"].settings.transition' "$HASEEN_PATH/default/shell.json")"
 
@@ -280,8 +280,9 @@ Item {
         return names;
     }
     Component.onCompleted: {
-        out("settings", [T.setting("outline"), T.setting("sparkle"), T.setting(undefined), T.setting("none")]);
-        out("duration", [T.durationMs(undefined), T.durationMs(2000), T.durationMs(10), T.durationMs(99999), T.durationMs("x")]);
+        out("settings", [T.setting("outline"), T.setting("sparkle"), T.setting(undefined), T.setting("none"), T.setting("omarchy")]);
+        out("duration", [T.durationMs(undefined), T.durationMs(2000), T.durationMs(10), T.durationMs(99999), T.durationMs("x"),
+            T.durationMs(0, "omarchy"), T.durationMs(0, "contagion"), T.durationMs(2000, "omarchy")]);
         out("pick", [T.pick("auto", "", 0.2), T.pick("auto", "", 0.8), T.pick("auto", "contagion", 0.2), T.pick("auto", "outline", 0.9),
             T.pick("fade", "contagion", 0.1), T.pick("none", "", 0.1), T.pick("bogus", "outline", 0.1)]);
         out("shader", [T.drawsWithShader("contagion", false), T.drawsWithShader("outline", false), T.drawsWithShader("fade", false),
@@ -309,9 +310,10 @@ Item {
 EOF
 qml_out="$(cd "$harness" && QT_QPA_PLATFORM=offscreen QT_FORCE_STDERR_LOGGING=1 timeout 30 "$QML_BIN" Logic.qml 2>&1)"
 r() { sed -n "s/^.*RESULT $1 //p" <<<"$qml_out"; }
-assert_eq "the setting: one of four, else auto" '["outline","auto","auto","none"]' "$(r settings)"
-assert_eq "the duration: 1.8 s by default, held to 0.4-5 s" '[1800,2000,400,5000,1800]' "$(r duration)"
-assert_eq "auto takes turns; a fixed effect stays" '["contagion","outline","outline","contagion","fade","none","contagion"]' "$(r pick)"
+assert_eq "the setting: one of five, else auto" '["outline","auto","auto","none","omarchy"]' "$(r settings)"
+assert_eq "the duration: the effect's own by default (0.84 s omarchy, 1.8 s the rest), held to 0.4-5 s" \
+    '[1800,2000,400,5000,1800,840,1800,2000]' "$(r duration)"
+assert_eq "auto is Omarchy's wipe (plan 223); a fixed effect stays" '["omarchy","omarchy","omarchy","omarchy","fade","none","omarchy"]' "$(r pick)"
 assert_eq "only contagion and outline, only on a GPU, use the shader" '[true,true,false,false,false]' "$(r shader)"
 assert_eq "why a change is instant" '["","off","no old image","no new image","same image","animations off","game",""]' "$(r skip)"
 assert_eq "cover: the texture share a screen shows, as swaybg's fill" \
@@ -422,7 +424,7 @@ QML
     assert_eq "service: a relative path is skipped" '"skip not a path"' "$(s relative)"
     assert_eq "service: a skip leaves it idle" '"idle"' "$(s idleAfterSkip)"
     assert_eq "service: a change starts loading" '"loading"' "$(s begin)"
-    assert_eq "service: auto picks a drawn effect" "yes" "$([[ $(s effect) == '"contagion"' || $(s effect) == '"outline"' ]] && echo yes || echo no)"
+    assert_eq "service: auto picks Omarchy's wipe" '"omarchy"' "$(s effect)"
     assert_eq "service: images that never draw end at the load bound" '"idle"' "$(s after)"
     assert_eq "service: and it says why" '"too slow to load"' "$(s status)"
     svc_run none
@@ -669,6 +671,26 @@ for scale in 1 1.25; do
     m="$(pixel "$MID" 40 90 "$scale")"
     assert_eq "software at $scale: mid (0.6) mixes the two" yes \
         "$(awk -v p="$m" 'BEGIN { split(p, c, ","); print (c[1] > 90 && c[1] < 170 && c[3] > 90 && c[3] < 170) ? "yes" : "no" }')"
+
+    # Omarchy's wipe (plan 223), without a shader on the software renderer.
+    # At 0.6 on the 320x180 window the band slants 0.18 x 180 = 32.4 px and
+    # each edge has travelled 0.6 x (160 + 16.2 + 4) = 108.1 px from the
+    # centre line, which runs from x 176.2 at the top to 143.8 at the bottom:
+    # at y 90 the band spans x 52-268, at y 10 x 66-282, at y 170 x 38-254.
+    draw_run omarchy "$scale" software
+    assert_eq "software at $scale: the wipe creates no ShaderEffect" \
+        '{"api":1,"software":true,"shader":false,"loaded":false}' "$(sed -n 's/^.*RESULT drawn //p' <<<"$draw_out")"
+    assert_eq "software at $scale: the wipe loads without a warning" "" \
+        "$(grep -iE 'warning|TypeError|ReferenceError|Cannot' <<<"$draw_out" | grep -v RESULT || true)"
+    check_frames omarchy "$scale" "software wipe, scale $scale"
+    at="software wipe at $scale, mid"
+    assert_eq "$at: the new image inside the band" yes "$(near "$(pixel "$MID" 70 90 "$scale")" 0,0,255)"
+    assert_eq "$at: the old image left of it" yes "$(near "$(pixel "$MID" 40 90 "$scale")" 255,0,0)"
+    assert_eq "$at: the old image right of it" yes "$(near "$(pixel "$MID" 290 90 "$scale")" 255,0,0)"
+    assert_eq "$at: slanted, the top edge further right (old at 60,10)" yes "$(near "$(pixel "$MID" 60 10 "$scale")" 255,0,0)"
+    assert_eq "$at: slanted, the bottom edge further left (new at 45,170)" yes "$(near "$(pixel "$MID" 45 170 "$scale")" 0,0,255)"
+    assert_eq "$at: the band reaches past x 275 at the top (new at 276,10)" yes "$(near "$(pixel "$MID" 276 10 "$scale")" 0,0,255)"
+    assert_eq "$at: and stops before it at the bottom (old at 262,170)" yes "$(near "$(pixel "$MID" 262 170 "$scale")" 255,0,0)"
 done
 
 # The shader needs a GL context: offscreen, Qt makes one through an X

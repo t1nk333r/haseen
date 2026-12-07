@@ -2,30 +2,34 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Widgets
-import qs.Commons
-import qs.Ui
 import qs.Haseen
 import qs.Haseen.Widgets
 import "Fuzzy.js" as Fuzzy
 
 // haseen.launcher: type to fuzzy-filter DesktopEntries.applications, arrows
-// (or Tab) to move, Enter to launch, Escape to close (the panel host handles
-// Escape). Input that starts with an enabled launcher-provider's prefix is
+// (or Tab) to move, Enter to launch, Escape to clear the query and then
+// close. Input that starts with an enabled launcher-provider's prefix is
 // sent to that provider's query() instead; a provider with no prefix is asked
 // beside the apps on every non-empty query (plan 132), so a word the owner
 // types finds it without a prefix. Providers are created when the launcher
 // opens and destroyed with it, so they cost nothing while closed; their
-// prefixes are listed under the empty input (plan 081).
+// prefixes are listed at the end of the empty query line (plan 081).
 // Opened by `haseen shell ipc launcher toggle` (the `launcher` role).
 //
-// Look (plan 117): Omarchy's menu, shell/plugins/menu/Menu.qml:99-110,1199-1330
-// — a plain heading-size query line (the empty one dimmed to 0.58, no input
-// box), menu rows with the `[launcher]` selected fill and selected border
-// over a 36 px icon column, a heading-weight Medium label and a body-small
-// detail line. The card is the
-// menu's size (plan 122): the width, padding, header, row height and ten rows
-// of `haseen.menu`'s card, so SUPER + D and SUPER + SPACE open the same box.
-Column {
+// Look (plans 117, 223): Omarchy's menu card, shell/plugins/menu/Menu.qml,
+// as a list, not Omarchy's app grid (owner, 2026-12-06). Placement
+// "overlay", the default, opens it as the menu opens: centred over the
+// desktop in one frame, with no fade and no dim behind it (owner,
+// 2026-10-25, plan 123), on the theme's [menu] colours and border
+// (MenuCard). A heading-size query line flush with the card's edge, "Search
+// apps…" at 0.58 until you type (Menu.qml:1403-1424); menu rows with the
+// [menu] selected fill and text over a 36 px icon column, a heading-weight
+// Medium label, and a description at 0.52 only while a query is typed, in a
+// 58 px row (Menu.qml:157-160,1576). The card is the menu's size (plan
+// 122): its width, padding, header, row height and ten rows, so SUPER + D
+// and SUPER + SPACE open the same box. Placement "center" or "bar" draws the
+// same rows inside a panel card instead.
+Item {
     id: root
 
     // Contract (architecture 5.2): every entry component gets these.
@@ -33,36 +37,32 @@ Column {
     property var settings: ({})
     property var screen: null
 
-    // Ten rows at rest: the default root menu's list (apps, learn, trigger,
-    // style, setup, install, remove, update, about, system), so the launcher
-    // and the menu open at the same height.
+    // The whole screen to draw on (placement "overlay"). Otherwise the rows
+    // alone, inside the panel host's card.
+    readonly property bool overlay: settings.placement === "overlay"
+    // Ten rows at rest: the default root menu's list (apps, learn,
+    // appearance, trigger, setup, install, remove, update, about, system), so
+    // the launcher and the menu open at the same height.
     readonly property int maxResults: typeof settings.maxResults === "number" && settings.maxResults >= 1 ? Math.round(settings.maxResults) : 10
-    // Omarchy's menu geometry, from MenuMetrics so the two cards cannot drift:
-    // a row that holds a label and a detail line, and a header tall enough for
-    // a heading.
-    readonly property int rowHeight: MenuMetrics.baseRowHeight
+    // Omarchy's menu geometry, from MenuMetrics so the two cards cannot drift.
     readonly property int headerHeight: MenuMetrics.headerHeight
     readonly property int iconColumn: MenuMetrics.iconColumn
-    // The menu's card is space(300) wide with contentMargin inside a 2 px
-    // border; a panel card is padded by popup-padding instead. The launcher
-    // takes the difference as its own inset, so the two cards are the same
-    // size and their interiors sit on the same line.
     readonly property int menuWidth: typeof settings.width === "number" && settings.width >= 260 ? settings.width : 300
-    readonly property int cardWidth: screen ? Math.min(MenuMetrics.space(menuWidth), screen.width - Theme.gapsOut * 2) : MenuMetrics.space(menuWidth)
-    readonly property int cardInset: Math.max(0, MenuMetrics.contentMargin - Theme.spacing.popupPadding)
-    readonly property int contentWidth: Math.max(1, cardWidth - (MenuMetrics.contentMargin + MenuMetrics.borderWidth) * 2)
-    // The selected border's width can change with the theme, so reserve it on
-    // every row: a selected row must not push its label sideways.
-    readonly property real rowReservedBorder: Border.left(Theme.launcher.selectedBorderSpec)
+    readonly property int gapsOut: Theme.gapsOut
+    readonly property int areaWidth: overlay ? width : (screen ? screen.width : MenuMetrics.space(menuWidth) + gapsOut * 2)
+    readonly property int areaHeight: overlay ? height : (screen ? screen.height : 0)
+    readonly property int cardWidth: Math.min(MenuMetrics.space(menuWidth), Math.max(1, areaWidth - gapsOut * 2))
+    readonly property var selectedBorderSpec: Theme.surfaceSpec("menu", "selected-border", Theme.menu.selectedBorder, 0)
+    // The selected border's width is reserved on every row, so a selected row
+    // never pushes its label sideways (Menu.qml:124-125).
+    readonly property int rowReservedBorder: selectedBorderSpec && selectedBorderSpec.width > 0 ? selectedBorderSpec.width : 0
     property var providers: []
-    // Subtitles: the foreground at Omarchy's description alpha, raised to read
-    // at 3:1 on the panel and on the selection (Theme.subtle). Theme.muted
-    // was below 2:1 on the panel and near 1:1 on the selection in most themes.
-    readonly property color subtitleColor: Theme.subtle(Theme.popups.background)
-    readonly property color selectedSubtitleColor: subtitleColor
     property string query: ""
-    // The enabled providers' prefixes, shown under the empty input:
-    // "= Calculator    > Clipboard    : Emoji search".
+    // A description shows under the label only while a query is typed, as the
+    // menu's do (Menu.qml:157-160).
+    readonly property bool detailed: query !== ""
+    // The enabled providers' prefixes, shown at the end of the empty query
+    // line: "= Calculator    > Clipboard    : Emoji search".
     readonly property string prefixHelp: providers.filter(p => typeof p.prefix === "string" && p.prefix !== "").map(p => {
         const rec = Plugins.registry[p.pluginId];
         return p.prefix + " " + (rec && rec.name ? rec.name : p.pluginId);
@@ -109,6 +109,32 @@ Column {
         return beside.concat(appRows);
     }
 
+    // The rows' height: up to maxResults rows, each 50 px, or 58 px with a
+    // description under its label.
+    readonly property int listHeight: {
+        const n = Math.min(results.length, maxResults);
+        let h = 0;
+        for (let i = 0; i < n; i++)
+            h += rowHeightFor(results[i]) + (i > 0 ? MenuMetrics.rowSpacing : 0);
+        return h;
+    }
+    // One row tall without a match, as the menu's empty state is drawn in the
+    // rows' place; tall enough for its glyph over its line.
+    readonly property int emptyHeight: Math.max(MenuMetrics.baseRowHeight, Theme.font.displayLarge + Theme.font.title + MenuMetrics.space(8) * 3)
+    readonly property int bodyHeight: results.length > 0 ? listHeight : emptyHeight
+    // Its own height, then capped to the screen. The window's size comes
+    // from the first, so it never depends on itself.
+    readonly property int naturalHeight: card.contentTop + card.contentBottom + headerHeight + MenuMetrics.contentSpacing + bodyHeight
+    readonly property int cardHeight: overlay && areaHeight > 0 ? Math.min(naturalHeight, areaHeight - gapsOut * 2) : naturalHeight
+    // Opens centred; the first keystroke freezes the top edge, so the card
+    // grows and shrinks downward as the rows change, as the menu's does.
+    property int cardTop: -1
+    readonly property int centeredTop: Math.max(gapsOut, Math.round((areaHeight - cardHeight) / 2))
+
+    function rowHeightFor(row: var): int {
+        return detailed && row && row.subtitle !== "" ? MenuMetrics.detailRowHeight : MenuMetrics.baseRowHeight;
+    }
+
     function providerRows(provider: var, text: string): var {
         try {
             const rows = provider.query(text);
@@ -133,20 +159,25 @@ Column {
         return icon.startsWith("/") || icon.indexOf("://") >= 0 ? icon : Quickshell.iconPath(icon, true);
     }
 
-    function launch(index: int): void {
-        const row = results[index];
-        if (!row)
-            return;
-        row.run();
+    function close(): void {
         // The panel host (PanelPopup) closes on closeRequested.
         const win = QsWindow.window;
         if (win && typeof win.closeRequested === "function")
             win.closeRequested();
     }
 
+    function launch(index: int): void {
+        const row = results[index];
+        if (!row)
+            return;
+        row.run();
+        close();
+    }
+
     function shift(delta: int): void {
         if (results.length === 0)
             return;
+        pointerMoved = false;
         select((list.currentIndex + delta + results.length) % results.length);
     }
 
@@ -182,12 +213,51 @@ Column {
         return at >= 0 ? at : Math.max(0, Math.min(keptIndex, results.length - 1));
     }
 
-    width: root.contentWidth + root.cardInset * 2
-    leftPadding: root.cardInset
-    rightPadding: root.cardInset
-    topPadding: root.cardInset
-    bottomPadding: root.cardInset
-    spacing: MenuMetrics.contentSpacing
+    // Rows moving under a pointer that stays still (a key, a narrowing
+    // query) must not take the selection: only a pointer that moved selects
+    // (Omarchy's PointerMoveGate, as haseen.menu's PointerGate).
+    property bool pointerMoved: false
+    property point lastPointer: Qt.point(-1, -1)
+
+    function hover(index: int, item: Item, x: real, y: real): void {
+        const p = item.mapToItem(root, x, y);
+        if (lastPointer.x >= 0 && (Math.abs(p.x - lastPointer.x) > 1 || Math.abs(p.y - lastPointer.y) > 1))
+            pointerMoved = true;
+        lastPointer = p;
+        if (pointerMoved && index !== list.currentIndex)
+            select(index);
+    }
+
+    function handleKey(event: var): void {
+        const k = event.key;
+        event.accepted = true;
+        if (k === Qt.Key_Escape) {
+            if (query !== "")
+                input.text = "";
+            else
+                close();
+        } else if (k === Qt.Key_Up || k === Qt.Key_Backtab) {
+            shift(-1);
+        } else if (k === Qt.Key_Down || k === Qt.Key_Tab) {
+            shift(1);
+        } else if (k === Qt.Key_Return || k === Qt.Key_Enter) {
+            launch(list.currentIndex);
+        } else if (k === Qt.Key_U && event.modifiers === Qt.ControlModifier) {
+            input.text = "";
+        } else {
+            event.accepted = false;
+        }
+    }
+
+    implicitWidth: overlay ? MenuMetrics.space(menuWidth) : card.width
+    implicitHeight: naturalHeight
+
+    onQueryChanged: {
+        if (input.text !== query)
+            input.text = query;
+        if (overlay && cardTop < 0 && areaHeight > 0)
+            cardTop = centeredTop;
+    }
 
     Component.onCompleted: {
         const created = [];
@@ -246,176 +316,231 @@ Column {
         }
     }
 
-    // The query line: Omarchy's menu header is a heading-size line of text,
-    // dimmed to 0.58 while empty (Menu.qml:1153-1168), not a bordered field.
-    // The enabled providers' prefixes sit at its right edge rather than on a
-    // line of their own, so the card keeps the menu's height.
-    Item {
-        width: root.contentWidth
-        height: root.headerHeight
-
-        Text {
-            id: placeholder
-
-            anchors.fill: parent
-            verticalAlignment: Text.AlignVCenter
-            visible: input.text === ""
-            text: I18n.tr("Search applications") + "…"
-            color: Theme.launcher.text
-            opacity: 0.58
-            font.family: Theme.font.menuFamily
-            font.pixelSize: MenuMetrics.headingSize
-        }
-
-        TextInput {
-            id: input
-
-            anchors.fill: parent
-            verticalAlignment: TextInput.AlignVCenter
-            focus: true
-            color: Theme.launcher.text
-            selectionColor: Theme.selection
-            selectedTextColor: Theme.launcher.selectedText
-            font.family: Theme.font.menuFamily
-            font.pixelSize: MenuMetrics.headingSize
-            onTextChanged: root.query = text
-            onAccepted: root.launch(list.currentIndex)
-            Keys.onUpPressed: root.shift(-1)
-            Keys.onDownPressed: root.shift(1)
-            Keys.onTabPressed: root.shift(1)
-            Keys.onBacktabPressed: root.shift(-1)
-        }
-
-        // Hidden when it would not fit beside the query line: the same list
-        // is in the IPC state as `prefixes`.
-        Text {
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            leftPadding: MenuMetrics.space(12)
-            visible: input.text === "" && implicitWidth <= parent.width * 0.6
-            text: root.prefixHelp
-            color: root.subtitleColor
-            elide: Text.ElideRight
-            textFormat: Text.PlainText
-            font.family: Theme.font.menuFamily
-            font.pixelSize: Theme.font.bodySmall
-        }
+    // No dim behind the card (owner, 2026-10-25, plan 123): a click outside
+    // it closes the launcher, as the menu's does.
+    MouseArea {
+        anchors.fill: parent
+        enabled: root.overlay
+        onClicked: root.close()
     }
 
-    ListView {
-        id: list
+    MenuCard {
+        id: card
 
-        width: root.contentWidth
-        height: root.results.length === 0 ? 0 : Math.min(root.results.length, root.maxResults) * root.rowHeight + (Math.min(root.results.length, root.maxResults) - 1) * spacing
-        visible: root.results.length > 0
-        clip: true
-        model: root.results
-        spacing: MenuMetrics.rowSpacing
-        boundsBehavior: Flickable.StopAtBounds
-        highlightMoveDuration: 0
-        currentIndex: 0
-        // A new model resets currentIndex to 0 after every resultsChanged
-        // handler has run, so the selection is placed here.
-        onModelChanged: currentIndex = root.selectionAfterRebuild()
+        x: root.overlay ? Math.round((root.width - width) / 2) : 0
+        y: root.overlay ? (root.cardTop >= 0 ? root.cardTop : root.centeredTop) : 0
+        // In a panel card the host's padding and border are outside it.
+        width: root.overlay ? root.cardWidth : Math.max(1, root.cardWidth - (Theme.spacing.popupPadding + MenuMetrics.borderWidth) * 2)
+        // A frozen top edge keeps gapsOut above the screen's bottom too.
+        height: root.overlay && root.cardTop >= 0 ? Math.min(root.cardHeight, root.areaHeight - root.gapsOut - root.cardTop) : root.cardHeight
+        // In a panel card the host draws the card; its padding is
+        // popup-padding, so the rows take the difference as their inset and
+        // sit where the menu's do.
+        padding: root.overlay ? MenuMetrics.contentMargin : Math.max(0, MenuMetrics.contentMargin - Theme.spacing.popupPadding)
+        color: root.overlay ? Theme.menu.background : "transparent"
+        borderSpec: root.overlay ? Theme.menu.borderSpec : ({ color: "transparent", width: 0 })
 
-        delegate: BorderSurface {
-            id: row
+        MouseArea {
+            anchors.fill: parent
+        }
 
-            required property var modelData
-            required property int index
+        // The FilterInput hands it every key first.
+        Item {
+            id: keyCatcher
 
-            readonly property bool current: ListView.isCurrentItem
-            readonly property real side: root.rowReservedBorder + MenuMetrics.space(8)
+            anchors.fill: parent
+            Keys.onPressed: event => root.handleKey(event)
+        }
 
-            width: ListView.view.width
-            height: root.rowHeight
-            radius: Theme.radius
-            color: row.current ? Theme.launcher.selectedBackground : "transparent"
-            borderSpec: row.current ? Theme.launcher.selectedBorderSpec : Border.none()
-            Behavior on color {
-                ColorAnimation {
-                    duration: Theme.duration(120)
-                }
-            }
+        Column {
+            anchors.fill: parent
+            anchors.topMargin: card.contentTop
+            anchors.rightMargin: card.contentRight
+            anchors.bottomMargin: card.contentBottom
+            anchors.leftMargin: card.contentLeft
+            spacing: MenuMetrics.contentSpacing
 
+            // The query line: a heading-size line of text flush with the
+            // card's edge, dimmed to 0.58 while empty, not a bordered field
+            // (Menu.qml:1403-1424). The enabled providers' prefixes sit at its
+            // end rather than on a line of their own, so the card keeps the
+            // menu's height (plan 223 kept them: Omarchy has no providers to
+            // list, and without them `=` and `>`, on by default, cannot be
+            // found).
             Item {
-                id: iconCell
+                width: parent.width
+                height: root.headerHeight
 
-                anchors.left: parent.left
-                anchors.leftMargin: row.side
-                anchors.verticalCenter: parent.verticalCenter
-                width: root.iconColumn
-                height: root.iconColumn
+                FilterInput {
+                    id: input
 
-                IconImage {
-                    id: icon
-
-                    anchors.centerIn: parent
-                    implicitSize: MenuMetrics.iconSize
-                    source: root.iconSource(row.modelData.icon)
-                    visible: source.toString() !== "" && status === Image.Ready
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    keyHandler: keyCatcher
+                    color: Theme.menu.text
+                    font.family: Theme.font.menuFamily
+                    font.pixelSize: MenuMetrics.headingSize
+                    onTextChanged: root.query = text
                 }
-
-                Glyph {
-                    anchors.centerIn: parent
-                    visible: !icon.visible
-                    glyph: row.modelData.glyph
-                    color: row.current ? Theme.launcher.selectedText : root.subtitleColor
-                    font.pixelSize: MenuMetrics.iconSize
-                }
-            }
-
-            Column {
-                anchors.left: iconCell.right
-                anchors.leftMargin: MenuMetrics.space(6)
-                anchors.right: parent.right
-                anchors.rightMargin: row.side
-                anchors.verticalCenter: parent.verticalCenter
-                spacing: MenuMetrics.space(3)
 
                 Text {
-                    width: parent.width
-                    text: row.modelData.title
-                    color: row.current ? Theme.launcher.selectedText : Theme.launcher.text
+                    id: placeholder
+
+                    anchors.left: parent.left
+                    anchors.right: hint.visible ? hint.left : parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    visible: input.text === "" && input.preeditText === ""
+                    text: I18n.tr("Search apps") + "…"
+                    color: Theme.menu.text
+                    opacity: 0.58
                     elide: Text.ElideRight
                     textFormat: Text.PlainText
                     font.family: Theme.font.menuFamily
                     font.pixelSize: MenuMetrics.headingSize
-                    font.weight: Font.Medium
                 }
 
+                // Hidden when it would not fit beside the placeholder: the
+                // same list is in the IPC state as `prefixes`.
                 Text {
-                    width: parent.width
-                    text: row.modelData.subtitle
-                    visible: text !== ""
-                    color: root.selectedSubtitleColor
-                    elide: Text.ElideRight
+                    id: hint
+
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    leftPadding: MenuMetrics.space(12)
+                    visible: placeholder.visible && root.prefixHelp !== "" && implicitWidth <= parent.width * 0.6
+                    text: root.prefixHelp
+                    color: Theme.menu.text
+                    opacity: 0.52
                     textFormat: Text.PlainText
                     font.family: Theme.font.menuFamily
                     font.pixelSize: Theme.font.bodySmall
                 }
             }
 
-            MouseArea {
-                anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
-                onEntered: root.select(row.index)
-                onClicked: root.launch(row.index)
+            Item {
+                width: parent.width
+                height: Math.max(0, card.contentHeight - root.headerHeight - MenuMetrics.contentSpacing)
+
+                ListView {
+                    id: list
+
+                    anchors.fill: parent
+                    visible: root.results.length > 0
+                    clip: true
+                    model: root.results
+                    spacing: MenuMetrics.rowSpacing
+                    boundsBehavior: Flickable.StopAtBounds
+                    highlightMoveDuration: 0
+                    currentIndex: 0
+                    // A new model resets currentIndex to 0 after every
+                    // resultsChanged handler has run, so the selection is
+                    // placed here.
+                    onModelChanged: currentIndex = root.selectionAfterRebuild()
+
+                    // The selection changes in one frame, with no colour
+                    // animation, as Omarchy's menu rows do.
+                    delegate: Rectangle {
+                        id: row
+
+                        required property var modelData
+                        required property int index
+
+                        readonly property bool current: ListView.isCurrentItem
+                        readonly property bool showDetail: root.detailed && modelData.subtitle !== ""
+                        readonly property real side: root.rowReservedBorder + MenuMetrics.space(8)
+
+                        width: ListView.view.width
+                        height: root.rowHeightFor(modelData)
+                        radius: Theme.radius
+                        color: row.current ? Theme.menu.selectedBackground : "transparent"
+                        border.color: row.current && root.rowReservedBorder > 0 ? root.selectedBorderSpec.color : "transparent"
+                        border.width: row.current ? root.rowReservedBorder : 0
+
+                        Item {
+                            id: iconCell
+
+                            anchors.left: parent.left
+                            anchors.leftMargin: row.side
+                            y: content.y + title.y + (title.height - height) / 2
+                            width: root.iconColumn
+                            height: root.iconColumn
+
+                            IconImage {
+                                id: icon
+
+                                anchors.centerIn: parent
+                                implicitSize: MenuMetrics.iconSize
+                                source: root.iconSource(row.modelData.icon)
+                                visible: source.toString() !== "" && status === Image.Ready
+                            }
+
+                            Glyph {
+                                anchors.centerIn: parent
+                                visible: !icon.visible
+                                glyph: row.modelData.glyph
+                                color: row.current ? Theme.menu.selectedText : Theme.menu.text
+                                font.pixelSize: MenuMetrics.iconSize
+                            }
+                        }
+
+                        Column {
+                            id: content
+
+                            anchors.left: iconCell.right
+                            anchors.leftMargin: MenuMetrics.space(6)
+                            anchors.right: parent.right
+                            anchors.rightMargin: row.side
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: MenuMetrics.space(3)
+
+                            Text {
+                                id: title
+
+                                width: parent.width
+                                text: row.modelData.title
+                                color: row.current ? Theme.menu.selectedText : Theme.menu.text
+                                elide: Text.ElideRight
+                                textFormat: Text.PlainText
+                                font.family: Theme.font.menuFamily
+                                font.pixelSize: MenuMetrics.headingSize
+                                font.weight: Font.Medium
+                            }
+
+                            Text {
+                                width: parent.width
+                                text: row.modelData.subtitle
+                                visible: row.showDetail
+                                color: Theme.menu.text
+                                opacity: 0.52
+                                elide: Text.ElideRight
+                                textFormat: Text.PlainText
+                                font.family: Theme.font.menuFamily
+                                font.pixelSize: Theme.font.bodySmall
+                            }
+                        }
+
+                        MouseArea {
+                            id: rowMouse
+
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onPositionChanged: mouse => root.hover(row.index, row, mouse.x, mouse.y)
+                            onClicked: root.launch(row.index)
+                        }
+                    }
+                }
+
+                // Omarchy's empty state: a glyph over title-size text
+                // (Menu.qml:1672-1697).
+                MenuEmptyState {
+                    anchors.centerIn: parent
+                    width: parent.width
+                    visible: root.results.length === 0
+                    text: root.query !== "" ? I18n.tr("No matches for \"%1\"", root.query.trim()) : I18n.tr("Nothing here yet")
+                }
             }
         }
-    }
-
-    // One row tall, as the menu draws its empty state.
-    Text {
-        width: root.contentWidth
-        height: root.rowHeight
-        visible: root.results.length === 0
-        text: I18n.tr("No matches")
-        color: root.subtitleColor
-        horizontalAlignment: Text.AlignHCenter
-        verticalAlignment: Text.AlignVCenter
-        font.family: Theme.font.menuFamily
-        font.pixelSize: Theme.font.body
     }
 }

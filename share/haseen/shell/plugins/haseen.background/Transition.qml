@@ -38,7 +38,7 @@ Scope {
 
     property var machine: Transition.initial()
     readonly property string phase: machine.name
-    readonly property int durationMs: Transition.durationMs(settings.transitionDuration)
+    readonly property int durationMs: Transition.durationMs(settings.transitionDuration, effect)
 
     property string oldPath: ""
     property string newPath: ""
@@ -200,7 +200,8 @@ Scope {
         from: 0
         to: 1
         duration: root.durationMs
-        easing.type: root.effect === "fade" ? Easing.InOutQuad : Easing.Linear
+        // Omarchy's reveal eases out (Background.qml:330).
+        easing.type: root.effect === "fade" ? Easing.InOutQuad : root.effect === "omarchy" ? Easing.OutCubic : Easing.Linear
         onFinished: root.dispatch("played")
     }
 

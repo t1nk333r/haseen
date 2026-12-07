@@ -3,7 +3,7 @@
   "id": "haseen.clipboard",
   "name": "Clipboard",
   "version": "1.0.0",
-  "description": "Clipboard history with cliphist: a watcher service, a searchable panel (ALT + V by default) and a `>` launcher provider",
+  "description": "Clipboard history with cliphist: a watcher service, a searchable card (ALT + V by default) that pastes the chosen entry, and a `>` launcher provider",
   "kinds": [
     "service",
     "panel",
@@ -25,25 +25,25 @@
       "default": false,
       "description": "Offer the last copy again when the app it came from closes and the clipboard goes empty; applies when the service starts. wl-copy --clear looks the same as an app closing, so a script that wants a secret gone copies it with wl-copy --sensitive"
     },
-    "maxRows": {
-      "type": "integer",
-      "default": 10,
-      "description": "Text rows visible in the panel before it scrolls"
+    "placement": {
+      "type": "string",
+      "default": "overlay",
+      "description": "Where the panel opens: overlay (Omarchy's clipboard card centred over the desktop, which Escape or a click outside it closes; no dim behind it), center (a panel in the middle of the screen) or bar (a panel under the bar)"
     },
     "width": {
       "type": "integer",
-      "default": 480,
-      "description": "Panel width in px"
+      "default": 875,
+      "description": "Card width in px at the default font size (Omarchy's 875), scaled with the font"
+    },
+    "height": {
+      "type": "integer",
+      "default": 600,
+      "description": "Card height in px at the default font size (Omarchy's 600), scaled with the font"
     },
     "preview": {
       "type": "boolean",
       "default": true,
-      "description": "Show the selected entry in full under the list; Ctrl+P or the eye button toggles it and writes the new value here"
-    },
-    "previewHeight": {
-      "type": "integer",
-      "default": 220,
-      "description": "Preview pane height in px"
+      "description": "Show the selected entry in full beside the list; Ctrl+P toggles it and writes the new value here"
     },
     "previewMaxBytes": {
       "type": "integer",

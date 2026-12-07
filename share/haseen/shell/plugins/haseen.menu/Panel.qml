@@ -15,16 +15,20 @@ import "../../Haseen/SecurityEvidence.js" as SecurityEvidence
 // answered by one asynchronous batch per open.
 //
 // Omarchy's menu: a card centred over the desktop (placement "overlay",
-// PanelPopup), no fade. Omarchy dims the screen behind it; haseen does not
-// (owner, 2026-10-25, plan 123; see the view section). haseen's mark leads
-// the header, which reads "Go…" or the submenu's title until you type;
-// typing filters the current submenu and everything under it, with a
-// divider before the rows of deeper submenus and each row's path under
-// it. Up/Down (PageUp/PageDown by six) move, Enter or Right opens or runs,
-// Left or Backspace on an empty query goes back, Backspace, Ctrl+Backspace
-// and Ctrl+U edit the query, Escape clears it and then closes. The first
-// search or submenu step freezes the card's top edge and height; a longer
-// list scrolls with the next row peeking past the fold.
+// PanelPopup), no fade, on the theme's [menu] colours and border (MenuCard).
+// Omarchy dims the screen behind it; haseen does not (owner, 2026-10-25,
+// plan 123; see the view section). The header reads "Go…" or the submenu's
+// title until you type, flush with the card's edge as Omarchy's, with
+// haseen's mark at its far end (plan 223). Typing filters the current
+// submenu and everything under it, leaving out disabled rows, with a divider
+// before the rows of deeper submenus and each row's path under it. Up/Down
+// (PageUp/PageDown by six) move, the wheel scrolls three rows a notch, Enter
+// or Right opens or runs, Left or Backspace on an empty query goes back,
+// Backspace, Ctrl+Backspace and Ctrl+U edit the query, Escape clears it and
+// then closes. The query is a FilterInput, so an input method's composed
+// text (fcitx5) reaches it. The first search or submenu step freezes the
+// card's top edge and height; a longer list scrolls with the next row
+// peeking past the fold.
 //
 // Asynchronous answers (guards, providers, desktop entries, a menu file
 // edited while open) update the rows in place (MenuModel.syncRows), keep the
@@ -44,8 +48,7 @@ import "../../Haseen/SecurityEvidence.js" as SecurityEvidence
 // Adapted from Omarchy shell/plugins/menu/Menu.qml (MIT, Copyright (c)
 // David Heinemeier Hansson): route resolution, provider queue, guard batch,
 // search, layout, keys and look. haseen's: the data side (menu.jsonc, its
-// overlay, providers, `disabled`, the About view), in-place updates and
-// colours mapped onto Theme (MenuStyle.js).
+// overlay, providers, `disabled`, the About view) and in-place updates.
 Item {
     id: root
 
@@ -65,22 +68,26 @@ Item {
     readonly property real areaHeight: overlay ? height : (screen ? screen.height : 0)
 
     // ------------------------------------------------------------ look
-    readonly property color background: Theme.background
-    readonly property color foreground: Theme.foreground
-    readonly property color selectedBackground: Qt.alpha(Theme.foreground, Style.SELECTED_FILL)
-    readonly property color selectedText: Theme.accent
-    // Row descriptions: Omarchy's 0.52 foreground, raised where a theme needs
-    // it to read at 3:1 (Theme.subtle), on the card and on the selected row.
-    readonly property color detailOnCard: Theme.subtle(Theme.background)
-    readonly property color detailOnSelected: Theme.subtle(Theme.over(Theme.foreground, Style.SELECTED_FILL, Theme.background))
-    readonly property string fontFamily: Theme.fontMono
-    // Omarchy rounds the menu like the windows (Style.cornerRadius is
-    // Hyprland's decoration:rounding). haseen's windows round at the frame's
-    // inner radius (plan 046), so the menu binds the frame's own rule and
-    // follows a frame.radius edit at once, as the frame does.
-    readonly property int cornerRadius: Config.frameRadius
-    readonly property int gapsOut: Math.round(Theme.gap / 2)
-    readonly property int borderWidth: overlay ? space(2) : 0
+    // The theme's [menu] section, as Omarchy's menu binds Color.menu.*
+    // (Menu.qml:114-123). A row's description is the foreground at
+    // Style.DETAIL on every row, selected or not (Menu.qml:1576).
+    readonly property color background: Theme.menu.background
+    readonly property color foreground: Theme.menu.text
+    readonly property color selectedBackground: Theme.menu.selectedBackground
+    readonly property color selectedText: Theme.menu.selectedText
+    readonly property var selectedBorderSpec: Theme.surfaceSpec("menu", "selected-border", Theme.menu.selectedBorder, 0)
+    // A selected row's border is drawn inside every row's sides, so the label
+    // never moves when the cursor arrives (Menu.qml:124-125).
+    readonly property int rowReservedBorder: selectedBorderSpec && selectedBorderSpec.width > 0 ? selectedBorderSpec.width : 0
+    readonly property string fontFamily: Theme.font.menuFamily
+    // Omarchy rounds the menu like the windows (Style.cornerRadius, Hyprland's
+    // decoration:rounding) and keeps it gapsOut, half of gaps_out, off the
+    // screen's edges (Menu.qml:125,144). Theme.radius and Theme.gapsOut are
+    // those two values; the windows round at Theme.radius too (plan 114), so
+    // the owner's one radius for the menu and the windows holds (plan 046).
+    readonly property int cornerRadius: Theme.radius
+    readonly property int gapsOut: Theme.gapsOut
+    readonly property int borderWidth: overlay ? card.borderWidths.top : 0
     readonly property int contentMargin: space(18)
     readonly property int headerHeight: Math.max(space(34), fontPx(1.167) + space(6) * 2)
     readonly property int contentSpacing: space(6)
@@ -333,6 +340,11 @@ Item {
                     if (!e || !Model.isDescendantOf(items, id, active) || !Model.matchesQuery(e, q))
                         continue;
                     if (!Model.isVisible(items, itemOrder, whenResults, e, 0) || !parentsVisible(e))
+                        continue;
+                    // Search is a list of what you can do: a disabled row
+                    // stays in its own submenu, where the list around it is
+                    // the point, and out of the results (Menu.qml:588-592).
+                    if (Model.isDisabled(disabledResults, e))
                         continue;
                     const r = Model.displayRow(items, itemOrder, checkedResults, disabledResults, e, Model.parentPathFor(items, id), "");
                     r.score = Model.searchScore(items, e, q);
@@ -604,7 +616,7 @@ Item {
         maxRowsHeight = -1;
         pointerGate.reset();
         rebuildDisplay(false);
-        keyCatcher.forceActiveFocus();
+        filterInput.forceActiveFocus();
     }
 
     // Answers the caller once: the chosen row, or null for nothing chosen.
@@ -664,9 +676,9 @@ Item {
                 activateIndex(selectedIndex, false);
             else if (displayModel.count > 0)
                 cursorActive = true;
-        } else if (event.text.length === 1 && event.text.charCodeAt(0) >= 32 && event.text.charCodeAt(0) !== 127 && (event.modifiers === Qt.NoModifier || event.modifiers === Qt.ShiftModifier)) {
-            setFilter(filterText + event.text);
         } else {
+            // Printable keys and an input method's text go on to the
+            // FilterInput, which types them (onTextChanged sets the filter).
             event.accepted = false;
         }
     }
@@ -925,12 +937,17 @@ Item {
                 userItems = Model.parseMenuJsonc(memory.userText) || [];
             loadSource(false, memory.defaultText);
         }
-        keyCatcher.forceActiveFocus();
+        filterInput.forceActiveFocus();
     }
     Component.onDestruction: {
         finishPick(null);
         Plugins.unregisterRole("menu", root);
     }
+
+    // Backspace, Ctrl+Backspace, Ctrl+U, a step and the IPC hook change the
+    // filter without the FilterInput: show it there too.
+    onFilterTextChanged: if (filterInput.text !== filterText)
+        filterInput.text = filterText
 
     // DesktopEntries scans on first use and again when .desktop files change;
     // refill an Apps menu that was already entered.
@@ -1084,62 +1101,82 @@ Item {
         onClicked: root.close()
     }
 
-    Rectangle {
+    MenuCard {
         id: card
 
         x: root.overlay ? Math.round((root.width - width) / 2) : 0
         y: root.overlay ? root.effectiveCardTop : 0
         width: root.cardWidth
         height: root.overlay ? Math.min(root.cardHeight, root.areaHeight - root.gapsOut - root.effectiveCardTop) : root.cardHeight
-        radius: root.cornerRadius
+        padding: root.contentMargin
+        // In a plain popup ("center" or "bar") the popup's card is the card.
         color: root.overlay ? root.background : "transparent"
-        border.color: root.foreground
-        border.width: root.borderWidth
+        borderSpec: root.overlay ? Theme.menu.borderSpec : ({ color: "transparent", width: 0 })
 
         MouseArea {
             anchors.fill: parent
         }
 
+        // The FilterInput hands it every key first (Menu.qml:1320-1330).
         Item {
             id: keyCatcher
 
             anchors.fill: parent
-            focus: true
-            Keys.priority: Keys.BeforeItem
             Keys.onPressed: event => root.handleKey(event)
         }
 
         Column {
             anchors.fill: parent
-            anchors.margins: root.contentMargin + root.borderWidth
+            anchors.topMargin: card.contentTop
+            anchors.rightMargin: card.contentRight
+            anchors.bottomMargin: card.contentBottom
+            anchors.leftMargin: card.contentLeft
             spacing: root.contentSpacing
 
-            // Omarchy's header (no search field, the query in the heading),
-            // with haseen's mark in the rows' icon column: the text starts
-            // where the row labels do.
+            // Omarchy's header: the query in heading-size text flush with
+            // the card's edge, the menu's title at 0.58 until you type
+            // (Menu.qml:1403-1424). haseen's mark sits at the far end, so it
+            // needs no indent (plan 070's logo stays; plan 223).
             Item {
                 width: parent.width
                 height: root.headerHeight
 
                 // Anchored, not placed by x: a mirrored (right-to-left)
-                // menu puts it at the right, over the rows' icons.
+                // menu puts it at the left.
                 BrandImage {
-                    anchors.left: parent.left
-                    anchors.leftMargin: root.space(8) + (root.iconColumn - width) / 2
+                    id: mark
+
+                    anchors.right: parent.right
+                    anchors.rightMargin: root.space(8) + root.rowReservedBorder
                     anchors.verticalCenter: parent.verticalCenter
                     height: root.headingSize
                     path: Branding.symbolicPath
-                    color: Theme.accent
+                    color: root.selectedText
+                }
+
+                FilterInput {
+                    id: filterInput
+
+                    anchors.left: parent.left
+                    anchors.right: mark.left
+                    anchors.rightMargin: root.space(8)
+                    anchors.verticalCenter: parent.verticalCenter
+                    keyHandler: keyCatcher
+                    readOnly: root.aboutView
+                    color: root.foreground
+                    font.family: root.fontFamily
+                    font.pixelSize: root.headingSize
+                    onTextChanged: if (text !== root.filterText)
+                        root.setFilter(text)
                 }
 
                 Text {
-                    anchors.left: parent.left
-                    anchors.leftMargin: root.space(8) + root.iconColumn + root.space(6)
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: root.filterText || root.heading + "…"
+                    anchors.fill: filterInput
+                    verticalAlignment: Text.AlignVCenter
+                    visible: root.filterText === "" && filterInput.preeditText === ""
+                    text: root.heading + "…"
                     color: root.foreground
-                    opacity: root.filterText ? 1 : Style.HEADER
+                    opacity: Style.HEADER
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
                     font.family: root.fontFamily
@@ -1160,6 +1197,18 @@ Item {
                     clip: true
                     spacing: root.rowSpacing
                     boundsBehavior: Flickable.StopAtBounds
+
+                    // Three rows a notch, clamped to the list, with no
+                    // momentum (Menu.qml:1444-1452).
+                    WheelHandler {
+                        target: null
+                        onWheel: event => {
+                            const delta = event.pixelDelta.y || event.angleDelta.y / 120 * root.baseRowHeight * 3;
+                            const bottom = list.originY + Math.max(0, list.contentHeight - list.height);
+                            list.contentY = Math.max(list.originY, Math.min(bottom, list.contentY - delta));
+                            event.accepted = true;
+                        }
+                    }
 
                     section.property: "section"
                     section.criteria: ViewSection.FullString
@@ -1240,31 +1289,11 @@ Item {
                     }
                 }
 
-                Column {
+                MenuEmptyState {
                     anchors.centerIn: parent
-                    spacing: root.space(8)
+                    width: Math.min(root.space(320), parent.width)
                     visible: displayModel.count === 0
-
-                    Text {
-                        width: root.space(320)
-                        text: "\u{f0209}"
-                        color: root.selectedText
-                        opacity: Style.EMPTY_GLYPH
-                        horizontalAlignment: Text.AlignHCenter
-                        font.family: root.fontFamily
-                        font.pixelSize: Theme.font.displayLarge
-                    }
-
-                    Text {
-                        width: root.space(320)
-                        text: root.filterText ? I18n.tr("No matches for \"%1\"", root.filterText) : I18n.tr("Nothing here yet")
-                        color: root.foreground
-                        opacity: Style.EMPTY_TEXT
-                        horizontalAlignment: Text.AlignHCenter
-                        textFormat: Text.PlainText
-                        font.family: root.fontFamily
-                        font.pixelSize: Theme.font.title
-                    }
+                    text: root.filterText ? I18n.tr("No matches for \"%1\"", root.filterText) : I18n.tr("Nothing here yet")
                 }
             }
 

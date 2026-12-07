@@ -4,8 +4,9 @@ import Quickshell.Io
 import "Cliphist.js" as Cliphist
 
 // cliphist access shared by the panel and the launcher provider: list on
-// demand, copy an entry back (`cliphist decode | wl-copy`), delete one.
-// Lives only as long as its owner (an open panel or launcher).
+// demand, copy an entry back (`cliphist decode | wl-copy`), paste one, delete
+// one, clear them all. Lives only as long as its owner (an open panel or
+// launcher).
 Scope {
     id: root
 
@@ -24,6 +25,22 @@ Scope {
     function copy(entry: var): void {
         if (entry)
             Quickshell.execDetached(["sh", "-c", "printf '%s\\n' \"$1\" | cliphist decode | wl-copy", "sh", entry.line]);
+    }
+
+    // Copies it, then, where wtype is installed, presses Shift+Insert in the
+    // window that has the keyboard once the panel has gone, as Omarchy's
+    // omarchy-clipboard-paste-text and -paste-file do (0.15 s, Shift+Insert).
+    // Without wtype the entry is only copied. Detached, so it outlives the
+    // panel that closes on the same key.
+    function paste(entry: var): void {
+        if (entry)
+            Quickshell.execDetached(["sh", "-c", Cliphist.pasteScript(), "sh", entry.line]);
+    }
+
+    // `cliphist wipe`: every entry, after the panel's confirm.
+    function clear(): void {
+        entries = [];
+        Quickshell.execDetached(["sh", "-c", "exec cliphist wipe"]);
     }
 
     function remove(entry: var): void {

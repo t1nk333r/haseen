@@ -5,36 +5,35 @@
 // one change. Pure functions, apart from the QML, so the tests run them in a
 // plain Qt JS engine.
 
-const EFFECTS = ["contagion", "outline", "fade", "none"];
+const EFFECTS = ["omarchy", "contagion", "outline", "fade", "none"];
+// Each effect's own length: Omarchy's reveal runs 840 ms
+// (Background.qml:323-331), the shader effects 1.8 s (plan 161).
 const DEFAULT_MS = 1800;
+const OMARCHY_MS = 840;
 const MIN_MS = 400;
 const MAX_MS = 5000;
 
-// The `transition` setting: auto, contagion, outline, fade or none. Anything
-// else is auto.
+// The `transition` setting: auto, omarchy, contagion, outline, fade or none.
+// Anything else is auto.
 function setting(value) {
     return EFFECTS.indexOf(value) >= 0 ? value : "auto";
 }
 
-// The `transitionDuration` setting in milliseconds, held to 0.4-5 s.
-function durationMs(value) {
+// The `transitionDuration` setting in milliseconds, held to 0.4-5 s. 0 (the
+// default) or anything that is not a length is the effect's own.
+function durationMs(value, effect) {
     const n = Number(value);
     if (!isFinite(n) || n <= 0)
-        return DEFAULT_MS;
+        return effect === "omarchy" ? OMARCHY_MS : DEFAULT_MS;
     return Math.round(Math.min(MAX_MS, Math.max(MIN_MS, n)));
 }
 
-// The effect for one change. auto takes turns between the two drawn
-// effects; its first change picks one with rand (0..1).
+// The effect for one change. auto is Omarchy's wipe (plan 223), on every
+// renderer; contagion and outline, which took turns under auto before, stay
+// one setting away. previous and rand are kept for callers and tests.
 function pick(value, previous, rand) {
     const s = setting(value);
-    if (s !== "auto")
-        return s;
-    if (previous === "contagion")
-        return "outline";
-    if (previous === "outline")
-        return "contagion";
-    return rand < 0.5 ? "contagion" : "outline";
+    return s === "auto" ? "omarchy" : s;
 }
 
 // Whether the effect is drawn by the shader. Only contagion and outline are,
