@@ -797,6 +797,99 @@ QML
     if [[ $STATUS == 0 ]]; then _pass; else _fail "settings: no-command harness completes in the real engine (exit $STATUS)" "$(tail -n 20 <<<"$OUTPUT")"; fi
     assert_eq "settings: a save whose command cannot start says so and keeps the edit" \
         '{"notice":"Could not start haseen plugin settings.","edits":{"count":4}}' "$(result nobin)"
+
+    # settings: Escape or Back on a form with unsaved changes asks first
+    # (plan 247). Real key events from QtTest's TestEvent into the harness
+    # window, whose Escape Shortcut stands in for PanelPopup's.
+    if [[ -d /usr/lib/qt6/qml/QtTest ]]; then
+        sandbox adopted-engine-settings-escape
+        h="$SANDBOX/shell"
+        harness "$h"
+        mkdir -p "$XDG_CONFIG_HOME/haseen/plugins/me.demo"
+        printf '{"schemaVersion":1,"id":"me.demo","name":"Demo","version":"1.0.0","kinds":["panel"],"entry":{"panel":"P.qml"},"settings":{"count":{"type":"integer","default":3},"mode":{"type":"string","default":"a"}}}\n' >"$XDG_CONFIG_HOME/haseen/plugins/me.demo/manifest.json"
+        echo 'import QtQuick; Item {}' >"$XDG_CONFIG_HOME/haseen/plugins/me.demo/P.qml"
+        cat >"$h/shell.qml" <<'QML'
+import QtQuick
+import QtTest
+import Quickshell
+import "plugins/haseen.settings" as S
+ShellRoot {
+    FloatingWindow {
+        id: win
+        visible: true; implicitWidth: 600; implicitHeight: 700
+        property int shortcutCloses: 0
+        property int closes: 0
+        signal closeRequested
+        onCloseRequested: closes++
+        S.Panel { id: p; pluginId: "haseen.settings"; settings: ({}) }
+        Shortcut { sequence: "Escape"; context: Qt.WindowShortcut; onActivated: win.shortcutCloses++ }
+        Item { TestEvent { id: events } }
+    }
+    function key(k) { events.keyClick(k, 0, -1); }
+    function find(item, name) {
+        if (item.objectName === name) return item;
+        for (const c of item.children) { const f = find(c, name); if (f) return f; }
+        return null;
+    }
+    function snap() {
+        const row = find(p, "discardRow");
+        return { form: p.formId, asked: p.leaveAsked, shown: row ? row.visible : null, edits: p.edits, shortcut: win.shortcutCloses, closes: win.closes };
+    }
+    Timer {
+        interval: 3000; running: true
+        onTriggered: {
+            p.openForm("me.demo");
+            key(Qt.Key_Escape);
+            console.warn("RESULT clean " + JSON.stringify(snap()));
+            p.stage(p.formFields[0], "7");
+            key(Qt.Key_Escape);
+            console.warn("RESULT asked " + JSON.stringify(snap()));
+            key(Qt.Key_Return);
+            console.warn("RESULT kept " + JSON.stringify(snap()));
+            key(Qt.Key_Escape);
+            key(Qt.Key_Escape);
+            console.warn("RESULT discarded " + JSON.stringify(snap()));
+            // Typed but not staged counts too, with the focus in the field.
+            p.openForm("me.demo");
+            const field = find(p, "setting-mode");
+            field.forceActiveFocus();
+            events.keyClickChar("z", 0, -1);
+            key(Qt.Key_Escape);
+            console.warn("RESULT typed " + JSON.stringify(snap()));
+            p.keepEditing();
+            find(p, "formBack").clicked(Qt.LeftButton);
+            console.warn("RESULT back " + JSON.stringify(snap()));
+            p.discard();
+            console.warn("RESULT backDiscarded " + JSON.stringify(snap()));
+            p.openForm("me.demo");
+            find(p, "formBack").clicked(Qt.LeftButton);
+            console.warn("RESULT backClean " + JSON.stringify(snap()));
+            Qt.quit();
+        }
+    }
+}
+QML
+        engine "$h"
+        if [[ $STATUS == 0 ]]; then _pass; else _fail "settings: Escape harness completes in the real engine (exit $STATUS)" "$(tail -n 20 <<<"$OUTPUT")"; fi
+        assert_eq "settings: Escape on a clean form closes the panel as before" \
+            '{"form":"me.demo","asked":"","shown":false,"edits":{},"shortcut":1,"closes":0}' "$(result clean)"
+        assert_eq "settings: Escape on a form with unsaved changes asks first, inline" \
+            '{"form":"me.demo","asked":"close","shown":true,"edits":{"count":7},"shortcut":1,"closes":0}' "$(result asked)"
+        assert_eq "settings: Enter keeps the form and its changes" \
+            '{"form":"me.demo","asked":"","shown":false,"edits":{"count":7},"shortcut":1,"closes":0}' "$(result kept)"
+        assert_eq "settings: a second Escape drops the changes and closes" \
+            '{"form":"me.demo","asked":"","shown":false,"edits":{},"shortcut":1,"closes":1}' "$(result discarded)"
+        assert_eq "settings: text typed but not staged counts as a change" \
+            '{"form":"me.demo","asked":"close","shown":true,"edits":{"mode":"az"},"shortcut":1,"closes":1}' "$(result typed)"
+        assert_eq "settings: Back on a form with changes asks too" \
+            '{"form":"me.demo","asked":"back","shown":true,"edits":{"mode":"az"},"shortcut":1,"closes":1}' "$(result back)"
+        assert_eq "settings: Discard after Back drops the changes and shows the list" \
+            '{"form":"","asked":"","shown":false,"edits":{},"shortcut":1,"closes":1}' "$(result backDiscarded)"
+        assert_eq "settings: Back on a clean form goes straight to the list" \
+            '{"form":"","asked":"","shown":false,"edits":{},"shortcut":1,"closes":1}' "$(result backClean)"
+    else
+        engine_skip "QtTest missing; the settings Escape keys"
+    fi
 fi
 
 # --- the migration ------------------------------------------------------------------------------
