@@ -862,6 +862,12 @@ ShellRoot {
             console.warn("RESULT back " + JSON.stringify(snap()));
             p.discard();
             console.warn("RESULT backDiscarded " + JSON.stringify(snap()));
+            // Enter with no question showing does nothing: the field Back's
+            // question took the keys from does not get them back later.
+            p.openForm("me.demo");
+            p.forceActiveFocus();
+            key(Qt.Key_Return);
+            console.warn("RESULT idleEnter " + JSON.stringify({ keys: find(p, "setting-mode").activeFocus, field: p.leaveField }));
             p.openForm("me.demo");
             find(p, "formBack").clicked(Qt.LeftButton);
             console.warn("RESULT backClean " + JSON.stringify(snap()));
@@ -901,6 +907,8 @@ QML
             '{"keys":true,"asked":""}' "$(result keptKeys)"
         assert_eq "settings: Back while Escape's question shows asks Back's and closes nothing" \
             '{"form":"me.demo","asked":"back","shown":true,"edits":{"count":8},"shortcut":1,"closes":1}' "$(result switched)"
+        assert_eq "settings: Enter with no question showing moves no keys" \
+            '{"keys":false,"field":-1}' "$(result idleEnter)"
         assert_eq "settings: a save that lands takes the question down" \
             '{"form":"me.demo","asked":"","shown":false,"edits":{},"shortcut":1,"closes":1}' "$(result saved)"
     else

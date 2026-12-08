@@ -160,6 +160,7 @@ Column {
         resets = [];
         fieldErrors = {};
         leaveAsked = "";
+        leaveField = -1;
         if (action === "back")
             closeForm();
         else
@@ -167,6 +168,9 @@ Column {
     }
 
     function keepEditing(): void {
+        // Enter reaches here with no question too; then it does nothing.
+        if (leaveAsked === "")
+            return;
         leaveAsked = "";
         const item = leaveField >= 0 ? fieldRepeater.itemAt(leaveField) : null;
         leaveField = -1;
@@ -181,6 +185,7 @@ Column {
         edits = {};
         resets = [];
         leaveAsked = "";
+        leaveField = -1;
     }
 
     function close(): void {
