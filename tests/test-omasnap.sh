@@ -167,6 +167,13 @@ check_own "--cursor" "grim -g <slurp selection> -c" --cursor
 check_own "--stdout" "DRYRUN: grim -g <slurp selection> -" --stdout
 capture haseen capture screenshot --stdout
 assert_eq "--stdout writes the picture" PNG "$OUTPUT"
+# Plan 241: the saved notice has an Open button, as Omarchy 4.6's. It waits
+# on the button beside the script, never on the output a caller reads.
+capture haseen capture screenshot window
+assert_eq "a saved screenshot prints its path and nothing else" "0|$(shots)" "$STATUS|$OUTPUT"
+for ((i = 0; i < 50; i++)); do grep -q "Screenshot saved" "$CALLS" && break; sleep 0.1; done
+assert_contains "its saved notice has an Open button" "$(calls)" \
+    "notify-send -a haseen -i $(shots) -p -A exec=Open -- Screenshot saved ~/PICTURES/screenshot-"
 capture haseen capture screenshot scroll --upload
 assert_status "a scrolling capture takes none of haseen's own options" 1 "$STATUS"
 assert_contains "and says why" "$OUTPUT" "a scrolling screenshot is the snap tool's"

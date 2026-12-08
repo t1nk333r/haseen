@@ -134,6 +134,19 @@ Window {
         eq("listener lines", [{ kind: "press", value: "a" }, { kind: "connected", value: 2 }, { kind: "error", value: "cannot read event3: Permission denied" }, null, null],
             [M.padLine("press a\n"), M.padLine("connected 2"), M.padLine("error cannot read event3: Permission denied"), M.padLine("connected two"), M.padLine("hello")]);
         eq("toList", [[], [1, 2]], [M.toList(null), M.toList([1, 2])]);
+
+        // A capture waiting out its delay (plan 241): the reopened toolbar is
+        // cancel and close, and the controller only moves, presses and goes back.
+        eq("a waiting capture is cancel and close", [["cancel", "close"]], M.rows(s0, false, true, true));
+        eq("home is cancel while one waits", "cancel", M.home(M.rows(s0, false, false, true)));
+        eq("cancel", [{ action: "cancel" }, "Cancel"], [M.activate(s0, "cancel"), M.label(s0, "cancel")]);
+        eq("while one waits the pad moves, presses and goes back, nothing else", [{ move: "left" }, { press: true }, { close: true }, null, null, null, null, null],
+            [M.padAction(s0, "left", false, true), M.padAction(s0, "a", false, true), M.padAction(s0, "b", false, true), M.padAction(s0, "y", false, true),
+             M.padAction(s0, "start", false, true), M.padAction(s0, "guide", false, true), M.padAction(s0, "rt", false, true), M.padAction(s0, "rb", false, true)]);
+        // The countdown: whole seconds left, gone 300 ms before the capture.
+        eq("countdown", [3, 3, 2, 1, 1, 0, 0, 0], [M.countdownLeft(3000, 0), M.countdownLeft(3000, 1), M.countdownLeft(3000, 1000), M.countdownLeft(3000, 2000),
+            M.countdownLeft(3000, 2699), M.countdownLeft(3000, 2700), M.countdownLeft(3000, 3500), M.countdownLeft(300, 0)]);
+        eq("its next change", [1000, 999, 700, 1, 0], [M.countdownNext(3000, 0), M.countdownNext(3000, 1), M.countdownNext(3000, 2000), M.countdownNext(3000, 2699), M.countdownNext(3000, 2700)]);
     }
 }
 EOF
@@ -146,7 +159,7 @@ if [[ -x $QML ]]; then
     while read -r line; do
         assert_eq "js: ${line#*UNIT-FAIL }" "" "fail"
     done < <(grep 'UNIT-FAIL' <<<"$units" || true)
-    assert_eq "js unit count" "47" "$(grep -c 'UNIT-PASS' <<<"$units")"
+    assert_eq "js unit count" "53" "$(grep -c 'UNIT-PASS' <<<"$units")"
 else
     _fail "qml runner missing: $QML"
 fi
@@ -306,7 +319,15 @@ assert_contains "stop reported" "$OUTPUT" "Recording stopped"
 wait_for no_flag || true
 assert_eq "the flag goes on stop" no "$([[ -e $FLAG ]] && echo yes || echo no)"
 assert_contains "ffmpeg finalised on SIGINT" "$(cat "$HOME"/MUSIC/audiorecording-*.ogg)" "finalised"
-assert_contains "start and save notified" "$(<"$CALLS")" "notify-send -a haseen Sound recording saved"
+# Plan 241: the start notice says how to stop in the toolbar's words, and the
+# saved notice has an Open button (a freedesktop action, run beside the
+# supervisor so the stop never waits on it).
+assert_contains "the start notice says how to stop" "$(<"$CALLS")" \
+    "notify-send -a haseen Sound recording started Stop it as you started it: PRINT then Space, or the controller's Guide button"
+saved_shown() { grep -q "Sound recording saved" "$CALLS"; }
+wait_for saved_shown || true
+assert_contains "the saved notice has an Open button" "$(<"$CALLS")" \
+    "notify-send -a haseen -p -A exec=Open -- Sound recording saved ~/MUSIC/audiorecording-"
 capture haseen capture audiorecord --stop
 assert_status "--stop with nothing running" 1 "$STATUS"
 # A killed supervisor leaves the flag; the next run clears it.
@@ -370,6 +391,8 @@ ShellRoot {
     property var panel: null
     property int step: 0
     property int ticks: 0
+    // The toolbar's close requests: the harness's window keeps it.
+    property int closes: 0
     property var seen: ({})
 
     function make(file: string, props: var): var {
@@ -402,9 +425,12 @@ ShellRoot {
     FloatingWindow {
         id: win
 
+        signal closeRequested
+
         visible: true
         implicitWidth: 700
         implicitHeight: 400
+        onCloseRequested: probe.closes++
     }
 
     // haseen:ui-timeout
@@ -454,12 +480,11 @@ ShellRoot {
                 s.padLine("press b");
                 probe.seen.back = { card: probe.panel.cardShown, cursor: probe.panel.cursor };
                 probe.panel.capture(false);
+                probe.seen.startCloses = probe.closes;
                 probe.step = 3;
             } else if (probe.step === 3) {
                 probe.seen.pending = { pending: s.pending, command: s.pendingCommand };
-                // Plan 233: the toolbar closes during the delay and PRINT
-                // opens it again; reopening cancels the waiting capture, so
-                // the toolbar never lands in it.
+                // The toolbar closes during the delay and PRINT opens it again.
                 probe.panel.destroy();
                 probe.step = 31;
             } else if (probe.step === 31) {
@@ -467,8 +492,32 @@ ShellRoot {
                 probe.panel = probe.make("Panel.qml", { pluginId: "haseen.capture", x: 80, y: 80, settings: Qt.binding(() => Plugins.settingsFor("haseen.capture")) });
                 probe.step = 32;
             } else if (probe.step === 32) {
-                probe.seen.reopened = { pending: s.pending, command: s.pendingCommand, panelOpen: s.panelOpen };
+                // Plan 241: the reopened toolbar shows the waiting capture and
+                // its countdown; Escape cancels it and leaves the bar.
+                probe.seen.reopened = { pending: s.pending, command: s.pendingCommand, panelOpen: s.panelOpen, rows: probe.panel.rows, cursor: probe.panel.cursor,
+                    countdown: s.countdown, shown: probe.shown("captureCountdown"), modes: probe.shown("captureMode-video"), hint: probe.find(probe.panel, "captureHint").text };
+                probe.closes = 0;
+                probe.panel.back();
+                probe.seen.escaped = { pending: s.pending, command: s.pendingCommand.length, countdown: s.countdown, panelOpen: s.panelOpen, closes: probe.closes,
+                    modes: probe.shown("captureMode-video"), shown: probe.shown("captureCountdown") };
+                // A capture waiting with the toolbar open closes it as the
+                // countdown leaves the screen, ahead of the capture.
+                s.change("delay", 3);
+                probe.closes = 0;
+                s.capture(false);
+                probe.step = 33;
+            } else if (probe.step === 33 && probe.closes > 0) {
+                probe.seen.countedOut = { pending: s.pending, countdown: s.countdown, left: s.pendingUntil - Date.now() };
                 s.cancel();
+                // With no countdown to show (no delay, or its last 300 ms),
+                // reopening cancels, so the toolbar never lands in the capture.
+                s.change("delay", 0);
+                s.panelOpen = false;
+                const zeroStarted = s.capture(false);
+                s.panelOpen = true;
+                probe.seen.zeroReopen = { started: zeroStarted, pending: s.pending, countdown: s.countdown };
+                if (s.pending)
+                    s.cancel();
                 // Sound with no source cannot record.
                 s.change("mode", "audio");
                 s.change("mic", false);
@@ -480,6 +529,16 @@ ShellRoot {
                 probe.seen.recording = { kind: s.recordingKind, since: s.recordingSince, elapsedOk: /^1:00:0[0-9]/.test(s.elapsed),
                     rows: probe.panel.rows, stop: probe.shown("captureStop"), ticking: s.ticking,
                     pillScreen: s.pillScreen !== null && s.pillScreen === Quickshell.screens[0] };
+                // Plan 241: stopping from the toolbar closes it, as starting does.
+                probe.closes = 0;
+                probe.panel.press("stop");
+                probe.seen.stopCloses = probe.closes;
+                probe.step = 41;
+            } else if (probe.step === 41 && !s.recording) {
+                // Another, for the Guide button with the toolbar closed.
+                Quickshell.execDetached(["$SANDBOX/mkflag"]);
+                probe.step = 42;
+            } else if (probe.step === 42 && s.recording) {
                 // Closed toolbar: only Guide stops, through the real CLI.
                 probe.panel.destroy();
                 probe.step = 5;
@@ -545,8 +604,17 @@ assert_eq "engine: the bar is stop and close" '[["stop","close"]]' "$(r '.record
 assert_eq "engine: closed, the service knows and the clock stops (no pill)" "false|false" "$(r '[.closed.panelOpen, .closed.ticking] | map(tostring) | join("|")')"
 assert_eq "engine: the Guide button stops it" "true" "$(r '.stopped != null')"
 assert_eq "engine: the toolbar closed, the capture still waits its delay" "true|false" "$(r '[.closedPending.pending, .closedPending.panelOpen] | map(tostring) | join("|")')"
-assert_eq "engine: reopening the toolbar during the delay cancels the capture" "false|0|true" \
-    "$(r '[.reopened.pending, (.reopened.command | length), .reopened.panelOpen] | map(tostring) | join("|")')"
+assert_eq "engine: starting from the toolbar closes it" "1" "$(r .startCloses)"
+assert_eq "engine: reopened during the delay, the toolbar shows the waiting capture and its countdown" 'true|true|true|[["cancel","close"]]|cancel|true|true|false' \
+    "$(r '[.reopened.pending, (.reopened.command | length > 0), .reopened.panelOpen, (.reopened.rows | tojson), .reopened.cursor, (.reopened.countdown > 0), .reopened.shown, .reopened.modes] | map(tostring) | join("|")')"
+assert_contains "engine: its hint says Escape cancels it" "$(r .reopened.hint)" "Esc cancels the capture"
+assert_eq "engine: Escape cancels the capture and leaves the toolbar on its bar" "false|0|0|true|0|true|false" \
+    "$(r '[.escaped.pending, .escaped.command, .escaped.countdown, .escaped.panelOpen, .escaped.closes, .escaped.modes, .escaped.shown] | map(tostring) | join("|")')"
+assert_eq "engine: an open toolbar closes as the countdown leaves the screen, before the capture" "true|0|true" \
+    "$(r '[.countedOut.pending, .countedOut.countdown, (.countedOut.left > 0)] | map(tostring) | join("|")')"
+assert_eq "engine: with no countdown showing, reopening the toolbar still cancels the capture" "true|false|0" \
+    "$(r '[.zeroReopen.started, .zeroReopen.pending, .zeroReopen.countdown] | map(tostring) | join("|")')"
+assert_eq "engine: stopping from the toolbar closes it" "1" "$(r .stopCloses)"
 assert_eq "engine: the pill's screen is set when the recording starts" "true" "$(r .recording.pillScreen)"
 assert_eq "engine: and dropped when it stops" "null" "$(r .stopped.pillScreen)"
 assert_eq "engine: the pill does not follow the focus" "" "$(grep -n 'focusedScreen()' "$PLUGIN/PillWindow.qml" || true)"
@@ -554,4 +622,4 @@ assert_eq "engine: the listener's error shows" "cannot read event3: Permission d
 assert_eq "engine: and ends with the listener" "true" "$(r .padCleared)"
 # Offscreen has no layer-shell backend, so the pill's window type is missing
 # there (as the OSD's is); every other warning naming the plugin fails.
-assert_eq "engine: no QML warnings" "" "$(grep 'haseen.capture/' <<<"$OUTPUT" | grep -v 'PillWindow.qml:[0-9]*:[0-9]*: No PanelWindow backend loaded' || true)"
+assert_eq "engine: no QML warnings" "" "$(grep 'haseen.capture/' <<<"$OUTPUT" | grep -vE '(Pill|Countdown)Window.qml:[0-9]*:[0-9]*: No PanelWindow backend loaded' || true)"
