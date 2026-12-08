@@ -177,7 +177,17 @@ Each new check failed on `main`'s code first, then passed:
   on `tools/fake-upower.py` in the real engine).
 - `tests/test-bar-basics.sh`: 1 of 148 failed before, 148/148 after.
 
-AFFECTED_RESULTS
+`tests/run.sh --affected origin/main` (73 files): 7392/7398 passed. Four of
+the failing files fail on socket paths from the long worktree path
+(test-media, test-menu-back and test-wooting: "AF_UNIX path too long") or
+on timing (test-omarr); from a short bind mount they pass. The fifth,
+test-omarchy46-guard's "without sway the baseline keeps plymouth, and the
+drop-in changes nothing", fails the same way on `main` at e36d543d (110/111
+from a clean checkout): the test turns its sway stub off, but the laptop
+running it has a real sway on PATH. It is not in this plan's paths and is
+left alone. `tools/lint.sh` OK, `tools/check-docs.sh` OK,
+`tools/i18n.py check` clean (no string added), gitleaks and the privacy
+patterns clean on the branch's range.
 
 ## Owner steps
 
