@@ -134,8 +134,11 @@ shell_answers() { # TEXT [STATUS]
     printf '%s\n' "$1" >"$QS_ANSWER"
     echo "${2:-0}" >"$QS_STATUS"
 }
-plugins_json() { # VALID ENABLED — haseen.capture's entry among others
-    printf '{"ready":true,"plugins":[{"id":"haseen.clock","valid":true,"enabled":true},{"id":"haseen.capture","valid":%s,"enabled":%s}]}' "$1" "$2"
+plugins_json() { # VALID ENABLED [ROLES] — haseen.capture's entry among others
+    local roles='{"capture":"haseen.capture"}'
+    [[ $# -lt 3 ]] || roles=$3
+    printf '{"ready":true,"plugins":[{"id":"haseen.clock","valid":true,"enabled":true},{"id":"haseen.capture","valid":%s,"enabled":%s}],"roles":%s}' \
+        "$1" "$2" "$roles"
 }
 before="$(tree)"
 shell_answers "$(plugins_json true true)"
@@ -158,6 +161,11 @@ fallback_case() { # LABEL ANSWER [STATUS]
 }
 fallback_case "toolbar off" "$(plugins_json true false)"
 fallback_case "toolbar failed to load" "$(plugins_json false true)"
+# Plan 233: a valid, enabled panel whose service never took the capture role
+# (it failed to load, or shell.json lists no haseen.capture service) opens a
+# toolbar that cannot capture.
+fallback_case "toolbar's service not running" "$(plugins_json true true '{}')"
+fallback_case "another plugin holds the capture role" "$(plugins_json true true '{"capture":"other.capture"}')"
 fallback_case "toolbar not installed" '{"ready":true,"plugins":[{"id":"haseen.clock","valid":true,"enabled":true}]}'
 fallback_case "no haseen shell running" 'No running instances for "shell.qml"' 255
 fallback_case "a shell without the plugin list" 'Target not found.'
@@ -237,6 +245,18 @@ for pidfile in "$(printf '%s\n%s' "$other" 1)" "$other"; do
 done
 kill "$other" 2>/dev/null || true
 wait "$other" 2>/dev/null || true
+
+# An empty workspace: Hyprland answers {} for the active window. The toolbar
+# starts the recorder detached, so the refusal must reach a notice, not only
+# stderr (plan 233); nothing records and no flag is left.
+stub hyprctl 'case "$1" in activewindow) echo "{}" ;; *) echo "STUB-CALLED: hyprctl $*" >&2; exit 97 ;; esac'
+: >"$CALLS"
+capture haseen capture screenrecord --window
+assert_status "no focused window: the window recording fails" 1 "$STATUS"
+assert_contains "no focused window: says why on stderr" "$OUTPUT" "no focused window"
+assert_contains "no focused window: and in a notice" "$(<"$CALLS")" "notify-send -a haseen -u critical No window to capture Focus a window first"
+assert_not_contains "no focused window: nothing recorded" "$(<"$CALLS")" "gsr "
+assert_eq "no focused window: no flag" no "$([[ -e $FLAG ]] && echo yes || echo no)"
 
 # --- reminders ---------------------------------------------------------------
 trig_sandbox trigger-reminder

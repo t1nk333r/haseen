@@ -28,6 +28,12 @@ Scope {
     // A capture waiting out its delay, and the state it was asked with.
     property bool pending: false
     property var pendingCommand: []
+    // Reopening the toolbar during the delay cancels the capture, so the
+    // toolbar never lands in its own screenshot or recording (plan 233).
+    // The toolbar's own capture sets `pending` while it is still open, and
+    // the toolbar closes after it.
+    onPanelOpenChanged: if (panelOpen && pending)
+        cancel()
 
     readonly property string recordingKind: Model.recordingKind(Flags.recording, Flags.audioRecording)
     readonly property bool recording: recordingKind !== ""
@@ -38,7 +44,13 @@ Scope {
         const flagged = Model.sinceSeconds(recordingKind === "audio" ? Flags.audioRecordingStart : Flags.recordingStart);
         return flagged > 0 ? flagged : seenAt;
     }
-    onRecordingChanged: seenAt = recording ? Date.now() / 1000 : 0
+    // The screen the pill sits on: the one focused when the recording
+    // started, set once, so a focus change never moves it (plan 233).
+    property var pillScreen: null
+    onRecordingChanged: {
+        seenAt = recording ? Date.now() / 1000 : 0;
+        pillScreen = recording ? focusedScreen() : null;
+    }
     // The recording's clock, for the pill and the toolbar: `now` moves once
     // a second, and only while one of them shows a running recording.
     property bool pillShown: false
@@ -169,7 +181,12 @@ Scope {
         stdout: SplitParser {
             onRead: line => root.padLine(line)
         }
-        onExited: root.controllers = 0
+        // Each run reports what is true now: an error from an earlier run
+        // (a node udev has granted since) does not outlive it (plan 233).
+        onExited: {
+            root.controllers = 0;
+            root.controllerError = "";
+        }
     }
 
     LazyLoader {
