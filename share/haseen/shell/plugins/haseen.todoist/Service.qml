@@ -183,6 +183,8 @@ Scope {
         root.hasToken = true;
         root.tokenInvalid = false;
         root.failure = null;
+        // A quick add's warning belongs to the old token's account.
+        root.quickAddWarning = null;
         // Another token may be another account, with other projects: drop
         // the names, and an answer in flight for the old token.
         projectsProc.running = false;
