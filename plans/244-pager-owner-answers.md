@@ -160,7 +160,9 @@ owner's tick on the "Pager" option is the approval for both.
   unchanged.
 - **Teaching haseen.notifications (the fallback) the new role functions**:
   outside this plan's paths; with the pager off, the new verbs answer
-  `unavailable` and `clear`, `toggleDnd` work as before.
+  `unavailable` and `clear`, `toggleDnd` work as before, except `dismissAll`,
+  which clears the fallback's cards (they keep no Recent), so SUPER + SHIFT +
+  comma still works there (review).
 
 ## Known limits
 

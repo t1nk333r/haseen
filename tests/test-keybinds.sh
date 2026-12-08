@@ -264,6 +264,11 @@ LUA
     assert_eq "SUPER + comma clicks the newest notification" "haseen shell ipc notifications act" "$(action_of 'SUPER + comma')"
     assert_eq "SUPER + SHIFT + comma dismisses what is shown, Recent kept" "haseen shell ipc notifications dismissAll" \
         "$(action_of 'SUPER + SHIFT + comma')"
+    # The fallback notifications plugin has no dismissShown: the shell's
+    # dismissAll clears its cards instead, so the key still works there.
+    dismiss_all="$(sed -n '/function dismissAll(): string {/,/^        }/p' "$REPO/share/haseen/shell/shell.qml")"
+    assert_contains "dismissAll tries the pager's dismissShown first" "$dismiss_all" 'Plugins.callRole("notifications", "dismissShown", [])'
+    assert_contains "dismissAll falls back to clear without the pager" "$dismiss_all" 'shell.routeRole("notifications", "clear")'
     assert_eq "SUPER + CTRL + comma stays Do Not Disturb" "haseen toggle dnd" "$(action_of 'SUPER + CTRL + comma')"
     assert_eq "SUPER + ALT + comma dismisses the newest" "haseen shell ipc notifications dismissOne" "$(action_of 'SUPER + ALT + comma')"
     assert_eq "SUPER + SHIFT + ALT + comma replays history" "haseen shell ipc notifications showHistory" \

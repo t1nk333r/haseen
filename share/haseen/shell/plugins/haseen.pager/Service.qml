@@ -3,7 +3,9 @@
 // per-source snooze, held notifications, Recent and disk history.
 //
 // Adapted from omapager (https://github.com/njpatel/omapager), MIT,
-// Copyright (c) 2026 Neil Jagdish Patel. See LICENSE and UPSTREAM.md for what
+// Copyright (c) 2026 Neil Jagdish Patel. Duplicate collapse (keyForDuplicate)
+// adapted from Omarchy 4.6 (https://github.com/omacom/omarchy), MIT,
+// Copyright (c) David Heinemeier Hansson. See LICENSE and UPSTREAM.md for what
 // changed: the Omarchy plugin API is replaced by qs.Haseen, Do Not Disturb is
 // the shared `dnd` flag, the Python helpers are gone (store in FileView, icons
 // resolved locally, replies through kdeconnect.sh), and the deck's surface

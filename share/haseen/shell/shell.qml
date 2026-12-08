@@ -584,7 +584,11 @@ ShellRoot {
 
         // Every card shown, every stack; Recent and history are kept.
         function dismissAll(): string {
-            return shell.routeRole("notifications", "dismissShown") ? "ok" : "unavailable";
+            if (Plugins.callRole("notifications", "dismissShown", []))
+                return "ok";
+            // The fallback cards keep no Recent, so clearing them is the
+            // same action; SUPER + SHIFT + comma keeps working there.
+            return shell.routeRole("notifications", "clear") ? "ok" : "unavailable";
         }
 
         function dismissOne(): string {
