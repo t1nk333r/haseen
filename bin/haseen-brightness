@@ -14,11 +14,14 @@
 #
 # The percentage maths is done here and brightnessctl/ddcutil get raw values,
 # so one rule covers all three kinds and the tests can check it. The shell's
-# OSD (haseen.osd) watches actual_brightness, so the brightness keys still
-# show it whatever writes the backlight.
+# OSD (haseen.osd) watches a backlight's actual_brightness, so it shows a
+# backlight whatever writes it. A keyboard backlight's LED file sends no
+# change and a DDC monitor has no file, so up/down tell the OSD their new
+# level themselves (plan 231).
 set -Eeuo pipefail
 # shellcheck source=../share/haseen/lib/common.sh
 source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
+BIN_DIR="$(dirname "$(readlink -f "$0")")"
 
 DDC_CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/haseen/ddc-displays.tsv"
 # A monitor asleep, off or with DDC/CI turned off answers no getvcp; detecting
@@ -354,6 +357,10 @@ targets_ddc() {
 }
 
 # apply RECORD MODE ARG — compute the new value, write it, print the line.
+# The first keyboard or DDC record's new level is kept in OSD_KIND/OSD_PERCENT
+# for show_level.
+OSD_KIND=""
+OSD_PERCENT=""
 apply() {
     local record="$1" mode="$2" arg="$3" kind value max new
     IFS=$'\t' read -r _ kind value max _ <<<"$record"
@@ -365,7 +372,22 @@ apply() {
     if ((new != value)); then
         write "$record" "$new"
     fi
+    if [[ -z $OSD_KIND && ($kind == keyboard || $kind == ddc) ]]; then
+        OSD_KIND="$kind"
+        OSD_PERCENT="$(percent "$new" "$max")"
+    fi
     $DRY_RUN || row "$record" "$new"
+}
+
+# show_level — up/down only: the shell's OSD shows the level of a keyboard
+# backlight or DDC monitor, which it cannot watch. Best effort: no shell, or
+# DMS (which does not map the call), is no error.
+show_level() {
+    $DRY_RUN && return 0
+    [[ -n $OSD_KIND ]] || return 0
+    local glyph=brightness
+    [[ $OSD_KIND == keyboard ]] && glyph=keyboard
+    "$BIN_DIR/haseen-shell-ipc" osd level "$glyph" "$OSD_PERCENT" >/dev/null 2>&1 || true
 }
 
 # --- commands --------------------------------------------------------------------------
@@ -447,6 +469,7 @@ up | down)
     while IFS= read -r record; do
         apply "$record" "$dir" "$step_pct"
     done <<<"$records"
+    show_level
     ;;
 "") usage_error "a command is required" ;;
 *) usage_error "unknown command '$verb'" ;;

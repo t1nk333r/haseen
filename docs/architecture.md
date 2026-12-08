@@ -616,7 +616,7 @@ When `~/.local/state/haseen/active-shell` contains `dms`, it hands the call to
 | `keybinds` | `toggle()`, `open()`, `close()`: the haseen.keybinds sheet; the default SUPER + F1 bind calls `toggle()` (`default/hypr/binds.lua`) |
 | `haseen.browser-picker` | `pick(request): string` on a JSON request file `{urls, flags, selectionFile, doneFile}`: the chosen argv goes to `selectionFile`, then one line to the caller's FIFO `doneFile`, also when nothing was chosen; answers the shell's PID. `bin/haseen-browser-picker` calls it once per link (plan 096) |
 | `background` | haseen.background's transition (plan 161), called by `theme_background_reload` in `share/haseen/layers/theme/theme-lib.sh`: `begin(oldPath, newPath): string` (`loading`, or `skip <reason>`), `state(): string` (`idle`, `loading`, `playing`, `holding`, `leaving`; the last three mean the screens are covered), `shown(): string` (swaybg has been restarted), `status(): string` (JSON) |
-| `osd` | `lockkeys()`: read Caps/Num Lock once and show a change (the default `code:66`/`code:77` release binds call it; plan 079), `state(): string` |
+| `osd` | `lockkeys()`: read Caps/Num Lock once and show a change (the default `code:66`/`code:77` release binds call it; plan 079), `level(kind, percent)`: show a keyboard backlight's (`keyboard`) or a DDC monitor's (`brightness`) level, which `haseen brightness up\|down` reports (plan 231), `state(): string` |
 | `stage` | `toggle(): string` on the focused screen (`opened`, `closed`, or `refused: <reason>`: `locked`, `game`, `fullscreen`, `empty`), `close()`, `status(): string` (plan 163); no key is bound by default |
 
 Plugins with `settings.debugIpc` expose test-only targets named after the

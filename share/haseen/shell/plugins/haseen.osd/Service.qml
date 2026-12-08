@@ -18,7 +18,10 @@ import "Osd.js" as Osd
 //
 // Brightness watches actual_brightness, not brightness: the backlight class
 // calls sysfs_notify() on actual_brightness for every change, including
-// firmware hotkeys, while brightness only reports writes from userspace.
+// firmware hotkeys, while brightness only reports writes from userspace. A
+// keyboard backlight (an LED, which notifies nothing) and a DDC monitor (no
+// file at all) are reported instead: `haseen brightness up|down` calls
+// `osd level` with the new percent (plan 231).
 Scope {
     id: root
 
@@ -153,6 +156,14 @@ Scope {
 
     onBacklightDirChanged: _lastBrightness = -1
 
+    // A level a command reports (plan 231): "keyboard" for a keyboard
+    // backlight, anything else for screen brightness. Omarchy's
+    // omarchy-brightness-keyboard and -display show theirs the same way.
+    function showLevel(kind: string, percent: int): void {
+        if (brightnessEnabled)
+            show(kind === "keyboard" ? Osd.KEYBOARD : Osd.BRIGHTNESS, percent / 100, false);
+    }
+
     // Lists the backlight devices once (and on hotplug). A missing
     // directory makes FolderListModel fall back to the working directory;
     // the max_brightness read below then fails and brightness stays off.
@@ -284,6 +295,10 @@ Scope {
 
         function lockkeys(): void {
             root.lockKeys();
+        }
+
+        function level(kind: string, percent: int): void {
+            root.showLevel(kind, percent);
         }
 
         function state(): string {
