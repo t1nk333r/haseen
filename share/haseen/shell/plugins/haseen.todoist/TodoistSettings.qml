@@ -4,8 +4,9 @@ import qs.Haseen.Widgets
 
 // The haseen.todoist panel's Settings: the API token (saved to the plugin's
 // private settings file through the service, never shown again), the custom
-// filter, what the bar counts, and the panel's size. Every change is saved at
-// once.
+// filter, what the bar counts, the "#Project  @label" line under each task
+// (upstream 1.15's toggle, plan 228), and the panel's size. Every change is
+// saved at once.
 //
 // Adapted from the settings view of Panel.qml in omarchy-todoist (MIT,
 // Copyright (c) 2026 aryan-techie), as the owner's fork t1nk33r.todoist
@@ -167,10 +168,7 @@ Column {
         Pill {
             text: root.service && root.service.loading ? I18n.tr("Refreshing…") : I18n.tr("Refresh now")
             enabled: root.hasToken
-            onClicked: {
-                root.service.refresh();
-                root.service.refreshBarCount();
-            }
+            onClicked: root.service.userRefresh()
         }
 
         Pill {
@@ -181,6 +179,31 @@ Column {
         Pill {
             text: I18n.tr("Keys")
             onClicked: root.showKeys()
+        }
+    }
+
+    Row {
+        width: parent.width
+        spacing: Theme.gap
+
+        Text {
+            width: parent.width - metaSwitch.width - parent.spacing
+            anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
+            horizontalAlignment: Text.AlignLeft
+            text: I18n.tr("Show each task's project and labels")
+            wrapMode: Text.Wrap
+            color: Theme.foreground
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.font.body
+        }
+
+        PanelSwitch {
+            id: metaSwitch
+
+            anchors.verticalCenter: parent.verticalCenter
+            checked: !!root.service && root.service.showTaskMeta
+            onToggled: root.service.setShowTaskMeta(!root.service.showTaskMeta)
         }
     }
 

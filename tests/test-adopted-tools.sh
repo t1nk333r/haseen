@@ -127,7 +127,7 @@ if command -v node >/dev/null; then
     assert_contains "browser-picker model suite count" "$OUTPUT" "44 passed"
     capture node "$PLUGINS/haseen.vpn/tests/run.js"
     assert_status "VPN model suite (the fork's)" 0 "$STATUS"
-    assert_contains "VPN model suite count" "$OUTPUT" "113 passed, 0 failed"
+    assert_contains "VPN model suite count" "$OUTPUT" "176 passed, 0 failed"
 else
     engine_skip "node not installed; the forks' JS suites"
 fi

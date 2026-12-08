@@ -10,6 +10,7 @@ aryan-techie. `LICENSE` in this directory is the upstream licence, unchanged.
 | Copies compared | the haseen copy on IO (`~/.config/haseen/plugins/t1nk33r.todoist/`), the Omarchy copy on IO and luna's copy (`~/.config/omarchy/plugins/t1nk33r.todoist/`) are byte-identical (`diff -rq`, 2026-10-20) |
 | Fork file hashes | `Model.js` sha256 `498655ea…be06`, `Panel.qml` sha256 `691aa91b…d20d` |
 | Adopted | 2026-10-20 by the owner as a first-party plugin, off by default; ported in `plans/097-productivity-panels.md` |
+| Upstream base | `367fd54` (2026-10-27): v1.16.0 plus two fixes after it, ported in `plans/228-todoist-upstream-1-16.md`. Before that the closest upstream commit by file content was `f391bf4` (2026-08-19) |
 
 ## What changed
 
@@ -53,7 +54,31 @@ aryan-techie. `LICENSE` in this directory is the upstream licence, unchanged.
   view has no Tab focus chain; Delete works beside `x`.
 - **Model.js.** Upstream's file, plus `taskListPath`, `quickAddText`,
   `readSettings` (the token itself is never returned), the panel-size clamps,
-  `priorityTone` and `sectionTitle`.
+  `priorityTone` and `sectionTitle`; and, for the 1.15-1.16 ports,
+  `projectNamesById`, `labelNames`, `quickAddMentionsLabel` and `mergeLabels`.
+- **Upstream 1.15-1.16 (plan 228).** Taken from `6077410` "added tags and
+  projects", `83d044d` "Match quick-add @labels like the app's autocomplete",
+  `ed25e87` "Restore fixed bar-pill width when Bar Count shows a number" and
+  `367fd54` "Fix keyboard focus lost after closing help overlay or delete
+  dialog", onto haseen's files:
+  - the `#Project  @label` line under each task (`Model.taskMetaLabel`,
+    upstream's). Its switch is in Settings › General and is **off** by
+    default, where upstream's is on: a line under every row is new clutter,
+    and a setting new to haseen keeps today's look until the owner turns it
+    on. Project names come from one `/projects?limit=200` page (upstream asks
+    for `/projects`, whose default page is 50), fetched while the line is on
+    and no names are known, and are forgotten when the token is saved or
+    removed, since another token may be another account;
+  - quick add matches each `@word` to a label (`Model.resolveQuickAddLabels`,
+    upstream's) from one `/labels?limit=200` page and sets the labels on the
+    new task with a second request. The label list is asked for only when the
+    text has an `@` that starts a word. A text made only of labels is sent as
+    typed rather than as an empty task (upstream sent " today");
+  - while a count shows, the bar cell keeps the width of a three-digit count;
+  - the panel's keys are handed back whenever the key list or Settings opens
+    or closes. haseen's delete question and Back button already handed them
+    back (plan 097); the loss left was a focused field (quick add, a Settings
+    field) hidden by the view change.
 
 ## What was dropped, and why
 
@@ -64,6 +89,7 @@ aryan-techie. `LICENSE` in this directory is the upstream licence, unchanged.
   and ignored.
 - **The rotating header phrases.** A 2.8 s timer and a fade animation for
   decoration (architecture 6). The header shows the view and the sync time.
+  Upstream 1.16's switch for them (`2488cad`) has nothing to switch here.
 - **Omarchy host plumbing.** `KeyboardPanel`, popout switching, Tab to the
   neighbouring panel, `centerOnBar`: haseen's panel host places and closes
   panels itself.
