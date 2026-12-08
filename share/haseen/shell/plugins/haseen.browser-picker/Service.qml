@@ -44,7 +44,11 @@ Scope {
             rules: rules
         })
     property var pickerState: Model.parseState("")
+    // FileView loads are asynchronous. A write through a file that has not
+    // loaded yet replaces it with the in-memory default, so nothing is
+    // written to either file until it has (upstream 1cdbbb1).
     property bool stateLoaded: false
+    property bool configLoaded: false
     property bool legacyChecked: false
     property bool adoptChecked: false
 
@@ -137,14 +141,16 @@ Scope {
     function finish(entry: var, alsoMakeRule: bool): void {
         // Only a choice somebody waits on is counted, so a stray second click
         // cannot inflate the ranking.
-        if (entry && doneFile !== "") {
+        // One early pick after a shell start would otherwise erase the whole
+        // history; dropping that one data point is the cheaper loss.
+        if (entry && doneFile !== "" && stateLoaded) {
             const now = Date.now() / 1000;
             pickerState = Model.recordChoice(pickerState, entry.id, host, now);
             stateFile.setText(Model.serializeState(pickerState));
-            if (alsoMakeRule && host)
-                writeRules(Model.upsertRule(rules, host, entry.id, true));
         }
-        deliver(entry ? Model.launchArgv(entry, urls, flags) : []);
+        if (entry && doneFile !== "" && alsoMakeRule && host)
+            writeRules(Model.upsertRule(rules, host, entry.id, true));
+        deliver(entry ? Model.launchArgv(entry, urls, flags, pickerSettings) : []);
     }
 
     function cancel(): void {
@@ -167,7 +173,13 @@ Scope {
         Quickshell.execDetached(["sh", "-c", script, "sh", sel, done].concat(argv.map(String)));
     }
 
+    // Against a rules file that has not loaded, `rules` is still [], and the
+    // write would replace every rule with this one change.
     function writeRules(next: var): void {
+        if (!configLoaded) {
+            console.warn(root.pluginId + ": the rules file has not loaded yet; the change is not saved");
+            return;
+        }
         rules = next;
         configFile.setText(Model.serializeConfig({
             rules: next
@@ -188,8 +200,11 @@ Scope {
 
     // One import of the old bash chooser's rules, once there are labels to
     // match its targets against and no rules of our own yet.
+    // Against rules that merely have not loaded, "no rules" is false and the
+    // import would overwrite the real ones; legacyChecked stays false, so the
+    // load tries again.
     function importLegacyRules(): void {
-        if (legacyChecked || entries.length === 0)
+        if (legacyChecked || entries.length === 0 || !configLoaded)
             return;
         legacyChecked = true;
         if (rules.length === 0)
@@ -256,8 +271,18 @@ Scope {
         atomicWrites: true
         printErrors: false
         onFileChanged: reload()
-        onLoaded: root.rules = Model.parseConfig(text()).rules
-        onLoadFailed: root.rules = []
+        // A missing file counts as loaded: no rules is a real state to build
+        // on, unlike rules that have not arrived yet.
+        onLoaded: {
+            root.rules = Model.parseConfig(text()).rules;
+            root.configLoaded = true;
+            root.importLegacyRules();
+        }
+        onLoadFailed: {
+            root.rules = [];
+            root.configLoaded = true;
+            root.importLegacyRules();
+        }
     }
 
     FileView {
