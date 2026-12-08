@@ -15,8 +15,9 @@ usage() {
 Usage: haseen capture toolbar [--dry-run]
 
 Opens or closes the capture toolbar when the haseen.capture plugin is on
-(haseen plugin enable haseen.capture). When it is off, fails to load, or no
-haseen shell answers, takes a screenshot as haseen capture screenshot does.
+(haseen plugin enable haseen.capture). When it is off, fails to load, its
+service is not running, or no haseen shell answers, takes a screenshot as
+haseen capture screenshot does.
 PRINT runs it.
 EOF
 }
@@ -29,11 +30,15 @@ parse_common_flags "$@"
 
 # `qs ipc call` exits 0 even when the target or the plugin is missing, so read
 # the shell's plugin list rather than a status. Safe mode reports held plugins
-# as not enabled. Under DMS `shell plugins` has no translation and fails.
+# as not enabled. Under DMS `shell plugins` has no translation and fails. The
+# toolbar captures through the plugin's service, which takes the `capture`
+# role only once it has loaded: a panel without it opens a toolbar that
+# cannot capture, so PRINT takes the screenshot instead (plan 233).
 toolbar_on() {
     local plugins
     plugins=$(haseen-shell-ipc shell plugins 2>/dev/null) || return 1
-    jq -e 'any(.plugins[]?; .id == "haseen.capture" and .valid == true and .enabled == true)' \
+    jq -e 'any(.plugins[]?; .id == "haseen.capture" and .valid == true and .enabled == true)
+        and .roles.capture? == "haseen.capture"' \
         <<<"$plugins" >/dev/null 2>&1
 }
 

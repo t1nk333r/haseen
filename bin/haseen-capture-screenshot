@@ -193,7 +193,12 @@ else
             grim_args=(-g '<focused window>')
         else
             geometry="$(hyprctl activewindow -j | jq -r 'select(.at) | "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"')"
-            [[ -n $geometry ]] || die "no focused window"
+            # The toolbar and PRINT start this detached, so stderr alone
+            # would say nothing on an empty workspace (plan 233).
+            if [[ -z $geometry ]]; then
+                $announce && notify -u critical "$(i18n "No window to capture")" "$(i18n "Focus a window first")"
+                die "no focused window"
+            fi
             grim_args=(-g "$geometry")
         fi
         ;;
