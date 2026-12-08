@@ -10,14 +10,31 @@
 # polkit agent.
 #
 # awg-quick runs a profile's PreUp, PostUp, PreDown and PostDown lines as
-# root. The panel already refuses a profile with one, but it decided on the
-# listing it read earlier; the file is read again here, just before polkit is
-# asked, with awg-quick's own parsing rules (model/AmneziaWg.js
-# confDirective): a `#` starts a comment anywhere, the key is what precedes the
-# first `=`, trimmed, and case does not matter. A bare interface name (a
-# tunnel started outside the panel, whose profile it cannot read) is passed to
-# `awg-quick down` alone, which finds the profile in its own root-owned
-# directory.
+# root, and with SaveConfig = true `awg-quick down` replaces the profile with
+# the running state, written by root. The panel already refuses a profile with
+# hooks, but it decided on the listing it read earlier; the file is read again
+# here, just before polkit is asked, with awg-quick's own parsing rules
+# (model/AmneziaWg.js confDirective): a `#` starts a comment anywhere, the key
+# is what precedes the first `=`, trimmed, and case does not matter. A bare
+# interface name (a tunnel started outside the panel, whose profile it cannot
+# read) is passed to `awg-quick down` alone, which finds the profile in its
+# own root-owned directory.
+#
+# What the check guarantees, plan 239: the file awg-quick is handed had no
+# hook and no SaveConfig = true when this read it. It does not hold the file
+# still. polkit's prompt sits between the check and awg-quick's own read, and
+# anything that can write the profile (the user, or a program running as the
+# user) can change it in that time. Closing that would need a root-owned copy
+# made, checked and run on the root side of the prompt, which a down by
+# interface name could not share. The check keeps a hooked profile from being
+# run by a click; it is not a boundary against the profile's own owner.
+#
+# A profile that is a symlink is checked as awg-quick reads it: the interface
+# is named after the path as given, and the lines come from the file it
+# resolves to (wg-quick's parse_options matches the name, then readlink -f).
+# So the name check takes the given basename and the scan reads the resolved
+# file, which must be a regular one. The path awg-quick is given stays the
+# one the panel passed, because the panel matches up interfaces by its name.
 set -Eeuo pipefail
 # shellcheck source=../share/haseen/lib/common.sh
 source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
@@ -28,9 +45,10 @@ Usage: haseen vpn awg up <profile.conf> [--dry-run]
        haseen vpn awg down <profile.conf|interface> [--dry-run]
 
 Runs awg-quick as root through polkit. A profile is an absolute path to a
-*.conf file; one with PreUp, PostUp, PreDown or PostDown lines is refused,
-because awg-quick would run them as root. `down` also takes the name of an
-interface that is up.
+*.conf file, or a symlink to one; one with PreUp, PostUp, PreDown or
+PostDown lines is refused, because awg-quick would run them as root, and so
+is one with SaveConfig = true, because `awg-quick down` would overwrite it as
+root. `down` also takes the name of an interface that is up.
 EOF
 }
 
@@ -46,35 +64,51 @@ verb=$1 target=$2
     exit 2
 }
 
-# wg-quick's own rule for an interface name, which awg-quick keeps.
-valid_interface() { [[ $1 =~ ^[a-zA-Z0-9_=+.-]{1,15}$ ]]; }
+# wg-quick's own rule for an interface name, which awg-quick keeps, less the
+# two names it lets through that Linux refuses (dev_valid_name) and that read
+# as paths: `.` and `..`.
+valid_interface() { [[ $1 =~ ^[a-zA-Z0-9_=+.-]{1,15}$ && $1 != . && $1 != .. ]]; }
 
-# has_hooks FILE — true when FILE has a line awg-quick would run as root.
-has_hooks() {
-    local line stripped key
+# trim TEXT — TEXT without leading and trailing whitespace.
+trim() {
+    local t=${1#"${1%%[![:space:]]*}"}
+    printf '%s' "${t%"${t##*[![:space:]]}"}"
+}
+
+# scan FILE — print `hooks` when FILE has a line awg-quick would run as root,
+# and `save` when it sets SaveConfig to true (awg-quick takes only true or
+# false there, in any case, and stops on anything else).
+scan() {
+    local line stripped key value
     while IFS= read -r line || [[ -n $line ]]; do
         stripped=${line%%#*}
         [[ $stripped == *=* ]] || continue
-        key=${stripped%%=*}
-        key=${key#"${key%%[![:space:]]*}"}
-        key=${key%"${key##*[![:space:]]}"}
+        key=$(trim "${stripped%%=*}")
+        value=$(trim "${stripped#*=}")
         case ${key,,} in
-        preup | postup | predown | postdown) return 0 ;;
+        preup | postup | predown | postdown) echo hooks ;;
+        saveconfig) [[ ${value,,} == true ]] && echo save ;;
         esac
     done <"$1"
-    return 1
+    return 0
 }
 
+# check_profile PATH — die unless PATH is a profile awg-quick may run.
 check_profile() {
-    local file=$1 name
+    local file=$1 real name found
     [[ $file == /* ]] || die "a profile is an absolute path: $file"
     [[ $file == *.conf ]] || die "a profile ends in .conf: $file"
-    [[ -f $file && -r $file ]] || die "no readable profile at $file"
+    real=$(readlink -e -- "$file") || die "no readable profile at $file"
+    [[ -f $real && -r $real ]] || die "no readable profile at $file"
     name=${file##*/}
     name=${name%.conf}
     valid_interface "$name" || die "awg-quick cannot name an interface after $file (letters, digits and _=+.- only, at most 15)"
-    if has_hooks "$file"; then
+    found=$(scan "$real")
+    if [[ $found == *hooks* ]]; then
         die "refused: $file has PreUp, PostUp, PreDown or PostDown lines, which awg-quick runs as root. Remove them to connect."
+    fi
+    if [[ $found == *save* ]]; then
+        die "refused: $file has SaveConfig = true, so awg-quick down would overwrite it as root. Remove the line or set it to false."
     fi
 }
 
