@@ -28,8 +28,23 @@ Item {
     // first: a click on Save takes no focus, so the field being typed in
     // would otherwise keep its value to itself (plan 236).
     function commit(): void {
-        if (field.type !== "boolean" && input.text !== Model.formatValue(field.type, shownValue))
+        if (typed())
             edited(input.text);
+    }
+
+    // Typed and not yet staged: an unsaved change too (plan 247).
+    function typed(): bool {
+        return field.type !== "boolean" && input.text !== Model.formatValue(field.type, shownValue);
+    }
+
+    // The discard question takes the keys from the field and Keep gives
+    // them back (plan 247).
+    function hasKeys(): bool {
+        return input.activeFocus;
+    }
+
+    function takeKeys(): void {
+        input.forceActiveFocus();
     }
 
     height: column.implicitHeight + Theme.gap

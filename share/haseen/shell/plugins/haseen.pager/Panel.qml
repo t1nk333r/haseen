@@ -477,7 +477,9 @@ Column {
 
             // ------------------------------------------- held / snoozed sources
             SectionHeader {
-                title: root.quiet ? I18n.tr("HELD BACK") : I18n.tr("SNOOZED SOURCES")
+                // Held Back while anything is held: what quiet kept stays
+                // listed after the quiet ends, until it is cleared (plan 244).
+                title: root.quiet || root.heldCount > 0 ? I18n.tr("HELD BACK") : I18n.tr("SNOOZED SOURCES")
                 foldable: false
                 canClear: root.heldCount > 0
                 clearTip: I18n.tr("Clear held back")

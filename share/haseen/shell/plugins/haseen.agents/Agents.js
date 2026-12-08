@@ -102,7 +102,9 @@ function limitsLine(limits, status, t) {
 // that lists several accounts (plan 146: the Claude collector probes each)
 // draws one line per account instead, the one in use first; numbers kept
 // past a failed check say how old they are. `nowMs` defaults to the clock.
-function usage(text, tx, nowMs) {
+// `id` is the record's file name less .json, which names a record that
+// names nothing itself (usageName).
+function usage(text, tx, nowMs, id) {
     const t = tx || ENGLISH;
     let r;
     try {
@@ -112,7 +114,7 @@ function usage(text, tx, nowMs) {
     }
     if (!r || typeof r !== "object")
         return null;
-    const name = String(r.name || r.id || "");
+    const name = String(r.name || "") || usageName(id || r.id);
     const list = Array.isArray(r.accounts) ? r.accounts.filter(a => a && typeof a === "object" && String(a.id || "") !== "") : [];
     if (list.length >= 2) {
         const now = typeof nowMs === "number" ? nowMs : Date.now();
@@ -145,6 +147,44 @@ function usage(text, tx, nowMs) {
         detail: detail,
         accounts: []
     };
+}
+
+// The records the usage section draws first, in this order, and what each is
+// called when it names nothing: Omarchy's five collectors and haseen's
+// CLIProxyAPI (plan 124). Every other record in the directory follows them
+// (plan 246): where Omarchy is installed its passthrough collectors write
+// copilot, opencode, openrouter and the rest there too.
+const USAGE_FIRST = ["claude", "codex", "grok", "kimi", "fireworks", "cpa"];
+const USAGE_NAMES = {
+    claude: "Claude",
+    codex: "Codex",
+    grok: "Grok",
+    kimi: "Kimi",
+    fireworks: "Fireworks",
+    cpa: "CLIProxyAPI"
+};
+
+// usageRecords(files) — the record ids the usage section draws, from the
+// directory's file names: the known six first in their order, then the rest
+// by name. Only NAME.json counts; a collector's half-written .NAME.XXXXXX is
+// hidden and skipped.
+function usageRecords(files) {
+    const ids = [];
+    for (const file of Array.isArray(files) ? files : []) {
+        const match = /^([^./][^/]*)\.json$/.exec(String(file));
+        if (match && ids.indexOf(match[1]) < 0)
+            ids.push(match[1]);
+    }
+    return USAGE_FIRST.filter(id => ids.indexOf(id) >= 0).concat(ids.filter(id => USAGE_FIRST.indexOf(id) < 0).sort());
+}
+
+// usageName(id) — what a record that names nothing is called: a known one's
+// label, else its id in words ("open-router" is "Open Router").
+function usageName(id) {
+    const key = String(id || "");
+    if (Object.prototype.hasOwnProperty.call(USAGE_NAMES, key))
+        return USAGE_NAMES[key];
+    return key.split(/[-_.\s]+/).filter(w => w !== "").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
 }
 
 // The agents list (plan 205): `haseen agent list --json` as the rows the
@@ -214,11 +254,15 @@ function detailText(row, tx) {
         return "";
     const parts = [];
     if (row.account !== "") {
-        parts.push(row.active ? t.tr(N_("in use")) : t.tr(N_("click to use")));
+        // A click on a signed-out account signs it in again (plan 246).
+        if (row.active)
+            parts.push(t.tr(N_("in use")));
+        else if (row.signedIn)
+            parts.push(t.tr(N_("click to use")));
         if (row.plan !== "")
             parts.push(row.plan);
         if (!row.signedIn)
-            parts.push(t.tr(N_("signed out")));
+            parts.push(t.tr(N_("signed out, click to sign in again")));
     } else if (!row.installed) {
         parts.push(t.tr(N_("not installed")));
     } else if (row.detail !== "") {
@@ -278,6 +322,30 @@ function startCommand(cli, row) {
     if (!row || !row.installed)
         return [];
     return [String(cli), "agent", "start", row.key];
+}
+
+// reauthCommand(cli, row) — a signed-out account's click or Enter (plan
+// 246): the CLI's own login for that account again, on this machine, in
+// haseen's floating terminal (`haseen agent account add PROVIDER --reauth
+// ID`), as Omarchy's panel signs one in again (signInAgain,
+// agents/Panel.qml@v4.6.0-rc2:1444-1449). Nothing is copied anywhere. []
+// for any other row.
+function reauthCommand(cli, row) {
+    if (!row || String(row.account || "") === "" || row.signedIn)
+        return [];
+    return [String(cli), "config", "terminal", "--", String(cli), "agent", "account", "add", String(row.provider), "--reauth", String(row.account)];
+}
+
+// openCommand(cli, row) — a click on an account that opens a window instead
+// of switching (plan 246): a signed-out one signs in again, and the one in
+// use starts a new session as it (startCommand). [] for the rest, which
+// useCommand switches to.
+function openCommand(cli, row) {
+    if (!row || String(row.account || "") === "")
+        return [];
+    if (!row.signedIn)
+        return reauthCommand(cli, row);
+    return row.active ? startCommand(cli, row) : [];
 }
 
 // "Make something cool": Omarchy's Theme and Plugin starters. Its App and
@@ -367,8 +435,12 @@ function pickStep(entries, cursor, delta) {
 // enterCommand(cli, row) — Enter on a line: the agent's terminal
 // (startCommand), but haseen's add for the default agent whose CLI is gone
 // ("not installed"), in the floating terminal, which says why when haseen
-// cannot add it (plan 235).
+// cannot add it (plan 235), and the sign-in again for a signed-out account
+// (plan 246), whose agent could not start.
 function enterCommand(cli, row) {
+    const reauth = reauthCommand(cli, row);
+    if (reauth.length > 0)
+        return reauth;
     if (row && !row.installed && String(row.account || "") === "" && row.kind !== "local")
         return pickCommand(cli, row.id);
     return startCommand(cli, row);

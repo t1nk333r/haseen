@@ -23,8 +23,16 @@ import "Model.js" as Model
 //     mirror-display`), kept for the physical monitor across reloads and
 //     replugs. One runs at a time; the pills dim meanwhile. Brightness is
 //     `haseen brightness set`, beside them.
-//   - The keyboard cursor, the text size row and the rotate menu are not
-//     ported (haseen font owns the text size; rotation is a row here).
+//   - The text size row and the rotate menu are not ported (haseen font
+//     owns the text size; rotation is a row here).
+//   - The keyboard cursor (plan 245): the panel takes the keyboard when it
+//     opens; the first key shows the cursor on the shown monitor's
+//     brightness (else its scale, else the first row), Up/Down or k/j go
+//     row to row, Left/Right or h/l step the brightness 5 %, show the next
+//     monitor on the monitor row and walk a row's pills, and Enter or Space
+//     picks the pill under the cursor. The pointer on a row takes the cursor
+//     too. The map takes no keys (Omarchy's ctrl+h/j/k/l placing is not
+//     ported); the Brightness button in the header is the pointer's.
 Column {
     id: root
 
@@ -51,6 +59,12 @@ Column {
     property string brightnessRefused: ""
     // The commands run, for the debugIpc test hook only.
     property var sent: []
+    // The keyboard cursor (plan 245): the row it is on (a cursorRows id),
+    // the pill on it (-1 on the brightness), and whether a key or the
+    // pointer has shown it yet.
+    property bool cursorActive: false
+    property string cursorRow: ""
+    property int cursorIndex: -1
 
     readonly property var monitors: info.monitors
     readonly property var active: monitors.filter(m => !m.disabled)
@@ -63,9 +77,96 @@ Column {
     readonly property var cursorOptions: Model.CURSOR_SIZES.map(s => ({ value: s, label: s + " px" }))
     readonly property int cursorCurrent: Model.cursorPhysical(info.cursorSize, focused ? focused.scale : 1, Model.CURSOR_SIZES)
     readonly property color subtle: Theme.subtle(Theme.surface)
+    readonly property var card: cardLoader.item
+    // Every row the cursor stops on, top to bottom, as the panel shows them.
+    readonly property var cursorRows: Model.cursorRows([
+        { id: "monitor", visible: monitors.length > 1, values: monitors.map(m => m.name), current: shown ? shown.name : "" },
+        { id: "mirror", visible: canMirror, values: ["extend", "mirror"], current: info.mirror ? "mirror" : "extend" }
+    ].concat(card ? card.cursorRows : [], [
+        { id: "cursor", visible: loaded, values: Model.CURSOR_SIZES, current: cursorCurrent }
+    ]))
 
     width: Theme.fontSize * 30
     spacing: Theme.gap
+    focus: true
+
+    Component.onCompleted: forceActiveFocus()
+    onCursorRowsChanged: {
+        if (!cursorActive)
+            return;
+        const at = Model.cursorClamp(cursorRows, cursorRow, cursorIndex);
+        moveTo(at);
+    }
+    Keys.onPressed: event => event.accepted = key(event.key, event.text)
+
+    function moveTo(at: var): void {
+        cursorRow = at ? at.id : "";
+        cursorIndex = at ? at.index : -1;
+    }
+
+    // The pointer on row `row`, pill `index`: the cursor goes there.
+    function pointAt(row: string, index: int): void {
+        cursorActive = true;
+        moveTo({ id: row, index: index });
+    }
+
+    function rowCursorIndex(row: string): int {
+        return cursorActive && cursorRow === row ? cursorIndex : -1;
+    }
+
+    // One key; true when taken. Escape is the panel window's (PanelPopup).
+    function key(k: int, text: string): bool {
+        const down = k === Qt.Key_Down || text === "j";
+        const up = k === Qt.Key_Up || text === "k";
+        // Mirrored for a right-to-left language (plan 109), Left moves
+        // forward along a row and a slider, as in Omarchy's PanelKeyCatcher.
+        const forward = LayoutMirroring.enabled ? Qt.Key_Left : Qt.Key_Right;
+        const right = k === forward || text === (LayoutMirroring.enabled ? "h" : "l");
+        const left = k === (LayoutMirroring.enabled ? Qt.Key_Right : Qt.Key_Left) || text === (LayoutMirroring.enabled ? "l" : "h");
+        const enter = k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space;
+        if (!down && !up && !right && !left && !enter)
+            return false;
+        const row = cursorRows.find(r => r.id === cursorRow);
+        if (!cursorActive || !row) {
+            cursorActive = true;
+            moveTo(Model.cursorLanding(cursorRows));
+            return true;
+        }
+        if (down || up) {
+            moveTo(Model.cursorMove(cursorRows, cursorRow, down ? 1 : -1));
+        } else if (right || left) {
+            const delta = right ? 1 : -1;
+            if (row.count === 0) {
+                if (row.id === "brightness" && card)
+                    card.step(delta);
+            } else {
+                cursorIndex = Math.max(0, Math.min(row.count - 1, cursorIndex + delta));
+                // Omarchy's picker shows the next display at once.
+                if (row.id === "monitor")
+                    selectedName = row.values[cursorIndex];
+            }
+        } else {
+            activate(row, cursorIndex);
+        }
+        return true;
+    }
+
+    // Enter on pill `index` of `row`: what a click on it does.
+    function activate(row: var, index: int): void {
+        if (index < 0 || index >= row.count)
+            return;
+        const value = row.values[index];
+        if (row.id === "monitor")
+            selectedName = value;
+        else if (value === row.current)
+            return;
+        else if (row.id === "mirror")
+            run(["hardware", "mirror-display", value === "mirror" ? "on" : "off"]);
+        else if (row.id === "cursor")
+            run(["hardware", "monitor", "cursor", String(Model.cursorLogical(value, focused ? focused.scale : 1))]);
+        else if (card)
+            card.activate(row, index);
+    }
 
     function refresh(): void {
         if (list.running)
@@ -320,6 +421,8 @@ Column {
         title: I18n.tr("Monitor")
         options: root.pickerOptions
         current: root.shown ? root.shown.name : ""
+        cursorIndex: root.rowCursorIndex("monitor")
+        onPointed: index => root.pointAt("monitor", index)
         onPicked: value => root.selectedName = value
     }
 
@@ -343,10 +446,14 @@ Column {
         ]
         current: root.info.mirror ? "mirror" : "extend"
         busy: root.busy
+        cursorIndex: root.rowCursorIndex("mirror")
+        onPointed: index => root.pointAt("mirror", index)
         onPicked: value => root.run(["hardware", "mirror-display", value === "mirror" ? "on" : "off"])
     }
 
     Loader {
+        id: cardLoader
+
         width: parent.width
         active: root.shown !== null
 
@@ -357,8 +464,11 @@ Column {
             mirroring: root.info.mirror
             canTurnOff: root.active.length > 1
             device: Model.brightnessFor(root.shown, root.devices)
+            cursorRow: root.cursorActive ? root.cursorRow : ""
+            cursorIndex: root.cursorIndex
             onRequest: argv => root.run(argv)
             onBrightness: (id, percent) => root.setBrightness(id, percent)
+            onPointed: (row, index) => root.pointAt(row, index)
         }
     }
 
@@ -369,6 +479,8 @@ Column {
         options: root.cursorOptions
         current: root.cursorCurrent
         busy: root.busy
+        cursorIndex: root.rowCursorIndex("cursor")
+        onPointed: index => root.pointAt("cursor", index)
         onPicked: value => root.run(["hardware", "monitor", "cursor", String(Model.cursorLogical(value, root.focused ? root.focused.scale : 1))])
     }
 

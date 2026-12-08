@@ -9,7 +9,8 @@ import qs.Haseen
 // the room the bars leave, as wide as the column of stacks. It takes the
 // pointer only on the column and the edge, so the rest of the screen stays
 // usable. The keyboard is taken when the window appears and then held on
-// demand, as PanelPopup does, only so Escape reaches it. A file of its own,
+// demand, as PanelPopup does, so Escape and the cursor keys (plan 245)
+// reach it. A file of its own,
 // loaded by URL, like the strips.
 PanelWindow {
     id: win

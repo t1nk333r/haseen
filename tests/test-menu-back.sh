@@ -10,6 +10,7 @@
 [[ -v TESTS_RUN ]] || { echo "run it as: tests/run.sh ${BASH_SOURCE[0]}" >&2; return 2 2>/dev/null || exit 2; }
 # Plan 068: back selects the submenu's row in its parent, including after a
 # nested traversal; search-only drilldowns leave a valid selection on return.
+# Plan 240: a submenu's header starts with Omarchy's "←"; the root has none.
 
 QS_BIN=${QS_BIN:-/usr/bin/qs}
 if [[ ! -x $QS_BIN ]] || ! command -v dbus-run-session >/dev/null; then
@@ -101,8 +102,10 @@ assert_eq "System is not the first root row" true "$( ((system_index > 0)) && ec
 ipc haseen.menu select "$system_index" >/dev/null
 ipc haseen.menu accept >/dev/null
 until_state "accept enters System" '.menu == "system"'
+assert_eq "a submenu's header shows the back arrow" true "$(s .back)"
 ipc haseen.menu back >/dev/null
 until_state "back from System returns to the root" '.menu == "root"'
+assert_eq "the root menu's header has no back arrow" false "$(s .back)"
 assert_eq "back selects System's root row" "$system_index" "$(s .current)"
 
 trigger_index="$(row_index 'Trigger >')"

@@ -252,7 +252,7 @@ EOF
     assert_contains "lua: launcher bind" "$OUTPUT" "BIND SUPER + SHIFT + SPACE -> haseen shell ipc launcher toggle"
     assert_contains "lua: lock bind" "$OUTPUT" "BIND SUPER + CTRL + L -> haseen shell ipc lock lock"
     assert_contains "lua: AI panel bind" "$OUTPUT" "-> haseen shell ipc panel toggle 'haseen.ai'"
-    assert_contains "lua: notifications bind" "$OUTPUT" "-> haseen shell ipc notifications clear"
+    assert_contains "lua: notifications bind" "$OUTPUT" "BIND SUPER + SHIFT + comma -> haseen shell ipc notifications dismissAll"
     assert_contains "lua: volume via wpctl" "$OUTPUT" "BIND XF86AudioRaiseVolume -> wpctl set-volume"
     assert_contains "lua: brightness via haseen brightness" "$OUTPUT" "BIND XF86MonBrightnessUp -> haseen brightness up"
     assert_contains "lua: keyboard backlight via haseen brightness" "$OUTPUT" "BIND XF86KbdBrightnessDown -> haseen brightness down kbd"

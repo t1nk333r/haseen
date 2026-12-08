@@ -586,6 +586,12 @@ Window {
         eq("glyphs", ["\uf185", "\uf11c", "\u{F0379}", "\uf185"], ["backlight", "keyboard", "ddc", "?"].map(M.glyph));
         eq("toInt", [12, -1, -1, 0], ["12\n", "", "x", " 0 "].map(M.toInt));
         eq("emptyText", ["", "", true], [M.emptyText(1, true), M.emptyText(0, false), M.emptyText(0, true).indexOf("haseen setup ddc on") > 0]);
+        // the keyboard cursor (plan 245)
+        eq("stepPercent: 5 % a key, as Omarchy's h/l", [55, 45, 100, 0], [M.stepPercent(50, 100, 1), M.stepPercent(50, 100, -1), M.stepPercent(98, 100, 1), M.stepPercent(3, 100, -1)]);
+        eq("stepPercent: a raw scale steps by percent", 55, M.stepPercent(24000, 48000, 1));
+        eq("stepPercent: a 3-level keyboard steps one level", [67, 0, 100, 0], [M.stepPercent(1, 3, 1), M.stepPercent(1, 3, -1), M.stepPercent(3, 3, 1), M.stepPercent(0, 3, -1)]);
+        eq("cursorStep: the first key shows the cursor on the first row", [0, 0], [M.cursorStep(-1, 1, 4), M.cursorStep(-1, -1, 4)]);
+        eq("cursorStep: moves and holds at the ends", [1, 3, 0, -1, 1], [M.cursorStep(0, 1, 4), M.cursorStep(3, 1, 4), M.cursorStep(0, -1, 4), M.cursorStep(0, 1, 0), M.cursorStep(5, 0, 2)]);
     }
 }
 EOF
@@ -598,7 +604,7 @@ if [[ -x $QML ]]; then
     while read -r line; do
         assert_eq "js: ${line#*UNIT-FAIL }" "" "fail"
     done < <(grep 'UNIT-FAIL' <<<"$units" || true)
-    assert_eq "js unit count" "19" "$(grep -c 'UNIT-PASS' <<<"$units")"
+    assert_eq "js unit count" "24" "$(grep -c 'UNIT-PASS' <<<"$units")"
 else
     _fail "qml runner missing: $QML"
 fi
@@ -752,5 +758,102 @@ ddcutil --bus 7 setvcp 10 20" "$(grep -E 'brightnessctl|setvcp' "$LOG")"
     assert_eq "panel: and says so under the row" '{"ddc:DP-1":"LG ULTRAGEAR (DP-1) did not accept the change"}' "$(jq -c .refusedErrors <<<"$RESULT")"
     assert_eq "panel: the refused write still ends the queue" false "$(jq .refusedBusy <<<"$RESULT")"
     rm -f "$DDC_VALUE.refuse"
+
+    # The keyboard (plan 245): the panel takes the keyboard when it opens; the
+    # first key shows the cursor on the first row, Up/Down (j/k) move it over
+    # the sliders and the night light, Left/Right (h/l) step a slider 5 % (a
+    # keyboard backlight one level), and Enter or Space flips the night light.
+    reset_log
+    printf '40\n' >"$DDC_VALUE"
+    printf '24000\n' | tee "$BL/brightness" >"$BL/actual_brightness"
+    rm -f "$XDG_STATE_HOME/haseen/flags/nightlight"
+    cat >"$harness/shell.qml" <<'QML'
+import QtQuick
+import Quickshell
+import "plugins/haseen.display" as Display
+ShellRoot {
+    id: shell
+
+    property var r: ({})
+
+    FloatingWindow {
+        implicitWidth: 500
+        implicitHeight: 600
+        visible: true
+
+        Display.Panel {
+            id: panel
+
+            pluginId: "haseen.display"
+            settings: ({ debugIpc: true })
+        }
+    }
+
+    Timer {
+        interval: 2500
+        running: true
+        onTriggered: {
+            shell.r.focus = panel.activeFocus;
+            shell.r.rest = [panel.cursorActive, panel.rows];
+            panel.key(Qt.Key_Right, "");
+            shell.r.firstKey = [panel.cursorActive, panel.cursor, panel.sent.length];
+            panel.key(Qt.Key_Right, "");
+            panel.key(Qt.Key_L, "l");
+            panel.key(Qt.Key_J, "j");
+            panel.key(Qt.Key_Left, "");
+            panel.key(Qt.Key_Down, "");
+            panel.key(Qt.Key_H, "h");
+            panel.key(Qt.Key_Down, "");
+            panel.key(Qt.Key_Down, "");
+            shell.r.bottom = panel.cursor;
+            shell.r.enterOnSlider = panel.key(Qt.Key_K, "k") && panel.key(Qt.Key_Return, "\r");
+            panel.key(Qt.Key_Down, "");
+            panel.key(Qt.Key_Space, " ");
+            shell.r.other = panel.key(Qt.Key_A, "a");
+            later.running = true;
+        }
+    }
+
+    // Once those writes landed: mirrored for Arabic, Left moves the slider
+    // forward.
+    Timer {
+        id: later
+
+        interval: 3000
+        onTriggered: {
+            panel.LayoutMirroring.enabled = true;
+            for (let i = 0; i < 3; i++)
+                panel.key(Qt.Key_Up, "");
+            panel.key(Qt.Key_Left, "");
+            last.running = true;
+        }
+    }
+
+    Timer {
+        id: last
+
+        interval: 1500
+        onTriggered: {
+            shell.r.sent = panel.sent;
+            console.warn("RESULT " + JSON.stringify(shell.r));
+            Qt.quit();
+        }
+    }
+}
+QML
+    capture env QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 BL="$BL" DDC_VALUE="$DDC_VALUE" \
+        timeout 60 dbus-run-session --config-file="$REPO/tools/smoke-session.conf" -- "$QS_BIN" -p "$harness"
+    if [[ $STATUS == 0 ]]; then _pass; else _fail "keys: harness completes in the real engine (exit $STATUS)" "$(tail -n 20 <<<"$OUTPUT")"; fi
+    assert_eq "keys: the panel loads without a QML error" "" "$(grep -E 'plugins/haseen.display/[A-Za-z]+\.qml:[0-9]+' <<<"$OUTPUT" || true)"
+    RESULT="$(sed -n 's/^.*RESULT //p' <<<"$OUTPUT" | head -1)"
+    assert_eq "keys: the panel takes the keyboard when it opens" true "$(jq .focus <<<"$RESULT")"
+    assert_eq "keys: no cursor until a key; three sliders and the night light" '[false,4]' "$(jq -c .rest <<<"$RESULT")"
+    assert_eq "keys: the first key only shows the cursor on the first row" '[true,0,0]' "$(jq -c .firstKey <<<"$RESULT")"
+    assert_eq "keys: the cursor stops on the night light row" 3 "$(jq .bottom <<<"$RESULT")"
+    assert_eq "keys: Enter on a slider is taken and does nothing" true "$(jq .enterOnSlider <<<"$RESULT")"
+    assert_eq "keys: other keys pass" false "$(jq .other <<<"$RESULT")"
+    assert_eq "keys: Right/l step the backlight 5 %, Left/h a keyboard level, the DDC 5 % down; mirrored, Left is up" \
+        '["set intel_backlight 55%","set intel_backlight 60%","set tpacpi::kbd_backlight 0%","set ddc:DP-1 35%","set intel_backlight 65%"]' "$(jq -c .sent <<<"$RESULT")"
+    assert_eq "keys: Space on the night light row turns it on" yes "$([[ -e $XDG_STATE_HOME/haseen/flags/nightlight ]] && echo yes || echo no)"
 fi
 unset HASEEN_SYSROOT

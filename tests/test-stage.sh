@@ -218,6 +218,14 @@ QtObject {
         eq("only a workspace number reaches the compositor", ["", "", "", ""], [S.focusCommand(0, true), S.focusCommand(-98, true), S.focusCommand("3; exit", false), S.focusCommand(2.5, true)]);
         eq("a plain class is an icon name", "kitty", S.themeIcon("Kitty"));
         eq("a path or URL a client set is not", ["application-x-executable", "application-x-executable"], [S.themeIcon("/tmp/x.svg"), S.themeIcon("http://host/x.png")]);
+
+        // the keyboard cursor (plan 245): the first key shows it on the
+        // first stack, the next ones move it and stop at the ends
+        eq("the first key lands on the first stack", [0, 0], [S.cursorStep(-1, 1, 3), S.cursorStep(-1, -1, 3)]);
+        eq("down and up move one stack", [1, 0], [S.cursorStep(0, 1, 3), S.cursorStep(1, -1, 3)]);
+        eq("the ends hold", [2, 0], [S.cursorStep(2, 1, 3), S.cursorStep(0, -1, 3)]);
+        eq("no stacks, no cursor", -1, S.cursorStep(0, 1, 0));
+        eq("a cursor past fewer stacks comes back to the last", 1, S.cursorStep(4, 0, 2));
     }
 }
 EOF
@@ -230,7 +238,7 @@ if [[ -x $QML ]]; then
     while read -r line; do
         assert_eq "js: ${line#*UNIT-FAIL }" "" "fail"
     done < <(grep 'UNIT-FAIL' <<<"$units" || true)
-    assert_eq "js unit count" "61" "$(grep -c 'UNIT-PASS' <<<"$units")"
+    assert_eq "js unit count" "66" "$(grep -c 'UNIT-PASS' <<<"$units")"
 else
     engine_skip "qml runner missing: $QML"
 fi
@@ -315,6 +323,90 @@ mkdir -p "$XDG_STATE_HOME/haseen/flags"
 echo game >"$XDG_STATE_HOME/haseen/flags/context"
 engine "$svc"
 assert_eq "the game context keeps the edge quiet" '["game","game"]' "$(result quiet)"
+
+# The keyboard (plan 245): an IPC-opened stage takes the keyboard. Down and
+# j/k move a cursor over the stacks, the stack under it spreads as under the
+# pointer, Enter goes to its workspace and Escape still sends the stage away.
+sandbox stage-keys
+keys="$SANDBOX/shell"
+harness "$keys"
+cat >"$keys/shell.qml" <<'QML'
+import QtQuick
+import Quickshell
+import qs.Haseen
+import "plugins/haseen.stage" as St
+
+ShellRoot {
+    id: shell
+    property var picked: []
+    property int dismissed: 0
+    function w(address) {
+        return { address: address, cls: "", width: 1600, height: 1000, toplevel: null, icon: "" };
+    }
+    function hot() {
+        return view.rail.children.filter(c => c.modelData !== undefined).sort((a, b) => a.y - b.y).map(c => c.hot);
+    }
+
+    FloatingWindow {
+        implicitWidth: 600
+        implicitHeight: 800
+        visible: true
+
+        St.StageView {
+            id: view
+            width: columnWidth
+            height: parent.height
+            screenWidth: 1200
+            stacks: [
+                { id: 2, name: "2", windows: [shell.w("0x1")] },
+                { id: 3, name: "3", windows: [shell.w("0x2")] },
+                { id: 5, name: "5", windows: [shell.w("0x3")] }
+            ]
+            capture: false
+            onChosen: id => shell.picked = shell.picked.concat([id])
+            onDismissed: shell.dismissed++
+            Component.onCompleted: view.show()
+        }
+    }
+
+    Timer {
+        interval: 700
+        running: true
+        onTriggered: {
+            console.warn("RESULT focus " + view.activeFocus);
+            console.warn("RESULT rest " + JSON.stringify([view.cursor, shell.hot()]));
+            view.key(Qt.Key_Return, "\r");
+            console.warn("RESULT enter-unseen " + JSON.stringify([view.cursor, shell.picked]));
+            view.key(Qt.Key_Down, "");
+            console.warn("RESULT first " + JSON.stringify([view.cursor, shell.hot()]));
+            view.key(Qt.Key_J, "j");
+            view.key(Qt.Key_Down, "");
+            view.key(Qt.Key_Down, "");
+            console.warn("RESULT bottom " + view.cursor);
+            view.key(Qt.Key_K, "k");
+            console.warn("RESULT up " + JSON.stringify([view.cursor, shell.hot()]));
+            view.key(Qt.Key_Return, "\r");
+            console.warn("RESULT picked " + JSON.stringify(shell.picked));
+            console.warn("RESULT other " + view.key(Qt.Key_A, "a"));
+            view.key(Qt.Key_Escape, "");
+            console.warn("RESULT dismissed " + shell.dismissed);
+            Qt.quit();
+        }
+    }
+}
+QML
+engine "$keys"
+assert_status "the stage's keys run in the real engine" 0 "$STATUS"
+assert_eq "the stage loads without a QML error (keys)" "" "$(grep -E 'plugins/haseen.stage/[A-Za-z]+\.qml:[0-9]+' <<<"$OUTPUT" || true)"
+assert_eq "keys: the stage takes the keyboard when it opens" "true" "$(result focus)"
+assert_eq "keys: no cursor until a key, nothing spread" '[-1,[false,false,false]]' "$(result rest)"
+assert_eq "keys: Enter with no cursor shows it and goes nowhere" '[0,[]]' "$(result enter-unseen)"
+assert_eq "keys: Down moves it, and that stack spreads" '[1,[false,true,false]]' "$(result first)"
+assert_eq "keys: j and Down stop at the last stack" "2" "$(result bottom)"
+assert_eq "keys: k moves back up" '[1,[false,true,false]]' "$(result up)"
+assert_eq "keys: Enter goes to the workspace under the cursor" '[3]' "$(result picked)"
+assert_eq "keys: other keys pass" "false" "$(result other)"
+assert_eq "keys: Escape still sends the stage away" "1" "$(result dismissed)"
 
 # The stage drawn on the software renderer, at 1 and 1.25: a solid blue
 # desktop, and stacks whose front windows are red and whose windows behind

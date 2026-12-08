@@ -12,7 +12,9 @@ import qs.Haseen
 // differs from `active` while a change is in flight or, for the Wi-Fi band,
 // while Automatic picks the band; `pending` draws the accent border and a
 // bold label while that change runs (a haseen state Omarchy's Button lacks).
-// Hover and keyboard focus take Omarchy's hover-cursor fill and border.
+// Hover, keyboard focus and `hasCursor` (a panel's keyboard cursor that
+// keeps the focus itself, plan 245) take Omarchy's hover-cursor fill and
+// border.
 // `busy` and `enabled: false` dim the pill and drop its clicks. Its width is
 // the bold label's, so turning bold never shifts the pills that follow.
 // Plan 219: held down it gives a little, to 0.97 over 160 ms on Omarchy's
@@ -29,8 +31,9 @@ Item {
     property bool selected: active
     property bool pending: false
     property bool busy: false
+    property bool hasCursor: false
     readonly property alias containsMouse: mouse.containsMouse
-    readonly property bool hot: mouse.containsMouse || activeFocus
+    readonly property bool hot: mouse.containsMouse || activeFocus || hasCursor
 
     // Omarchy's BandPill: body-small text, control-padding-x across and
     // control-padding-y + space(2) down (network/Panel.qml:1718-1722), with

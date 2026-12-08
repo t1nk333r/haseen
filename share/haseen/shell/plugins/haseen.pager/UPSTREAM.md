@@ -71,6 +71,21 @@ settings live in `shell.json`), the Bubblewrap helper sandbox and its
   (`dismissOne`, `dismissAll`, `invokeLast`, `showHistory`, `dismiss`) are on
   the `pager` target, because haseen's shell owns `notifications`.
   `notifications clear` dismisses the cards on screen and empties Recent.
+  Since plan 244 the shell's `notifications` target also answers Omarchy
+  4.6's keys through role functions: `act` and `invokeLast` click the newest
+  card (`invokeLast()`; there is no keyboard mode, so `act` never takes the
+  keyboard), `dismissAll` is `dismissShown()` (every deck, Recent kept, where
+  `pager dismissAll` stays one deck), `dismissOne`, and `showHistory`.
+- **Duplicates** (plan 244): Omarchy 4.6's `Store.isDuplicate` and
+  `keyForDuplicate`: the same app, source, summary and body within 2 s, with
+  the same buttons, takes over the card it repeats, and the earlier copy is
+  closed at its sender. Omarchy also compares its `--exec` click targets;
+  haseen's rows carry none. Omarchy shows no count on the card, and nor does
+  haseen.
+- **Held Back** (plan 244): held rows stay listed after the quiet ends, and
+  through the next quiet, until the panel clears them or `historyHours` trims
+  them, so the panel matches the bell's count; `quiet.json` no longer records
+  when silencing began.
 - **Store.** Upstream's Python store kept one file per notification. Here
   `live.json`, `history.json` and `quiet.json` are written with `FileView`,
   coalesced per event-loop turn. The rules are unchanged: 100 entries,

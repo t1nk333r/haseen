@@ -51,6 +51,8 @@ case "$target $fn" in
 "launcher toggle") noargs "$@" && dms_call ipc call launcher toggle ;;
 "lock lock") noargs "$@" && dms_call ipc call lock lock ;;
 "notifications clear") noargs "$@" && dms_call ipc call notifications clearAll ;;
+# Omarchy's SUPER + SHIFT + comma verb (plan 244): DMS has one clear.
+"notifications dismissAll") noargs "$@" && dms_call ipc call notifications clearAll ;;
 "notifications toggleDnd") noargs "$@" && dms_call ipc call notifications toggleDoNotDisturb ;;
 "shell reload") noargs "$@" && dms_call restart ;;
 "panel toggle")

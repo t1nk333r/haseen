@@ -157,7 +157,7 @@
   "setup.launcher.windows": {"icon":"󰀻","label":"@ Windows","description":"switch to an open window"},
   "setup.launcher.windows.on": {"icon":"󰄬","label":"On","checked":"jq -e '.plugins[\"haseen.windows\"].enabled == true' \"${XDG_CONFIG_HOME:-$HOME/.config}/haseen/shell.json\"","action":"haseen plugin enable haseen.windows"},
   "setup.launcher.windows.off": {"icon":"󰅖","label":"Off","action":"haseen plugin disable haseen.windows"},
-  "setup.launcher.emoji": {"icon":"","label":": Emoji","description":"search emoji, Enter copies"},
+  "setup.launcher.emoji": {"icon":"","label":": Emoji","description":"search emoji, Enter types"},
   "setup.launcher.emoji.on": {"icon":"󰄬","label":"On","checked":"jq -e '.plugins[\"haseen.emojisearch\"].enabled == true' \"${XDG_CONFIG_HOME:-$HOME/.config}/haseen/shell.json\"","action":"haseen plugin enable haseen.emojisearch"},
   "setup.launcher.emoji.off": {"icon":"󰅖","label":"Off","action":"haseen plugin disable haseen.emojisearch"},
   "setup.launcher.commands": {"icon":"","label":"/ Commands","description":"the menu's actions"},

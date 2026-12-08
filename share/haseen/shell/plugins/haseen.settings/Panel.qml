@@ -51,6 +51,12 @@ Column {
     readonly property var formRecord: formId !== "" ? Plugins.registry[formId] : null
     readonly property var formFields: formRecord ? Model.fields(formRecord.settings, (Config.pluginEntry(formId) || {}).settings) : []
     readonly property bool formDirty: Object.keys(edits).length > 0 || resets.length > 0
+    // Escape or Back on a form with unsaved changes asks first (plan 247):
+    // "close" when Escape asked (the panel closes), "back" when Back did
+    // (the list shows); "" when nothing is asked.
+    property string leaveAsked: ""
+    // The field that had the keys when the question showed (-1: none).
+    property int leaveField: -1
 
     function moveCursor(dy: int): void {
         if (shown.length === 0)
@@ -89,6 +95,7 @@ Column {
 
     function openForm(id: string): void {
         formId = id;
+        leaveAsked = "";
         // The search box is hidden with the list: keys left with it would
         // edit a query no one sees, and Enter would reopen a form.
         root.forceActiveFocus();
@@ -100,7 +107,91 @@ Column {
 
     function closeForm(): void {
         formId = "";
+        leaveAsked = "";
         search.forceActiveFocus();
+    }
+
+    // Staged edits and resets, or text typed in a field and not yet staged.
+    function unsaved(): bool {
+        if (formDirty)
+            return true;
+        for (let i = 0; i < fieldRepeater.count; i++) {
+            const item = fieldRepeater.itemAt(i);
+            if (item && item.typed())
+                return true;
+        }
+        return false;
+    }
+
+    // Escape ("close") or Back ("back"): a clean form goes at once, as
+    // before; one with changes asks inline, and asked again, drops them.
+    function leave(action: string): void {
+        // Asked again the same way, it drops the changes; Back while
+        // Escape's question shows asks Back's question instead.
+        if (leaveAsked !== "") {
+            if (leaveAsked === action)
+                discard();
+            else
+                leaveAsked = action;
+            return;
+        }
+        if (!unsaved()) {
+            if (action === "back")
+                closeForm();
+            else
+                close();
+            return;
+        }
+        // The keys come back to the form, so Enter keeps and Escape drops
+        // whichever field had them; leaving the field stages what it held.
+        leaveField = -1;
+        for (let i = 0; i < fieldRepeater.count; i++) {
+            const item = fieldRepeater.itemAt(i);
+            if (item && item.hasKeys())
+                leaveField = i;
+        }
+        root.forceActiveFocus();
+        leaveAsked = action;
+    }
+
+    function discard(): void {
+        const action = leaveAsked;
+        edits = {};
+        resets = [];
+        fieldErrors = {};
+        leaveAsked = "";
+        leaveField = -1;
+        if (action === "back")
+            closeForm();
+        else
+            close();
+    }
+
+    function keepEditing(): void {
+        // Enter reaches here with no question too; then it does nothing.
+        if (leaveAsked === "")
+            return;
+        leaveAsked = "";
+        const item = leaveField >= 0 ? fieldRepeater.itemAt(leaveField) : null;
+        leaveField = -1;
+        if (item)
+            item.takeKeys();
+    }
+
+    // A save that lands for the open form leaves nothing to discard.
+    function savedForm(target: string): void {
+        if (formId !== target)
+            return;
+        edits = {};
+        resets = [];
+        leaveAsked = "";
+        leaveField = -1;
+    }
+
+    function close(): void {
+        const win = QsWindow.window;
+        if (win && typeof win.closeRequested === "function")
+            win.closeRequested();
     }
 
     function stage(field: var, text: string): void {
@@ -183,6 +274,15 @@ Column {
 
     Component.onCompleted: search.forceActiveFocus()
 
+    // PanelPopup's window Shortcut takes Escape before any item; on a form
+    // with unsaved changes, or while the question is up, the form takes it
+    // (plan 247). A field's key events reach here when the field ignores them.
+    Keys.onShortcutOverride: event => event.accepted = event.key === Qt.Key_Escape && formId !== "" && (leaveAsked !== "" || unsaved())
+    Keys.onEscapePressed: if (formId !== "")
+        leave("close")
+    Keys.onReturnPressed: keepEditing()
+    Keys.onEnterPressed: keepEditing()
+
     Process {
         id: cli
 
@@ -238,10 +338,7 @@ Column {
                 // then the running plugins get the saved values at once.
                 for (const k in applied)
                     Config.setRuntime(["plugins", target, "settings", k], applied[k]);
-                if (root.formId === target) {
-                    root.edits = {};
-                    root.resets = [];
-                }
+                root.savedForm(target);
                 root.notice = I18n.tr("Saved to shell.json.");
             } else {
                 const why = saveErr.text.trim().split("\n").pop().replace(/^Error: /, "");
@@ -283,7 +380,8 @@ Column {
                 fields: root.formFields.map(f => f.key + "=" + JSON.stringify(f.value) + (f.set ? "*" : "")),
                 edits: root.edits,
                 errors: root.fieldErrors,
-                cursor: root.cursor
+                cursor: root.cursor,
+                leaveAsked: root.leaveAsked
             });
         }
 
@@ -373,12 +471,13 @@ Column {
         BarButton {
             id: back
 
+            objectName: "formBack"
             anchors.right: parent.right
             height: parent.height
             visible: root.formId !== ""
             text: I18n.tr("Back")
             color: Theme.foreground
-            onClicked: root.closeForm()
+            onClicked: root.leave("back")
         }
     }
 
@@ -391,6 +490,60 @@ Column {
         color: Theme.warning
         font.family: Theme.fontFamily
         font.pixelSize: Theme.font.body
+    }
+
+    // The question, inline in the form rather than a window of its own
+    // (plan 247): Escape again or Discard drops the changes, Enter or Keep
+    // stays.
+    Item {
+        objectName: "discardRow"
+        width: parent.width
+        height: Theme.fontSize * 2
+        visible: root.leaveAsked !== ""
+
+        Text {
+            anchors.left: parent.left
+            anchors.right: keepButton.left
+            anchors.rightMargin: Theme.gap
+            anchors.verticalCenter: parent.verticalCenter
+            text: I18n.tr("Discard unsaved changes?")
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
+            color: Theme.warning
+            font.family: Theme.fontFamily
+            font.pixelSize: Theme.font.body
+        }
+
+        BarButton {
+            id: keepButton
+
+            anchors.right: discardButton.left
+            height: parent.height
+            text: I18n.tr("Keep")
+            color: Theme.foreground
+            onClicked: root.keepEditing()
+        }
+
+        BarButton {
+            id: discardButton
+
+            anchors.right: parent.right
+            height: parent.height
+            text: I18n.tr("Discard")
+            color: Theme.urgent
+            onClicked: root.discard()
+        }
+    }
+
+    Text {
+        width: parent.width
+        visible: root.leaveAsked !== ""
+        text: I18n.tr("esc discard · ⏎ keep")
+        textFormat: Text.PlainText
+        elide: Text.ElideRight
+        color: Theme.muted
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.font.bodySmall
     }
 
     // ---------------------------------------------------------------- list

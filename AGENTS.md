@@ -98,7 +98,12 @@ between parts. The engineering record is `plans/`, indexed by
     laqta's, plan 202) screenshot otherwise (owner, 2026-11-02, "bind the printscreen button",
     plan 154). SUPER + SHIFT + D opens the Your computer panel (owner,
     2026-11-12, plan 162). SUPER + SHIFT + CTRL + A opens the default agent (owner, 2026-12-01, plan 205),
-    the one starred in the agents panel, as Omarchy 4.6 binds it.
+    the one starred in the agents panel, as Omarchy 4.6 binds it. Omarchy 4.6's notification keys
+    (owner, 2026-12-08, plan 244): SUPER + comma opens the newest notification, SUPER + SHIFT + comma
+    dismisses the shown ones and keeps Recent, SUPER + ALT + comma dismisses the newest,
+    SUPER + SHIFT + ALT + comma shows the last few again, and SUPER + CTRL + ALT + comma toggles Do
+    Not Disturb; SUPER + CTRL + comma stays haseen's Do Not Disturb (Omarchy's keyboard mode there
+    is not bound).
   - haseen.clipboard's preview pane is on by default (owner, 2026-10-08,
     plan 042): it shows only while the clipboard panel is open.
   - A new built-in plugin is off until the owner adds it to this list.
