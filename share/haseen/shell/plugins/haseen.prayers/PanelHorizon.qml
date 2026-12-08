@@ -402,9 +402,9 @@ Column {
             id: tableName
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.min(implicitWidth, parent.width - (imsakName.visible
+            width: Math.max(0, Math.min(implicitWidth, parent.width - (imsakName.visible
               ? imsakName.implicitWidth + imsakClock.implicitWidth + horizonRoot.host.sp(8)
-              : 0))
+              : 0)))
             text: Model.label(tableRow.modelData.name, host.language)
             color: tableRow.tone
             font.family: host.nameFontFamily
@@ -416,7 +416,11 @@ Column {
           Text {
             textFormat: Text.PlainText
             id: imsakName
+            // Hidden rather than crushing the prayer name where a 12-hour
+            // clock leaves the slot too narrow (upstream 2.5.0, plan 229).
             visible: tableRow.imsakTiming !== null
+              && tableNameSlot.width >= tableName.implicitWidth + imsakName.implicitWidth
+                + imsakClock.implicitWidth + horizonRoot.host.sp(8)
             anchors.left: tableName.right
             anchors.leftMargin: horizonRoot.host.sp(5)
             anchors.baseline: tableName.baseline
@@ -431,6 +435,8 @@ Column {
             textFormat: Text.PlainText
             id: imsakClock
             visible: tableRow.imsakTiming !== null
+              && tableNameSlot.width >= tableName.implicitWidth + imsakName.implicitWidth
+                + imsakClock.implicitWidth + horizonRoot.host.sp(8)
             anchors.left: imsakName.right
             anchors.leftMargin: horizonRoot.host.sp(3)
             anchors.baseline: tableName.baseline
@@ -449,7 +455,7 @@ Column {
           anchors.right: windowSlot.left
           anchors.rightMargin: horizonRoot.host.sp(9)
           anchors.verticalCenter: parent.verticalCenter
-          width: horizonRoot.host.sp(54)
+          width: Math.max(horizonRoot.host.sp(54), implicitWidth)
           text: Model.formatClock(tableRow.modelData.value.time, host.timeFormat)
           color: tableRow.tone
           font.family: host.fontFamily
@@ -602,15 +608,19 @@ Column {
       }
     }
 
-    Row {
+    // Spread across the width while the four labels fit; with 12-hour
+    // clocks they can't, and the Flow wraps them onto a second line instead
+    // of overlapping (upstream 2.5.0 wraps them, plan 229). The spacing is
+    // floored so a justified row never overflows by a rounding error.
+    Flow {
       id: nightLabels
 
-      readonly property real fillerWidth: Math.max(0, (width
+      readonly property real fillerWidth: Math.max(0, Math.floor((width
         - maghribLabel.implicitWidth - firstThirdLabel.implicitWidth
-        - lastThirdLabel.implicitWidth - fajrLabel.implicitWidth) / 3)
+        - lastThirdLabel.implicitWidth - fajrLabel.implicitWidth) / 3))
 
       width: parent.width
-      spacing: 0
+      spacing: Math.max(horizonRoot.host.sp(12), fillerWidth)
 
       NightLabel {
         id: maghribLabel
@@ -618,23 +628,17 @@ Column {
         includeClock: false
       }
 
-      Item { width: nightLabels.fillerWidth; height: 1 }
-
       NightLabel {
         id: firstThirdLabel
         markerName: "Firstthird"
         includeClock: true
       }
 
-      Item { width: nightLabels.fillerWidth; height: 1 }
-
       NightLabel {
         id: lastThirdLabel
         markerName: "Lastthird"
         includeClock: true
       }
-
-      Item { width: nightLabels.fillerWidth; height: 1 }
 
       NightLabel {
         id: fajrLabel
