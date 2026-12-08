@@ -25,11 +25,13 @@ import "../haseen.imagepicker/Images.js" as Images
 // The search field: type to filter (to search, on Wallhaven); Enter (searching
 // first on Wallhaven) or Down moves to the pictures. The pictures: h/j/k/l or
 // the arrows move, Enter picks (downloads, on Wallhaven), and Space opens Quick
-// Look. It shows the local file, or Wallhaven's cached thumbs.small; Space or
-// Escape closes it, Enter picks, and h/j/k/l or the arrows browse. The palette:
-// h/j/k/l or the arrows change the scheme, Enter applies once the preview is of
-// the picture picked. Tab flips dark/light, Ctrl+S saves, `/` goes back to the
-// field and Backspace back one stage. Escape closes only Quick Look when it is
+// Look. It shows the local file, or Wallhaven's thumbs.large, the cached
+// thumbs.small until that lands (plan 242); Space or Escape closes it, Enter
+// picks, and h/j/k/l or the arrows browse. The palette: h/j/k/l or the arrows
+// change the scheme, Enter applies once the preview is of the picture picked.
+// Tab flips dark/light, n puts the keys in the name field (plan 242; Enter
+// there saves and gives them back), Ctrl+S saves, `/` goes back to the field
+// and Backspace back one stage. Escape closes only Quick Look when it is
 // open; otherwise the panel host closes the panel. The panel opens in the
 // middle of the screen (`placement` "center"). Open with `haseen shell ipc
 // panel toggle haseen.themegen` or menu Appearance › Theme Generator.
@@ -104,9 +106,12 @@ Column {
     readonly property int quickLookHeight: Math.max(1, Math.floor(screenHeight * 0.68))
     readonly property string quickLookPath: {
         if (source === "wallhaven")
-            return wallhaven.item ? wallhaven.item.previewPath : "";
+            return wallhaven.item ? wallhaven.item.largePath || wallhaven.item.previewPath : "";
         return image;
     }
+    // What Quick Look shows while its picture loads: the small thumbnail the
+    // grid shows, until Wallhaven's large one is drawn (plan 242).
+    readonly property string quickLookPlaceholder: source === "wallhaven" && wallhaven.item ? wallhaven.item.previewPath : ""
     readonly property bool downloading: wallhaven.item !== null && wallhaven.item.fetching
     // Save and Apply only for the picture on show: never while its download
     // or a preview run is still to land, so Enter cannot apply a half-loaded
@@ -130,7 +135,7 @@ Column {
         if (stage === "images")
             return source === "wallhaven" ? I18n.tr("h j k l or arrows move · Enter downloads · Space quick look · / search · Esc closes") : I18n.tr("h j k l or arrows move · Enter picks · Space quick look · / search · Esc closes");
         if (stage === "palette")
-            return ready ? I18n.tr("h j k l or arrows: scheme · Tab dark/light · Enter applies · Ctrl+S saves · Backspace: pictures") : I18n.tr("h j k l or arrows: scheme · Tab dark/light · Enter applies once ready · Ctrl+S saves · Backspace: pictures");
+            return ready ? I18n.tr("h j k l or arrows: scheme · Tab dark/light · n names · Enter applies · Ctrl+S saves · Backspace: pictures") : I18n.tr("h j k l or arrows: scheme · Tab dark/light · n names · Enter applies once ready · Ctrl+S saves · Backspace: pictures");
         return source === "wallhaven" ? I18n.tr("Enter searches · Down: pictures · Esc closes") : I18n.tr("Enter or Down: pictures · Esc closes");
     }
 
@@ -342,6 +347,12 @@ Column {
         case Qt.Key_Tab:
             setMode(Model.cycle(Model.MODES, mode, 1));
             return true;
+        case Qt.Key_N:
+            if (stage === "palette") {
+                focusName();
+                return true;
+            }
+            return false;
         default:
             return false;
         }
@@ -354,6 +365,14 @@ Column {
         else
             setScheme(Model.cycle(Model.SCHEMES, scheme, dx + dy));
         return true;
+    }
+
+    // The name field takes the keys (n, plan 242), its text selected so a
+    // typed name replaces the suggested one. This key press is accepted
+    // here, so the n itself is not typed into the field.
+    function focusName(): void {
+        nameInput.forceActiveFocus();
+        nameInput.selectAll();
     }
 
     function setScheme(value: string): void {
@@ -561,12 +580,14 @@ Column {
                 quickLook: root.quickLookOpen,
                 quickLookPath: root.quickLookPath,
                 quickLookSource: quickLook.imageSource,
+                quickLookPlaceholder: quickLook.placeholderSource,
                 hint: root.hint,
                 query: input.text,
                 filter: root.query,
                 empty: root.emptyText,
                 previewName: root.previewName,
                 nameFocus: nameInput.activeFocus,
+                nameSelected: nameInput.selectedText,
                 strip: strip.currentIndex,
                 wallhaven: wallhaven.item ? {
                     count: wallhaven.item.count,
@@ -858,6 +879,7 @@ Column {
                     columns: root.columns
                     cardWidth: root.cardWidth
                     pixelRatio: root.pixelRatio
+                    wantLarge: root.quickLookOpen && root.source === "wallhaven"
                     // Back on My wallpapers, a download's notes are not news.
                     onSaid: (text, error) => {
                         if (root.source === "wallhaven")
@@ -875,6 +897,7 @@ Column {
                 visible: root.quickLookOpen
                 z: 1
                 imagePath: root.quickLookOpen ? root.quickLookPath : ""
+                placeholderPath: root.quickLookOpen ? root.quickLookPlaceholder : ""
                 pixelRatio: root.pixelRatio
             }
         }
