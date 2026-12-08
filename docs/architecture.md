@@ -13,7 +13,7 @@ file changes in the same commit.
 
 | # | Requirement | Owner |
 |---|---|---|
-| 1 | clean | layers are opt-in; `base chaotic omarchy-repo desktop theme shell` is the whole default |
+| 1 | clean | layers are opt-in; `base chaotic omarchy-repo desktop theme flatpak shell` is the whole default |
 | 2 | extendable with AI | plugin manifest + JSON schema + `haseen plugin new/validate`, agent skill in `share/haseen/agents/skills/haseen/` |
 | 3 | no visual clutter | shell defaults: one thin bar, no blur, no dock, no desktop widgets; everything else is a panel opened on demand |
 | 4 | DMS and Omarchy add-ons | `layers/dms` (run DMS in place of the haseen shell), the compat adapters in `shell/Compat/`, and the Omarchy `colors.toml` theme format |
@@ -83,7 +83,7 @@ Preflight globals are already set when the layer runs.
 | `omarchy-repo` | base | Omarchy's signed repo, appended last in pacman.conf: leaf packages (ttfx) prebuilt, and the only source of `omarchy:` entries (herdr, xdg-terminal-exec); `omarchy`/`omarchy-settings` refused (ADR 0001) |
 | `desktop` | base chaotic | Hyprland (Lua), uwsm, greetd + tuigreet, portals, audio, fonts, GPU session env |
 | `theme` | base | theme pipeline, the 23 Omarchy stock themes (the 4.5 set) plus haseen's own `haseen` (the default), pinned background fetch, `haseen-background.service` (swaybg) |
-| `shell` | desktop theme | the haseen Quickshell shell as `haseen-shell.service`; Helium (`aur:helium-browser-bin`) with the Cairn extension, its release `.crx` fetched at a pinned SHA-256 and handed over as a per-user external extension (`lib/cairn.sh`, `haseen setup cairn`, plan 073) |
+| `shell` | desktop theme flatpak | the haseen Quickshell shell as `haseen-shell.service`; Helium (`aur:helium-browser-bin`) with the Cairn extension, its release `.crx` fetched at a pinned SHA-256 and handed over as a per-user external extension (`lib/cairn.sh`, `haseen setup cairn`, plan 073); Zen from Flathub (`app.zen_browser.zen`), the vendor default for web links (plan 248) |
 | `flatpak` | desktop | Flathub remote in the per-user installation; `haseen install` is Flatpak-first for apps (catalogue `share/haseen/default/catalog.json`) |
 | `secureboot` | base | sbctl own keys + Microsoft + firmware keys, signing hooks, Limine config enrollment |
 | `ai` | base | Ollama (or llama.cpp) on 127.0.0.1, GPU-matched backend |

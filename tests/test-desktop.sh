@@ -173,7 +173,9 @@ assert_eq "seed: user foot.ini survives" "# mine" "$(<"$HOME/.config/foot/foot.i
 assert_contains "seed: rendered theme not replaced by the placeholder" "$(<"$HOME/.local/state/haseen/current/theme/foot.ini")" "background=000000"
 capture env HASEEN_SYSROOT="$fx" haseen layer apply desktop --dry-run
 assert_not_contains "seed: re-apply plans no seed" "$OUTPUT" "DRYRUN: seed"
-assert_not_contains "seed: unchanged env files are not rewritten" "$OUTPUT" "uwsm/env.d"
+# 60-haseen-defaults is written here too, once, for the default agent (plan 248).
+assert_not_contains "seed: unchanged session env is not rewritten" "$OUTPUT" "uwsm/env.d/10-haseen"
+assert_not_contains "seed: unchanged GPU env is not rewritten" "$OUTPUT" "uwsm/env.d/50-haseen-gpu"
 # GPU changes (here: the same HOME on an AMD machine) do rewrite the env.
 capture env HASEEN_SYSROOT="$FIXTURES/desk-cachyos-amd" haseen layer apply desktop --dry-run
 assert_contains "seed: stale gpu env rewritten" "$OUTPUT" "write $HOME/.config/uwsm/env.d/50-haseen-gpu:"
@@ -418,32 +420,52 @@ desktop_dry "$fx"
 assert_status "no [omarchy]: the desktop still applies" 0 "$STATUS"
 assert_dry_pure "no [omarchy]" "$OUTPUT"
 assert_contains "no [omarchy]: a clear warning names both" "$OUTPUT" \
-    "skipping xdg-terminal-exec herdr omasnap: haseen installs them only from Omarchy's [omarchy] repo, which is not enabled. To add them: haseen layer apply omarchy-repo desktop"
+    "skipping xdg-terminal-exec herdr t3code-bin omasnap: haseen installs them only from Omarchy's [omarchy] repo, which is not enabled. To add them: haseen layer apply omarchy-repo desktop"
 assert_eq "no [omarchy]: neither is installed from any source" "" \
-    "$(grep -E '^DRYRUN: .*(pacman|paru|yay) .*(herdr|xdg-terminal-exec|omasnap)' <<<"$OUTPUT" || true)"
+    "$(grep -E '^DRYRUN: .*(pacman|paru|yay) .*(herdr|xdg-terminal-exec|t3code-bin|omasnap)' <<<"$OUTPUT" || true)"
 assert_contains "no [omarchy]: the rest of the AUR row still installs" "$OUTPUT" "ttfx"
 assert_contains "no [omarchy]: and the layer completes" "$OUTPUT" "layer desktop applied"
+
+# Claude Code and the default agent (owner, 2026-12-08, plan 248).
+assert_contains "claude-code planned with the AUR row" "$OUTPUT" "claude-code"
+assert_contains "no default agent: Claude becomes it" "$OUTPUT" \
+    "DRYRUN: write $XDG_CONFIG_HOME/uwsm/env.d/60-haseen-defaults:"
+assert_contains "the export names claude" "$OUTPUT" "export HASEEN_AGENT=claude"
+mkdir -p "$XDG_CONFIG_HOME/uwsm/env.d"
+echo 'export HASEEN_AGENT=codex' >"$XDG_CONFIG_HOME/uwsm/env.d/60-haseen-defaults"
+stub codex 'exit 0'
+desktop_dry "$fx"
+assert_contains "a default the user chose stays" "$OUTPUT" "desktop: the default agent stays codex"
+assert_not_contains "and is not rewritten" "$OUTPUT" "export HASEEN_AGENT=claude"
+rm "$XDG_CONFIG_HOME/uwsm/env.d/60-haseen-defaults"
+# A claude of the user's own (the vendor's installer) is not doubled by the package.
+stub claude 'exit 0'
+desktop_dry "$fx"
+assert_contains "own claude: says it skips the package" "$OUTPUT" "not adding the claude-code package"
+assert_eq "own claude: claude-code is installed from nowhere" "" \
+    "$(grep -E '^DRYRUN: .*(pacman|paru|yay) .*claude-code' <<<"$OUTPUT" || true)"
+rm -f "$SANDBOX/stubs/claude"
 
 # Selected in the same run, before desktop: the dry run plans them from the repo.
 capture env HASEEN_SYSROOT="$fx" haseen layer apply omarchy-repo desktop --dry-run
 assert_status "omarchy-repo selected: exit" 0 "$STATUS"
 assert_contains "omarchy-repo selected: both from [omarchy]" "$OUTPUT" \
-    "DRYRUN: sudo pacman -S --needed omarchy/xdg-terminal-exec omarchy/herdr omarchy/omasnap"
+    "DRYRUN: sudo pacman -S --needed omarchy/xdg-terminal-exec omarchy/herdr omarchy/t3code-bin omarchy/omasnap"
 assert_not_contains "omarchy-repo selected: no skip warning" "$OUTPUT" "skipping xdg-terminal-exec"
 # Selected after desktop: the real run would reach desktop without the repo.
 capture env HASEEN_SYSROOT="$fx" haseen layer apply desktop omarchy-repo --dry-run
-assert_contains "omarchy-repo after desktop: still skipped, with the warning" "$OUTPUT" "skipping xdg-terminal-exec herdr omasnap"
+assert_contains "omarchy-repo after desktop: still skipped, with the warning" "$OUTPUT" "skipping xdg-terminal-exec herdr t3code-bin omasnap"
 
 # Chaotic-AUR enabled and carrying both, the same names [omarchy] has.
 mkdir -p "$fx/var/lib/pacman/sync"
 printf '[chaotic-aur]\nInclude = /etc/pacman.d/chaotic-mirrorlist\n' >>"$fx/etc/pacman.conf"
 printf 'paru\nherdr\nxdg-terminal-exec\nbibata-cursor-theme\n' >"$fx/var/lib/pacman/sync/chaotic-aur.pkgs"
 printf '[omarchy]\nSigLevel = Required DatabaseOptional\nServer = x\n' >>"$fx/etc/pacman.conf"
-printf 'omarchy-keyring\nherdr\nxdg-terminal-exec\nomasnap\nttfx\n' >"$fx/var/lib/pacman/sync/omarchy.pkgs"
+printf 'omarchy-keyring\nherdr\nxdg-terminal-exec\nt3code-bin\nomasnap\nttfx\n' >"$fx/var/lib/pacman/sync/omarchy.pkgs"
 desktop_dry "$fx"
 assert_status "[omarchy] enabled: exit" 0 "$STATUS"
 assert_contains "[omarchy] enabled: both from [omarchy]" "$OUTPUT" \
-    "DRYRUN: sudo pacman -S --needed omarchy/xdg-terminal-exec omarchy/herdr omarchy/omasnap"
+    "DRYRUN: sudo pacman -S --needed omarchy/xdg-terminal-exec omarchy/herdr omarchy/t3code-bin omarchy/omasnap"
 assert_not_contains "[omarchy] enabled: never Chaotic-AUR's build" "$OUTPUT" "chaotic-aur/herdr"
 assert_not_contains "[omarchy] enabled: no skip warning" "$OUTPUT" "skipping xdg-terminal-exec"
 
@@ -458,8 +480,8 @@ for lookup in absent failed; do
     chmod 644 "$fx/var/lib/pacman/sync/omarchy.pkgs"
     assert_status "[omarchy] enabled, lookup $lookup: the desktop still applies" 0 "$STATUS"
     assert_contains "[omarchy] enabled, lookup $lookup: a warning names both" "$OUTPUT" \
-        "skipping xdg-terminal-exec herdr omasnap: haseen installs them only from Omarchy's [omarchy] repo, which does not list them; no other repository is used and nothing is built from the AUR"
+        "skipping xdg-terminal-exec herdr t3code-bin omasnap: haseen installs them only from Omarchy's [omarchy] repo, which does not list them; no other repository is used and nothing is built from the AUR"
     assert_eq "[omarchy] enabled, lookup $lookup: neither is installed from any source" "" \
-        "$(grep -E '^DRYRUN: .*(pacman|paru|yay) .*(herdr|xdg-terminal-exec|omasnap)' <<<"$OUTPUT" || true)"
+        "$(grep -E '^DRYRUN: .*(pacman|paru|yay) .*(herdr|xdg-terminal-exec|t3code-bin|omasnap)' <<<"$OUTPUT" || true)"
     assert_contains "[omarchy] enabled, lookup $lookup: the layer completes" "$OUTPUT" "layer desktop applied"
 done

@@ -32,6 +32,10 @@ imv                          # default image/* handler (pulls libheif for HEIC/A
 mpv                          # default video/* and application/ogg handler
 papers                       # default application/pdf handler
 omarchy:herdr                # default terminal multiplexer; Apache-2.0 in [omarchy], AGPL-3.0 in the AUR build
+# The default coding agent and its desktop client (owner, 2026-12-08, plan
+# 239). claude-code is skipped where a claude of the user's own is on PATH.
+aur:claude-code              # Claude Code, the default agent; prebuilt in Chaotic-AUR
+omarchy:t3code-bin           # T3 Code, a desktop app for coding agents; only in [omarchy]
 omarchy:omasnap              # haseen capture screenshot: pick, preview, editor, OCR; MIT + OFL-1.1, only in [omarchy] (owner, 2026-10-21, plan 107)
 qt6-wayland                  # native Wayland for Qt 6 apps (Quickshell included)
 inter-font                   # shell UI font (theme token fontFamily)

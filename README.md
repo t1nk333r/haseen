@@ -7,7 +7,7 @@
 Hyprland (Lua config) and a small Quickshell shell of its own, and it can load
 add-ons made for Omarchy and DankMaterialShell.
 
-- **Layers.** Every part is an opt-in layer. The default is `base chaotic omarchy-repo desktop theme shell`.
+- **Layers.** Every part is an opt-in layer. The default is `base chaotic omarchy-repo desktop theme flatpak shell`.
 - **One thin bar.** The bar is the only thing always on screen. A slim frame around the screen is off by default; set `frame.enabled` in your `shell.json` to draw it. Double-click the bar to make it transparent; its text then takes a colour that contrasts with the wallpaper. The tray hides behind a chevron until you hover over it or pin it. Indicators (privacy dots, stay-awake, do-not-disturb) appear only while something is active. Everything else is a panel opened on demand: menu, launcher, notifications, AI, clipboard, calendar, Wi-Fi, Bluetooth.
 - **Memory use.** The idle shell, with every default widget, measures 176 MiB RSS / 123 MiB PSS with ~0 % CPU on the reference laptop (omarchy-shell beside it: 630 MiB). Sampling lives in one small Rust daemon (`haseen-sidecar`, 3 MiB), not in QML timers: several widgets share one sampler, nothing is read while nothing is shown, and without the daemon the features that need it hide.
 - **Plugins, written with AI.** Plugins are a `manifest.json` plus QML, checked against a JSON schema (`haseen plugin new/validate/enable`). An agent skill (`haseen ai skill install`) teaches coding agents haseen's plugin rules: the schema, the dry-run contract and where plugins may write.
@@ -32,13 +32,13 @@ Install CachyOS with its own installer (disk, LUKS, Limine), then:
 git clone <this repo> haseen && cd haseen
 ./install.sh --dry-run          # pick, then print the full plan; change nothing
 ./install.sh                    # pick layers and optional steps, then install
-./install.sh --yes              # no questions: base chaotic omarchy-repo desktop theme shell
+./install.sh --yes              # no questions: base chaotic omarchy-repo desktop theme flatpak shell
 haseen layer apply ai gaming    # optional layers, later
 haseen secureboot setup         # interactive; firmware must be in Setup Mode
 ```
 
 At a terminal the installer first offers a picker: the default layers start
-ticked, while the optional layers (secureboot, ai, dms, gaming, flatpak, mobile) and setup
+ticked, while the optional layers (secureboot, ai, dms, gaming, mobile) and setup
 steps (keyd, fingerprint, geoclue, dotfiles) start off. It uses gum when
 installed, else a numbered list. The choice is saved to
 `~/.config/haseen/install.toml`, and the next run offers to reuse it. Piped,

@@ -294,7 +294,8 @@ assert_contains "it is haseen setup default browser browser-picker" "$OUTPUT" "D
 entry="$(cat "$HASEEN_PATH/default/applications/haseen-browser-picker.desktop")"
 assert_contains "the vendor entry runs the shim" "$entry" "Exec=haseen-browser-picker %U"
 assert_contains "and is hidden from launchers" "$entry" "NoDisplay=true"
-assert_eq "Helium stays haseen's default browser" "x-scheme-handler/http=helium.desktop" \
+# The picker stays off: Zen, then Helium, is the vendor default (plan 248).
+assert_eq "Zen, then Helium, stays haseen's default browser" "x-scheme-handler/http=app.zen_browser.zen.desktop;zen.desktop;helium.desktop;" \
     "$(grep '^x-scheme-handler/http=' "$HASEEN_PATH/default/applications/mimeapps.list")"
 unset HASEEN_BROWSER_DESKTOP_DIRS TERMINAL
 

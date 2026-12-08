@@ -25,6 +25,8 @@ DESKTOP_MARKER="# Written by haseen layers/desktop"
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/greeter.sh" # GREETD_CONFIG, greetd_config
 # shellcheck source=../../lib/omasnap.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../../lib/omasnap.sh" # laqta_replaces_omasnap
+# shellcheck source=../../lib/agents.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/agents.sh" # agents_default, AGENTS_BIN
 NVIDIA_MODESET_CONF=/etc/modprobe.d/haseen-nvidia.conf
 
 desktop_config_home() { printf '%s\n' "${XDG_CONFIG_HOME:-$HOME/.config}"; }
@@ -286,7 +288,33 @@ desktop_login() {
 # layer_skip_package NAME — the runner's hook (lib/layers.sh): Omasnap is not
 # installed next to laqta, the owner's fork of it, which haseen's screenshots
 # then use (owner, 2026-11-29, plan 202). Nothing removes an installed Omasnap.
-layer_skip_package() { [[ $1 == omasnap ]] && laqta_replaces_omasnap; }
+# Nor is claude-code installed over a claude of the user's own (the vendor's
+# installer, npm, mise), which keeps updating itself (plan 248).
+layer_skip_package() {
+    case $1 in
+    omasnap) laqta_replaces_omasnap ;;
+    claude-code)
+        if ! have claude || pkg_installed claude-code; then return 1; fi
+        info "desktop: claude is installed already ($(command -v claude)); not adding the claude-code package"
+        ;;
+    *) return 1 ;;
+    esac
+}
+
+# desktop_default_agent — Claude is the default agent (owner, 2026-12-08, plan
+# 239) when none is set: the star in the agents panel and SUPER + SHIFT + CTRL
+# + A. A default the user chose, here or in Omarchy, stays.
+desktop_default_agent() {
+    local current flags=()
+    current="$(agents_default)"
+    if [[ -n $current ]]; then
+        info "desktop: the default agent stays $current"
+        return 0
+    fi
+    $DRY_RUN && flags+=(--dry-run)
+    "$AGENTS_BIN/haseen-setup-default" "${flags[@]}" agent claude ||
+        warn "desktop: Claude was not made the default agent; run: haseen agent default claude"
+}
 
 layer_status() {
     local rc=0 missing=() p out cfg
@@ -335,5 +363,6 @@ layer_apply() {
     desktop_gpu_system
     desktop_login
     desktop_user_setup
+    desktop_default_agent
     info "desktop: log out and start 'Hyprland (uwsm-managed)' to use it"
 }

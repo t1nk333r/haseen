@@ -546,7 +546,7 @@ fx_bare="$FIXTURES/cachyos-limine-luks-dualboot"
 fx_qs="$FIXTURES/shell-quickshell-installed"
 
 sandbox shell-layer
-assert_eq "layer requires desktop and theme" $'desktop\ntheme' "$(bash -c 'source "$HASEEN_PATH/lib/layers.sh"; layer_field shell LAYER_REQUIRES')"
+assert_eq "layer requires desktop, theme and flatpak (Zen, plan 248)" $'desktop\ntheme\nflatpak' "$(bash -c 'source "$HASEEN_PATH/lib/layers.sh"; layer_field shell LAYER_REQUIRES')"
 shell_layer "$fx_bare" 'layer_run_apply shell'
 assert_status "layer dry-run exit" 0 "$STATUS"
 assert_dry_pure "shell layer" "$OUTPUT"
@@ -560,6 +560,7 @@ assert_contains "and the update notice (plan 183)" "$OUTPUT" "DRYRUN: systemctl 
 assert_contains "remembering that haseen turned it on" "$OUTPUT" "DRYRUN: touch $XDG_STATE_HOME/haseen/update-notify-enabled"
 assert_contains "Helium with it (plan 073)" "$OUTPUT" "helium-browser-bin"
 assert_contains "and Cairn handed to Helium" "$OUTPUT" "DRYRUN: write $XDG_CONFIG_HOME/net.imput.helium/External Extensions/bddeidknhkokohcgdkpgdmlppgfkblig.json:"
+assert_contains "Zen from Flathub, into the user installation (plan 248)" "$OUTPUT" "DRYRUN: flatpak install --user flathub app.zen_browser.zen"
 assert_eq "layer dry-run wrote nothing" "" "$(find "$HOME" -mindepth 1 -print -quit)"
 assert_eq "seeded shell.json is {}" "{}" "$(jq -c . "$HASEEN_PATH/layers/shell/files/shell.json")"
 capture jq -e '.bar.right | length > 0' "$HASEEN_PATH/layers/shell/files/shell.example.json"
@@ -602,8 +603,14 @@ mkdir -p "$XDG_CONFIG_HOME/net.imput.helium/External Extensions" "$XDG_DATA_HOME
 : >"$XDG_DATA_HOME/haseen/extensions/cairn/0.1.1/cairn-0.1.1.crx"
 echo '{"external_crx":"x","external_version":"0.1.1"}' >"$XDG_CONFIG_HOME/net.imput.helium/External Extensions/bddeidknhkokohcgdkpgdmlppgfkblig.json"
 shell_layer "$fx_qs" 'layer_run_status shell'
+assert_status "status: degraded without Zen" 2 "$STATUS"
+assert_contains "status names Zen" "$OUTPUT" "missing: Zen (app.zen_browser.zen from Flathub; haseen install app zen)"
+mkdir -p "$XDG_DATA_HOME/flatpak/app/app.zen_browser.zen"
+shell_layer "$fx_qs" 'layer_run_status shell'
 assert_status "status: applied" 0 "$STATUS"
 shell_layer "$fx_qs" 'layer_run_apply shell'
+assert_contains "re-apply leaves Zen as it is" "$OUTPUT" "Zen is already installed"
+assert_not_contains "and installs it from nowhere" "$OUTPUT" "flatpak install"
 assert_dry_pure "re-apply" "$OUTPUT"
 assert_not_contains "re-apply never reseeds shell.json" "$OUTPUT" "seed $XDG_CONFIG_HOME/haseen/shell.json "
 assert_not_contains "re-apply does not re-enable" "$OUTPUT" "systemctl --user enable"

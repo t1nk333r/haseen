@@ -33,7 +33,7 @@ source "$HASEEN_PATH/lib/omarchy-guard.sh"
 # shellcheck source=share/haseen/lib/install-stamp.sh
 source "$HASEEN_PATH/lib/install-stamp.sh"
 
-DEFAULT_LAYERS=(base chaotic omarchy-repo desktop theme shell)
+DEFAULT_LAYERS=(base chaotic omarchy-repo desktop theme flatpak shell)
 PREFIX=/usr/local
 LAYERS=()
 TREE_ONLY=false
@@ -47,7 +47,7 @@ Usage: ./install.sh [--dry-run] [--yes] [--prefix DIR] [--layers a,b,c] [--pick]
                     [--vapt-groups GROUP,...|all] [--tree-only] [--uninstall-tree]
 
   --layers      layers to apply (default: ${DEFAULT_LAYERS[*]})
-                optional: secureboot ai dms gaming flatpak mobile (haseen layer list)
+                optional: secureboot ai dms gaming mobile (haseen layer list)
   --pick        choose the layers and optional setup steps (keyd, fingerprint,
                 geoclue, dotfiles) from a list, even when stdin is not a
                 terminal; at a terminal this is the default unless --layers,
