@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "haseen.browser-picker",
   "name": "Browser Picker",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Choose the browser and profile for every link, with per-site rules that learn from what you pick: a picker card per link (haseen setup default browser browser-picker makes it the default browser), a bar button and a panel with the rules. Every installed browser is found from its desktop entry, Flatpaks included. Adopted from t1nk33r.browser-picker (K53N0/omarchy-browser-picker, MIT); off by default",
   "kinds": [
     "service",
@@ -34,6 +34,11 @@
       "type": "boolean",
       "default": true,
       "description": "List browsers without separate profiles first while nothing is typed"
+    },
+    "newWindow": {
+      "type": "boolean",
+      "default": false,
+      "description": "Open every link in a new window on the current workspace, not as a tab in the profile's last window (an explicit --new-tab or --new-window from the caller wins)"
     },
     "debugIpc": {
       "type": "boolean",
