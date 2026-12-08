@@ -137,6 +137,34 @@ ShellRoot {
         }
     }
 
+    // A send while the clicked-for list is on its way drops the wish, and so
+    // does a second click.
+    FloatingWindow {
+        implicitWidth: 480
+        implicitHeight: 700
+        visible: true
+
+        Ai.Panel {
+            id: sent
+
+            anchors.fill: parent
+            pluginId: "haseen.ai"
+        }
+    }
+
+    FloatingWindow {
+        implicitWidth: 480
+        implicitHeight: 700
+        visible: true
+
+        Ai.Panel {
+            id: twice
+
+            anchors.fill: parent
+            pluginId: "haseen.ai"
+        }
+    }
+
     Timer {
         interval: 500
         repeat: true
@@ -148,7 +176,7 @@ ShellRoot {
                 Qt.quit();
                 return;
             }
-            if (shell.step === 0 && unknown.notice !== "" && good.endpoint !== "") {
+            if (shell.step === 0 && unknown.notice !== "" && good.endpoint !== "" && sent.endpoint !== "" && twice.endpoint !== "") {
                 // Enter after the config named no endpoint: nothing is sent.
                 shell.field(unknown).text = "hello";
                 unknown.send();
@@ -156,8 +184,15 @@ ShellRoot {
                 shell.out.modelsRunning = good.models.length === 0;
                 shell.find(good, o => o.maxTextWidth > 0).clicked(Qt.LeftButton);
                 shell.out.pickingAtClick = good.picking;
+                shell.find(sent, o => o.maxTextWidth > 0).clicked(Qt.LeftButton);
+                shell.field(sent).text = "hello";
+                sent.send();
+                shell.find(twice, o => o.maxTextWidth > 0).clicked(Qt.LeftButton);
+                shell.find(twice, o => o.maxTextWidth > 0).clicked(Qt.LeftButton);
                 shell.step = 1;
-            } else if (shell.step === 1 && good.models.length > 0) {
+            } else if (shell.step === 1 && good.models.length > 0 && sent.models.length > 0 && twice.models.length > 0) {
+                shell.out.sentPicking = sent.picking;
+                shell.out.twicePicking = twice.picking;
                 shell.out.unknownReady = unknown.ready;
                 shell.out.unknownRows = shell.rows(unknown);
                 shell.out.unknownBusy = unknown.busy;
@@ -193,6 +228,8 @@ QML
     assert_eq "the model button was clicked before the list came" "true false" "$(r '"\(.modelsRunning) \(.pickingAtClick)"')"
     assert_eq "the list came" "m1 m2" "$(r '.models | join(" ")')"
     assert_eq "and the picker opened by itself, without a second click" "true" "$(r .pickingAfter)"
+    assert_eq "a send while the list is coming keeps the picker off the chat" "false" "$(r .sentPicking)"
+    assert_eq "a second click while it is coming takes the first back" "false" "$(r .twicePicking)"
     assert_eq "no QML error or warning from the panel" "" \
         "$(grep -E 'haseen\.ai/|TypeError|ReferenceError|Cannot anchor|Unable to assign|is not a type' <<<"$OUTPUT" || true)"
 fi

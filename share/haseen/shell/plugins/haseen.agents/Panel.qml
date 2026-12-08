@@ -914,7 +914,9 @@ Column {
 
                         width: (root.width - Theme.space(6) * 3) / 4
                         height: Theme.fontSize * 4
-                        hasCursor: root.pickCursor === entry
+                        // The pointer's highlight follows the pointer; the
+                        // keys' entry moves only with the keys.
+                        hasCursor: tileHover.containsMouse || root.pickCursor === entry
 
                         Column {
                             anchors.centerIn: parent
@@ -945,7 +947,6 @@ Column {
 
                             anchors.fill: parent
                             hoverEnabled: true
-                            onEntered: root.pickCursor = tile.entry
                             onClicked: root.launch(Agents.pickCommand(root.cli, tile.modelData.id))
                         }
                     }
@@ -983,7 +984,7 @@ Column {
 
                 width: root.width
                 height: root.agentHeight
-                hasCursor: root.pickCursor === entry && choosable
+                hasCursor: (offerHover.containsMouse || root.pickCursor === entry) && choosable
 
                 Glyph {
                     id: offerMark
@@ -1031,7 +1032,6 @@ Column {
                     anchors.fill: parent
                     hoverEnabled: true
                     enabled: offer.choosable
-                    onEntered: root.pickCursor = offer.entry
                     onClicked: root.launch(Agents.pickCommand(root.cli, offer.modelData.id))
                 }
             }

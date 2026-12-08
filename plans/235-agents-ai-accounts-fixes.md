@@ -45,9 +45,9 @@ row.
 | # | Finding (audit) | Fix | Test | Commit |
 |---|---|---|---|---|
 | AI-1 | Enter after `haseen ai config` failed, or named an endpoint ai.json lacks, ran `haseen ai chat --endpoint ""` (or `nope`), and the user's turn got the CLI's usage error. `send()` had no guard (`haseen.ai/Panel.qml:84-87` at `e36d543d`). | A `ready` flag, set only once the config named an endpoint ai.json defines (`haseen.ai/Panel.qml:39`, `:250`); `send()` returns while it is false (`:92`), keeping the draft under the notice, and the send button stays muted. Better than the audit's `endpoint === ""` guard: an unknown endpoint leaves `endpoint` set to its name (`:243-246`), so only a flag catches both. The model button's guard uses the same flag. | `tests/test-aipanel.sh`, a new engine harness (two panels offscreen, `curl` a stub): on main "Enter then sends nothing" read `2 false` (the user turn and an error reply) and `ready` did not exist. | `ai:` |
-| AI-2 | The first click on the model picker before models arrived started the list but left the picker closed (`haseen.ai/Panel.qml:336-340` at `e36d543d`). | `wantPicker`, set by a click while the list is on its way (`:349`); the list's exit opens the picker if it is still wanted and models came, never closing one already open. | Same harness: the click lands during a 3 s `curl` stub; on main "the picker opened by itself" read `false`. | `ai:` |
+| AI-2 | The first click on the model picker before models arrived started the list but left the picker closed (`haseen.ai/Panel.qml:336-340` at `e36d543d`). | `wantPicker`, set by a click while the list is on its way (`:354`); the list's exit opens the picker if it is still wanted and models came, never closing one already open (`:276-278`). A send drops the wish (`:97`), so the picker never pops over the reply, and a second click while the list is coming takes the first back. | Same harness: the click lands during a 3 s `curl` stub; on main "the picker opened by itself" read `false`. Two more panels: a click then a send, and two clicks, both while the list is coming, leave the picker closed (before the review fix both read `true`). | `ai:` |
 | AG-1 | A refused star, reorder, switch or rename showed nothing (`changeProc` ignored its exit, `haseen.agents/Panel.qml:355-362` at `e36d543d`), and a failed list or offer list read as "nothing here". | `failure` holds the CLI's last stderr line (`Panel.qml:439`), shown in one `Theme.urgent` caption line under the head, cleared by the next change or `r`; `listFailed`/`offerFailed` (`:411`, `:460`) swap the empty-state text for "Could not list … r tries again." `state()` reports them. | `tests/test-agents-panel.sh`, a third engine harness: starring `local:gone` (a line a later change removed) shows "Error: gone is not set up here: haseen agent add local:gone". | `agents:` |
-| AG-2 | "Add an agent" had no keyboard navigation: every key but r returned unaccepted while picking (`Panel.qml:236-239` at `e36d543d`). | The key handler is now `press(key, modifiers)` (`Panel.qml:257`), so the test hook presses keys without injecting them. While picking, every arrow and h/j/k/l steps through `Agents.pickEntries()` (`Agents.js:348`) in the page's order, skipping local models that cannot be chosen (`Agents.pickStep`, `:359`); Enter adds the entry under the cursor; hovering a tile moves the cursor there, as rows do. | Harness: two Downs land on `codex`, Up then Enter launches `agent add claude` (systemd-run a stub that logs). JS units in `tests/test-widgets-c.sh` for `pickEntries`/`pickStep`. | `agents:` |
+| AG-2 | "Add an agent" had no keyboard navigation: every key but r returned unaccepted while picking (`Panel.qml:236-239` at `e36d543d`). | The key handler is now `press(key, modifiers)` (`Panel.qml:257`), so the test hook presses keys without injecting them. While picking, every arrow and h/j/k/l steps through `Agents.pickEntries()` (`Agents.js:348`) in the page's order, skipping local models that cannot be chosen (`Agents.pickStep`, `:359`); Enter adds the entry under the cursor. The pointer's highlight follows the pointer and the keys' entry moves only with the keys (`Panel.qml:919`, `:987`), as the tiles' hover did before. | Harness: two Downs land on `codex`, Up then Enter launches `agent add claude` (systemd-run a stub that logs); the pointer passing over Cursor's tile leaves the entry where it was (with the first head's hover-moves-the-cursor it read `cursor-agent`). JS units in `tests/test-widgets-c.sh` for `pickEntries`/`pickStep`. | `agents:` |
 | AG-3 | r in "Add an agent" refreshed the hidden agents list, not the offers on screen (`Panel.qml:236-237` at `e36d543d`). | r while picking clears the refusal and asks for the offers again (`listOffers()`, `Panel.qml:185`); elsewhere it refreshes as before. | Harness: `offerRuns` goes from 1 to 2 and the cursor stays on `codex`. | `agents:` |
 | AG-4 | "Running" missed muse, copilot, pi, omp, hermes and openclaw, which plan 205's catalogue lists (`share/haseen/lib/agents.sh:43-60`), so the Pi the panel's own terminal button opens never showed. | Added to the scanner's default list (`agents-list.sh:26`), the header comment and the manifest's `commands` description. | `tests/test-widgets-c.sh`: a sandbox `/proc` with `node /usr/bin/pi`, `omp`, `copilot`, `node …/muse`, `hermes`, `openclaw` lists all six; on main it listed none. | `agents:` |
 | AG-5 | The rename field lost the keys when the lines were drawn anew while it was open (`Panel.qml:706-712` at `e36d543d`: focus only in `onVisibleChanged`). | The field takes the keys in `Component.onCompleted` when its row is the one being renamed (`Panel.qml:809`); after a list, a rename whose line is gone ends and the list takes the keys back (`:417-420`). Narrower than reported: a list identical to the drawn one does not recreate the delegates (the instrumented run showed no new field), so only a redraw that changes the lines (a reorder, a switch, a renamed account) loses focus. A guard against the old field's focus-loss clearing the rename was tried and dropped: the test passes without it. | Harness: a reorder mid-rename keeps `claude:main true` (main's field gave `claude:main false`); renaming `claude:gone` then r ends the rename and the root has the keys. | `agents:` |
@@ -80,6 +80,12 @@ button muted. The picker page's grey head is the same on main.
   tiles.** Every arrow steps one entry in the page's order instead, which
   also crosses into the local models without a special case; the grid
   geometry would need the column count in the key handler.
+- **Moving the picker cursor with the pointer (AG-2).** The first head did,
+  as the agent rows do, but the highlight then stayed on a tile after the
+  pointer left (review). The tiles keep their hover-only highlight and the
+  keys their own entry, so two tiles can be lit at once (one under the
+  pointer, one under the keys); that is the picker's look before this plan
+  plus the keys' entry, and Enter acts on the keys' one.
 - **Keeping the last list when a relist fails (AG-1).** The panel empties as
   before and says the list failed; keeping a stale list beside a failure
   would show agents the CLI could not confirm.
@@ -124,20 +130,36 @@ None. The changes reach a machine with `haseen update`.
 Single files, each failing on main's code first (main's plugin files put
 back with `git show origin/main:<path>`, then restored):
 
-- `tests/test-aipanel.sh`: 86/86 (main's panel: 83/86).
-- `tests/test-agents-panel.sh`: 214/214 (main's panel: the plan 235
+- `tests/test-aipanel.sh`: 88/88 (main's panel: 83/86 before the review
+  checks; the first head failed the two review checks, 86/88).
+- `tests/test-agents-panel.sh`: 215/215 (main's panel: the plan 235
   harness failed throughout, its hooks absent; without the AG-5 field fix
-  213/214; without the list's rename check 213/214).
+  213/214; without the list's rename check 213/214; the first head failed
+  the hover check and the three that follow it, 211/215).
 - `tests/test-widgets-c.sh`: 151/151 (main's plugin: aborted, the new
   helpers absent; the scanner checks failed).
 - `tests/test-agent-accounts.sh`: 366/366 (main's helper: 362/366).
 - `tests/test-launcher-providers.sh`: 73/73 (main's plugin: 70/74).
 
+After the review fixes, the five files together passed 893/893, and
 `tests/run.sh --affected origin/main` (through the shared test lane)
-selected 72 of 197 files, most of them because the agents manifest changed:
+selected 72 files: 7061/7064 passed from the worktree's path, the same three
+long-path socket failures as below, and those three passed 374/374 from a
+short bwrap bind. `tools/lint.sh`: lint OK; `tools/i18n.py check`: fresh
+and complete.
+
+Before the review fixes, `tests/run.sh --affected origin/main` (through the
+shared test lane) selected 72 of 197 files, most of them because the agents manifest changed:
 7056/7059 passed from the worktree's path. The three failures were the known
 long-path socket limit (`AF_UNIX path too long` in `test-media.sh`, the
 quickshell IPC socket in `test-menu-back.sh`, the daemon socket in
 `test-wooting.sh`); those three files passed 374/374 from a short bwrap bind
 of the worktree. `tools/lint.sh`: lint OK. `tools/check-docs.sh`:
 check-docs OK. `tools/affected-tests.sh --check`: every file covered.
+
+## Review
+
+Sonnet approved the first head with two nits, both fixed in one later
+commit: the AI panel's wish to open the picker survived a send, and a tile
+the pointer passed kept the picker's highlight after it left (AG-2 above,
+and the rejected option).

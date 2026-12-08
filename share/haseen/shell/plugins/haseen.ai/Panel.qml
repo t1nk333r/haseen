@@ -39,7 +39,8 @@ Item {
     property bool ready: false
     property bool picking: false
     // A click on the model button before the list arrived: the picker opens
-    // when it does, instead of asking for a second click.
+    // when it does, instead of asking for a second click. A send or a
+    // second click drops the wish.
     property bool wantPicker: false
     property bool stopping: false
     property string errText: ""
@@ -92,6 +93,8 @@ Item {
         if (text === "" || busy || !ready)
             return;
         picking = false;
+        // A list still on its way must not pop the picker over the reply.
+        wantPicker = false;
         messages.append({
             role: "user",
             content: text,
@@ -346,7 +349,9 @@ Item {
                 onClicked: {
                     if (root.models.length === 0 && !modelsProc.running && root.ready)
                         modelsProc.running = true;
-                    root.wantPicker = !root.picking && modelsProc.running;
+                    // A second click while the list is coming takes the
+                    // first one back.
+                    root.wantPicker = !root.picking && !root.wantPicker && modelsProc.running;
                     root.picking = !root.picking && root.models.length > 0;
                 }
             }

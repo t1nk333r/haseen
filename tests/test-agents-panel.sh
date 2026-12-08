@@ -696,6 +696,17 @@ ShellRoot {
         return null;
     }
 
+    function find(item, pred): var {
+        if (pred(item))
+            return item;
+        for (const child of item.children) {
+            const hit = find(child, pred);
+            if (hit)
+                return hit;
+        }
+        return null;
+    }
+
     FloatingWindow {
         implicitWidth: 480
         implicitHeight: 800
@@ -739,6 +750,11 @@ ShellRoot {
                 h.press(Qt.Key_Return);
                 h.picker();
             } else if (shell.step === 5) {
+                // The pointer passing over Cursor's tile is not the keys.
+                const area = shell.find(panel, o => String(o).startsWith("QQuickMouseArea") && o.parent && o.parent.entry !== undefined && o.parent.modelData && o.parent.modelData.id === "cursor-agent");
+                area.entered();
+                area.exited();
+                console.warn("HOVER " + (area ? "found " : "missing ") + JSON.parse(h.state()).pickCursor);
                 h.press(Qt.Key_Down);
                 h.press(Qt.Key_Down);
             } else if (shell.step === 6) {
@@ -777,6 +793,7 @@ QML
     assert_eq "a rename whose line is gone ends with the next list, which gets the keys back" " true" \
         "$(state 4 '"\(.renaming) \(.rootFocused)"')"
     assert_eq "Add an agent opens on no entry, having asked once" "true  1" "$(state 5 '"\(.picking) \(.pickCursor) \(.offerRuns)"')"
+    assert_eq "hovering a tile leaves the keyboard's entry where it was" "found " "$(sed -n 's/^.*HOVER //p' <<<"$OUTPUT" | head -1)"
     assert_eq "the arrows step through its entries" "codex" "$(state 6 .pickCursor)"
     assert_eq "r there asks for the offers again" "2 codex" "$(state 7 '"\(.offerRuns) \(.pickCursor)"')"
     launched="$(cat "$SANDBOX/launched" 2>/dev/null || true)"
