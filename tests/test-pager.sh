@@ -107,6 +107,43 @@ assert_contains "a card opens its source site only for a web row" "$svc" \
     'String(row.groupKey || "").indexOf("web:") === 0 && Markup.hostname(row.source)'
 assert_contains "a muted notification stays tracked, so its updates keep one key" "$svc" "retainMuted(key);"
 
+# --- audit fixes (plan 234) ---------------------------------------------------------
+panel="$(cat "$PAGER/Panel.qml")"
+assert_contains "the panel is sized like its siblings, from the card width" "$panel" "Theme.panelWidth(root.service ? root.service.widthSetting"
+assert_not_contains "and is no longer a raw 300 px floor" "$panel" "Math.max(300,"
+assert_eq "the held list's times follow timeFormat: HH:mm only inside clockTime" 1 "$(grep -c '"HH:mm"' "$PAGER/Panel.qml")"
+tips="$(cat "$PAGER/Panel.qml" "$PAGER/SectionHeader.qml")"
+assert_eq "the panel's eight glyph buttons have hover text" 8 "$(grep -c 'PanelToolTip {' <<<"$tips")"
+assert_eq "and every tooltip text is translated" "" \
+    "$(awk '/PanelToolTip \{/ { t = 1 } t && /text:/ { if ($0 !~ /I18n\.tr\(|Tip$/) print FNR ": " $0; t = 0 }' "$PAGER/Panel.qml" "$PAGER/SectionHeader.qml")"
+assert_not_contains "the dead sharingDetectionStatus is gone" "$svc" "sharingDetectionStatus"
+assert_contains "a transient notification is shown but never written to live.json" "$svc" "        if (row.transient)
+            storeForget(key);
+        else
+            storePut(row);
+        lookForReply(row);"
+assert_contains "nor stored or held while quiet" "$svc" "            if (row.transient) {
+                storeForget(key);
+                release(key);
+                if (rowIndexFor(key) < 0)
+                    releaseLive(key);
+                else
+                    liveKeys[key].row = null;
+                return;
+            }
+            storePut(row);
+            storeClose(key, muted);"
+show_row="$(awk '/function showRow\(row\)/ { on = 1 } on { print } on && /^    }$/ { exit }' "$PAGER/Service.qml")"
+assert_contains "an update to a card fading out brings it back" "$show_row" "service.unmarkLeaving(key);
+                Store.applyTo(toasts, index, next);"
+assert_contains "a failed reply's error clears when the next is sent, past the guards" "$(awk '/function sendReply\(key, text\)/ { on = 1 } on { print } on && /^    }$/ { exit }' "$PAGER/Service.qml")" '            return;
+        // Only once it is really sent: a refused send keeps the last error.
+        replyError = "";'
+assert_contains "and when IPC opens the field" "$(awk '/function reply\(text: string\)/ { on = 1 } on { print } on && /^        }$/ { exit }' "$PAGER/Service.qml")" 'service.replyError = "";'
+toast="$(cat "$PAGER/Toast.qml")"
+assert_contains "the reply text clears only once the field closes" "$toast" 'onReplyingChanged: {'
+assert_contains "a failed reply shows on the field's border" "$toast" "border.color: card.replyError ? Theme.urgent"
+
 # --- the deck's corner follows the bar (plan 157) ---------------------------------------
 assert_contains "the pager's corner follows bar.position" "$svc" "Layout.edgeFor(Config.barPosition)"
 assert_contains "beside a left bar the pager window sits on the left" "$svc" "left: service.edge.left"
@@ -205,6 +242,27 @@ ShellRoot {
         probe.out.bottomOrigin = below.transformOrigin === Item.Bottom;
         probe.out.topY = above.y;
         probe.out.topOrigin = above.transformOrigin === Item.Top;
+        // Plan 234: a card revived from its expiry fade-out (an update lands
+        // while it leaves) expires again on its own time.
+        rows.append({ key: "e", ts: 1, duration: 400, image: "", app: "Build", source: "Build",
+                      summary: "Done", body: "", bodyRich: "", bodyLine: "", urgency: 1, groupKey: "app:build" });
+        const ec = c.createObject(probe, { row: rows.get(1) });
+        probe.out.expiries = [];
+        ec.expired.connect(() => probe.out.expiries.push(probe.tick));
+        // Plan 234: a reply that fails keeps what was typed; the text goes
+        // only once the field closes (sent, or cancelled).
+        const rc = c.createObject(probe, { row: rows.get(0), replying: true });
+        const input = probe.find(rc, "replyInput");
+        let sent = "";
+        rc.replySent.connect(t => sent = t);
+        if (input) {
+            input.text = "on my way";
+            input.accepted();
+            probe.out.replySent = sent;
+            probe.out.replyKept = input.text;
+            rc.replying = false;
+            probe.out.replyCleared = input.text;
+        }
     }
     Timer {
         interval: 100
@@ -224,6 +282,9 @@ ShellRoot {
             } else if (probe.tick === 6) {
                 probe.out.reloaded = !probe.card.reloading;
                 probe.out.source = String(probe.find(probe.card, "picture").source);
+                probe.out.expiredOnce = probe.out.expiries.length;
+                rows.setProperty(1, "ts", 2);
+            } else if (probe.tick === 12) {
                 console.log("RESULT " + JSON.stringify(probe.out));
                 Qt.quit();
             }
@@ -246,6 +307,11 @@ QML
     assert_eq "and shrinks towards the bar" true "$(jq -r .bottomOrigin <<<"$result")"
     assert_eq "against a top bar it counts down from the top" 10 "$(jq -r .topY <<<"$result")"
     assert_eq "and shrinks towards the top" true "$(jq -r .topOrigin <<<"$result")"
+    assert_eq "a card expires on its own time (plan 234)" 1 "$(jq -r .expiredOnce <<<"$result")"
+    assert_eq "and, revived by an update as it leaves, expires again" 2 "$(jq -r '.expiries | length' <<<"$result")"
+    assert_eq "Enter sends the reply (plan 234)" "on my way" "$(jq -r .replySent <<<"$result")"
+    assert_eq "and keeps the text until the reply is done" "on my way" "$(jq -r .replyKept <<<"$result")"
+    assert_eq "which clears it" "" "$(jq -r .replyCleared <<<"$result")"
 else
     echo "  (qs not found: the replaced-card check is skipped)"
 fi
