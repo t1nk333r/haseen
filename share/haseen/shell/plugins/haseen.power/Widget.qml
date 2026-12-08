@@ -31,6 +31,9 @@ BarButton {
     readonly property bool percentShown: Model.showPercentage(settings.showPercentage) && !vertical
     // The value a right click asked for, while its write runs.
     property var saving: null
+    // The panel a left click opens, so the bar marks this button while it is
+    // open (BarSlot), as the clock names its calendar (plan 230).
+    readonly property string barPanel: "haseen.battery"
 
     visible: present
     implicitWidth: present ? contentWidth : 0
