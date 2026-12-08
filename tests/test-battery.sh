@@ -487,4 +487,84 @@ hyprctl dispatch hl.dsp.dpms({ action = \"enable\" })" "$(cut -d' ' -f2- "$LOG" 
     assert_eq "panel: closed within 500 ms of the click" yes "$( ((close_ms < 500)) && echo yes || echo "no ($close_ms ms)")"
     assert_eq "panel: the off 1000 ms or more after the click" yes "$( ((off_ms >= 1000)) && echo yes || echo "no ($off_ms ms)")"
     assert_eq "panel: the on within 500 ms of its click" yes "$( ((on_ms < 500)) && echo yes || echo "no ($on_ms ms)")"
+
+    # The bar widget's right click shows or hides the charge, as haseen.power
+    # and Omarchy's power button do, and saves it with haseen plugin settings
+    # (plan 230). Icon-only stays the default.
+    sandbox battery-widget
+    LOG="$SANDBOX/calls.log"
+    : >"$LOG"
+    stub qs "printf 'qs %s\n' \"\$*\" >>'$LOG'"
+    harness="$SANDBOX/shell"
+    mkdir -p "$harness"
+    for module in Haseen Compat Ui Commons; do
+        ln -s "$HASEEN_PATH/shell/$module" "$harness/$module"
+    done
+    ln -s "$HASEEN_PATH/shell/plugins" "$harness/plugins"
+    cat >"$harness/shell.qml" <<'QML'
+import QtQuick
+import Quickshell
+import qs.Haseen
+import "plugins/haseen.battery" as Battery
+ShellRoot {
+    id: shellRoot
+
+    property var states: []
+
+    FloatingWindow {
+        implicitWidth: 200
+        implicitHeight: 40
+        visible: true
+
+        Battery.Widget {
+            id: battery
+            pluginId: "haseen.battery"
+            settings: Plugins.settingsFor("haseen.battery")
+            height: 28
+        }
+    }
+
+    // A snapshot once UPower has answered, a right click, then two more:
+    // the second at once, the third after the write has had its time.
+    Timer {
+        property int n: 0
+
+        interval: 1500
+        running: true
+        repeat: true
+        onTriggered: {
+            shellRoot.states.push({ text: battery.text, glyph: battery.glyph });
+            if (++n === 1) {
+                battery.clicked(Qt.RightButton);
+                shellRoot.states.push({ text: battery.text, glyph: battery.glyph });
+            }
+            if (n === 2) {
+                console.warn("RESULT " + JSON.stringify(shellRoot.states));
+                Qt.quit();
+            }
+        }
+    }
+}
+QML
+    bus="$(mktemp -d "${TMPDIR:-/tmp}/haseen-battery.XXXXXX")"
+    dbus-daemon --config-file="$REPO/tools/smoke-session.conf" --fork \
+        --address="unix:path=$bus/system" --print-pid=3 3>"$bus/pid"
+    printf '%s\n' client | DBUS_SYSTEM_BUS_ADDRESS="unix:path=$bus/system" timeout 60 python3 "$REPO/tools/fake-upower.py" \
+        Percentage=55 State=2 >"$SANDBOX/fake.log" 2>&1 &
+    fake=$!
+    for _ in $(seq 50); do grep -q ready "$SANDBOX/fake.log" && break; sleep 0.1; done
+    capture env QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
+        DBUS_SYSTEM_BUS_ADDRESS="unix:path=$bus/system" \
+        timeout 60 dbus-run-session --config-file="$REPO/tools/smoke-session.conf" -- "$QS_BIN" -p "$harness"
+    kill "$fake" "$(cat "$bus/pid")" 2>/dev/null || true
+    wait "$fake" 2>/dev/null || true
+    rm -rf "$bus"
+    if [[ $STATUS == 0 ]]; then _pass; else _fail "widget: harness completes in the real engine (exit $STATUS)" "$(tail -n 20 <<<"$OUTPUT")"; fi
+    RESULT="$(sed -n 's/^.*RESULT //p' <<<"$OUTPUT" | head -1)"
+    assert_eq "widget: icon-only by default" '""' "$(jq -c '.[0].text' <<<"$RESULT")"
+    assert_eq "widget: a right click shows the charge at once" '"55%"' "$(jq -c '.[1].text' <<<"$RESULT")"
+    assert_eq "widget: and it stays shown" '"55%"' "$(jq -c '.[2].text' <<<"$RESULT")"
+    assert_eq "widget: the right click is saved to shell.json" "true" \
+        "$(jq '.plugins["haseen.battery"].settings.showPercentage' "$XDG_CONFIG_HOME/haseen/shell.json" 2>/dev/null)"
+    assert_not_contains "widget: a right click opens no panel" "$(cat "$LOG")" "panel toggle"
 fi

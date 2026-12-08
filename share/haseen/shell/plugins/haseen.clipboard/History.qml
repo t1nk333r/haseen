@@ -16,6 +16,9 @@ Scope {
     property bool loaded: false
     // False when `cliphist list` could not run (not installed).
     property bool available: true
+    // Lists on creation (the panel). The launcher's provider turns it off
+    // and lists on its first `>` query.
+    property bool autoRefresh: true
     // The paste's fallback notice goes through haseen's notification
     // command, as the battery warnings do.
     readonly property string notifyBin: Paths.haseenPath.replace(/\/share\/haseen\/?$/, "") + "/bin/haseen-notification-send"
@@ -63,7 +66,8 @@ Scope {
         deleter.running = true;
     }
 
-    Component.onCompleted: refresh()
+    Component.onCompleted: if (autoRefresh)
+        refresh()
 
     Process {
         id: lister

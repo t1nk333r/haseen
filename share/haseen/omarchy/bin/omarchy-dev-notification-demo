@@ -280,7 +280,7 @@ def main():
       return 1
 
   if not args.keep:
-    # dismissAll takes cards off screen; `clear` would forget history.
+    # dismiss --all takes every card off screen; `clear` would forget history.
     subprocess.run([os.environ["HASEEN_BIN"] + "/haseen-notification-dismiss", "--all"],
                    check=False, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(0.4)

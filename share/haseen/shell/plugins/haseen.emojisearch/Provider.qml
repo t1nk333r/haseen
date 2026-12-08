@@ -7,7 +7,9 @@ import "../haseen.emoji/EmojiSearch.js" as EmojiSearch
 
 // Launcher provider (plan 081): `:text` searches emoji with haseen.emoji's
 // list (whether or not that panel is enabled); Enter copies the emoji with
-// wl-copy. Never typed into a window: no key injection (plan 018). The
+// wl-copy, as the row's subtitle says. The emoji picker types its emoji
+// (plan 223, which superseded plan 018's copy-only rule); whether this row
+// should type too is the owner's to decide (plan 232). The
 // 100 KiB list is read on the first `:` query of a launcher open, not on
 // every open, and freed with the launcher. The emoji itself fills the
 // row's icon column.
@@ -44,8 +46,7 @@ Scope {
                     title: I18n.tr("The emoji list could not be read"),
                     subtitle: root.dataDir + "/emojis.json",
                     icon: "dialog-warning",
-                    glyph: "\uf071",
-                    exec: () => {}
+                    glyph: "\uf071"
                 }
             ];
         if (emojis.length === 0)
@@ -54,8 +55,7 @@ Scope {
                     title: I18n.tr("Loading emoji…"),
                     subtitle: "",
                     icon: "face-smile",
-                    glyph: "\uf118",
-                    exec: () => {}
+                    glyph: "\uf118"
                 }
             ];
         const rows = Emoji.rank(emojis, text, 50).map(item => ({
@@ -70,8 +70,7 @@ Scope {
                     title: I18n.tr("No matching emoji"),
                     subtitle: I18n.tr("Emoji: type a word like heart, smile, cat"),
                     icon: "face-smile",
-                    glyph: "\uf118",
-                    exec: () => {}
+                    glyph: "\uf118"
                 }
             ];
         return rows;

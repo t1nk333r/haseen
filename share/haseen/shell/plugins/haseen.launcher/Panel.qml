@@ -7,13 +7,14 @@ import qs.Haseen.Widgets
 import "Fuzzy.js" as Fuzzy
 
 // haseen.launcher: type to fuzzy-filter DesktopEntries.applications, arrows
-// (or Tab) to move, Enter to launch, Escape to clear the query and then
-// close. Input that starts with an enabled launcher-provider's prefix is
-// sent to that provider's query() instead; a provider with no prefix is asked
-// beside the apps on every non-empty query (plan 132), so a word the owner
-// types finds it without a prefix. Providers are created when the launcher
-// opens and destroyed with it, so they cost nothing while closed; their
-// prefixes are listed at the end of the empty query line (plan 081).
+// (or Tab) to move, PageUp/PageDown six rows as the menu does, Enter to
+// launch, Escape to clear the query and then close. Input that starts with
+// an enabled launcher-provider's prefix is sent to that provider's query()
+// instead; a provider with no prefix is asked beside the apps on every
+// non-empty query (plan 132), so a word the owner types finds it without a
+// prefix. Providers are created when the launcher opens and destroyed with
+// it, so they cost nothing while closed; their prefixes are listed at the
+// end of the empty query line (plan 081).
 // Opened by `haseen shell ipc launcher toggle` (the `launcher` role).
 //
 // Look (plans 117, 223): Omarchy's menu card, shell/plugins/menu/Menu.qml,
@@ -70,7 +71,9 @@ Item {
 
     // [{ title, subtitle, icon, glyph, run }]: `glyph` is drawn in the icon
     // column when `icon` is empty or does not resolve in the icon theme, so
-    // no row shows a blank cell.
+    // no row shows a blank cell. A provider's hint or error row has no
+    // `exec`, so its `run` is null and Enter on it keeps the launcher open
+    // with the query (plan 232).
     readonly property var results: {
         const text = query;
         for (const p of providers) {
@@ -145,7 +148,7 @@ Item {
                         subtitle: String(r.subtitle || ""),
                         icon: String(r.icon || ""),
                         glyph: String(r.glyph || ""),
-                        run: typeof r.exec === "function" ? r.exec : () => {}
+                        run: typeof r.exec === "function" ? r.exec : null
                     }));
         } catch (e) {
             Plugins.warnOnce("launcher-provider:" + provider.pluginId, "launcher provider " + provider.pluginId + " failed: " + e);
@@ -166,19 +169,23 @@ Item {
             win.closeRequested();
     }
 
-    function launch(index: int): void {
+    // True when the row ran and the launcher closed.
+    function launch(index: int): bool {
         const row = results[index];
-        if (!row)
-            return;
+        if (!row || !row.run)
+            return false;
         row.run();
         close();
+        return true;
     }
 
+    // Wraps at the ends, for a page of six rows as for one.
     function shift(delta: int): void {
-        if (results.length === 0)
+        const n = results.length;
+        if (n === 0)
             return;
         pointerMoved = false;
-        select((list.currentIndex + delta + results.length) % results.length);
+        select(((list.currentIndex + delta) % n + n) % n);
     }
 
     // The keys and the pointer pick a row through here, so a rebuild finds it.
@@ -240,6 +247,10 @@ Item {
             shift(-1);
         } else if (k === Qt.Key_Down || k === Qt.Key_Tab) {
             shift(1);
+        } else if (k === Qt.Key_PageUp) {
+            shift(-6);
+        } else if (k === Qt.Key_PageDown) {
+            shift(6);
         } else if (k === Qt.Key_Return || k === Qt.Key_Enter) {
             launch(list.currentIndex);
         } else if (k === Qt.Key_U && event.modifiers === Qt.ControlModifier) {
@@ -255,6 +266,9 @@ Item {
     onQueryChanged: {
         if (input.text !== query)
             input.text = query;
+        // The rows move under the pointer: only a real move selects again
+        // (Omarchy's setFilter disarms the pointer).
+        pointerMoved = false;
         if (overlay && cardTop < 0 && areaHeight > 0)
             cardTop = centeredTop;
     }

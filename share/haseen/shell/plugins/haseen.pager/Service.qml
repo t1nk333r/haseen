@@ -232,7 +232,6 @@ Scope {
     readonly property bool sharingActive: sharingStreams > 0
     property bool sharingOfferHandled: false
     readonly property bool sharingOfferPending: offerSnoozeWhenSharing && sharingActive && !sharingOfferHandled && !doNotDisturb && !globalSnoozeUntil
-    readonly property string sharingDetectionStatus: !offerSnoozeWhenSharing ? "Screen-sharing suggestions disabled" : !Pipewire.ready ? "Sharing detection unavailable: PipeWire disconnected" : sharingActive ? "Screen sharing detected" : "No screen sharing detected"
 
     onSharingActiveChanged: sharingOfferHandled = sharingActive && (doNotDisturb || globalSnoozeUntil > 0)
     onGlobalSnoozeUntilChanged: {
@@ -796,6 +795,15 @@ Scope {
 
     function storePut(row): void {
         liveDisk = Store.putLive(liveDisk, row);
+        _markDirty("live");
+    }
+
+    // Drops what an earlier, non-transient version left in the live set,
+    // without recording it in history.
+    function storeForget(key: string): void {
+        if (!liveDisk.some(e => e.key === key))
+            return;
+        liveDisk = Store.dropLive(liveDisk, key);
         _markDirty("live");
     }
 
@@ -1448,6 +1456,17 @@ Scope {
         if (muted && codesBypassQuiet && String(row.code || ""))
             muted = "";
         if (muted && notification.urgency !== NotificationUrgency.Critical) {
+            // Transient (the spec's hint): not kept, so not held either; it
+            // is gone as soon as it is not shown (plan 234).
+            if (row.transient) {
+                storeForget(key);
+                release(key);
+                if (rowIndexFor(key) < 0)
+                    releaseLive(key);
+                else
+                    liveKeys[key].row = null;
+                return;
+            }
             storePut(row);
             storeClose(key, muted);
             if (rowIndexFor(key) < 0) {
@@ -1459,7 +1478,12 @@ Scope {
             return;
         }
 
-        storePut(row);
+        // A transient one is shown but never written down: not to live.json,
+        // so a restart does not bring it back, nor to history (plan 234).
+        if (row.transient)
+            storeForget(key);
+        else
+            storePut(row);
         lookForReply(row);
 
         // An update to something on screen goes through either way; only a
@@ -1542,6 +1566,10 @@ Scope {
             const snap = service.snapshot();
             const deckNow = service.deckHeight;
             if (index >= 0) {
+                // An update that lands while its card fades out brings the
+                // card back instead of being closed with it (plan 234;
+                // Omarchy's notifications/Service.qml:749).
+                service.unmarkLeaving(key);
                 Store.applyTo(toasts, index, next);
                 service.retarget(undefined, undefined, snap, deckNow);
             } else {
@@ -1596,14 +1624,20 @@ Scope {
         retarget(key, snap[key], snap, deckNow, leaveDuration);
     }
 
-    function finishClose(key, reason) {
-        if (replyingKey === key)
-            replyingKey = "";
+    function unmarkLeaving(key) {
+        if (!leaving[key])
+            return;
         const rest = {};
         for (const k in leaving)
             if (k !== key)
                 rest[k] = leaving[k];
         leaving = rest;
+    }
+
+    function finishClose(key, reason) {
+        if (replyingKey === key)
+            replyingKey = "";
+        unmarkLeaving(key);
         const index = rowIndexFor(key);
         if (!liveKeys[key])
             return;
@@ -1997,6 +2031,8 @@ Scope {
         const path = String(row.replyPath || "");
         if (!path || !String(text).trim() || String(text).length > 4096 || replyProc.running)
             return;
+        // Only once it is really sent: a refused send keeps the last error.
+        replyError = "";
         replyProc.replyKey = key;
         replyProc.command = [kdeBin, "reply", path, String(text), String(row.source), String(row.bodyLine)];
         replyProc.running = true;
@@ -2336,6 +2372,8 @@ Scope {
             if (!String(toasts.get(0).replyPath || ""))
                 return "not repliable";
             if (!String(text || "").trim()) {
+                // Not another card's failed reply.
+                service.replyError = "";
                 service.replyingKey = key;
                 service.pointerEntered(Layout.deckKeyFor(toasts.get(0), service.stacking));
                 service.hoverKey = key;
