@@ -617,6 +617,27 @@ assert_eq "the record names the active account" "work Work" "$(jq -r '.account.i
 assert_eq "and read its home's sign-in" "Sign-in expired" "$(jq -r .usageStatusText "$SANDBOX/usage/claude.json")"
 never_printed "the usage record" "$(cat "$SANDBOX/usage/claude.json")"
 
+# Plan 235: a run that names no agent leaves out plan 204's collectors that
+# only run Omarchy's own copy, unless Omarchy is installed; named, one still
+# runs (and says it needs Omarchy).
+mkdir -p "$SANDBOX/no-omarchy"
+capture env HASEEN_SYSROOT="$SANDBOX/no-omarchy" HASEEN_AGENT_USAGE_DIR="$SANDBOX/usage" "$OMA/omarchy-agent-usage-update" --dry-run
+assert_status "a bare run without Omarchy succeeds" 0 "$STATUS"
+assert_contains "it runs haseen's own collectors" "$OUTPUT" "omarchy-agent-usage-codex  > $SANDBOX/usage/codex.json"
+assert_not_contains "and none that needs Omarchy's copy" "$OUTPUT" "omarchy-agent-usage-copilot"
+assert_eq "six collectors in all" "6" "$(grep -c '^DRYRUN: ' <<<"$OUTPUT")"
+capture env HASEEN_SYSROOT="$SANDBOX/no-omarchy" HASEEN_AGENT_USAGE_DIR="$SANDBOX/usage" "$OMA/omarchy-agent-usage-update" copilot --dry-run
+assert_contains "named, a passthrough collector still runs" "$OUTPUT" "omarchy-agent-usage-copilot  > $SANDBOX/usage/copilot.json"
+mkdir -p "$SANDBOX/with-omarchy/usr/bin"
+printf '#!/bin/sh\n' >"$SANDBOX/with-omarchy/usr/bin/omarchy-agent-usage-copilot"
+chmod +x "$SANDBOX/with-omarchy/usr/bin/omarchy-agent-usage-copilot"
+capture env HASEEN_SYSROOT="$SANDBOX/with-omarchy" HASEEN_AGENT_USAGE_DIR="$SANDBOX/usage" "$OMA/omarchy-agent-usage-update" --dry-run
+assert_contains "with Omarchy's copy installed, a bare run includes it" "$OUTPUT" "omarchy-agent-usage-copilot  > $SANDBOX/usage/copilot.json"
+assert_not_contains "but not the ones Omarchy lacks" "$OUTPUT" "omarchy-agent-usage-muse"
+capture "$OMA/omarchy-agent-usage-update" --help
+assert_contains "the usage text names what runs" "$OUTPUT" "where
+Omarchy is installed the ones that run its own copy"
+
 # --- Omarchy 4.5's agent names ------------------------------------------------------
 acct accounts-names
 for name in agy kimi ori gemini; do
