@@ -3,7 +3,7 @@
   "id": "haseen.emojisearch",
   "name": "Emoji search",
   "version": "1.0.0",
-  "description": "Type : in the launcher to search emoji (haseen.emoji's list); Enter copies it",
+  "description": "Type : in the launcher to search emoji (haseen.emoji's list); Enter types it",
   "kinds": ["launcher-provider"],
   "entry": {
     "launcher-provider": "Provider.qml"

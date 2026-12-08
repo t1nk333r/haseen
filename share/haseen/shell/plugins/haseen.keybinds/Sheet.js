@@ -36,3 +36,9 @@ function emptyState(rowCount, error, reading, query) {
         return "reading";
     return String(query).trim() !== "" ? "nomatch" : "";
 }
+
+// What Escape does (plan 240): "clear" a typed query, as the menu and the
+// launcher do, then "close" the sheet.
+function escapeAction(query) {
+    return String(query) !== "" ? "clear" : "close";
+}

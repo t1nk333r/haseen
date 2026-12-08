@@ -4,7 +4,9 @@ import qs.Haseen
 import "Cliphist.js" as Cliphist
 
 // Launcher provider: `>text` in the launcher searches clipboard history;
-// Enter copies the entry back. Created when the launcher opens and destroyed
+// Enter pastes the entry into the window under the launcher, as the
+// clipboard card does since plan 223 (History.paste; owner, 2026-12-08,
+// plan 240), and leaves it copied. Created when the launcher opens and destroyed
 // with it; `cliphist list` runs on the first `>` query of an open, not on
 // every open, as haseen.emojisearch reads its list (plan 232). A row with no
 // action says what is happening while it loads, when cliphist is missing and
@@ -51,10 +53,10 @@ Scope {
             return note(I18n.tr("No matching entry"));
         return rows.map(e => ({
                     title: e.preview.replace(/\s+/g, " ").trim(),
-                    subtitle: e.image ? I18n.tr("Image") : I18n.tr("Clipboard"),
+                    subtitle: e.image ? I18n.tr("Image  ·  Enter pastes") : I18n.tr("Clipboard  ·  Enter pastes"),
                     icon: e.image ? "image-x-generic" : "edit-paste",
                     glyph: e.image ? "\uf03e" : "\uf0ea",
-                    exec: () => history.copy(e)
+                    exec: () => history.paste(e)
                 }));
     }
 

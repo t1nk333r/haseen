@@ -429,7 +429,7 @@
     "label": "On"
   },
   "setup.launcher.emoji": {
-    "description": "search emoji, Enter copies",
+    "description": "search emoji, Enter types",
     "label": ": Emoji"
   },
   "setup.launcher.emoji.off": {

@@ -25,6 +25,7 @@
 # clipboard or emoji grid, the launcher pages six rows, an unreadable emoji
 # list says so, a submenu with nothing to pick shows no cursor and no empty
 # state while its provider reads, and About draws on the [menu] colours.
+# Plan 240: a click on a submenu header's "←" goes back; the root has none.
 
 PLUGINS="$HASEEN_PATH/shell/plugins"
 W="$HASEEN_PATH/shell/Haseen/Widgets"
@@ -63,6 +64,8 @@ about="$(cat "$PLUGINS/haseen.menu/About.qml")"
 assert_eq "About draws on the [menu] colours, not the bar's" "" "$(grep -nE 'Theme\.(accent|foreground)\b' <<<"$about" || true)"
 assert_contains "About reads about.txt only when entered" "$(sed -n '/id: textFile/,/}/p' <<<"$about")" "preload: false"
 assert_contains "a right-click or the mouse Back button goes back" "$menu" "Qt.LeftButton | Qt.RightButton | Qt.BackButton"
+assert_contains "a click on the header's back arrow goes back" "$menu" "onClicked: backArrow.activated()"
+assert_contains "the arrow points the way back in either direction" "$menu" 'text: I18n.rightToLeft ? "→" : "←"'
 assert_contains "the empty state waits while rows load" "$menu" "visible: displayModel.count === 0 && !root.loadingRows"
 assert_eq "Omarchy's root order: Appearance third" "apps learn style trigger setup install remove update about system" "$root_order"
 assert_eq "its label is Omarchy's, and Omarchy's route name finds it" "Appearance appearance" \
@@ -295,6 +298,13 @@ ShellRoot {
                 probe.put("locked", [probe.menu.activeMenu, probe.menu.cursorActive]);
                 probe.key(probe.menu, Qt.Key_Return);
                 probe.put("lockedEnter", probe.menu.activeMenu);
+                // The header's back arrow (plan 240): shown in a submenu, a
+                // click goes back to the root, where it is gone.
+                const arrow = probe.find(probe.menu, c => c.objectName === "backArrow");
+                const arrowIn = arrow ? arrow.visible : null;
+                if (arrow)
+                    arrow.activated();
+                probe.put("backArrow", [arrowIn, probe.menu.activeMenu, arrow ? arrow.visible : null]);
                 // A route under a provider that will not run (haseen.security
                 // is off): no loading state left behind.
                 probe.menu.open("setup.security.vapt.tools.nothing");
@@ -363,6 +373,8 @@ assert_eq "menu: search leaves the disabled row out" '["Fixture On"]' "$(r .sear
 assert_eq "menu: rounds at Theme.radius" "true" "$(r '.radius[0] == .radius[1]')"
 assert_eq "menu: a submenu with nothing to pick shows no cursor" '["lockedsub",false]' "$(r .locked)"
 assert_eq "menu: and Enter there does nothing" '"lockedsub"' "$(r .lockedEnter)"
+assert_eq "menu: a submenu's header shows the back arrow, a click on it goes back to the root, which has none" \
+    '[true,"root",false]' "$(r .backArrow)"
 assert_eq "menu: while its provider reads, the empty state waits" '["slowsub",true,false]' "$(r .slowReading)"
 assert_eq "menu: once it answers with nothing, the empty state shows" '[false,true]' "$(r .slowDone)"
 assert_eq "menu: a route under a refused provider leaves no loading state" "false" "$(r '.refusedRoute[1]')"

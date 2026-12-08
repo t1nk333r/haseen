@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# haseen:summary Cache a wallhaven.cc thumbnail by id and URL, and print its path
+# haseen:args <id> <url> [--dry-run]
+#
+# Plan 242. haseen.themegen's Quick Look shows the large thumbnail (the
+# listing's thumbs.large, about 600 px) instead of stretching the small one
+# the search cached. No API call: the URL comes from `haseen wallhaven search
+# --json` (thumb_large_url) and must be an https URL on wallhaven's thumbnail
+# host for this id. The file goes into the search's thumbnail cache, under its
+# bounds (a week unused, 600 files), as <id>-lg.<ext> for a large one; it must
+# be a JPEG, PNG or WebP of at most 5 MiB. The last line on stdout is its path.
+set -Eeuo pipefail
+
+BIN_DIR="$(dirname "$(readlink -f "$0")")"
+HASEEN_PATH="${HASEEN_PATH:-$BIN_DIR/../share/haseen}"
+export PATH="$BIN_DIR:$PATH"
+# shellcheck source=../share/haseen/lib/common.sh
+source "$HASEEN_PATH/lib/common.sh"
+# shellcheck source=../share/haseen/lib/wallhaven.sh
+source "$HASEEN_PATH/lib/wallhaven.sh"
+
+usage() {
+    cat <<EOF
+Usage: haseen wallhaven thumb <id> <url> [--dry-run]
+
+Caches the thumbnail <url> of the wallpaper <id> in $WH_THUMBS and prints its
+path. <url> is one of the thumbs a search lists (https://th.wallhaven.cc/
+small|lg|orig/…/<id>.<ext>); a file already cached is reused.
+EOF
+}
+
+parse_common_flags "$@"
+set -- "${REST[@]+"${REST[@]}"}"
+(($# == 2)) || {
+    usage >&2
+    exit 2
+}
+id="$1" url="$2"
+[[ $id =~ ^[a-z0-9]{1,16}$ ]] || die "not a wallhaven id: $1"
+[[ $url =~ ^https://th\.wallhaven\.cc/(small|lg|orig)/[a-z0-9]{2}/$id\.(jpg|png|webp)$ ]] ||
+    die "not a wallhaven thumbnail of $id: $url"
+size="${BASH_REMATCH[1]}" ext="${BASH_REMATCH[2]}"
+# The small ones keep the search's names, so both share one cached file.
+suffix=""
+[[ $size == small ]] || suffix="-$size"
+dest="$WH_THUMBS/$id$suffix.$ext"
+
+if $DRY_RUN; then
+    echo "DRYRUN: cache $url as $dest (at most $((WH_MAX_THUMB >> 20)) MiB)"
+    exit 0
+fi
+
+have curl || die "curl is not installed"
+path="$(printf '%s\t%s\n' "$id" "$url" | wh_thumbs "$suffix" | cut -f2)"
+[[ -n $path ]] || die "could not fetch the thumbnail of $id"
+printf '%s\n' "$path"

@@ -16,6 +16,8 @@ var DIVIDER = 0.2;
 // (Menu.qml:1499).
 var DETAIL = 0.52;
 var DISABLED = 0.4;
+// A submenu's back arrow at rest (Menu.qml:1615 at v4.6.0-rc2).
+var BACK = 0.55;
 // Omarchy's card widths: 300, and 520 for the menus with long rows.
 var WIDTH = 300;
 var WIDE = 520;

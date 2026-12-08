@@ -6,6 +6,7 @@
 // any substring, each in the data's order (common emoji first).
 .pragma library
 .import "../haseen.emoji/EmojiSearch.js" as EmojiSearch
+.import "../haseen.clipboard/Cliphist.js" as Cliphist
 
 function tier(item, needle) {
     const k = String(item.k || "").toLowerCase();
@@ -33,7 +34,12 @@ function rank(emojis, query, limit) {
                 })).sort((a, b) => a.t - b.t || a.i - b.i).slice(0, max).map(x => x.item);
 }
 
-// The `:` launcher row copies; the emoji picker types (plan 223).
-function copyArgv(emoji) {
-    return ["wl-copy", "--", String(emoji)];
+// The `:` launcher row types its emoji as the emoji picker does (owner,
+// 2026-12-08, plan 240): the emoji goes on the clipboard as $1, then
+// haseen.clipboard's Cliphist.pasteTail presses the keys that paste it in
+// the window under the launcher, or leaves it copied with one notice ($2 the
+// notification command, $3 and $4 the notice). The same text as haseen.emoji's
+// insertScript, which tests/test-launcher-providers.sh compares.
+function insertScript() {
+    return "printf '%s' \"$1\" | wl-copy --type text/plain || exit; " + Cliphist.pasteTail();
 }

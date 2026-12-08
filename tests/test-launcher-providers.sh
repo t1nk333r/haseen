@@ -27,6 +27,9 @@
 # Plan 232: a hint or error row has no action, so Enter on it keeps the
 # launcher open with the query; and the `>` clipboard provider reads cliphist
 # only on its first `>` query, with a row while it loads and when it is empty.
+# Plan 240 (owner, 2026-12-08): Enter on a `:` row types the emoji and on a
+# `>` row pastes the entry, with the emoji picker's and the clipboard card's
+# own scripts (plan 223), not a copy.
 
 PLUGINS="$HASEEN_PATH/shell/plugins"
 IDS=(haseen.windows haseen.emojisearch haseen.commands haseen.websearch)
@@ -80,6 +83,7 @@ cat >"$H/Units.qml" <<EOF
 import QtQuick
 import "file://$PLUGINS/haseen.windows/Windows.js" as W
 import "file://$PLUGINS/haseen.emojisearch/Emoji.js" as E
+import "file://$PLUGINS/haseen.clipboard/Cliphist.js" as P
 import "file://$PLUGINS/haseen.commands/Commands.js" as C
 import "file://$PLUGINS/haseen.menu/MenuModel.js" as M
 import "file://$PLUGINS/haseen.websearch/WebSearch.js" as S
@@ -156,7 +160,8 @@ Window {
             eq("emoji: cat in the real list: the cat-named emoji first", ["😹", "😼", "🐱", "🐈"], glyphs(E.rank(D.emojis, "cat", 4)));
             eq("emoji: red heart in the real list", "❤️", E.rank(D.emojis, "red heart", 50)[0].e);
             eq("emoji: 50 rows at most", 50, E.rank(D.emojis, "", 50).length);
-            eq("emoji: Enter copies with wl-copy", ["wl-copy", "--", "❤️"], E.copyArgv("❤️"));
+            eq("emoji: Enter copies the emoji, then the clipboard card's keys type it",
+               [true, true], [E.insertScript().startsWith("printf '%s' \"\$1\" | wl-copy --type text/plain || exit; "), E.insertScript().endsWith(P.pasteTail())]);
 
             // Commands: the menu's leaves, guards respected.
             const menu = M.mergeMenuSources(M.parseMenuJsonc(JSON.stringify({
@@ -258,7 +263,16 @@ Window {
                A.rows(listed, "claude").map(r => r.title));
             eq("accounts: the account's name finds it", ["work"], A.rows(listed, "work").map(r => r.title));
             eq("accounts: every word has to match", [], A.rows(listed, "claude grok"));
-            eq("accounts: Enter switches through the CLI", ["agent", "account", "use", "claude", "work"], A.command(A.rows(listed, "work")[0]));
+            eq("accounts: Enter switches through the CLI", ["agent", "account", "use", "claude", "main"], A.command(A.rows(listed, "me@home.test")[0]));
+            // Plan 246: Enter on the account in use starts a new session as
+            // it, in the agent's own terminal; on a signed-out one, the CLI's
+            // own login for it again, in the floating terminal.
+            eq("accounts: Enter on the account in use starts its agent", ["agent", "start", "claude:work"], A.command(A.rows(listed, "work")[0]));
+            eq("accounts: the agent opens its own terminal; the rest need the floating one", [true, false, false, false],
+               [A.rows(listed, "work")[0], A.rows(listed, "me@home.test")[0], A.rows(listed, "old")[0], A.rows(listed, "add grok")[0]].map(r => A.ownWindow(r)));
+            eq("accounts: Enter on a signed-out account signs it in again", ["agent", "account", "add", "claude", "--reauth", "old"], A.command(A.rows(listed, "old")[0]));
+            eq("accounts: a signed-out account in use signs in again too", ["agent", "account", "add", "codex", "--reauth", "main"],
+               A.command({ kind: "use", provider: "codex", id: "main", active: true, signedIn: false }));
             eq("accounts: an add row runs the CLI's add", ["agent", "account", "add", "grok"], A.command(A.rows(listed, "add grok")[0]));
             eq("accounts: the list row runs the CLI's list", ["agent", "account", "list"], A.command(A.rows(listed, "agent accounts")[0]));
             eq("accounts: an unknown kind runs nothing", [], A.command({ kind: "nope" }));
@@ -286,7 +300,7 @@ if [[ -x $QML ]]; then
     while read -r line; do
         _fail "js: ${line#*UNIT-FAIL }"
     done < <(grep 'UNIT-FAIL' <<<"$units" || true)
-    assert_eq "provider model unit count" "78" "$(grep -c 'UNIT-PASS' <<<"$units")"
+    assert_eq "provider model unit count" "82" "$(grep -c 'UNIT-PASS' <<<"$units")"
 else
     _fail "qml runner missing: $QML"
 fi
@@ -305,9 +319,12 @@ else
     ln -s "$HASEEN_PATH/shell/plugins" "$harness/plugins"
     LOG="$SANDBOX/argv.log"
     # Each stub logs "name|arg|arg…" in one write and exits 0.
-    for name in hyprctl wl-copy systemd-run qs fakeapp; do
+    for name in wl-copy wtype systemd-run qs fakeapp; do
         stub "$name" "l='$name'; for a; do l=\"\$l|\$a\"; done; printf '%s\n' \"\$l\" >>'$LOG'"
     done
+    # The paste reads the focused window: a Wayland one, never the live
+    # compositor's answer (the windows provider's `clients` read stays empty).
+    stub hyprctl "l='hyprctl'; for a; do l=\"\$l|\$a\"; done; printf '%s\n' \"\$l\" >>'$LOG'; [ \"\$2\" = activewindow ] && printf '{\"address\": \"0x1\", \"xwayland\": false}\n'; exit 0"
     # One entry in the history.
     stub cliphist "printf 'cliphist|%s\n' \"\$*\" >>'$LOG'; [ \"\$1\" = list ] && printf '1\tfirst entry\n'; exit 0"
     cat >"$XDG_CONFIG_HOME/haseen/shell.json" <<'JSON'
@@ -331,6 +348,7 @@ import Quickshell
 import qs.Haseen
 import "plugins/haseen.launcher" as Launcher
 import "plugins/haseen.emoji" as EmojiPanel
+import "plugins/haseen.emojisearch/Emoji.js" as EmojiJs
 ShellRoot {
     id: probe
 
@@ -444,13 +462,18 @@ ShellRoot {
                 const accounts = JSON.stringify([
                     { provider: "claude", name: "Claude", active: "work", accounts: [
                         { id: "main", label: "Main", active: false, signedIn: true },
-                        { id: "work", label: "work", email: "me@work.test", plan: "Pro", active: true, signedIn: true } ] }
+                        { id: "work", label: "work", email: "me@work.test", plan: "Pro", active: true, signedIn: true },
+                        { id: "old", label: "old", active: false, signedIn: false } ] }
                 ]);
                 const rows = probe.provider("haseen.accounts").rowsFor(accounts, "account");
                 probe.put("accountFixture", rows.map(r => r.title + " | " + r.subtitle));
                 probe.put("accountGlyphs", rows.every(r => [0xF06C4, 0xF06A9].some(c => r.glyph === String.fromCodePoint(c)) && r.icon === ""));
-                // Enter on an account: the CLI's use in a floating terminal.
+                // Enter on an account: the CLI's use in a floating terminal;
+                // on the one in use, its agent; on a signed-out one, its
+                // sign-in again (plan 246).
+                probe.provider("haseen.accounts").rowsFor(accounts, "Main")[0].exec();
                 probe.provider("haseen.accounts").rowsFor(accounts, "work")[0].exec();
+                probe.provider("haseen.accounts").rowsFor(accounts, "old")[0].exec();
                 probe.step = 2;
             } else if (probe.step === 2 && probe.provider("haseen.commands").defaultText !== "" && probe.provider("haseen.commands").userText !== "") {
                 // The first `/` query: no guard has answered yet.
@@ -471,12 +494,16 @@ ShellRoot {
                 probe.pick("Fixture Panel");
                 probe.launcher.query = ">";
                 probe.put("clipRows", probe.titles());
+                probe.put("clipSubtitle", probe.launcher.results[0].subtitle);
+                probe.launcher.results[0].run();
                 probe.launcher.query = ">zzz";
                 probe.put("clipNoMatch", probe.titles());
                 probe.launcher.query = ":red heart";
                 probe.put("newQueryIndex", probe.list(probe.launcher).currentIndex);
                 probe.put("emoji", probe.titles().slice(0, 2));
                 probe.put("emojiGlyph", probe.launcher.results[0].glyph);
+                probe.put("emojiSubtitle", probe.launcher.results[0].subtitle);
+                probe.put("sameInsert", EmojiJs.insertScript() === probe.emojiPanel.insertScript);
                 probe.launcher.results[0].run();
                 // A second open: the shell-wide cache now holds this
                 // open's answers, but a new open must not run a guarded row
@@ -547,16 +574,24 @@ QML
         "[$(jq length "$PLUGINS/haseen.emoji/emojis.json"),$(jq length "$PLUGINS/haseen.emoji/emojis.json")]" "$(r .emojiPanel)"
     assert_eq "emoji: :red heart lists the red heart first, the emoji in the icon column" '"❤️"' "$(r .emojiGlyph)"
     assert_eq "emoji: its title is its words, without the emoji" '"red heart heart love"' "$(r '.emoji[0]')"
-    assert_contains "emoji: Enter copies it with wl-copy" "$ARGV" "wl-copy|--|❤️"
+    assert_eq "emoji: the row says Enter types" '"Emoji  ·  Enter types"' "$(r .emojiSubtitle)"
+    assert_eq "emoji: the row types with the emoji picker's own script" true "$(r .sameInsert)"
+    assert_contains "emoji: Enter copies it as text" "$ARGV" "wl-copy|--type|text/plain"
+    assert_contains "emoji and clipboard: Enter presses the paste keys in the window under the launcher" "$ARGV" "wtype|-M|shift|-k|Insert|-m|shift"
+    assert_eq "emoji and clipboard: one key press each" 2 "$(grep -c '^wtype|' <<<"$ARGV")"
     assert_eq "accounts: no row is shown before the one list answers" "[]" "$(r .accountPending)"
     assert_eq "accounts: account finds the three sign-ins and the list, before any app row" \
         "$(jq -c . <<<'["Add a Claude account…","Add a Codex account…","Add a Grok account…","Agent accounts"]')" "$(r .accountRows)"
     assert_eq "accounts: a listed account is a row, in use first, its provider and state on the detail line" \
-        "$(jq -c . <<<'["work | Claude account  ·  me@work.test  ·  Pro  ·  in use","Main | Claude account  ·  signed in","Add a Claude account… | sign in through a browser, in a home of its own","Add a Codex account… | sign in through a browser, in a home of its own","Add a Grok account… | sign in through a browser, in a home of its own","Agent accounts | every account, and the one new sessions use"]')" "$(r .accountFixture)"
+        "$(jq -c . <<<'["work | Claude account  ·  me@work.test  ·  Pro  ·  in use","Main | Claude account  ·  signed in","old | Claude account  ·  signed out","Add a Claude account… | sign in through a browser, in a home of its own","Add a Codex account… | sign in through a browser, in a home of its own","Add a Grok account… | sign in through a browser, in a home of its own","Agent accounts | every account, and the one new sessions use"]')" "$(r .accountFixture)"
     assert_eq "accounts: every row has one of the menu's agent glyphs (one code point) and no icon-theme name" "true" "$(r .accountGlyphs)"
     assert_not_contains "no binding loop from a provider's first query (plan 235)" "$OUTPUT" "Binding loop detected"
     assert_contains "accounts: Enter runs the CLI's use in a floating terminal, through Apps.launch" "$ARGV" \
-        "|--|$REPO/bin/haseen|config|terminal|--|$REPO/bin/haseen|agent|account|use|claude|work"
+        "|--|$REPO/bin/haseen|config|terminal|--|$REPO/bin/haseen|agent|account|use|claude|main"
+    assert_contains "accounts: Enter on the account in use starts its agent, which opens its own terminal (plan 246)" "$ARGV" \
+        "|--|$REPO/bin/haseen|agent|start|claude:work"
+    assert_contains "accounts: Enter on a signed-out account signs it in again in a floating terminal (plan 246)" "$ARGV" \
+        "|--|$REPO/bin/haseen|config|terminal|--|$REPO/bin/haseen|agent|account|add|claude|--reauth|old"
     assert_eq "launcher: Enter on a hint row runs nothing and keeps the launcher open" "false" "$(r .inertWindows)"
     assert_eq "launcher: Enter on an incomplete expression keeps it open with the query" '[["12*("],false]' "$(r .inertCalc)"
     assert_eq "no provider gives a row an action that does nothing" "" \
@@ -564,6 +599,8 @@ QML
     assert_eq "clipboard: nothing is read before the first > query" true "$(r .clipUnread)"
     assert_eq "clipboard: while cliphist answers, > says so" '["Loading clipboard history…"]' "$(r .clipLoading)"
     assert_eq "clipboard: then > lists the history" '["first entry"]' "$(r .clipRows)"
+    assert_eq "clipboard: the row says Enter pastes" '"Clipboard  ·  Enter pastes"' "$(r .clipSubtitle)"
+    assert_contains "clipboard: Enter decodes the entry back onto the clipboard before the keys" "$ARGV" "cliphist|decode"
     assert_eq "clipboard: a query with no match says so" '["No matching entry"]' "$(r .clipNoMatch)"
     assert_eq "clipboard: two launcher opens, one > query: cliphist list ran once" "1" "$(grep -c '^cliphist|list' <<<"$ARGV")"
     assert_not_contains "nothing reached a stubbed binary" "$OUTPUT" "STUB-CALLED"

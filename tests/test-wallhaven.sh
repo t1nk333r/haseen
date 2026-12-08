@@ -5,7 +5,7 @@
 # Run through tests/run.sh: it sources tests/lib.sh, whose sandbox moves HOME
 # off the live machine. Run directly, the fixtures land in the real ~/.config.
 [[ -v TESTS_RUN ]] || { echo "run it as: tests/run.sh ${BASH_SOURCE[0]}" >&2; return 2 2>/dev/null || exit 2; }
-# Plan 072: `haseen wallhaven search|get|random` and haseen.themegen's
+# Plan 072: `haseen wallhaven search|get|random` (and plan 242's `thumb`) and haseen.themegen's
 # Wallhaven source. curl is tests/fixtures/wallhaven/curl.sh, which serves a
 # listing recorded from the API (two pages, one entry turned sketchy), a
 # wallpaper record, a generated thumbnail and image, and logs every argv. No
@@ -43,6 +43,8 @@ capture haseen wallhaven get --help
 assert_status "get --help" 0 "$STATUS"
 capture haseen wallhaven random --help
 assert_status "random --help" 0 "$STATUS"
+capture haseen wallhaven thumb --help
+assert_status "thumb --help" 0 "$STATUS"
 capture haseen commands wallhaven
 assert_contains "the router lists the group" "$OUTPUT" "haseen wallhaven search"
 
@@ -100,6 +102,9 @@ assert_contains "and haseen's User-Agent" "$(log)" "--user-agent haseen/"
 assert_contains "the search asked purity 100" "$(log)" "purity=100&"
 assert_not_contains "no key header without a key" "$(log)" "header X-API-Key"
 assert_eq "the thumbnails came in one parallel run" 1 "$(grep -c -- '--parallel' "$CURL_LOG")"
+# Plan 242: the large thumbnail's URL rides along for Quick Look, unfetched.
+assert_eq "an entry names its large thumbnail" "https://th.wallhaven.cc/lg/3q/3q797y.jpg" "$(jq -r '.results[0].thumb_large_url' <<<"$S1")"
+assert_eq "search fetches no large thumbnail" "" "$(grep '^thumb .*/lg/' "$CURL_LOG" || true)"
 reset_log
 capture haseen wallhaven search mountains --json
 assert_eq "cached thumbnails are not fetched again" "" "$(grep '^thumb ' "$CURL_LOG" || true)"
@@ -217,6 +222,40 @@ assert_eq "random downloads the first random result" "$SANDBOX/random/3q797y.jpg
 assert_contains "after a random search" "$(log)" "sorting=random"
 assert_eq "without thumbnails" "" "$(grep '^thumb ' "$CURL_LOG" || true)"
 
+# --- thumb: Quick Look's large thumbnail (plan 242) -------------------------------------------
+LG="https://th.wallhaven.cc/lg/3q/3q797y.jpg"
+reset_log
+capture haseen wallhaven thumb 3q797y "$LG" --dry-run
+assert_status "thumb --dry-run" 0 "$STATUS"
+assert_dry_pure "thumb --dry-run" "$OUTPUT"
+assert_contains "thumb's plan names the URL and the cached file" "$OUTPUT" "DRYRUN: cache $LG as $THUMBS/3q797y-lg.jpg"
+assert_eq "thumb's dry run ran no curl" "" "$(log)"
+for bad in "3q797y https://example.com/lg/3q/3q797y.jpg" "3q797y http://th.wallhaven.cc/lg/3q/3q797y.jpg" \
+    "3q797y https://th.wallhaven.cc/lg/3q/lygg6r.jpg" "3q797y https://th.wallhaven.cc/lg/3q/3q797y.gif" \
+    "../x $LG"; do
+    # shellcheck disable=SC2086 # the cases are words
+    capture haseen wallhaven thumb $bad
+    assert_status "thumb refuses $bad" 1 "$STATUS"
+done
+capture haseen wallhaven thumb 3q797y
+assert_status "thumb needs an id and a URL" 2 "$STATUS"
+assert_eq "thumb's refusals ran no curl" "" "$(log)"
+capture haseen wallhaven thumb 3q797y "$LG"
+assert_status "thumb fetches the large thumbnail" 0 "$STATUS"
+assert_eq "and prints its path last" "$THUMBS/3q797y-lg.jpg" "$(tail -n 1 <<<"$OUTPUT")"
+assert_eq "cached as an image" "image/jpeg" "$(file --brief --mime-type "$THUMBS/3q797y-lg.jpg")"
+assert_eq "from wallhaven's thumbnail host" "thumb $LG" "$(grep '^thumb ' "$CURL_LOG")"
+assert_contains "https only, bounded" "$(log)" "--proto =https"
+assert_contains "at most 5 MiB" "$(log)" "--max-filesize $((5 << 20))"
+assert_eq "no API call for it" "" "$(grep 'api/v1' "$CURL_LOG" || true)"
+reset_log
+capture haseen wallhaven thumb 3q797y "$LG"
+assert_eq "a cached large thumbnail is reused" "[0,\"$THUMBS/3q797y-lg.jpg\",\"\"]" \
+    "[$STATUS,\"$(tail -n 1 <<<"$OUTPUT")\",\"$(grep '^thumb ' "$CURL_LOG" || true)\"]"
+CURL_BODY="$FIX/not-an-image.html" capture haseen wallhaven thumb lygg6r https://th.wallhaven.cc/lg/ly/lygg6r.jpg
+assert_status "a large thumbnail that is not an image is refused" 1 "$STATUS"
+assert_eq "and not cached" "" "$(find "$THUMBS" -name 'lygg6r-lg*' -o -name '.lygg6r*')"
+
 # --- the thumbnail cache's bounds -------------------------------------------------------------
 reset_log
 rm -rf "$THUMBS"
@@ -270,6 +309,9 @@ Item {
         out("broken", [W.parseSearch("").ok, W.parseSearch("{}").error, W.parseSearch('{"results":[{"id":"../x"}]}').items.length]);
         // select -> get
         out("get", W.getArgv("/b/haseen", p1.items[0].id));
+        // Quick Look -> the large thumbnail (plan 242)
+        out("large", [p1.items[0].large, W.parseSearch('{"results":[{"id":"abc"}]}').items[0].large]);
+        out("thumb", W.thumbArgv("/b/haseen", p1.items[0].id, p1.items[0].large));
         out("progress", ["progress 42", "progress 100", "[*] saved /x", "progress 420"].map(W.progressOf));
         const path = W.pathOf(D.getOut);
         out("path", [path, W.pathOf("Error: nope\n")]);
@@ -294,6 +336,8 @@ EOF
     assert_eq "model: random pages pass the seed" '["/b/haseen","wallhaven","search","--sort","random","--page","2","--seed","abc123","--json"]' "$(r random)"
     assert_eq "model: bad output is no results" '[false,"no results",0]' "$(r broken)"
     assert_eq "model: selecting downloads" '["/b/haseen","wallhaven","get","3q797y"]' "$(r get)"
+    assert_eq "model: an item keeps its large thumbnail's URL" '["https://th.wallhaven.cc/lg/3q/3q797y.jpg",""]' "$(r large)"
+    assert_eq "model: Quick Look caches it through the CLI" '["/b/haseen","wallhaven","thumb","3q797y","https://th.wallhaven.cc/lg/3q/3q797y.jpg"]' "$(r thumb)"
     assert_eq "model: progress lines" '[42,100,-1,-1]' "$(r progress)"
     assert_eq "model: the downloaded path" "[\"$DEST/3q797y.jpg\",\"\"]" "$(r path)"
     assert_eq "model: the preview of the download" \
@@ -306,6 +350,7 @@ fi
 
 # --- the panel ---------------------------------------------------------------------------------
 assert_contains "the grid pages on scroll, not on a timer" "$(cat "$PLUGIN/WallhavenGrid.qml")" "onAtYEndChanged"
+assert_contains "the grid's cards keep the small thumbnails (plan 242)" "$(cat "$PLUGIN/WallhavenGrid.qml")" "path: thumb"
 assert_contains "the panel offers the Wallhaven source" "$(cat "$PLUGIN/Panel.qml")" '"Wallhaven"'
 assert_eq "the source starts at the user's own images" "local" "$(jq -r .settings.source.default "$PLUGIN/manifest.json")"
 assert_eq "the panel stays off by default" "false" \
