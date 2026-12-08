@@ -85,6 +85,9 @@ Column {
     // The image the preview on show was made from: Save and Apply need it to
     // be the picture picked, not one shown before (plan 083).
     property string previewImage: ""
+    // The name it was made for: the note says what Save would do to that
+    // name, so Save and Apply wait for a preview of the name typed (plan 233).
+    property string previewName: ""
     property bool previewQueued: false
     property string notice: ""
     property bool noticeIsError: false
@@ -109,7 +112,18 @@ Column {
     // or a preview run is still to land, so Enter cannot apply a half-loaded
     // pick (plan 083). A Wallhaven pick drops the picture before it lands,
     // and a failed download leaves none, so Enter never applies an older one.
-    readonly property bool ready: image !== "" && previewImage === image && preview.ok && !previewProc.running && !previewQueued && !downloading && !writing && Model.validName(name) && Model.canWrite(preview.target)
+    // A download only holds Wallhaven's pick: back on the user's own images,
+    // their pick is ready while it runs (plan 233).
+    readonly property bool ready: image !== "" && previewImage === image && previewName === name && preview.ok && !previewProc.running && !previewQueued && !(source === "wallhaven" && downloading) && !writing && Model.validName(name) && Model.canWrite(preview.target)
+    // What the pictures area says when the user's images show none: still
+    // looking, or nothing matches the filter (plan 233).
+    readonly property string emptyText: {
+        if (source !== "local" || quickLookOpen || results.length > 0)
+            return "";
+        if (scanProc.running)
+            return I18n.tr("Loading…");
+        return query.trim() !== "" ? I18n.tr("No matches for \"%1\"", query.trim()) : "";
+    }
     readonly property string hint: {
         if (quickLookOpen)
             return I18n.tr("Space or Esc closes · h/j/k/l or arrows browse · Enter picks");
@@ -209,6 +223,7 @@ Column {
         say("", false);
         previewProc.command = Model.previewArgv(cli, image, scheme, mode, name);
         previewProc.image = image;
+        previewProc.name = name;
         previewProc.running = true;
     }
 
@@ -221,6 +236,12 @@ Column {
         image = path;
         if (!nameEdited)
             name = image !== "" ? Model.defaultName(image) : "";
+        // No match: the palette of the picture before goes with it (plan 233).
+        if (image === "") {
+            previewImage = "";
+            previewName = "";
+            preview = Model.parsePreview("");
+        }
         refresh();
     }
 
@@ -261,7 +282,7 @@ Column {
     function confirm(): void {
         if (ready)
             write(true);
-        else if (downloading)
+        else if (source === "wallhaven" && downloading)
             say(I18n.tr("still downloading: Enter applies once the preview shows"), false);
     }
 
@@ -349,8 +370,12 @@ Column {
     }
 
     function write(apply: bool): void {
-        if (!ready)
+        if (!ready) {
+            // A name typed a moment ago: its preview is still to land.
+            if (previewProc.running || previewQueued)
+                say(I18n.tr("previewing %1…", name), false);
             return;
+        }
         writing = true;
         say(apply ? I18n.tr("applying %1…", name) : I18n.tr("saving %1…", name), false);
         writeProc.apply = apply;
@@ -365,6 +390,9 @@ Column {
             return;
         source = value;
         input.text = "";
+        // onTextChanged may not fire (the field was empty already on
+        // Wallhaven), so the local filter is cleared here (plan 233).
+        query = "";
         if (value === "wallhaven") {
             wallhavenUsed = true;
             return;
@@ -389,6 +417,10 @@ Column {
     // A picture `haseen wallhaven get` saved: previewed like the user's own,
     // named after its wallhaven id until the user types a name.
     function useDownload(path: string, id: string): void {
+        // Landed after a switch to My wallpapers: the local pick stays
+        // (plan 233). Picking it again on Wallhaven reuses the file.
+        if (source !== "wallhaven")
+            return;
         image = path;
         if (!nameEdited)
             name = Wh.themeName(id);
@@ -396,15 +428,20 @@ Column {
     }
 
     // A Wallhaven pick: the picture on show is not the one picked any more.
+    // The palette is next, by key or by a click on the card (plan 233).
     function awaitDownload(): void {
+        if (source !== "wallhaven")
+            return;
         image = "";
         previewImage = "";
+        previewName = "";
         preview = Model.parsePreview("");
+        setStage("palette");
     }
 
     // The pick did not download: back to the pictures, with the error shown.
     function downloadFailed(): void {
-        if (stage === "palette")
+        if (source === "wallhaven" && stage === "palette")
             setStage("images");
     }
 
@@ -494,6 +531,11 @@ Column {
                 wallhaven.item.select(index);
         }
 
+        // The name field takes the keys, as a click in it does.
+        function focusName(): void {
+            nameInput.forceActiveFocus();
+        }
+
         function state(): string {
             return JSON.stringify({
                 count: root.images.length,
@@ -513,6 +555,10 @@ Column {
                 quickLookSource: quickLook.imageSource,
                 hint: root.hint,
                 query: input.text,
+                filter: root.query,
+                empty: root.emptyText,
+                previewName: root.previewName,
+                nameFocus: nameInput.activeFocus,
                 strip: strip.currentIndex,
                 wallhaven: wallhaven.item ? {
                     count: wallhaven.item.count,
@@ -535,10 +581,13 @@ Column {
         command: {
             const argv = ["find", "-L"].concat(root.dirs);
             argv.push("-maxdepth", String(root.depth), "-type", "f", "(");
-            for (let i = 0; i < Images.EXTENSIONS.length; i++) {
+            // Only what `haseen theme generate` takes (its IMAGE_TYPES, the
+            // background's list): an AVIF could never be previewed (plan 233).
+            const extensions = Images.extensionsFor(false);
+            for (let i = 0; i < extensions.length; i++) {
                 if (i > 0)
                     argv.push("-o");
-                argv.push("-iname", "*." + Images.EXTENSIONS[i]);
+                argv.push("-iname", "*." + extensions[i]);
             }
             argv.push(")", "-print");
             return argv;
@@ -561,8 +610,9 @@ Column {
     Process {
         id: previewProc
 
-        // The image this run is for.
+        // The image and the name this run is for.
         property string image: ""
+        property string name: ""
 
         stdout: StdioCollector {
             id: previewOut
@@ -576,6 +626,7 @@ Column {
             const ok = code === 0 && root.image !== "";
             root.preview = ok ? Model.parsePreview(previewOut.text) : Model.parsePreview("");
             root.previewImage = ok ? previewProc.image : "";
+            root.previewName = ok ? previewProc.name : "";
             if (code !== 0 && root.image !== "")
                 root.say(Model.errorLine(previewErr.text, I18n.tr("haseen theme generate failed")), true);
             if (root.previewQueued) {
@@ -759,12 +810,30 @@ Column {
                     label: modelData.label
                     selected: GridView.isCurrentItem
                     pixelRatio: root.pixelRatio
-                    onPicked: strip.currentIndex = index
+                    // A click is the pictures stage too, so the next key
+                    // moves the selection, not the filter (plan 233).
+                    onPicked: {
+                        strip.currentIndex = index;
+                        root.setStage("images");
+                    }
                 }
 
                 ScrollMark {
                     view: strip
                 }
+            }
+
+            Text {
+                anchors.centerIn: strip
+                width: strip.width - Theme.gap * 2
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+                visible: text !== ""
+                text: root.emptyText
+                color: root.subtle
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.font.body
             }
 
             // Loaded on the first switch to Wallhaven and kept, so switching back
@@ -781,7 +850,11 @@ Column {
                     columns: root.columns
                     cardWidth: root.cardWidth
                     pixelRatio: root.pixelRatio
-                    onSaid: (text, error) => root.say(text, error)
+                    // Back on My wallpapers, a download's notes are not news.
+                    onSaid: (text, error) => {
+                        if (root.source === "wallhaven")
+                            root.say(text, error);
+                    }
                     onStarted: root.awaitDownload()
                     onPicked: (path, id) => root.useDownload(path, id)
                     onFailed: root.downloadFailed()
@@ -848,7 +921,7 @@ Column {
                 height: Math.round(Theme.fontSize * 2.1)
                 radius: Theme.radius
                 color: Theme.surfaceAlt
-                border.color: nameInput.activeFocus ? Theme.accent : Model.validName(root.name) ? Theme.border : Theme.urgent
+                border.color: nameInput.activeFocus ? Theme.accent : Model.validName(root.name) || root.image === "" ? Theme.border : Theme.urgent
                 border.width: Theme.borderWidth
 
                 TextInput {
@@ -864,12 +937,25 @@ Column {
                     clip: true
                     font.family: Theme.fontMono
                     font.pixelSize: Theme.font.bodySmall
+                    // Each valid name is previewed as it is typed, so the note
+                    // and Save/Apply speak for it (plan 233); previewQueued
+                    // folds a burst of keys into one more run.
                     onTextEdited: {
                         root.nameEdited = text !== "";
                         root.name = text;
+                        if (Model.validName(text))
+                            root.refresh();
                     }
                     onEditingFinished: root.refresh()
-                    onAccepted: root.write(false)
+                    // Saved, the keys go back to the palette, as the hint
+                    // says; later, so this Return does not reach the panel.
+                    // Still previewing, the field keeps them for another Enter.
+                    onAccepted: {
+                        const saving = root.ready;
+                        root.write(false);
+                        if (saving)
+                            Qt.callLater(() => root.setStage("palette"));
+                    }
                 }
             }
 

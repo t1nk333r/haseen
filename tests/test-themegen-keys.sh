@@ -98,6 +98,9 @@ DL="$SANDBOX/dl"
 mkdir -p "$FIX" "$PICS" "$DL"
 thumb="$FIXTURES/wallhaven/thumb.jpg"
 for n in a b c d e f; do cp "$FIXTURES/wallhaven/full-3q797y.jpg" "$PICS/$n.jpg"; done
+# An AVIF, which `haseen theme generate` refuses: the panel must not list it
+# (plan 233), so the panel's first state below still counts six pictures.
+cp "$FIXTURES/wallhaven/full-3q797y.jpg" "$PICS/0.avif"
 
 # The preview the panel parses: the real CLI's --json on the matugen stub.
 haseen theme generate "$PICS/a.jpg" --json >"$FIX/preview.json"
@@ -112,7 +115,8 @@ page_json() { # PAGE COUNT LAST
 for p in 1 2 3; do page_json "$p" 24 3 >"$FIX/page-$p.json"; done
 page_json 1 6 1 >"$FIX/few.json"
 
-# The CLI: argv to the log; SLOW_GET / SLOW_PAGE (files) hold a reply back.
+# The CLI: argv to the log; SLOW_GET / SLOW_PAGE / SLOW_PREVIEW (files) hold
+# a reply back.
 FAKE="$SANDBOX/fake"
 mkdir -p "$FAKE/share/haseen" "$FAKE/bin"
 for entry in "$HASEEN_PATH"/*; do ln -s "$entry" "$FAKE/share/haseen/${entry##*/}"; done
@@ -135,7 +139,7 @@ case "\$1 \$2" in
     echo "progress 100" >&2
     echo '$DL'/"\$3".jpg ;;
 "theme generate")
-    case "\$*" in *--json*) cat '$FIX/preview.json' ;; esac ;;
+    case "\$*" in *--json*) [ -e '$SANDBOX/SLOW_PREVIEW' ] && sleep 2; cat '$FIX/preview.json' ;; esac ;;
 esac
 EOF
 chmod +x "$FAKE/bin/haseen"
@@ -165,6 +169,8 @@ ShellRoot {
         Component.onCompleted: requestActivate()
 
         Themegen.Panel {
+            id: panel
+
             pluginId: "haseen.themegen"
             settings: JSON.parse(Quickshell.env("THEMEGEN_SETTINGS"))
         }
@@ -198,6 +204,26 @@ ShellRoot {
         }
         function closeRequests(): int {
             return win.closeRequests;
+        }
+
+        // A real mouse click on the Nth picture card on show, in reading order.
+        function clickCard(n: int): bool {
+            const cards = [];
+            const walk = item => {
+                if (!item.visible)
+                    return;
+                if (item.hasOwnProperty("path") && item.hasOwnProperty("selected") && item.hasOwnProperty("pixelRatio"))
+                    cards.push(item);
+                for (let i = 0; i < item.children.length; i++)
+                    walk(item.children[i]);
+            };
+            walk(panel);
+            const at = cards.map(c => ({ c: c, p: c.mapToItem(win.contentItem, c.width / 2, c.height / 2) }));
+            at.sort((a, b) => a.p.y - b.p.y || a.p.x - b.p.x);
+            if (n >= at.length)
+                return false;
+            events.mouseClick(win.contentItem, at[n].p.x, at[n].p.y, Qt.LeftButton, Qt.NoModifier, -1);
+            return true;
         }
     }
 }
@@ -316,6 +342,55 @@ for ((i = 0; i < 50; i++)); do [[ -n $(applies) ]] && break; sleep 0.1; done
 assert_eq "palette: Enter applies, the scheme and mode chosen by key" \
     "theme generate $PICS/b.jpg --scheme content --mode light --name b" "$(applies)"
 
+# --- plan 233: the 2026-12-08 audit's themegen fixes -------------------------------
+# A filter with no match: the old palette goes with the picture, the grid says
+# so, and nothing is ready.
+ipc haseen.themegen setQuery zzz >/dev/null
+assert_eq "no match: no picture, no palette, nothing ready" '[0,"",false,false]' "$(s '[.shown, .image, .preview.ok, .ready]')"
+assert_eq "no match: the grid says so" '"No matches for \"zzz\""' "$(s .empty)"
+ipc haseen.themegen setQuery "" >/dev/null
+until_state "no match: clearing the filter previews a picture again" '.shown == 6 and .preview.ok and .empty == ""'
+
+# Switching to Wallhaven and back clears the local filter with the field.
+# The filter matches labels and paths, so a query no checkout path holds.
+ipc haseen.themegen setQuery e.jpg >/dev/null
+until_state "a local filter" '.shown == 1'
+ipc haseen.themegen setSource wallhaven >/dev/null
+ipc haseen.themegen setSource local >/dev/null
+assert_eq "back on My wallpapers, the filter went with the field" '["","",6]' "$(s '[.query, .filter, .shown]')"
+until_state "and its first picture is previewed" ".image == \"$PICS/a.jpg\" and .ready"
+
+# A click on a card is the pictures stage: the next key moves the selection.
+typed "/"
+assert_eq "click: from the search field" '"search"' "$(s .stage)"
+ipc keys clickCard 1 >/dev/null
+assert_eq "click: the card is picked and the pictures take the keys" '["images",1]' "$(s '[.stage, .strip]')"
+typed "l"
+assert_eq "click: l then moves the selection, not the filter" '["images","",2]' "$(s '[.stage, .query, .strip]')"
+key Return
+until_state "click: Enter picks it" ".stage == \"palette\" and .image == \"$PICS/c.jpg\" and .ready"
+
+# A name typed in the field is previewed as it is typed: Save and Apply wait
+# for the note about that name, Enter says why it waits, and once saved the
+# keys go back to the palette.
+touch "$SANDBOX/SLOW_PREVIEW"
+ipc haseen.themegen focusName >/dev/null
+typed "x"
+assert_eq "name: typed, nothing is ready until its preview lands" '["cx",false,true]' "$(s '[.name, .ready, .nameFocus]')"
+key Return
+assert_contains "name: Enter says the preview is still to land" "$(s .notice)" "previewing cx"
+assert_eq "name: and keeps the field" 'true' "$(s .nameFocus)"
+until_state "name: then ready, for the name typed" '.ready and .previewName == "cx"'
+rm "$SANDBOX/SLOW_PREVIEW"
+: >"$LOG"
+key Return
+until_state "name: Enter saves and the palette takes the keys" '.stage == "palette" and (.nameFocus | not)'
+for ((i = 0; i < 50; i++)); do [[ -n $(applies) ]] && break; sleep 0.1; done
+assert_eq "name: saved under the name typed" \
+    "theme generate $PICS/c.jpg --scheme content --mode light --name cx --no-apply" "$(applies)"
+ipc haseen.themegen setName "" >/dev/null
+until_state "name: back to the picture's name" '.name == "c" and .ready'
+
 # Wallhaven: the grid, paging and the download before Apply.
 ipc haseen.themegen setSource wallhaven >/dev/null
 until_state "wallhaven: the first page" '.source == "wallhaven" and .wallhaven.count == 24 and .wallhaven.current == 0'
@@ -380,6 +455,21 @@ assert_eq "grid: down into a shorter last row lands on the last cell" '5' "$(s .
 typed "khll"
 assert_eq "grid: k h l l" '2' "$(s .wallhaven.current)"
 
+# Plan 233: a download that lands after the switch to My wallpapers leaves
+# the local pick alone, and the local pick is ready while it runs.
+touch "$SANDBOX/SLOW_GET"
+key Return
+until_state "wallhaven: a download starts" '.wallhaven.downloading == "p1i2"'
+ipc haseen.themegen setSource local >/dev/null
+# The strip kept the picture clicked above.
+until_state "wallhaven: the local pick is ready during the download" ".source == \"local\" and .image == \"$PICS/c.jpg\" and .ready and .wallhaven.downloading != \"\""
+until_state "wallhaven: the download lands" '.wallhaven.downloading == ""'
+assert_eq "wallhaven: the local pick stays" "[\"local\",\"$PICS/c.jpg\",true]" "$(s '[.source, .image, .ready]')"
+rm "$SANDBOX/SLOW_GET"
+ipc haseen.themegen setSource wallhaven >/dev/null
+key Backspace
+assert_eq "wallhaven: back on the grid" '["images",2]' "$(s '[.stage, .wallhaven.current]')"
+
 # Enter downloads; Enter on the palette waits for the picture's preview.
 touch "$SANDBOX/SLOW_GET"
 : >"$LOG"
@@ -418,6 +508,15 @@ for ((i = 0; i < 30; i++)); do [[ $(grep -c 'wallhaven get' "$LOG") -ge 2 ]] && 
 until_state "wallhaven: the second failed pick also ends on the pictures" '.stage == "images" and .wallhaven.downloading == "" and (.ready | not)'
 assert_eq "wallhaven: nothing applied after a failed download (Enter, Apply)" "" "$(applies)"
 rm "$SANDBOX/FAIL_GET"
+
+# Plan 233: a click on a Wallhaven card downloads it and moves to the
+# palette, so Enter then applies instead of searching again.
+typed "/"
+assert_eq "wallhaven click: from the search field" '"search"' "$(s .stage)"
+ipc keys clickCard 0 >/dev/null
+until_state "wallhaven click: downloaded, the palette takes the keys" \
+    ".stage == \"palette\" and .image == \"$DL/p1i0.jpg\" and .ready"
+assert_eq "no QML warnings from the panel" "" "$(grep -E 'haseen\.(themegen|imagepicker)/[A-Za-z]+\.qml:[0-9]' "$SANDBOX/qs.log" || true)"
 
 kill -- -"$qs_pid" 2>/dev/null || true
 wait "$qs_pid" 2>/dev/null || true
