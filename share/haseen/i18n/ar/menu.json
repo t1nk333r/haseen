@@ -429,7 +429,7 @@
     "label": "تشغيل"
   },
   "setup.launcher.emoji": {
-    "description": "البحث في الرموز التعبيرية، Enter ينسخ",
+    "description": "البحث في الرموز التعبيرية، Enter يكتب الرمز",
     "label": ": الرموز التعبيرية"
   },
   "setup.launcher.emoji.off": {

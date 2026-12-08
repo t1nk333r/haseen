@@ -13,7 +13,11 @@ import "Model.js" as Model
 // and close. The gear opens a card above the bar with the mode's options: a
 // screenshot's delay and editor, a video's sound and delay, a sound's
 // format. A hint under the bar names the control under the cursor and the
-// keys. While a recording runs the bar is its elapsed time and a stop button.
+// keys. While a recording runs the bar is its elapsed time and a stop button;
+// stopping it closes the toolbar, as starting does (plan 241). Reopened while
+// a capture waits out its delay, the bar is that capture's countdown and a
+// cancel button: Escape cancels it, and the toolbar closes itself as the
+// countdown leaves the screen, so it is never in the capture (plan 241).
 //
 // The state and the capture itself are the haseen.capture service's (role
 // `capture`), so a delay and a recording outlive this panel, which is freed
@@ -49,16 +53,18 @@ FocusScope {
     property var openedService: null
     readonly property var state: service ? service.state : Model.initialState(settings)
     readonly property bool recording: service ? service.recording : false
+    readonly property bool waiting: service ? service.pending : false
+    readonly property bool busy: recording || waiting
     // The options card above the bar: the panel's own, closed on open.
     property bool optionsOpen: false
-    readonly property bool cardShown: optionsOpen && !recording && service !== null
-    readonly property var rows: Model.rows(state, recording, cardShown)
+    readonly property bool cardShown: optionsOpen && !busy && service !== null
+    readonly property var rows: Model.rows(state, recording, cardShown, waiting)
     property string cursor: Model.home(rows)
     // A control that left the toolbar (another mode's, or the closed card's)
     // hands the cursor back to the capture button.
     onRowsChanged: if (!rows.some(r => r.indexOf(cursor) >= 0))
         cursor = Model.home(rows)
-    readonly property string keyHint: recording ? I18n.tr("Space stops · Esc closes") : state.mode === "screenshot" ? I18n.tr("Space captures · Ctrl+Space edits · Esc closes") : I18n.tr("Space records · Esc closes")
+    readonly property string keyHint: recording ? I18n.tr("Space stops · Esc closes") : waiting ? I18n.tr("Esc cancels the capture") : state.mode === "screenshot" ? I18n.tr("Space captures · Ctrl+Space edits · Esc closes") : I18n.tr("Space records · Esc closes")
     readonly property string cursorLabel: {
         const l = Model.label(state, cursor);
         return l === "" ? "" : I18n.tr(l);
@@ -100,11 +106,19 @@ FocusScope {
         cursor = Model.move(rows, cursor, screenDirection(direction));
     }
 
+    // Stopping a recording closes the toolbar, as starting one does.
+    function stopRecording(): void {
+        if (!service)
+            return;
+        service.stop();
+        close();
+    }
+
     function capture(edit: bool): void {
         if (!service)
             return;
         if (recording) {
-            service.stop();
+            stopRecording();
             return;
         }
         if (!Model.canCapture(state))
@@ -113,10 +127,12 @@ FocusScope {
             close();
     }
 
-    // Escape and B: the card first, then the toolbar.
+    // Escape and B: the card first, then a waiting capture, then the toolbar.
     function back(): void {
         if (cardShown)
             optionsOpen = false;
+        else if (waiting)
+            service.cancel();
         else
             close();
     }
@@ -136,7 +152,12 @@ FocusScope {
         } else if (result.key !== undefined) {
             service.change(result.key, result.value);
         } else if (result.action === "stop") {
-            service.stop();
+            stopRecording();
+            return;
+        } else if (result.action === "cancel") {
+            // The bar it was on goes: the cursor goes home with it.
+            service.cancel();
+            return;
         } else {
             capture(false);
         }
@@ -144,7 +165,7 @@ FocusScope {
     }
 
     function pad(button: string): void {
-        const action = Model.padAction(state, button, recording);
+        const action = Model.padAction(state, button, recording, waiting);
         if (!action)
             return;
         if (action.move)
@@ -158,7 +179,7 @@ FocusScope {
         else if (action.action === "options")
             optionsOpen = !optionsOpen;
         else if (action.action === "stop")
-            service.stop();
+            stopRecording();
         else
             capture(false);
     }
@@ -188,6 +209,14 @@ FocusScope {
 
         function onPadPressed(button: string): void {
             root.pad(button);
+        }
+
+        // The waiting capture's countdown has left the screen: the capture
+        // follows in 300 ms, without this toolbar in it. A cancelled one
+        // drops `pending` first and keeps the toolbar.
+        function onCountdownChanged(): void {
+            if (root.service.pending && root.service.countdown === 0)
+                root.close();
         }
     }
 
@@ -601,9 +630,40 @@ FocusScope {
                         }
                     }
 
+                    // A capture waiting out its delay: what it takes, the
+                    // seconds left and cancel.
+                    Row {
+                        visible: root.service !== null && root.waiting && !root.recording
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: Theme.space(10)
+                        leftPadding: Theme.space(10)
+
+                        Glyph {
+                            anchors.verticalCenter: parent.verticalCenter
+                            glyph: root.state.mode === "screenshot" ? Model.GLYPHS.capture : Model.GLYPHS.record
+                            color: root.dim
+                        }
+
+                        Text {
+                            objectName: "captureCountdown"
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: root.service ? String(root.service.countdown) : ""
+                            color: root.ink
+                            font.family: Theme.fontMono
+                            font.pixelSize: Theme.font.title
+                        }
+
+                        IconButton {
+                            objectName: "captureCancel"
+                            controlId: "cancel"
+                            glyph: Model.GLYPHS.stop
+                            active: true
+                        }
+                    }
+
                     // The modes.
                     Repeater {
-                        model: root.service !== null && !root.recording ? Model.MODES : []
+                        model: root.service !== null && !root.busy ? Model.MODES : []
 
                         IconButton {
                             required property var modelData
@@ -615,12 +675,12 @@ FocusScope {
                     }
 
                     Divider {
-                        visible: root.service !== null && !root.recording
+                        visible: root.service !== null && !root.busy
                     }
 
                     // What the mode captures; sound's sources in its place.
                     Repeater {
-                        model: root.service !== null && !root.recording ? Model.targets(root.state.mode) : []
+                        model: root.service !== null && !root.busy ? Model.targets(root.state.mode) : []
 
                         IconButton {
                             required property var modelData
@@ -632,7 +692,7 @@ FocusScope {
                     }
 
                     Repeater {
-                        model: root.service !== null && !root.recording && root.state.mode === "audio" ? Model.SOURCES : []
+                        model: root.service !== null && !root.busy && root.state.mode === "audio" ? Model.SOURCES : []
 
                         IconButton {
                             required property var modelData
@@ -644,12 +704,12 @@ FocusScope {
                     }
 
                     Divider {
-                        visible: root.service !== null && !root.recording
+                        visible: root.service !== null && !root.busy
                     }
 
                     // Capture: the accent's own circle.
                     Rectangle {
-                        visible: root.service !== null && !root.recording
+                        visible: root.service !== null && !root.busy
                         anchors.verticalCenter: parent.verticalCenter
                         width: root.controlSize
                         height: root.controlSize
@@ -672,7 +732,7 @@ FocusScope {
 
                     IconButton {
                         objectName: "captureOptions"
-                        visible: root.service !== null && !root.recording
+                        visible: root.service !== null && !root.busy
                         controlId: "options"
                         glyph: Model.GLYPHS.options
                         selected: root.cardShown
@@ -727,7 +787,7 @@ FocusScope {
                     }
 
                     Text {
-                        visible: !Model.canCapture(root.state) && !root.recording
+                        visible: !Model.canCapture(root.state) && !root.busy
                         anchors.horizontalCenter: parent.horizontalCenter
                         text: I18n.tr("Choose desktop audio, the microphone or both")
                         color: Theme.warning
@@ -776,6 +836,7 @@ FocusScope {
                 rows: root.rows,
                 state: root.state,
                 recording: root.recording,
+                waiting: root.waiting,
                 options: root.cardShown,
                 hasService: root.service !== null
             });

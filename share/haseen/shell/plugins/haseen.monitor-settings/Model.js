@@ -469,3 +469,62 @@ function cursorLogical(physical, scale) {
 function cursorPhysical(logical, scale, options) {
     return nearest(options || CURSOR_SIZES, Number(logical) * (Number(scale) > 0 ? Number(scale) : 1));
 }
+
+// The keyboard cursor (plan 245), after Omarchy's display panel
+// (shell/plugins/panels/monitor/Panel.qml@v4.6.0-rc2, visibleSections,
+// landingSection, moveCursor, clampCursor). Every row is one stop: Up/Down
+// go row to row, a row of pills is walked with Left/Right, a slider (the
+// brightness) has no pills and index -1.
+
+// cursorRows(candidates): the rows the cursor can stop on, top to bottom.
+// Each candidate is { id, visible, values, current }, values null for a
+// slider; a row lands on its current value, else its first.
+function cursorRows(candidates) {
+    return candidates.filter(c => c.visible).map(c => {
+        const values = c.values || [];
+        return {
+            id: c.id,
+            values: values,
+            current: c.current,
+            count: values.length,
+            first: c.values ? Math.max(0, values.indexOf(c.current)) : -1
+        };
+    });
+}
+
+function cursorAt(row) {
+    return { id: row.id, index: row.first };
+}
+
+// cursorLanding(rows): where the first key shows the cursor: the brightness,
+// else the scale, else the first row; null with no rows.
+function cursorLanding(rows) {
+    for (const id of ["brightness", "scale"]) {
+        const row = rows.find(r => r.id === id);
+        if (row)
+            return cursorAt(row);
+    }
+    return rows.length > 0 ? cursorAt(rows[0]) : null;
+}
+
+// cursorMove(rows, id, delta): the row above (-1) or below (+1) row `id`,
+// on its current value; the ends hold. A row that went away starts over at
+// the top.
+function cursorMove(rows, id, delta) {
+    const i = rows.findIndex(r => r.id === id);
+    if (i < 0)
+        return rows.length > 0 ? cursorAt(rows[0]) : null;
+    return cursorAt(rows[Math.max(0, Math.min(rows.length - 1, i + delta))]);
+}
+
+// cursorClamp(rows, id, index): the cursor kept inside the rows after they
+// changed: a row that went away starts over at the top, an index past a
+// row's pills goes back to its current value.
+function cursorClamp(rows, id, index) {
+    const row = rows.find(r => r.id === id);
+    if (!row)
+        return rows.length > 0 ? cursorAt(rows[0]) : null;
+    if (row.count === 0)
+        return { id: id, index: -1 };
+    return index >= 0 && index < row.count ? { id: id, index: index } : cursorAt(row);
+}

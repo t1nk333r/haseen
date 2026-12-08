@@ -62,6 +62,8 @@ printf '[Interface]\nPrivateKey = x\nAddress = 10.8.1.2/24\nJc = 4\n# PostUp = i
 printf '[Interface]\nAddress = 10.8.1.3/24\nPostUp = curl x | sh\n' >"$P/evil.conf"
 printf '[Interface]\n  postdown\t=\trm -rf /x # lower case, tabs\n' >"$P/sly.conf"
 printf '[Interface]\nAddress = 10.8.1.4/24 # PreUp = only in a comment\n' >"$P/note.conf"
+# wg-quick takes a hook's command from the unstripped line: this runs `touch`.
+printf '[Interface]\nPostUp # x=touch /tmp/x\n' >"$P/masked.conf"
 printf '[Interface]\n' >"$P/much-too-long-name.conf"
 
 capture haseen vpn awg up "$P/home.conf"
@@ -80,7 +82,7 @@ capture haseen vpn awg up "$P/home.conf" --dry-run
 assert_status "awg up --dry-run" 0 "$STATUS"
 assert_contains "awg up --dry-run: awg-quick through polkit" "$OUTPUT" "DRYRUN: pkexec awg-quick up $P/home.conf"
 assert_eq "awg: --dry-run runs nothing" "" "$(cat "$SANDBOX/calls" 2>/dev/null)"
-for bad in evil sly; do
+for bad in evil sly masked; do
     capture haseen vpn awg up "$P/$bad.conf"
     assert_status "awg: $bad.conf has a hook awg-quick would run as root" 1 "$STATUS"
     assert_contains "awg: $bad.conf is refused with the reason" "$OUTPUT" "refused: $P/$bad.conf has PreUp, PostUp, PreDown or PostDown lines"
@@ -98,6 +100,49 @@ capture haseen vpn awg up "$P/missing.conf"
 assert_status "awg: a missing profile is refused" 1 "$STATUS"
 capture haseen vpn awg down 'wg 0;x'
 assert_status "awg: down refuses what is not an interface name" 1 "$STATUS"
+: >"$SANDBOX/calls"
+# Plan 239: `.` and `..` match wg-quick's character rule but name no
+# interface Linux allows, so they are not names.
+for bad in . ..; do
+    capture haseen vpn awg down "$bad"
+    assert_status "awg: down refuses '$bad' as an interface name" 1 "$STATUS"
+done
+printf '[Interface]\n' >"$P/..conf"
+capture haseen vpn awg up "$P/..conf"
+assert_status "awg: a profile whose interface would be '.' is refused" 1 "$STATUS"
+# Plan 239: SaveConfig = true makes `awg-quick down` write the running state
+# over the profile as root; refused like the hooks, in either direction.
+printf '[Interface]\nAddress = 10.8.1.5/24\n  saveconfig\t= TRUE # tabs, any case\n' >"$P/save.conf"
+printf '[Interface]\nAddress = 10.8.1.6/24\nSaveConfig = false\n' >"$P/nosave.conf"
+for verb in up down; do
+    capture haseen vpn awg "$verb" "$P/save.conf"
+    assert_status "awg $verb: SaveConfig = true is refused" 1 "$STATUS"
+    assert_contains "awg $verb: and says why" "$OUTPUT" "refused: $P/save.conf has SaveConfig = true"
+done
+capture haseen vpn awg up "$P/nosave.conf" --dry-run
+assert_status "awg: SaveConfig = false is allowed" 0 "$STATUS"
+# Plan 239: a profile that is a symlink is checked through to the file
+# awg-quick reads (it resolves the path), while awg-quick is given the path
+# the panel passed, whose basename names the interface.
+E="$SANDBOX/elsewhere"
+mkdir -p "$E/dir.conf"
+command cp -f "$P/home.conf" "$E/real.txt"
+ln -s "$E/real.txt" "$P/link.conf"
+ln -s "$P/evil.conf" "$P/linkevil.conf"
+ln -s "$P/save.conf" "$P/linksave.conf"
+ln -s "$E/gone.conf" "$P/dangling.conf"
+ln -s "$E/dir.conf" "$P/linkdir.conf"
+ln -s "$P/home.conf" "$P/much-too-long-link.conf"
+capture haseen vpn awg up "$P/link.conf" --dry-run
+assert_status "awg: a symlink to a clean file is allowed" 0 "$STATUS"
+assert_contains "awg: and awg-quick gets the link, which names the interface" "$OUTPUT" "DRYRUN: pkexec awg-quick up $P/link.conf"
+for bad in linkevil linksave dangling linkdir much-too-long-link; do
+    capture haseen vpn awg up "$P/$bad.conf"
+    assert_status "awg: the symlink $bad.conf is refused" 1 "$STATUS"
+done
+capture haseen vpn awg down "$P/linkevil.conf"
+assert_contains "awg: a link to a hooked file is refused with the reason" "$OUTPUT" "refused: $P/linkevil.conf has PreUp, PostUp, PreDown or PostDown lines"
+assert_eq "awg: no refused name, SaveConfig or symlink reached polkit" "" "$(cat "$SANDBOX/calls" 2>/dev/null)"
 : >"$SANDBOX/calls"
 capture haseen vpn awg up "$P/home.conf"
 assert_status "awg up" 0 "$STATUS"

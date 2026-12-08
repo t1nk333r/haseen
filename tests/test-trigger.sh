@@ -180,6 +180,11 @@ assert_status "capture-toolbar --help" 0 "$STATUS"
 
 # --- recording flag lifecycle (stub recorder) --------------------------------
 trig_sandbox trigger-record
+# A notification server that shows every notice and has the button of one
+# with an action clicked (plan 241), and an xdg-open that records the file.
+stub notify-send 'echo "notify-send $*" >>"$CALLS"
+case " $* " in *" -A "*) echo 7; echo exec ;; esac'
+stub xdg-open 'echo "xdg-open $*" >>"$CALLS"'
 # Fake gpu-screen-recorder: creates its -o file, finalises on SIGINT.
 stub gpu-screen-recorder 'echo "gsr $*" >>"$CALLS"
 out=""; prev=""
@@ -201,7 +206,17 @@ assert_contains "stop reported" "$OUTPUT" "Recording stopped"
 wait_for no_flag || true
 assert_eq "flag removed on stop" no "$([[ -e $FLAG ]] && echo yes || echo no)"
 assert_contains "recorder finalised on SIGINT" "$(cat "$HOME"/VIDEOS/screenrecording-*.mp4)" "finalised"
-assert_contains "start and stop notified" "$(<"$CALLS")" "notify-send -a haseen Screen recording saved"
+# Plan 241: the start notice says how to stop in the toolbar's words; the
+# saved notice has an Open button, and clicking it opens the video.
+assert_contains "the start notice says how to stop" "$(<"$CALLS")" \
+    "notify-send -a haseen Screen recording started Stop it as you started it: PRINT then Space, ALT + PRINT, or the controller's Guide button"
+saved_shown() { grep -q "Screen recording saved" "$CALLS"; }
+wait_for saved_shown || true
+assert_contains "the saved notice has an Open button" "$(<"$CALLS")" \
+    "notify-send -a haseen -p -A exec=Open -- Screen recording saved ~/VIDEOS/screenrecording-"
+opened() { grep -q "^xdg-open" "$CALLS"; }
+wait_for opened || true
+assert_eq "clicking it opens the video" "xdg-open $(echo "$HOME"/VIDEOS/screenrecording-*.mp4)" "$(grep "^xdg-open" "$CALLS")"
 capture haseen capture screenrecord --stop
 assert_status "--stop with nothing running" 1 "$STATUS"
 

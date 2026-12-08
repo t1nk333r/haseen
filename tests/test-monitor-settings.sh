@@ -142,6 +142,17 @@ Item {
         out("mode", M.modeArg({width: 3440, height: 1440}, 99.98));
         out("cursor", [M.cursorLogical(48, 1.25), M.cursorPhysical(38, 1.25, M.CURSOR_SIZES), M.cursorLogical(20, 4)]);
         const parsed = M.parseList('{"monitors":[{"name":"DP-1","identity":"Dell U1 S9","width":1,"height":2,"transform":5,"userRule":true},{"name":"bad name"}],"mirror":true,"cursorSize":"x"}');
+        const rows = M.cursorRows([
+            { id: "monitor", visible: true, values: ["eDP-1", "DP-1"], current: "DP-1" },
+            { id: "mirror", visible: false, values: ["extend", "mirror"], current: "extend" },
+            { id: "brightness", visible: true, values: null },
+            { id: "scale", visible: true, values: [1, 1.25, 2], current: 1.25 },
+            { id: "rotation", visible: true, values: [0, 1], current: 7 }
+        ]);
+        out("rows", rows.map(r => [r.id, r.count, r.first]));
+        out("land", [M.cursorLanding(rows), M.cursorLanding(rows.filter(r => r.id !== "brightness")), M.cursorLanding(rows.slice(0, 1)), M.cursorLanding([])]);
+        out("move", [M.cursorMove(rows, "brightness", 1), M.cursorMove(rows, "brightness", -1), M.cursorMove(rows, "monitor", -1), M.cursorMove(rows, "rotation", 1), M.cursorMove(rows, "gone", 1)]);
+        out("clamp", [M.cursorClamp(rows, "scale", 2), M.cursorClamp(rows, "scale", 5), M.cursorClamp(rows, "gone", 1), M.cursorClamp(rows, "brightness", 3), M.cursorClamp([], "scale", 0)]);
         out("parse", [parsed.monitors.length, parsed.monitors[0].transform, parsed.monitors[0].userRule, parsed.mirror, parsed.cursorSize, M.parseList("nope").monitors.length, parsed.monitors[0].identity]);
         Qt.quit();
     }
@@ -155,6 +166,10 @@ EOF
     assert_eq "Model: Hz labels and the nearest advertised rate" '["165 Hz","99.98 Hz",165]' "$(r hz)"
     assert_eq "Model: the --mode argument" '"3440x1440@99.98"' "$(r mode)"
     assert_eq "Model: cursor sizes through the scale" '[38,48,8]' "$(r cursor)"
+    assert_eq "Model: cursor rows, visible only, each on its current value (plan 245)" '[["monitor",2,1],["brightness",0,-1],["scale",3,1],["rotation",2,0]]' "$(r rows)"
+    assert_eq "Model: the cursor lands on brightness, else scale, else the first row" '[{"id":"brightness","index":-1},{"id":"scale","index":1},{"id":"monitor","index":1},null]' "$(r land)"
+    assert_eq "Model: Up/Down go row to row, onto each row's current value, and hold at the ends" '[{"id":"scale","index":1},{"id":"monitor","index":1},{"id":"monitor","index":1},{"id":"rotation","index":0},{"id":"monitor","index":1}]' "$(r move)"
+    assert_eq "Model: a cursor whose row went away or shrank comes back" '[{"id":"scale","index":2},{"id":"scale","index":1},{"id":"monitor","index":1},{"id":"brightness","index":-1},null]' "$(r clamp)"
     assert_eq "Model: the list is validated" '[1,5,true,true,24,0,"Dell U1 S9"]' "$(r parse)"
 else
     echo "  skip: $QML_BIN not installed, Model.js not exercised" >&2
@@ -299,4 +314,93 @@ QML
     assert_eq "brightness: a refused write puts the slider back" 50 "$(jq -r .refusedLevel <<<"$RESULT")"
     assert_eq "brightness: and says which monitor refused" "Built-in display did not accept the change" "$(jq -r .refusedError <<<"$RESULT")"
     assert_eq "brightness: a write that lands clears the line" '[40,""]' "$(jq -c '[.landedLevel, .landedError]' <<<"$RESULT")"
+
+    # The keyboard (plan 245), as Omarchy's display panel: the panel takes the
+    # keyboard when it opens; the first key shows the cursor on the shown
+    # monitor's brightness, Left/Right (h/l) step it 5 %, Up/Down (k/j) go row
+    # to row, Left/Right on the monitor row shows the next monitor at once,
+    # and on a row of pills walk them; Enter or Space picks the pill.
+    : >"$LOG"
+    cat >"$harness/shell.qml" <<'QML'
+import QtQuick
+import Quickshell
+import "plugins/haseen.monitor-settings" as M
+ShellRoot {
+    id: shell
+
+    property var r: ({})
+
+    FloatingWindow {
+        implicitWidth: 600
+        implicitHeight: 900
+        visible: true
+
+        M.Panel {
+            id: panel
+
+            pluginId: "haseen.monitor-settings"
+            settings: ({ debugIpc: true })
+        }
+    }
+
+    function at() {
+        return [panel.cursorRow, panel.cursorIndex];
+    }
+
+    Timer {
+        interval: 2000
+        running: true
+        onTriggered: {
+            shell.r.focus = panel.activeFocus;
+            shell.r.rows = panel.cursorRows.map(v => v.id);
+            shell.r.rest = panel.cursorActive;
+            panel.key(Qt.Key_Down, "");
+            shell.r.landed = [panel.cursorActive].concat(shell.at());
+            panel.key(Qt.Key_Right, "");
+            panel.key(Qt.Key_L, "l");
+            panel.key(Qt.Key_J, "j");
+            shell.r.below = shell.at();
+            for (let i = 0; i < 8; i++)
+                panel.key(Qt.Key_K, "k");
+            shell.r.top = shell.at();
+            panel.key(Qt.Key_Right, "");
+            shell.r.next = [panel.shown ? panel.shown.name : ""].concat(shell.at());
+            panel.key(Qt.Key_Down, "");
+            panel.key(Qt.Key_Right, "");
+            panel.key(Qt.Key_Right, "");
+            shell.r.mirror = shell.at();
+            panel.key(Qt.Key_Return, "\r");
+            shell.r.other = panel.key(Qt.Key_A, "a");
+            later.running = true;
+        }
+    }
+
+    Timer {
+        id: later
+
+        interval: 1500
+        onTriggered: {
+            shell.r.sent = panel.sent;
+            console.warn("RESULT " + JSON.stringify(shell.r));
+            Qt.quit();
+        }
+    }
+}
+QML
+    capture env QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
+        timeout 60 dbus-run-session --config-file="$REPO/tools/smoke-session.conf" -- "$QS_BIN" -p "$harness"
+    if [[ $STATUS == 0 ]]; then _pass; else _fail "keys: harness completes in the real engine (exit $STATUS)" "$(tail -n 20 <<<"$OUTPUT")"; fi
+    assert_eq "keys: the panel loads without a QML error" "" "$(grep -E 'plugins/haseen.monitor-settings/[A-Za-z]+\.qml:[0-9]+' <<<"$OUTPUT" || true)"
+    RESULT="$(sed -n 's/^.*RESULT //p' <<<"$OUTPUT" | head -1)"
+    assert_eq "keys: the panel takes the keyboard when it opens" true "$(jq .focus <<<"$RESULT")"
+    assert_eq "keys: the rows, top to bottom" '["monitor","mirror","power","brightness","scale","rotation","cursor"]' "$(jq -c .rows <<<"$RESULT")"
+    assert_eq "keys: no cursor until a key" false "$(jq .rest <<<"$RESULT")"
+    assert_eq "keys: the first key lands on the brightness" '[true,"brightness",-1]' "$(jq -c .landed <<<"$RESULT")"
+    assert_eq "keys: Down goes to the next row, on its current value" '["scale",1]' "$(jq -c .below <<<"$RESULT")"
+    assert_eq "keys: Up holds at the monitor row" '["monitor",0]' "$(jq -c .top <<<"$RESULT")"
+    assert_eq "keys: Right on the monitor row shows the next monitor" '["DP-1","monitor",1]' "$(jq -c .next <<<"$RESULT")"
+    assert_eq "keys: Right walks the pills and holds at the last" '["mirror",1]' "$(jq -c .mirror <<<"$RESULT")"
+    assert_eq "keys: other keys pass" false "$(jq .other <<<"$RESULT")"
+    assert_eq "keys: Right/l step the brightness 5 %, Enter picks Mirror" \
+        '["brightness set intel_backlight 45%","brightness set intel_backlight 50%","hardware mirror-display on"]' "$(jq -c .sent <<<"$RESULT")"
 fi

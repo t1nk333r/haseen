@@ -3,7 +3,9 @@
 // per-source snooze, held notifications, Recent and disk history.
 //
 // Adapted from omapager (https://github.com/njpatel/omapager), MIT,
-// Copyright (c) 2026 Neil Jagdish Patel. See LICENSE and UPSTREAM.md for what
+// Copyright (c) 2026 Neil Jagdish Patel. Duplicate collapse (keyForDuplicate)
+// adapted from Omarchy 4.6 (https://github.com/omacom/omarchy), MIT,
+// Copyright (c) David Heinemeier Hansson. See LICENSE and UPSTREAM.md for what
 // changed: the Omarchy plugin API is replaced by qs.Haseen, Do Not Disturb is
 // the shared `dnd` flag, the Python helpers are gone (store in FileView, icons
 // resolved locally, replies through kdeconnect.sh), and the deck's surface
@@ -153,16 +155,19 @@ Scope {
         setDoNotDisturb(!doNotDisturb);
     }
 
+    // Omarchy 4.6's notification keys (plan 244): `notifications act` and
+    // `invokeLast` click the newest card, `dismissAll` is dismissShown() and
+    // `dismissOne` dismissOne(), below; this one puts the last few back.
+    function showHistory(): void {
+        replayHistory();
+    }
+
     // ------------------------------------------------------------- quiet
     //
     // Do Not Disturb is the shared `dnd` flag (qs.Haseen Flags), so `haseen
     // toggle dnd`, `notifications toggleDnd`, the bar and the panel agree.
     // The flag file is the state; this plugin only writes it through Flags.
     readonly property bool doNotDisturb: Flags.dnd
-    property double silencedSince: 0
-    // The DND state quiet.json last recorded, so a restart keeps the moment
-    // silencing began instead of restarting the Held Back window.
-    property bool _savedDnd: false
 
     function setDoNotDisturb(value: bool): void {
         if (!!value === doNotDisturb)
@@ -171,17 +176,8 @@ Scope {
     }
 
     onDoNotDisturbChanged: {
-        if (doNotDisturb) {
-            if (!(_savedDnd && silencedSince > 0))
-                silencedSince = Date.now() / 1000;
-            if (sharingActive)
-                sharingOfferHandled = true;
-        } else {
-            silencedSince = 0;
-        }
-        if (storeReady)
-            _savedDnd = doNotDisturb;
-        saveQuiet();
+        if (doNotDisturb && sharingActive)
+            sharingOfferHandled = true;
     }
 
     // A verification code is the one thing quiet cannot afford to swallow.
@@ -411,7 +407,7 @@ Scope {
     // group key: per site for anything arriving through a browser
     // ("web:app.slack.com"), per app for everything else. A snoozed
     // notification is still recorded, so "what did I miss" survives.
-    property var snoozes: ({})        // groupKey -> { until, label, since }
+    property var snoozes: ({})        // groupKey -> { until, label }
     property int snoozeRevision: 0
     readonly property string globalKey: "*"
     readonly property double globalSnoozeUntil: {
@@ -532,13 +528,9 @@ Scope {
             setDoNotDisturb(false);
         const from = fromNow ? Date.now() / 1000 : Math.max(Date.now() / 1000, snoozedUntil(key));
         const next = Object.assign({}, snoozes);
-        // `since` is when this quiet period began, so the panel lists only
-        // what this snooze held, not last week's.
-        const since = (next[key] && snoozedUntil(key)) ? Number(next[key].since || 0) : Date.now() / 1000;
         next[key] = {
             until: from + seconds,
-            label: String(label || key),
-            since: since
+            label: String(label || key)
         };
         snoozes = next;
         snoozeRevision += 1;
@@ -668,8 +660,8 @@ Scope {
     //
     // $HASEEN_USER_STATE/pager/: live.json (cards on screen, restored after a
     // shell restart), history.json (closed notifications, newest last, at most
-    // 100 and `historyHours` old) and quiet.json (snoozes, when silencing
-    // began, the code exception). Upstream's Python store did this; the rules
+    // 100 and `historyHours` old) and quiet.json (snoozes and the code
+    // exception). Upstream's Python store did this; the rules
     // are Store.js, the writes are FileView setText, coalesced per event loop
     // turn.
     readonly property string stateDir: Paths.userState + "/pager"
@@ -726,10 +718,6 @@ Scope {
                 if (read && typeof read === "object") {
                     if (read.snoozes && typeof read.snoozes === "object" && !Array.isArray(read.snoozes))
                         service.snoozes = read.snoozes;
-                    // Only meaningful while the flag was on when it was saved.
-                    service._savedDnd = read.dnd === true;
-                    if (service._savedDnd && Number(read.silencedSince) > 0)
-                        service.silencedSince = Number(read.silencedSince);
                     // Turned off in the panel, it stays off.
                     if (read.codesBypassQuiet !== undefined)
                         service.codesBypassQuiet = read.codesBypassQuiet === true;
@@ -744,10 +732,6 @@ Scope {
     onStoreReadyChanged: {
         if (!storeReady)
             return;
-        if (doNotDisturb && silencedSince === 0)
-            silencedSince = Date.now() / 1000;
-        _savedDnd = doNotDisturb;
-        saveQuiet();
         _trimDiskHistory();
         restoreRows(liveDisk, false);
     }
@@ -771,8 +755,6 @@ Scope {
         if (d.quiet)
             quietFile.setText(JSON.stringify({
                 snoozes: snoozes,
-                dnd: doNotDisturb,
-                silencedSince: silencedSince,
                 codesBypassQuiet: codesBypassQuiet
             }));
     }
@@ -847,35 +829,24 @@ Scope {
         _markDirty("history");
     }
 
-    // When the quiet holding this source began: the earliest of the reasons
-    // currently in force.
-    function quietSince(groupKey) {
-        const entry = snoozes[String(groupKey || "")];
-        const mine = entry && snoozedUntil(groupKey) ? Number(entry.since || 0) : 0;
-        const global = globalSnoozeUntil ? Number((snoozes[globalKey] || {}).since || 0) : 0;
-        const silence = doNotDisturb ? silencedSince : 0;
-        const starts = [mine, global, silence].filter(t => t > 0);
-        return starts.length ? Math.min.apply(null, starts) : 0;
-    }
-
+    // What quiet held from this source, kept until the panel clears it: the
+    // bell counts every held row, so the panel lists them past the quiet that
+    // held them, and through the next one (owner, 2026-12-08, plan 244).
     function heldFor(groupKey, limit) {
         heldRevision;
-        const since = quietSince(groupKey);
         const out = [];
         for (let i = 0; i < heldRows.length && out.length < limit; i++) {
             const row = heldRows[i];
-            if (String(row.groupKey || "") !== String(groupKey))
-                continue;
-            if (since && Number(row.ts || 0) < since)
-                continue;
-            out.push(row);
+            if (String(row.groupKey || "") === String(groupKey))
+                out.push(row);
         }
         return out;
     }
 
-    // Every source being kept quiet right now, with what it has held. Sources
-    // snoozed by name first, with their own wake time; then, while everything
-    // is quiet, the sources that actually held something.
+    // Every source being kept quiet, or that quiet held something from.
+    // Sources snoozed by name first, with their own wake time; then the
+    // sources that held something, during the quiet and after it, until the
+    // panel clears them (plan 244).
     function quietSources(limit) {
         snoozeRevision;
         heldRevision;
@@ -892,8 +863,6 @@ Scope {
                 held: heldFor(s.key, heldPerSource)
             });
         }
-        if (!doNotDisturb && !globalSnoozeUntil)
-            return rows;
         for (let i = 0; i < heldRows.length && rows.length < limit; i++) {
             const key = String(heldRows[i].groupKey || "");
             if (!key || seen[key])
@@ -1425,9 +1394,32 @@ Scope {
         return "";
     }
 
+    // The card a new notification repeats word for word (Store.isDuplicate),
+    // shown or still waiting to be, offering the same buttons: Reply and Join
+    // under the same words are two cards. One on its way out is left to go.
+    // Omarchy 4.6's keyForDuplicate (notifications/Service.qml:604-616,
+    // owner, 2026-12-08, plan 244).
+    function keyForDuplicate(row, notification) {
+        const buttons = JSON.stringify(senderActions(notification));
+        for (const key in liveKeys) {
+            if (leaving[key])
+                continue;
+            const at = rowIndexFor(key);
+            const shown = liveKeys[key].row || (at >= 0 ? toasts.get(at) : null);
+            if (Store.isDuplicate(row, shown) && JSON.stringify(actionsOf(key)) === buttons)
+                return key;
+        }
+        return "";
+    }
+
     // ------------------------------------------------------------- arrival
     function handleNotification(notification) {
-        const key = keyForOriginal(notification.id) || nextKey();
+        // Replacements reuse their card; so does an identical copy under a
+        // new id, and the copy it supersedes is closed at its sender below.
+        const known = keyForOriginal(notification.id);
+        const row = Store.snapshot(notification, known, NotificationUrgency);
+        const key = known || keyForDuplicate(row, notification) || nextKey();
+        row.key = key;
         if (!reserveLive(key)) {
             notification.tracked = false;
             return;
@@ -1435,7 +1427,6 @@ Scope {
         liveKeys[key].originalId = notification.id || 0;
         notification.tracked = true;
 
-        const row = Store.snapshot(notification, key, NotificationUrgency);
         row.duration = durationFor(notification.urgency, row.expireTimeout);
         rememberRecent(row);
 
@@ -1689,22 +1680,44 @@ Scope {
             closeToast(k, "dismissed");
     }
 
-    function dismissOne() {
+    // The newest card on screen, not one on its way out.
+    function newestShown() {
         for (let i = 0; i < toasts.count; i++) {
             const key = String(toasts.get(i).key);
-            if (leaving[key])
-                continue;
-            closeToast(key, "dismissed");
-            return true;
+            if (!leaving[key])
+                return key;
         }
-        return false;
+        return "";
+    }
+
+    function dismissOne() {
+        const key = newestShown();
+        if (!key)
+            return false;
+        closeToast(key, "dismissed");
+        return true;
+    }
+
+    // Click the newest card, as the pointer would: its default action, its
+    // sender's window or site, else it is dismissed. Omarchy's `act` hands a
+    // card with several buttons the keyboard; the pager has no keyboard mode,
+    // so `act` is this click too (plan 244).
+    function invokeLast(): bool {
+        const key = newestShown();
+        if (!key)
+            return false;
+        activate(key);
+        return true;
     }
 
     // What the sender said can be done. A restored row has no live sender,
     // so it has none of these.
     function actionsOf(key, revision) {
+        return senderActions(refs[key]);
+    }
+
+    function senderActions(ref) {
         const out = [];
-        const ref = refs[key];
         if (!ref || !ref.actions)
             return out;
         for (let i = 0; i < Math.min(ref.actions.length, Security.MAX_ACTIONS); i++) {
@@ -2398,10 +2411,7 @@ Scope {
         }
 
         function invokeLast(): string {
-            if (toasts.count === 0)
-                return "none";
-            service.activate(String(toasts.get(0).key));
-            return "ok";
+            return service.invokeLast() ? "ok" : "none";
         }
 
         function showHistory(): string {

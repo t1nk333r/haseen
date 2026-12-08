@@ -144,6 +144,30 @@ toast="$(cat "$PAGER/Toast.qml")"
 assert_contains "the reply text clears only once the field closes" "$toast" 'onReplyingChanged: {'
 assert_contains "a failed reply shows on the field's border" "$toast" "border.color: card.replyError ? Theme.urgent"
 
+# --- the owner's answers (plan 244) -------------------------------------------------
+fn_body() { awk -v head="$1" 'index($0, head) == 1 { on = 1 } on { print } on && /^    }$/ { exit }' "$PAGER/Service.qml"; }
+arrival="$(fn_body '    function handleNotification(notification) {')"
+assert_contains "an identical copy takes over the card it repeats (Omarchy's Store.isDuplicate)" "$arrival" \
+    "        const known = keyForOriginal(notification.id);
+        const row = Store.snapshot(notification, known, NotificationUrgency);
+        const key = known || keyForDuplicate(row, notification) || nextKey();
+        row.key = key;"
+duplicate="$(fn_body '    function keyForDuplicate(row, notification) {')"
+assert_contains "a card on its way out is left to go" "$duplicate" "if (leaving[key])"
+assert_contains "the copy must offer the same buttons" "$duplicate" \
+    "Store.isDuplicate(row, shown) && JSON.stringify(actionsOf(key)) === buttons"
+assert_contains "the rule is Omarchy's four text roles, haseen having no --exec hint" "$(cat "$PAGER/Store.js")" \
+    'var DUPLICATE_ROLES = ["app", "source", "summary", "body"]'
+sources="$(fn_body '    function quietSources(limit) {')"
+assert_not_contains "Held Back keeps listing what was held after the quiet ends" "$sources" "if (!doNotDisturb && !globalSnoozeUntil)"
+assert_not_contains "every held row stays until the panel clears it, as the bell counts it" "$(fn_body '    function heldFor(groupKey, limit) {')" "since"
+assert_contains "the section is Held Back while anything is held" "$panel" \
+    'title: root.quiet || root.heldCount > 0 ? I18n.tr("HELD BACK") : I18n.tr("SNOOZED SOURCES")'
+assert_contains "role invokeLast()" "$svc" "function invokeLast(): bool {"
+assert_contains "role showHistory()" "$svc" "function showHistory(): void {"
+assert_contains "pager invokeLast goes through the role function" "$(awk '/function invokeLast\(\): string/ { on = 1 } on { print } on && /^        }$/ { exit }' "$PAGER/Service.qml")" \
+    "service.invokeLast()"
+
 # --- the deck's corner follows the bar (plan 157) ---------------------------------------
 assert_contains "the pager's corner follows bar.position" "$svc" "Layout.edgeFor(Config.barPosition)"
 assert_contains "beside a left bar the pager window sits on the left" "$svc" "left: service.edge.left"

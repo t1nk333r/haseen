@@ -113,6 +113,25 @@ function applyTo(model, index, row) {
   }
 }
 
+// haseen (plan 244), after Omarchy 4.6's Store.isDuplicate (v4.6.0-rc2
+// shell/plugins/notifications/Store.js:84-99, MIT, Copyright (c) David
+// Heinemeier Hansson): the same message from the same sender under a new id.
+// A web app open in several tabs fires one notification per tab for a single
+// reminder, all in the same moment: that is one card, not a stack of
+// identical ones. The image does not count, as Chromium hands each copy its
+// own temporary file. Past the window, the same words are a second message.
+// Omarchy also compares its --exec click targets; haseen's rows carry none,
+// and the sender's buttons are compared where the card is looked up.
+var DUPLICATE_ROLES = ["app", "source", "summary", "body"]
+var DUPLICATE_WINDOW = 2
+
+function isDuplicate(row, shown) {
+  if (!row || !shown || Math.abs(row.ts - shown.ts) > DUPLICATE_WINDOW) return false
+  for (var i = 0; i < DUPLICATE_ROLES.length; i++)
+    if (row[DUPLICATE_ROLES[i]] !== shown[DUPLICATE_ROLES[i]]) return false
+  return true
+}
+
 // A restored row has no live sender behind it: its actions died with the last
 // shell, and re-arming the original timeout would make a notification from
 // before the restart expire instantly. It gets a short grace instead - long

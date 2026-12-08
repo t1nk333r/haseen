@@ -201,6 +201,18 @@ function focusCommand(id, usingLua) {
     return usingLua ? "hl.dsp.focus({ workspace = \"" + n + "\" })" : "workspace " + n;
 }
 
+// The keyboard cursor over `count` stacks after a key that moves it by
+// `delta` (plan 245): -1 is no cursor yet, and the first key only shows it
+// on the first stack, as Omarchy's panels do; it stops at the ends and
+// comes back inside when stacks went away. -1 with no stacks.
+function cursorStep(cursor, delta, count) {
+    if (count <= 0)
+        return -1;
+    if (cursor < 0)
+        return 0;
+    return Math.max(0, Math.min(count - 1, cursor + delta));
+}
+
 // The icon-theme name for a window class with no desktop entry. The class
 // is the client's own string: only a plain icon name reaches the icon theme,
 // never a path or a URL (haseen.windows does the same, plan 081).

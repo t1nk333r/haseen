@@ -80,6 +80,28 @@ function fromFraction(x, max) {
     return percent(Math.round(f * max), max);
 }
 
+// stepPercent(value, max, delta): the percent a Left (-1) or Right (+1)
+// key asks for from raw `value` (plan 245): 5 % a key, as Omarchy's h/l
+// (monitor/Panel.qml@v4.6.0-rc2, moveCursorH), or one level of a device
+// with fewer than 100, so a 3-level keyboard backlight moves a level.
+function stepPercent(value, max, delta) {
+    if (max > 0 && max < 100)
+        return fromFraction(Math.max(0, Math.min(max, Math.round(value) + delta)) / max, max);
+    return Math.max(0, Math.min(100, percent(value, max) + delta * 5));
+}
+
+// cursorStep(cursor, delta, count): the keyboard cursor's row after a key
+// that moves it by delta (plan 245). -1 is no cursor yet: the first key only
+// shows it on the first row, as Omarchy's panels do. It holds at the ends
+// and comes back inside when rows went away; -1 with no rows.
+function cursorStep(cursor, delta, count) {
+    if (count <= 0)
+        return -1;
+    if (cursor < 0)
+        return 0;
+    return Math.max(0, Math.min(count - 1, cursor + delta));
+}
+
 // setArgs(id, percent): the `haseen brightness` argv after the command.
 function setArgs(id, pct) {
     return ["set", id, Math.max(0, Math.min(100, Math.round(pct))) + "%"];

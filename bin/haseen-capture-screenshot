@@ -76,6 +76,22 @@ EOF
 }
 
 notify() { have notify-send && notify-send -a haseen "$@" || true; }
+# notify_saved FILE [OPTIONS] HEADLINE BODY: a "saved" notice with an Open
+# button that hands FILE to xdg-open, as Omarchy 4.6's (plan 241). `haseen
+# notification send` waits on the button, so it runs beside this script with
+# its output closed: a caller reading the printed path never waits on the
+# notice.
+notify_saved() {
+    local file=$1
+    shift
+    have notify-send || return 0
+    # Its own session, not a background job: a job starts with SIGINT
+    # ignored, so the helper could not close its notify-send, and a toast
+    # whose close never comes (held under quiet, a shell reload) would keep
+    # both alive. The timeout bounds that wait; the notice is in history.
+    setsid -f timeout 120 "$(dirname "$(readlink -f "$0")")/haseen-notification-send" --action-label "$(i18n "Open")" "$@" \
+        --exec xdg-open "$file" </dev/null >/dev/null 2>&1
+}
 
 parse_common_flags "$@"
 set -- "${REST[@]}"
@@ -409,7 +425,7 @@ if $save; then
     elif [[ -n $link ]]; then
         notify -i "$file" "$(i18n "Screenshot uploaded")" "$link"
     else
-        notify -i "$file" "$(i18n "Screenshot saved")" "${file/#"$HOME"/\~}"
+        notify_saved "$file" -i "$file" "$(i18n "Screenshot saved")" "${file/#"$HOME"/\~}"
     fi
 elif ! $announce; then
     :

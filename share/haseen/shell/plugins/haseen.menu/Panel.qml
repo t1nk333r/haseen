@@ -19,7 +19,8 @@ import "../../Haseen/SecurityEvidence.js" as SecurityEvidence
 // Omarchy dims the screen behind it; haseen does not (owner, 2026-10-25,
 // plan 123; see the view section). The header reads "Go…" or the submenu's
 // title until you type, flush with the card's edge as Omarchy's, with
-// haseen's mark at its far end (plan 223). Typing filters the current
+// haseen's mark at its far end (plan 223); in a submenu Omarchy's "←" comes
+// first and a click on it goes back (plan 240). Typing filters the current
 // submenu and everything under it, leaving out disabled rows, with a divider
 // before the rows of deeper submenus and each row's path under it. Up/Down
 // (PageUp/PageDown by six) move, the wheel scrolls three rows a notch, Enter
@@ -1118,6 +1119,7 @@ Item {
                 menu: root.activeMenu,
                 heading: root.heading,
                 picking: root.picking,
+                back: backArrow.visible,
                 query: root.filterText,
                 current: root.selectedIndex,
                 cursorActive: root.cursorActive,
@@ -1195,6 +1197,49 @@ Item {
                 width: parent.width
                 height: root.headerHeight
 
+                // Omarchy's back arrow at the start of a submenu's header
+                // (Menu.qml:1606-1624 at v4.6.0-rc2, PanelActionButton):
+                // "←" ("→" right to left) at heading size, the foreground at
+                // 0.55, the selected text on the menu's fill under the
+                // pointer; a click goes back. Never on the root, and not
+                // while picking, where goBack refuses (owner, 2026-12-08,
+                // plan 240). A right-click on it still reaches the card's.
+                Rectangle {
+                    id: backArrow
+
+                    signal activated
+
+                    objectName: "backArrow"
+                    visible: !root.picking && root.activeMenu !== "root"
+                    anchors.left: parent.left
+                    anchors.verticalCenter: parent.verticalCenter
+                    // Whole and odd, as Omarchy's, so the glyph sits centred.
+                    width: Math.round(Math.max(root.space(22), root.headingSize + Theme.spacing.sm * 2)) | 1
+                    height: width
+                    radius: root.cornerRadius
+                    color: backMouse.containsMouse ? root.selectedBackground : "transparent"
+                    onActivated: root.goBack()
+
+                    Text {
+                        x: Math.round((parent.width - width) / 2)
+                        y: Math.round((parent.height - height) / 2)
+                        text: I18n.rightToLeft ? "→" : "←"
+                        color: backMouse.containsMouse ? root.selectedText : Theme.alpha(root.foreground, Style.BACK)
+                        textFormat: Text.PlainText
+                        font.family: root.fontFamily
+                        font.pixelSize: root.headingSize
+                    }
+
+                    MouseArea {
+                        id: backMouse
+
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: backArrow.activated()
+                    }
+                }
+
                 // Anchored, not placed by x: a mirrored (right-to-left)
                 // menu puts it at the left.
                 BrandImage {
@@ -1211,7 +1256,8 @@ Item {
                 FilterInput {
                     id: filterInput
 
-                    anchors.left: parent.left
+                    anchors.left: backArrow.visible ? backArrow.right : parent.left
+                    anchors.leftMargin: backArrow.visible ? Theme.spacing.sm : 0
                     anchors.right: mark.left
                     anchors.rightMargin: root.space(8)
                     anchors.verticalCenter: parent.verticalCenter

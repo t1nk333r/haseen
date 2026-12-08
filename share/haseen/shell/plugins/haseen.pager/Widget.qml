@@ -49,7 +49,8 @@ BarButton {
         return service.recentForPanel(service.recentCount).length;
     }
     // Held Back: notifications quiet kept off screen and not yet seen. They
-    // stay held after the quiet ends, until the panel clears them.
+    // stay held after the quiet ends, listed in the panel, until it clears
+    // them (plan 244).
     readonly property int heldCount: service ? service.heldRows.length : 0
     readonly property bool revealed: hasState || heldCount > 0 || sharingOfferPending || settings.alwaysShow === true
     readonly property string tooltip: {
