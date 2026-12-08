@@ -5,8 +5,9 @@
 # Adapted from Omarchy bin/omarchy-notification-dismiss (MIT, Copyright (c)
 # David Heinemeier Hansson). Changes: the call goes through `haseen shell ipc`
 # (so it reaches whichever shell is active) to the haseen.pager verbs `dismiss`
-# and `dismissAll` instead of omarchy-shell's `notifications dismiss`, and
-# --all is added because the pager already exposes it.
+# and `dismissShown` instead of omarchy-shell's `notifications dismiss`, and
+# --all is added because the pager already exposes it: `dismissShown` closes
+# every card shown, across decks, where `dismissAll` closes one deck (plan 234).
 #
 # Used by a script that notified the user and then acted on the click: the
 # toast it put up is its own to take back down.
@@ -34,7 +35,7 @@ set -- "${REST[@]}"
 }
 
 case "$1" in
---all) run haseen-shell-ipc pager dismissAll ;;
+--all) run haseen-shell-ipc pager dismissShown ;;
 -*)
     usage >&2
     exit 2

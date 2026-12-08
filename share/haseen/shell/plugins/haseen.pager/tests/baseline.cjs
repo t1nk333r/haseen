@@ -13,4 +13,9 @@ assert.equal(M.liftSource('<a href="https://app.slack.com">app.slack.com</a>Hell
 assert.equal(M.forwardedApp('KDE Connect', 'WhatsApp').name, 'WhatsApp');
 assert.ok(D.scan('', '+44 7911 123456').phone);
 assert.equal(S.restored({key:'test'}).restored, true);
+// haseen (plan 234): the spec's transient hint, as a bool or a byte.
+assert.equal(S.snapshot({hints:{transient:true}}, 't', {Normal:1}).transient, true);
+assert.equal(S.snapshot({hints:{transient:1}}, 't', {Normal:1}).transient, true);
+assert.equal(S.snapshot({}, 't', {Normal:1}).transient, false);
+assert.equal(S.normalise({key:'old'}).transient, false);
 console.log('baseline: passed');

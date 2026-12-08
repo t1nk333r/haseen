@@ -52,6 +52,9 @@ function snapshot(n, key, urgencyEnum) {
   // and its pid says which one.
   var hints = n.hints || {}
   var senderPid = Number(hints["sender-pid"] || 0) || 0
+  // haseen (plan 234): the spec's "transient" hint (a boolean; some senders
+  // send a byte) means the server keeps nothing of it once it has gone.
+  var transient = hints["transient"] === true || hints["transient"] === 1
   var raw = { app: Security.bounded(n.appName, Security.MAX_APP_NAME), summary: Security.bounded(n.summary, Security.MAX_SUMMARY),
               body: Security.bounded(n.body, Security.MAX_BODY) }
   // Who this is really from, and what the body says once the sender's own
@@ -91,7 +94,8 @@ function snapshot(n, key, urgencyEnum) {
     urgency: typeof n.urgency === "number" ? n.urgency : urgencyEnum.Normal,
     expireTimeout: expire,
     duration: 0,
-    ts: Date.now() / 1000
+    ts: Date.now() / 1000,
+    transient: transient
   })
 }
 
@@ -127,7 +131,7 @@ var SHAPE = {
   bodyRich: "", bodyLine: "", rawBody: "", source: "", groupKey: "", image: "",
   code: "", codes: "", link: "", meeting: false, phone: "", replyPath: "", replyTo: "",
   stored_image: "", urgency: 1, expireTimeout: 0, duration: 0, ts: 0,
-  restored: false
+  restored: false, transient: false
 }
 
 function normalise(row) {
