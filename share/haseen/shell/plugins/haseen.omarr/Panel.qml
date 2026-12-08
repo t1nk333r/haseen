@@ -46,6 +46,21 @@ Item {
     readonly property color dim: Theme.subtle(Theme.surface)
     readonly property var snapshots: service && service.snapshots ? service.snapshots : []
     readonly property string fleetKey: Model.fleetOrderKey(snapshots)
+    // The fleet as drawn: groups by name, ungrouped last (Model.groupedServices).
+    // selectedIndex counts rows in this order, so the keys walk the rows the
+    // user sees; settings order differs once services are grouped.
+    readonly property var fleetGroups: {
+        root.fleetKey;
+        return Model.groupedServices(root.snapshots);
+    }
+    readonly property var fleetOrder: {
+        const rows = [];
+        for (let g = 0; g < fleetGroups.length; g++) {
+            for (let i = 0; i < fleetGroups[g].services.length; i++)
+                rows.push(fleetGroups[g].services[i]);
+        }
+        return rows;
+    }
     readonly property var nowFeed: service && service.nowFeed ? service.nowFeed : ({
             downloads: [],
             calendar: [],
@@ -87,7 +102,7 @@ Item {
     readonly property bool compact: !!service && service.density === "compact"
     readonly property int rowPad: compact ? Math.round(Theme.gap / 2) : Theme.gap
     readonly property int fleetWidth: Theme.fontSize * 14
-    readonly property var selectedSnap: selectedIndex >= 0 && selectedIndex < snapshots.length ? snapshots[selectedIndex] : null
+    readonly property var selectedSnap: selectedIndex >= 0 && selectedIndex < fleetOrder.length ? fleetOrder[selectedIndex] : null
     readonly property var detailSnap: Model.snapshotById(snapshots, detailId)
     readonly property bool settingsBlocked: settingsLoader.item ? settingsLoader.item.editorOpen === true : false
     readonly property bool pagedQueue: !!detailSnap && !!service && service.detailQueueId === detailSnap.id && service.detailQueuePage > 1
@@ -127,22 +142,52 @@ Item {
     }
 
     function clampSelection(): void {
-        if (snapshots.length === 0) {
+        if (fleetOrder.length === 0) {
             selectedIndex = -1;
             return;
         }
         if (selectedIndex < -1)
             selectedIndex = -1;
-        if (selectedIndex >= snapshots.length)
-            selectedIndex = snapshots.length - 1;
+        if (selectedIndex >= fleetOrder.length)
+            selectedIndex = fleetOrder.length - 1;
     }
 
     function indexOfId(id: string): int {
-        for (let i = 0; i < snapshots.length; i++) {
-            if (snapshots[i].id === id)
+        for (let i = 0; i < fleetOrder.length; i++) {
+            if (fleetOrder[i].id === id)
                 return i;
         }
         return -1;
+    }
+
+    // Scrolls the fleet so the cursor's row is in view: j/k past the visible
+    // rows would otherwise light a row the user cannot see.
+    function revealCursor(): void {
+        // The first row, or none (the overview), shows the fleet's heading too.
+        if (selectedIndex <= 0) {
+            fleetFlick.contentY = 0;
+            return;
+        }
+        const row = selectedSnap ? rowItem(fleetContent, selectedSnap.id) : null;
+        if (!row)
+            return;
+        const y = row.mapToItem(fleetContent, 0, 0).y;
+        if (y < fleetFlick.contentY)
+            fleetFlick.contentY = y;
+        else if (y + row.height > fleetFlick.contentY + fleetFlick.height)
+            fleetFlick.contentY = Math.min(y + row.height - fleetFlick.height, Math.max(0, fleetFlick.contentHeight - fleetFlick.height));
+    }
+
+    function rowItem(item: var, id: string): var {
+        for (let i = 0; i < item.children.length; i++) {
+            const c = item.children[i];
+            if (c.objectName === "fleetRow:" + id)
+                return c;
+            const hit = rowItem(c, id);
+            if (hit)
+                return hit;
+        }
+        return null;
     }
 
     function goOverview(): void {
@@ -182,6 +227,7 @@ Item {
         }
         selectedIndex += dy;
         clampSelection();
+        revealCursor();
     }
 
     function activateCursor(): void {
@@ -511,6 +557,7 @@ Item {
                         Flickable {
                             id: fleetFlick
 
+                            objectName: "fleetFlick"
                             anchors.top: parent.top
                             anchors.left: parent.left
                             anchors.right: parent.right
@@ -534,10 +581,7 @@ Item {
                                 }
 
                                 Repeater {
-                                    model: {
-                                        root.fleetKey;
-                                        return Model.groupedServices(root.snapshots);
-                                    }
+                                    model: root.fleetGroups
 
                                     Column {
                                         id: fleetGroup
@@ -567,6 +611,7 @@ Item {
 
                                                 required property var modelData
 
+                                                objectName: "fleetRow:" + modelData.id
                                                 width: parent.width
                                                 implicitHeight: fleetCol.implicitHeight + root.rowPad + 2
                                                 hasCursor: fleetMouse.containsMouse || root.indexOfId(modelData.id) === root.selectedIndex
