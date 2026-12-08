@@ -55,6 +55,8 @@ Column {
     // "close" when Escape asked (the panel closes), "back" when Back did
     // (the list shows); "" when nothing is asked.
     property string leaveAsked: ""
+    // The field that had the keys when the question showed (-1: none).
+    property int leaveField: -1
 
     function moveCursor(dy: int): void {
         if (shown.length === 0)
@@ -124,8 +126,13 @@ Column {
     // Escape ("close") or Back ("back"): a clean form goes at once, as
     // before; one with changes asks inline, and asked again, drops them.
     function leave(action: string): void {
+        // Asked again the same way, it drops the changes; Back while
+        // Escape's question shows asks Back's question instead.
         if (leaveAsked !== "") {
-            discard();
+            if (leaveAsked === action)
+                discard();
+            else
+                leaveAsked = action;
             return;
         }
         if (!unsaved()) {
@@ -137,6 +144,12 @@ Column {
         }
         // The keys come back to the form, so Enter keeps and Escape drops
         // whichever field had them; leaving the field stages what it held.
+        leaveField = -1;
+        for (let i = 0; i < fieldRepeater.count; i++) {
+            const item = fieldRepeater.itemAt(i);
+            if (item && item.hasKeys())
+                leaveField = i;
+        }
         root.forceActiveFocus();
         leaveAsked = action;
     }
@@ -154,6 +167,19 @@ Column {
     }
 
     function keepEditing(): void {
+        leaveAsked = "";
+        const item = leaveField >= 0 ? fieldRepeater.itemAt(leaveField) : null;
+        leaveField = -1;
+        if (item)
+            item.takeKeys();
+    }
+
+    // A save that lands for the open form leaves nothing to discard.
+    function savedForm(target: string): void {
+        if (formId !== target)
+            return;
+        edits = {};
+        resets = [];
         leaveAsked = "";
     }
 
@@ -307,10 +333,7 @@ Column {
                 // then the running plugins get the saved values at once.
                 for (const k in applied)
                     Config.setRuntime(["plugins", target, "settings", k], applied[k]);
-                if (root.formId === target) {
-                    root.edits = {};
-                    root.resets = [];
-                }
+                root.savedForm(target);
                 root.notice = I18n.tr("Saved to shell.json.");
             } else {
                 const why = saveErr.text.trim().split("\n").pop().replace(/^Error: /, "");

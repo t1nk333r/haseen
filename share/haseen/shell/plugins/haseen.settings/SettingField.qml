@@ -37,6 +37,16 @@ Item {
         return field.type !== "boolean" && input.text !== Model.formatValue(field.type, shownValue);
     }
 
+    // The discard question takes the keys from the field and Keep gives
+    // them back (plan 247).
+    function hasKeys(): bool {
+        return input.activeFocus;
+    }
+
+    function takeKeys(): void {
+        input.forceActiveFocus();
+    }
+
     height: column.implicitHeight + Theme.gap
 
     Column {

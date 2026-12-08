@@ -856,7 +856,8 @@ ShellRoot {
             events.keyClickChar("z", 0, -1);
             key(Qt.Key_Escape);
             console.warn("RESULT typed " + JSON.stringify(snap()));
-            p.keepEditing();
+            key(Qt.Key_Return);
+            console.warn("RESULT keptKeys " + JSON.stringify({ keys: field.activeFocus, asked: p.leaveAsked }));
             find(p, "formBack").clicked(Qt.LeftButton);
             console.warn("RESULT back " + JSON.stringify(snap()));
             p.discard();
@@ -864,6 +865,15 @@ ShellRoot {
             p.openForm("me.demo");
             find(p, "formBack").clicked(Qt.LeftButton);
             console.warn("RESULT backClean " + JSON.stringify(snap()));
+            // Back while Escape's question shows asks Back's, and closes nothing.
+            p.openForm("me.demo");
+            p.stage(p.formFields[0], "8");
+            key(Qt.Key_Escape);
+            find(p, "formBack").clicked(Qt.LeftButton);
+            console.warn("RESULT switched " + JSON.stringify(snap()));
+            // A save that lands takes the question down.
+            p.savedForm("me.demo");
+            console.warn("RESULT saved " + JSON.stringify(snap()));
             Qt.quit();
         }
     }
@@ -887,6 +897,12 @@ QML
             '{"form":"","asked":"","shown":false,"edits":{},"shortcut":1,"closes":1}' "$(result backDiscarded)"
         assert_eq "settings: Back on a clean form goes straight to the list" \
             '{"form":"","asked":"","shown":false,"edits":{},"shortcut":1,"closes":1}' "$(result backClean)"
+        assert_eq "settings: Keep gives the keys back to the field being typed in" \
+            '{"keys":true,"asked":""}' "$(result keptKeys)"
+        assert_eq "settings: Back while Escape's question shows asks Back's and closes nothing" \
+            '{"form":"me.demo","asked":"back","shown":true,"edits":{"count":8},"shortcut":1,"closes":1}' "$(result switched)"
+        assert_eq "settings: a save that lands takes the question down" \
+            '{"form":"me.demo","asked":"","shown":false,"edits":{},"shortcut":1,"closes":1}' "$(result saved)"
     else
         engine_skip "QtTest missing; the settings Escape keys"
     fi
