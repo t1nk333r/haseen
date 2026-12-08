@@ -46,7 +46,7 @@ started) before the change; all five findings reproduced, none was dropped.
 | # | Finding | Fix | Test (before → after) | Commit |
 |---|---------|-----|-----------------------|--------|
 | 1 | haseen.lock: after a VT switch the field never takes the keyboard back | `restoreFocus()` on every `Window.onActiveFocusItemChanged`, deferred with `Qt.callLater`, and at creation | `tests/test-lock.sh` 70/71 → 71/71 | lock: give the field the keyboard back after a vt switch |
-| 2 | haseen.osd: keyboard backlight keys and DDC brightness show no card | `osd level(kind, percent)` IPC; `haseen brightness up\|down` calls it for the first keyboard or DDC device | `tests/test-brightness.sh` 176/180 → 180/180, `tests/test-keyboard.sh` 46/50 → 50/50 | osd: show the keyboard backlight and ddc monitor levels |
+| 2 | haseen.osd: keyboard backlight keys and DDC brightness show no card | `osd level(kind, percent)` IPC; `haseen brightness up\|down` calls it for the first keyboard or DDC device | `tests/test-brightness.sh` 176/180 → 180/180, `tests/test-keyboard.sh` 46/50 → 51/51 | osd: show the keyboard backlight and ddc monitor levels |
 | 3 | haseen.gestures: a switch toggles only on its 36 x 18 px track | the row's MouseArea covers the whole row, with a pointing hand and the accent border under the pointer | `tests/test-gestures.sh` 212/214 → 214/214 | gestures: let the whole switch row take the click |
 | 4 | haseen.computer: "haseen-sidecar is not running" while the panel starts it | `Sidecar.starting`; the panel says "Starting haseen-sidecar…" meanwhile | `tests/test-computer.sh` 81/83 → 83/83 | computer: say the sidecar is starting while the panel starts it |
 | 5 | haseen.monitor-settings: a refused brightness write leaves the slider where it was dragged | a non-zero exit with nothing queued sets "%1 did not accept the change" and reads the levels again; the next write that lands clears it | `tests/test-monitor-settings.sh` 76/78 → 78/78 | monitor-settings: put a refused brightness write back and say so |
@@ -124,7 +124,8 @@ reports the DDC level as brightness, a backlight step, `set` and a dry run
 report nothing, and a failing IPC leaves the step's exit status 0.
 `tests/test-keyboard.sh` loads the Service offscreen and checks
 `showLevel("keyboard", 40)` shows the keyboard card at 0.4, a brightness
-level of 250 shows the brightness glyph clamped to 1, no card with
+level of 250 shows the brightness glyph clamped to 1, a kind other than
+`keyboard` or `brightness` draws nothing (added after review), no card with
 `brightness: false`, and that the IPC target declares `level`.
 
 ### 3. The gestures panel's switches
@@ -247,7 +248,8 @@ All runs used the hermetic wrapper from the batch brief
 
 - `tests/test-brightness.sh`: 176/180 before the fix (the four reporting
   checks), 180/180 after.
-- `tests/test-keyboard.sh`: 46/50 before, 50/50 after.
+- `tests/test-keyboard.sh`: 46/50 before, 50/50 after; 51/51 with the
+  unknown-kind check added after review (it fails, 50/51, on the first fix).
 - `tests/test-lock.sh`: 70/71 against the unfixed `LockView.qml`, 71/71
   after.
 - `tests/test-gestures.sh`: 212/214 before, 214/214 after.
