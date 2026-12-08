@@ -6,7 +6,7 @@ Sayed. `LICENSE` in this directory is the upstream licence, unchanged.
 | | |
 |---|---|
 | Upstream | https://github.com/salemsayed/omaprayers (Omarchy plugin `io.github.salemsayed.omaprayers`) |
-| Upstream base | `e101d4c251397ad71d7bd1fe5b6184b6050afa26` (tag `v2.5.0`, `main` on 2026-10-04) |
+| Upstream base | `e101d4c251397ad71d7bd1fe5b6184b6050afa26` (tag `v2.5.0`), since plan 229. Until then the port matched `6110123` (tag `v2.3.4`), not `e101d4c` as this row said: `Engine.js` and `Model.js` differed least from `6110123`, and none of 2.4.0's and 2.5.0's changes (Nojumi, the reminder lead) were here (`plans/229-prayers-nojumi.md`). |
 | Ported from | the owner's fork `t1nk33r.omaprayers` 2.8.0 (2.6.0–2.8.0 are fork-only: iqama offsets, Jumu'ah, Friday istijabah, chime controls, the bar glyph fix). The fork is tracked as files, so it has no commit of its own. |
 | Fork file hashes | `Engine.js` sha256 `d363cb65…5497`, `Model.js` sha256 `ed9a6def…c37` (before the changes below) |
 | Ported | 2026-10-04, plan `plans/026-haseen-prayers.md` |
@@ -75,6 +75,22 @@ upstream README), so they ship here under the same MIT licence.
   mirroring, and under it the sliders and window-length bars fill from the
   right and the switch knob mirrors. The bar tooltip window mirrors with the
   names, as the strip does.
+- **Upstream 2.4.0 and 2.5.0 (plan 229).** Ported onto haseen's files:
+  the Nojumi method (A.R.C., Qom; local id 1000, contributed upstream by
+  Sajjad Zaidi in omaprayers PR 6) with its English and Arabic names, the
+  Iran Maghrib angle, the fixed standard Asr and sunset-to-Fajr midnight
+  (the saved `hanafi` and `midnightMode` are kept and come back with any
+  other method), the disabled Asr choice and its note; advance reminders
+  follow the accent lead (`highlightBeforeMinutes`); unlike upstream, a
+  `notifyBeforeMinutes` already saved in shell.json still sets the reminder
+  (the manifest no longer declares it, so only a saved one is seen); the Horizon timetable keeps 12-hour clocks
+  readable (imsak hides before the name is cut) and wraps the night labels.
+  `Service.qml` holds what upstream put in `Panel.qml`. Upstream's
+  `setCalculationMethod()` is not needed: the method picker already writes
+  only `calculationMethod`. Unlike upstream, the night labels stay spread
+  across the width while they fit. `tests/Nojumi.test.js` and
+  `tests/NotificationLead.test.js` are upstream's, run against
+  `Service.qml` and `PanelDisplay.qml`.
 - **Tests.** `tests/Engine.test.js`, `Model.test.js`, `Aladhan.test.js` are
   upstream's pure-JS suites (the `setHostProperty` cases went with the
   function, which only served Omarchy's bar façade). `Riyadh.test.js` is new.

@@ -4,7 +4,7 @@
 // jkoestinger/omarchy-vpn (MIT, Copyright (c) 2026 Justin Köstinger); see
 // LICENSE, LICENSE.nordvpn and UPSTREAM.md beside this directory. Unchanged
 // by the haseen port (plan 096) apart from this notice; plan 109 added the
-// translation helpers below.
+// translation helpers below; plan 227 added pickSetup from 1.5.0 (48efd31).
 
 // Helpers every backend leans on, and the widget's own settings. Anything here
 // is by definition not one tool's problem: a parser or row-builder that only
@@ -189,6 +189,26 @@ function parseBackendIds(raw) {
     if (id !== "" && ids.indexOf(id) === -1) ids.push(id)
   }
   return ids
+}
+
+// The setup hint the panel shows in place of "install a VPN tool", and the
+// command that clears it. Both come from the same backend — the first visible,
+// undetected one with a hint — so the line and what clicking it runs never
+// disagree. A detected backend's hint is ignored: the contract says a hint
+// explains why a tool is not detected, and `setup` over IPC runs the command
+// without the panel's own check that nothing is listed. The controller passes
+// plain { id, detected, hint, command } entries, read in its own binding.
+function pickSetup(entries, hiddenIds) {
+  for (var i = 0; i < entries.length; i++) {
+    var entry = entries[i]
+    if (entry.detected === true) continue
+    if (hiddenIds.indexOf(String(entry.id)) !== -1) continue
+    var hint = entry.hint === undefined || entry.hint === null ? "" : String(entry.hint)
+    if (hint === "") continue
+    var command = entry.command === undefined || entry.command === null ? "" : String(entry.command)
+    return { hint: hint, command: command }
+  }
+  return { hint: "", command: "" }
 }
 
 function joinBackendIds(ids) {
