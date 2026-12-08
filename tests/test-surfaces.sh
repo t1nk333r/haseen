@@ -91,6 +91,11 @@ assert_contains "lock.lock()" "$(cat "$PLUGINS/haseen.lock/Service.qml")" "funct
 card="$PLUGINS/haseen.notifications/NotificationCard.qml"
 assert_contains "the notification card is Omarchy's [notifications] surface" "$(cat "$card")" "Theme.notifications.background"
 assert_contains "and uses its 12 px side padding" "$(cat "$card")" "Theme.space(12)"
+# Plan 234: the recent list is as wide as a popup, sized like its sibling
+# panels (Theme.panelWidth, plan 222), so the width setting scales with the font.
+npanel="$(cat "$PLUGINS/haseen.notifications/Panel.qml")"
+assert_contains "the notifications panel is sized like its siblings" "$npanel" "Theme.panelWidth("
+assert_contains "from the popup's 380 default" "$npanel" ": 380)"
 osd="$PLUGINS/haseen.osd/CardWindow.qml"
 assert_contains "the OSD sits 67 px above the screen edge" "$(cat "$osd")" "Theme.space(67)"
 assert_contains "the OSD card is the [popups] surface" "$(cat "$PLUGINS/haseen.osd/OsdCard.qml")" "Theme.popups.borderSpec"

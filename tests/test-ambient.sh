@@ -541,6 +541,16 @@ ShellRoot {
             actions: [{ identifier: "default", text: "open", invoke: () => {} }, { identifier: "a1", text: action, invoke: () => {} }] });
         return c.createObject(probe, { width: 400, notification: n });
     }
+    function find(item, name) {
+        if (item.objectName === name)
+            return item;
+        for (const child of item.children) {
+            const f = probe.find(child, name);
+            if (f)
+                return f;
+        }
+        return null;
+    }
     function textsOf(item, out) {
         for (const child of item.children) {
             if (child.textFormat !== undefined && typeof child.text === "string")
@@ -589,6 +599,38 @@ QML
                 r.urlImage = probe.card("", "a", "b", "https://tracker.invalid/i.png").imageSource;
                 r.pathImage = probe.card("", "a", "b", "/tmp/avatar.png").imageSource;
                 r.dataImage = probe.card("", "a", "b", "image://qsimage/1/2").imageSource;
+                // A right or middle click dismisses a card, as Omarchy's
+                // toast and the pager's card do (plan 234).
+                const dc = probe.card("", "a", "b");
+                const area = probe.find(dc, "cardClick");
+                r.rightAccepted = !!area && (area.acceptedButtons & Qt.RightButton) !== 0;
+                r.middleAccepted = !!area && (area.acceptedButtons & Qt.MiddleButton) !== 0;
+                const clicks = { closed: 0, opened: 0 };
+                dc.closeClicked.connect(() => clicks.closed++);
+                dc.activated.connect(() => clicks.opened++);
+                if (typeof dc.clickedWith === "function") {
+                    dc.clickedWith(Qt.RightButton);
+                    dc.clickedWith(Qt.MiddleButton);
+                    dc.clickedWith(Qt.LeftButton);
+                }
+                r.clicks = clicks;
+                // The time on a card moves on while it shows (plan 234).
+                const tc = probe.card("", "a", "b");
+                tc.arrived = Date.now() - 20000;
+                r.stampBefore = tc.ago();
+                if ("now" in tc)
+                    tc.now = Date.now() + 120000;
+                r.stampAfter = tc.ago();
+                // Shown again, it reads the clock at once (plan 234).
+                // In a window: an item outside any is never effectively visible.
+                const win = Qt.createQmlObject("import QtQuick; Window { width: 400; height: 200; visible: true }", probe);
+                const holder = Qt.createQmlObject("import QtQuick; Item {}", win.contentItem);
+                tc.parent = holder;
+                tc.now = 1;
+                holder.visible = false;
+                holder.visible = true;
+                r.nowOnShow = tc.now > 1;
+                win.close();
                 // While the launcher places the terminals, focus moves by design.
                 ss._windowEvent("openwindow", "abc1,special:screensaver-DP-1,org.haseen.screensaver,ttfx");
                 ss._windowEvent("activewindow", "firefox,Mozilla Firefox");
@@ -631,6 +673,12 @@ QML
         assert_eq "card: an https image hint is never loaded" '""' "$(get .urlImage)"
         assert_eq "card: an image-path is, as a file URL" '"file:///tmp/avatar.png"' "$(get .pathImage)"
         assert_eq "card: image-data, served by Quickshell, is" '"image://qsimage/1/2"' "$(get .dataImage)"
+        assert_eq "card: a right click is taken (plan 234)" true "$(get .rightAccepted)"
+        assert_eq "card: so is a middle click" true "$(get .middleAccepted)"
+        assert_eq "card: right and middle dismiss, left opens" '{"closed":2,"opened":1}' "$(jq -cS .clicks <<<"$result")"
+        assert_eq "card: a new card says now" '"now"' "$(get .stampBefore)"
+        assert_eq "card: and two minutes on, 2m (plan 234)" '"2m"' "$(get .stampAfter)"
+        assert_eq "card: shown again, it reads the clock" true "$(get .nowOnShow)"
         sleep 0.3
         log="$(cat "$SANDBOX/screensaver.log" 2>/dev/null || true)"
         assert_eq "screensaver: focus elsewhere, once the launcher is done and while it shows, asks once to close" \
