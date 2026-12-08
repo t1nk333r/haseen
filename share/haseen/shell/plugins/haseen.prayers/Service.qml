@@ -75,10 +75,14 @@ Scope {
     readonly property string longitude: String(setting("longitude", "46.6753"))
     readonly property string timezone: String(setting("timezone", "Asia/Riyadh"))
     readonly property int calculationMethod: Math.round(Model.number(setting("calculationMethod", 4), 4))
-    readonly property bool hanafi: Model.bool(setting("hanafi", false))
+    // Nojumi (plan 229) fixes Asr and midnight. These are the values in
+    // effect; the saved `hanafi` and `midnightMode` stay as they were, so
+    // another method brings them back.
+    readonly property bool hanafiSupported: Model.hanafiSupported(calculationMethod)
+    readonly property bool hanafi: hanafiSupported && Model.bool(setting("hanafi", false))
     readonly property int school: hanafi ? 1 : 0
     readonly property int latitudeAdjustmentMethod: latitudeRule(String(setting("highLatitudeRule", "Angle based")))
-    readonly property int midnightMode: String(setting("midnightMode", "Standard")) === "Jafari" ? 1 : 0
+    readonly property int midnightMode: Engine.effectiveMidnightMode(calculationMethod, String(setting("midnightMode", "Standard")) === "Jafari" ? 1 : 0)
     readonly property string shafaq: shafaqValue(String(setting("shafaq", "General")))
     readonly property int hijriAdjustment: Math.round(Model.number(setting("hijriAdjustment", 0), 0))
     readonly property string tune: String(setting("tune", "0,0,0,0,0,0,0,0,0"))
@@ -103,8 +107,13 @@ Scope {
     readonly property bool showSunrise: Model.bool(setting("showSunrise", true))
     readonly property bool showNightMarkers: Model.bool(setting("showNightMarkers", true))
     readonly property int highlightBeforeMinutes: Math.max(0, Math.round(Model.number(setting("highlightBeforeMinutes", 15), 15)))
+    // The advance reminder's lead. The accent lead (upstream 2.4.0, plan 229),
+    // so the panel's one slider moves both, unless shell.json still holds the
+    // older `notifyBeforeMinutes`: a saved value keeps its reminder time,
+    // even with the accent lead at 0. The manifest no longer declares that
+    // key, so it is absent here unless the user saved it. 0 sends none.
+    readonly property int reminderLead: Math.max(0, Math.round(Model.number(setting("notifyBeforeMinutes", highlightBeforeMinutes), highlightBeforeMinutes)))
     readonly property bool notificationsEnabled: Model.bool(setting("notifications", false))
-    readonly property int notifyBeforeMinutes: Math.max(0, Math.round(Model.number(setting("notifyBeforeMinutes", 10), 10)))
     readonly property int notificationGraceMinutes: Math.max(1, Math.round(Model.number(setting("notificationGraceMinutes", 10), 10)))
     readonly property bool notificationSoundEnabled: Model.bool(setting("notificationSound", true))
     readonly property string notificationSoundFile: String(setting("notificationSoundFile", "") || "").trim()
@@ -521,7 +530,7 @@ Scope {
         previousTickEpoch = currentEpoch;
         nowTick = new Date(currentEpoch);
         if (notificationsEnabled && schedule)
-            queueNotifications(Model.notificationEvents(schedule, previousEpoch, currentEpoch, notifyBeforeMinutes, notificationGraceMinutes, istijabahWindow));
+            queueNotifications(Model.notificationEvents(schedule, previousEpoch, currentEpoch, reminderLead, notificationGraceMinutes, istijabahWindow));
         if (!schedule)
             return;
         const nextRefresh = new Date(schedule.nextRefreshAt || "").getTime();
