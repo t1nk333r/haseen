@@ -92,8 +92,8 @@ Questions 5-11 concern capture and themegen (plan 233).
   failure is `test-menu-back.sh`'s IPC socket path past 108 bytes from the
   long worktree path, and that file passes 34/34 from a short bind mount.
 - `tools/lint.sh`: lint OK. `tools/check-docs.sh`: OK. `tools/i18n.py check`:
-  fresh and complete for en, ar. The secrets check on the branch's range: in
-  the pull request.
+  fresh and complete for en, ar. gitleaks 8.30.1 on the branch's range: no
+  leaks; the privacy patterns: nothing.
 
 Seen offscreen (Quickshell, software renderer, a fixture theme): the
 launcher's `>zzz` shows the "No matching entry" row, the emoji card with an
