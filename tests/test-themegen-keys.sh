@@ -402,6 +402,15 @@ until_state "name: the run for the valid name ends" '.name == "cxy!" and (.busy 
 assert_eq "name: only the valid name was previewed" "theme generate $PICS/c.jpg --scheme content --mode light --name cx --json" "$(grep -e '--json' "$LOG" || true)"
 assert_eq "name: and no error for it" '[false,""]' "$(s '[.ready, .notice]')"
 rm "$SANDBOX/SLOW_PREVIEW"
+# An emptied field still previews when the scheme changes, without --name.
+key Backspace Backspace Backspace Backspace
+until_state "name: the field emptied" '.name == ""'
+: >"$LOG"
+ipc haseen.themegen setScheme tonal-spot >/dev/null
+for ((i = 0; i < 50; i++)); do grep -q -e '--json' "$LOG" && break; sleep 0.1; done
+assert_eq "name: an empty field previews under the picture's name" \
+    "theme generate $PICS/c.jpg --scheme tonal-spot --mode light --json" "$(grep -e '--json' "$LOG" || true)"
+ipc haseen.themegen setScheme content >/dev/null
 ipc haseen.themegen setName "" >/dev/null
 until_state "name: back to the picture's name again" '.name == "c" and .ready'
 key Return

@@ -218,8 +218,9 @@ Column {
             return;
         // A name the CLI would refuse (the field shows it in red): no run,
         // and a run queued while it was still valid is dropped, so typing
-        // `ab!` never flashes the CLI's error mid-word (plan 233).
-        if (!Model.validName(name)) {
+        // `ab!` never flashes the CLI's error mid-word (plan 233). An empty
+        // field still previews, under the picture's own name.
+        if (name !== "" && !Model.validName(name)) {
             previewQueued = false;
             return;
         }
