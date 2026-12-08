@@ -272,14 +272,20 @@ Scope {
         printErrors: false
         onFileChanged: reload()
         // A missing file counts as loaded: no rules is a real state to build
-        // on, unlike rules that have not arrived yet.
+        // on, unlike rules that have not arrived yet. A file that is there
+        // but cannot be read (permissions, a directory) is neither, and stays
+        // unloaded, so no write replaces it.
         onLoaded: {
             root.rules = Model.parseConfig(text()).rules;
             root.configLoaded = true;
             root.importLegacyRules();
         }
-        onLoadFailed: {
+        onLoadFailed: error => {
             root.rules = [];
+            if (error !== FileViewError.FileNotFound) {
+                console.warn(root.pluginId + ": cannot read " + root.configPath + " - " + FileViewError.toString(error) + "; rules are not saved");
+                return;
+            }
             root.configLoaded = true;
             root.importLegacyRules();
         }
@@ -296,9 +302,15 @@ Scope {
             root.stateLoaded = true;
             root.adoptRenamedIds();
         }
-        onLoadFailed: {
+        // As the rules file: only a missing file is an empty history.
+        onLoadFailed: error => {
             root.pickerState = Model.parseState("");
+            if (error !== FileViewError.FileNotFound) {
+                console.warn(root.pluginId + ": cannot read " + root.statePath + " - " + FileViewError.toString(error) + "; rankings are not saved");
+                return;
+            }
             root.stateLoaded = true;
+            root.adoptRenamedIds();
         }
     }
 

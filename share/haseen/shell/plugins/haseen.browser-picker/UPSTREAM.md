@@ -37,16 +37,19 @@ as files:
 
 - `1cdbbb1` (no write before the files load): `Service.qml` writes the
   rankings only once `stateLoaded`, the rules only once `configLoaded`, and
-  imports the old chooser's rules only after the rules file has loaded.
+  imports the old chooser's rules only after the rules file has loaded. Only
+  a missing file counts as loaded; one that cannot be read stays unloaded.
 - `44b2ae6` (only launch-mode flags): the shim drops any flag but
   `--incognito`, `--inprivate`, `--private-window`, `--new-window` and
   `--new-tab` (and turns `--private` into `--incognito`), and
   `Model.launchArgs` applies the same list to every request.
 - `7dcd7ab` (survive removal): haseen's handler is a vendor entry running a
   haseen command, so it cannot dangle when the plugin goes; instead
-  `--default` records the browser it replaces in
+  `--default` records the browser it replaces (as `mimeapps.list` has it, and
+  only one `haseen setup default browser` can set) in
   `~/.local/state/haseen/browser-picker-fallback`, and while the plugin is off
-  in `shell.json` the shim gives that browser the default back once, says so
+  in `shell.json` and the picker is still the default, the shim gives that
+  browser the default back once, says so
   and reopens the link there, marked so a link that comes straight back takes
   the fallback list instead of looping.
 - `93f9136` (Zen's XDG profiles): haseen's scanner already tried `.zen` and

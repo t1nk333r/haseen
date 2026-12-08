@@ -136,6 +136,23 @@ assert_status "--default --dry-run" 0 "$STATUS"
 assert_contains "a dry run says what it would record" "$OUTPUT" "DRYRUN: write $FALLBACK:"
 assert_eq "and records nothing" "absent" "$(exists "$FALLBACK")"
 assert_eq "and sets nothing" "" "$(calls xdg-settings | grep ' set ' || true)"
+# What mimeapps.list says, not the env file a past `haseen setup default`
+# wrote (bin/haseen-setup-default's current() reads that first).
+mkdir -p "$XDG_CONFIG_HOME/uwsm/env.d"
+printf 'export BROWSER=zen\n' >"$XDG_CONFIG_HOME/uwsm/env.d/60-haseen-defaults"
+echo helium.desktop >"$SANDBOX/default"
+echo haseen-browser-picker.desktop >"$SANDBOX/effective"
+command rm -f "$FALLBACK" "$XDG_CONFIG_HOME/hyprland-mimeapps.list"
+capture haseen browser picker --default
+assert_eq "the record is the browser mimeapps.list names, not the env file's" "helium" "$(cat "$FALLBACK" 2>/dev/null)"
+# Only a browser `haseen setup default browser` can set back: a record it
+# refuses would fail every link while the picker is off.
+no_env_file
+echo vivaldi-stable.desktop >"$SANDBOX/default"
+command rm -f "$FALLBACK"
+capture haseen browser picker --default
+assert_status "--default over a browser haseen does not name" 0 "$STATUS"
+assert_eq "records nothing it could not set back" "absent" "$(exists "$FALLBACK")"
 
 # --- the picker turned off: links go back, once, and never loop (7dcd7ab) ---
 sandbox browser-picker-off
@@ -168,6 +185,17 @@ assert_eq "the default is left alone" "" "$(calls xdg-settings | grep ' set ' ||
 : >"$SHIM_LOG"
 capture haseen browser picker https://example.com
 assert_eq "one notice a session" "" "$(calls notify-send)"
+# The default moved on since --default (another `haseen setup default
+# browser`, a settings app, xdg-mime): a stray call to the shim must not take
+# it back for the recorded browser.
+: >"$SHIM_LOG"
+echo helium >"$FALLBACK"
+echo zen.desktop >"$SANDBOX/default"
+capture haseen browser picker https://example.com
+assert_eq "another default, plugin off: the default is left alone" "" "$(calls xdg-settings | grep ' set ' || true)"
+assert_eq "the stale record is dropped" "absent" "$(exists "$FALLBACK")"
+assert_contains "and the link opens from the list" "$(calls systemd-run)" "$SANDBOX/bin/chromium --profile-directory=Default https://example.com"
+echo haseen-browser-picker.desktop >"$SANDBOX/default"
 : >"$SHIM_LOG"
 echo helium >"$FALLBACK"
 picker_on
@@ -236,5 +264,43 @@ QML
     assert_eq "a pick after the load is answered in a new window" "[\"$SANDBOX/bin/chromium\",\"--profile-directory=Default\",\"--new-window\",\"https://other.example/\"]" "$(result picked)"
     assert_eq "and learns its rule next to the old one" '["other.example","work.example"]' "$(jq -c '[.rules[].pattern]' "$XDG_CONFIG_HOME/haseen/browser-picker.json")"
     assert_eq "and is counted on top of the history" "40 1" "$(jq -r '[.entries["plain:"].count, .entries["chromium:Default"].count] | join(" ")' "$XDG_STATE_HOME/haseen/browser-picker.json")"
+
+    # A file that exists but cannot be read is not an empty one: only a
+    # missing file counts as loaded, so a pick cannot replace it.
+    rules_file="$XDG_CONFIG_HOME/haseen/browser-picker.json"
+    state_file="$XDG_STATE_HOME/haseen/browser-picker.json"
+    before="$(cat "$rules_file" "$state_file")"
+    chmod 000 "$rules_file" "$state_file"
+    if [[ -r $rules_file ]]; then
+        _pass # root reads anything; the case cannot be built here
+    else
+        sed "s|@S@|$SANDBOX|g" >"$h/shell.qml" <<'QML'
+import QtQuick
+import Quickshell
+import "plugins/haseen.browser-picker" as B
+ShellRoot {
+    B.Service { id: s; pluginId: "haseen.browser-picker"; settings: ({}) }
+    Timer {
+        interval: 1500; running: true
+        onTriggered: {
+            s.doneFile = "@S@/late-done";
+            s.host = "late.example";
+            s.urls = ["https://late.example/"];
+            s.finish({ id: "plain:", family: "other", bin: "@S@/bin/plain", exec: ["@S@/bin/plain"], profile: "" }, true);
+            console.warn("RESULT unreadable " + JSON.stringify({ state: s.stateLoaded, config: s.configLoaded, answer: s.lastAnswer }));
+            Qt.quit();
+        }
+    }
+}
+QML
+        capture timeout 60 dbus-run-session --config-file="$REPO/tools/smoke-session.conf" -- \
+            env QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
+            HASEEN_BROWSER_DESKTOP_DIRS="$SANDBOX/apps" "$QS_BIN" -p "$h"
+        assert_eq "unreadable files are not loaded, and the pick is still answered" \
+            "{\"state\":false,\"config\":false,\"answer\":[\"$SANDBOX/bin/plain\",\"https://late.example/\"]}" "$(result unreadable)"
+        chmod 600 "$rules_file" "$state_file"
+        assert_eq "neither unreadable file was replaced" "$before" "$(cat "$rules_file" "$state_file")"
+    fi
+    chmod 600 "$rules_file" "$state_file"
     unset HASEEN_BROWSER_DESKTOP_DIRS TERMINAL
 fi
