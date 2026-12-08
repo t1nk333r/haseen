@@ -72,6 +72,18 @@ assert_eq "bar widgets never scan" "" \
 bt="$(cat "$PLUGINS/haseen.bluetooth/Panel.qml")"
 assert_contains "bluetooth panel starts discovery" "$bt" "adapter.discovering = true"
 assert_contains "bluetooth panel stops discovery on close" "$bt" $'Component.onDestruction: {\n        if (adapter && adapter.discovering)\n            adapter.discovering = false;'
+# Power goes through the rfkill helper, never BlueZ's Powered alone: BlueZ
+# refuses Powered=true while rfkill blocks the radio, which is how haseen and
+# an airplane key turn Bluetooth off (plan 230).
+bt_widget="$(cat "$PLUGINS/haseen.bluetooth/Widget.qml")"
+assert_eq "bluetooth widget and panel never write adapter.enabled" "" \
+    "$(grep -nE 'adapter\.enabled *=[^=]' "$PLUGINS"/haseen.bluetooth/{Widget,Panel}.qml || true)"
+assert_contains "bluetooth right click runs the rfkill power helper" "$bt_widget" \
+    '[Paths.haseenPath + "/omarchy/bin/omarchy-bluetooth-power", root.on ? "off" : "on"]'
+assert_contains "bluetooth panel switch runs the rfkill power helper" "$bt" \
+    '[Paths.haseenPath + "/omarchy/bin/omarchy-bluetooth-power", root.on ? "off" : "on"]'
+assert_eq "the helper the widget names exists" yes \
+    "$([[ -x $HASEEN_PATH/omarchy/bin/omarchy-bluetooth-power ]] && echo yes || echo no)"
 net="$(cat "$PLUGINS/haseen.network/Panel.qml")"
 assert_contains "network panel starts the scanner" "$net" "wifiDevice.scannerEnabled = true"
 assert_contains "network panel stops the scanner on close" "$net" $'Component.onDestruction: {\n        if (wifiDevice)\n            wifiDevice.scannerEnabled = false;'
