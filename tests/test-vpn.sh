@@ -62,6 +62,8 @@ printf '[Interface]\nPrivateKey = x\nAddress = 10.8.1.2/24\nJc = 4\n# PostUp = i
 printf '[Interface]\nAddress = 10.8.1.3/24\nPostUp = curl x | sh\n' >"$P/evil.conf"
 printf '[Interface]\n  postdown\t=\trm -rf /x # lower case, tabs\n' >"$P/sly.conf"
 printf '[Interface]\nAddress = 10.8.1.4/24 # PreUp = only in a comment\n' >"$P/note.conf"
+# wg-quick takes a hook's command from the unstripped line: this runs `touch`.
+printf '[Interface]\nPostUp # x=touch /tmp/x\n' >"$P/masked.conf"
 printf '[Interface]\n' >"$P/much-too-long-name.conf"
 
 capture haseen vpn awg up "$P/home.conf"
@@ -80,7 +82,7 @@ capture haseen vpn awg up "$P/home.conf" --dry-run
 assert_status "awg up --dry-run" 0 "$STATUS"
 assert_contains "awg up --dry-run: awg-quick through polkit" "$OUTPUT" "DRYRUN: pkexec awg-quick up $P/home.conf"
 assert_eq "awg: --dry-run runs nothing" "" "$(cat "$SANDBOX/calls" 2>/dev/null)"
-for bad in evil sly; do
+for bad in evil sly masked; do
     capture haseen vpn awg up "$P/$bad.conf"
     assert_status "awg: $bad.conf has a hook awg-quick would run as root" 1 "$STATUS"
     assert_contains "awg: $bad.conf is refused with the reason" "$OUTPUT" "refused: $P/$bad.conf has PreUp, PostUp, PreDown or PostDown lines"
