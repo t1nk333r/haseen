@@ -64,7 +64,8 @@ numbers are its own and do not mean it had upstream 2.4.0 or 2.5.0.
   clocks keep the Horizon timetable readable
   (`omaprayers@e101d4c:PanelHorizon.qml:373`, `:409`, `:522`).
 - `omaprayers@4a4ae4e` (2.4.0): one lead for the bar accent and the advance
-  reminder (`omaprayers@e101d4c:Panel.qml:452`); `notifyBeforeMinutes` is gone.
+  reminder (`omaprayers@e101d4c:Panel.qml:452`); upstream drops `notifyBeforeMinutes`
+  (haseen still honours a saved one, below).
 
 ## Change
 
