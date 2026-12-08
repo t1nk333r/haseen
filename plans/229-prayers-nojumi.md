@@ -6,8 +6,9 @@
 - **Effort**: S
 - **Risk**: LOW. A new method no one has saved yet; every existing method
   computes the same times (the engine suites pass unchanged). One behaviour
-  change for people who turned notifications on: the advance reminder now
-  comes at the accent lead (15 minutes by default) instead of 10 (below).
+  change, only with notifications on and no `notifyBeforeMinutes` saved: the
+  advance reminder comes at the accent lead (15 minutes by default) instead
+  of the old default 10 (below). A saved `notifyBeforeMinutes` keeps its time.
 - **Depends on**: 026 109 197
 - **Category**: shell
 - **Planned at**: 2026-12-08, owner request (below)
@@ -78,9 +79,10 @@ numbers are its own and do not mean it had upstream 2.4.0 or 2.5.0.
   upstream's), `hanafiSupported` (`:235`), and the method description that
   says Isha is estimated (`:257`).
 - **Service.** `hanafiSupported`, the effective `hanafi`/`school` and
-  `midnightMode` (`Service.qml:81`–`:85`); the tick passes
-  `highlightBeforeMinutes` as the reminder lead (`:530`), and
-  `notifyBeforeMinutes` is no longer read.
+  `midnightMode` (`Service.qml:81`–`:85`); a `reminderLead` binding (`:115`)
+  that is a saved `notifyBeforeMinutes` when shell.json has one and the
+  accent lead otherwise, which the tick passes to `notificationEvents`
+  (`:533`).
 - **Panel.** The Asr chips are disabled at half opacity under Nojumi, as
   `PrayerButton.qml` dims, and the note shows beneath them in the caption
   role and the faint colour (`PanelDisplay.qml:301`, `:317`). No new
@@ -89,9 +91,10 @@ numbers are its own and do not mean it had upstream 2.4.0 or 2.5.0.
 - **Horizon, 12-hour clocks.** The clock column grows to its text
   (`PanelHorizon.qml:458`); the imsak caption hides before the Fajr name would
   be cut (`:422`, `:438`); the night labels sit in a Flow (`:615`) that wraps.
-- **Manifest.** `notifyBeforeMinutes` removed; the method, `hanafi`,
-  `midnightMode` and `highlightBeforeMinutes` descriptions say what Nojumi and
-  the accent lead now do.
+- **Manifest.** `notifyBeforeMinutes` is no longer declared, so it is a
+  hidden legacy key; the method, `hanafi`, `midnightMode` and
+  `highlightBeforeMinutes` descriptions say what Nojumi and the accent lead
+  now do, and the last says a saved `notifyBeforeMinutes` still wins.
 - **Records.** `UPSTREAM.md` gives `e101d4c` as the base since this plan and
   says the port matched `omaprayers@6110123` before; `NOTICE.md`'s row says
   so too.
@@ -107,7 +110,23 @@ notification; none sets when the advance prayer reminder comes. That lead was
 the accent lead (`PanelDisplay.qml:955`–`:957` on `main`). So upstream's
 change is the fix here too: the one slider people can reach now moves the
 reminder. Notifications are off by default, so a default setup changes
-nothing; with them on, the reminder comes 15 minutes ahead instead of 10.
+nothing; with them on and no saved `notifyBeforeMinutes`, the reminder comes
+15 minutes ahead instead of the old default 10.
+
+### Unlike upstream, a saved `notifyBeforeMinutes` is still honoured
+
+Upstream 2.4.0 ignores a saved `notifyBeforeMinutes`. The review of pull
+request #185 asked haseen to keep it: people do have it saved in shell.json
+(the batch coordinator found it set on one of the owner's machines), and
+dropping it would silently move their reminder. So a saved value wins, as
+`reminderLead`; everyone else gets the accent lead. A saved value also wins
+when the accent lead is 0, so someone who turned the bar tint off that way
+keeps their reminders, and a saved 0 sends no advance reminder, as before.
+
+This only works because the manifest no longer declares the key: the plugin
+host merges manifest defaults into the settings it hands the service
+(`share/haseen/shell/Haseen/Plugins.qml:162`–`:173`), so with the old
+declaration (default 10) every user would read as having saved 10.
 
 ## Rejected
 
@@ -123,9 +142,9 @@ nothing; with them on, the reminder comes 15 minutes ahead instead of 10.
   width while they fit (the Flow's spacing is the old filler width, floored,
   and at least `sp(12)`), so the 24-hour panel looks as before; they wrap only
   where upstream's would.
-- **Honouring a saved `notifyBeforeMinutes`.** It would keep a value no panel
-  control shows, under a slider that would then not do what its row says;
-  upstream ignores it too. Owner steps say how to keep 10 minutes.
+- **Ignoring a saved `notifyBeforeMinutes`, as upstream does.** The first
+  head of pull request #185 did; review rejected it because it silently moved
+  saved reminder times (above).
 - **Upstream's QML lifecycle tests and probes** (`IpcLifecycle`,
   `EngineProbe.qml`, `engine-probe.js`): Omarchy host tests, not ported since
   plan 026.
@@ -148,12 +167,16 @@ nothing; with them on, the reminder comes 15 minutes ahead instead of 10.
   picker handler restore saved choices after leaving Nojumi, the Asr choice is
   disabled with its note, both languages disclose the estimate, and the
   schedule metadata matches.
-- `tests/NotificationLead.test.js` (new, upstream's, 10 cases): runs
-  `Service.qml`'s bindings and `tick()` under a fake clock: one reminder at
-  leads 5, 15, 20, 60 and 120 with no legacy 10-minute one, the manifest's
-  default lead with an old saved value, the manifest no longer declares the
-  old key, Off keeps the prayer-time notification, notifications off sends
-  none, and a lead change applies at once.
+- `tests/NotificationLead.test.js` (new, adapted from upstream's, 14 cases):
+  runs `Service.qml`'s bindings and `tick()` under a fake clock: one reminder
+  at accent leads 5, 15, 20, 60 and 120 with no other; with nothing saved, the
+  manifest's default lead; the manifest does not declare the legacy key; a
+  saved `notifyBeforeMinutes` of 10 or 30 gives its own reminder time over an
+  accent lead of 15, and no second one; a saved 0 sends no advance reminder;
+  accent lead 0 with a saved 10 still reminds at 10; accent lead Off with
+  nothing saved keeps the prayer-time notification; notifications off sends
+  none; a lead change applies at once. The four legacy cases fail against the
+  first head's `Service.qml` (10 pass, 4 fail) and pass now.
 - `tests/test-prayers.sh` runs both new suites: 46/46 (44 before).
 - `tests/run.sh --affected origin/main` (68 files, the plugin-tree scans
   included): 5892/5897 from the T3 worktree. The five are not this change:
@@ -164,6 +187,9 @@ nothing; with them on, the reminder comes 15 minutes ahead instead of 10.
   Hyprland caps `decoration.shadow.render_power` at 4). Those four files from
   short checkouts: 452/454 on `main` (e36d543d) and 452/454 on this branch,
   the same two failing.
+- Second head (review round, legacy key honoured), `tests/run.sh --affected
+  origin/main` from a short-path checkout: 6266/6268; the two failures are
+  `test-theme-haseen`'s Hyprland checks above, which fail on `main` too.
 - `tools/lint.sh`: lint OK. `tools/check-docs.sh`: OK. gitleaks on the
   branch's range: no leaks; the privacy grep prints nothing.
 - Seen offscreen: a scratch Quickshell harness (software renderer,
@@ -176,8 +202,9 @@ nothing; with them on, the reminder comes 15 minutes ahead instead of 10.
 
 ## Owner steps
 
-- After `haseen update`, if you had prayer notifications on, the advance
-  reminder comes at the accent lead (15 minutes unless you changed it). To
-  keep 10 minutes, set the panel's Accent lead slider to 10. A
-  `notifyBeforeMinutes` line in `~/.config/haseen/shell.json` is now ignored
-  and can be removed.
+- None where `~/.config/haseen/shell.json` has `notifyBeforeMinutes`: the
+  reminder keeps that time. To let the panel's Accent lead slider move the
+  reminder instead, remove that line.
+- With prayer notifications on and no `notifyBeforeMinutes` saved, the advance
+  reminder now comes at the accent lead (15 minutes unless you changed it)
+  instead of 10. To keep 10, set Accent lead to 10.

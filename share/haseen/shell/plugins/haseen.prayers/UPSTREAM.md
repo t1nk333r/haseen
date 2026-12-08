@@ -81,8 +81,9 @@ upstream README), so they ship here under the same MIT licence.
   Iran Maghrib angle, the fixed standard Asr and sunset-to-Fajr midnight
   (the saved `hanafi` and `midnightMode` are kept and come back with any
   other method), the disabled Asr choice and its note; advance reminders
-  follow the accent lead (`highlightBeforeMinutes`), and
-  `notifyBeforeMinutes` is gone; the Horizon timetable keeps 12-hour clocks
+  follow the accent lead (`highlightBeforeMinutes`); unlike upstream, a
+  `notifyBeforeMinutes` already saved in shell.json still sets the reminder
+  (the manifest no longer declares it, so only a saved one is seen); the Horizon timetable keeps 12-hour clocks
   readable (imsak hides before the name is cut) and wraps the night labels.
   `Service.qml` holds what upstream put in `Panel.qml`. Upstream's
   `setCalculationMethod()` is not needed: the method picker already writes

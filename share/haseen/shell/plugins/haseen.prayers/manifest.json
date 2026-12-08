@@ -118,7 +118,7 @@
     "highlightBeforeMinutes": {
       "type": "integer",
       "default": 15,
-      "description": "Accent before prayer (minutes) (0-120). With notifications on, the advance reminder comes this many minutes ahead too. 0 sends no advance reminder."
+      "description": "Accent before prayer (minutes) (0-120). With notifications on, the advance reminder comes this many minutes ahead too, and 0 sends none. A notifyBeforeMinutes value saved before plan 229 is still honoured for the reminder and wins over this."
     },
     "notifications": {
       "type": "boolean",

@@ -106,10 +106,13 @@ Scope {
     readonly property bool isArabic: language === "Arabic"
     readonly property bool showSunrise: Model.bool(setting("showSunrise", true))
     readonly property bool showNightMarkers: Model.bool(setting("showNightMarkers", true))
-    // The accent lead is also the advance reminder's lead (upstream 2.4.0,
-    // plan 229): one control on the panel for both, and 0 sends no reminder.
-    // A `notifyBeforeMinutes` left in shell.json is no longer read.
     readonly property int highlightBeforeMinutes: Math.max(0, Math.round(Model.number(setting("highlightBeforeMinutes", 15), 15)))
+    // The advance reminder's lead. The accent lead (upstream 2.4.0, plan 229),
+    // so the panel's one slider moves both, unless shell.json still holds the
+    // older `notifyBeforeMinutes`: a saved value keeps its reminder time,
+    // even with the accent lead at 0. The manifest no longer declares that
+    // key, so it is absent here unless the user saved it. 0 sends none.
+    readonly property int reminderLead: Math.max(0, Math.round(Model.number(setting("notifyBeforeMinutes", highlightBeforeMinutes), highlightBeforeMinutes)))
     readonly property bool notificationsEnabled: Model.bool(setting("notifications", false))
     readonly property int notificationGraceMinutes: Math.max(1, Math.round(Model.number(setting("notificationGraceMinutes", 10), 10)))
     readonly property bool notificationSoundEnabled: Model.bool(setting("notificationSound", true))
@@ -527,7 +530,7 @@ Scope {
         previousTickEpoch = currentEpoch;
         nowTick = new Date(currentEpoch);
         if (notificationsEnabled && schedule)
-            queueNotifications(Model.notificationEvents(schedule, previousEpoch, currentEpoch, highlightBeforeMinutes, notificationGraceMinutes, istijabahWindow));
+            queueNotifications(Model.notificationEvents(schedule, previousEpoch, currentEpoch, reminderLead, notificationGraceMinutes, istijabahWindow));
         if (!schedule)
             return;
         const nextRefresh = new Date(schedule.nextRefreshAt || "").getTime();
