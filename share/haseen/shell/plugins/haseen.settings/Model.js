@@ -5,7 +5,7 @@
 // LICENSE and UPSTREAM.md beside this file.
 // haseen: rows from the shell's plugin registry (Haseen/Plugins.qml) and the
 // haseen manifest settings schema ({type, default, description}); pure
-// functions, so tests/test-settings-panel.sh runs them in the Qt JS engine.
+// functions, so tests/test-adopted-tools.sh runs them in the Qt JS engine.
 
 // Interface strings stay English here and are translated where QML shows
 // them (I18n.tr); N_ marks them for tools/i18n.py (plan 109).
@@ -69,18 +69,33 @@ function rows(registry, state, userPlugins) {
   return out
 }
 
+// The kinds `haseen plugin enable` puts in a bar section or in services.
+// A plugin of only other kinds (a panel, a launcher provider) is never
+// listed: enabled is all it can be.
+var PLACED_KINDS = ["bar-widget", "service", "overlay"]
+
+function placed(row) {
+  return row.kinds.some(function (k) { return PLACED_KINDS.indexOf(k) >= 0 })
+}
+
+// Whether the row's switch shows On: enabled, and listed where its kinds
+// are listed at all (plan 236).
+function isOn(row) {
+  return row.valid === true && row.enabled === true && (row.listed === true || !placed(row))
+}
+
 // The state a row shows, in the words `haseen plugin list` uses.
 function stateLabel(row) {
   if (!row.valid) return N_("invalid")
   if (row.unmet.length > 0) return N_("unmet")
   if (!row.enabled) return N_("disabled")
   if (row.listed) return N_("enabled")
-  return row.kinds.indexOf("bar-widget") >= 0 || row.kinds.indexOf("service") >= 0 ? N_("available") : N_("on demand")
+  return placed(row) ? N_("available") : N_("on demand")
 }
 
 function matchesFilter(row, filter) {
   switch (filter) {
-  case "enabled": return row.enabled && row.listed
+  case "enabled": return isOn(row)
   case "builtin": return row.origin === "builtin"
   case "installed": return row.deleteName !== ""
   case "readonly": return row.readonly

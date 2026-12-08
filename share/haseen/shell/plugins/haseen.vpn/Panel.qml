@@ -4,6 +4,8 @@
 // haseen (plan 096): a lazily loaded haseen panel on Theme tokens over the
 // haseen.vpn service; widget settings through `haseen plugin settings`.
 // The fork's five-section keyboard cursor is reduced to the target list.
+// Plan 227 (upstream 1.5.0): a setup hint that carries a command is
+// clickable and runs it in a terminal (48efd31); a blocked row is dimmed.
 import QtQuick
 import Quickshell
 import qs.Haseen
@@ -67,6 +69,11 @@ Column {
         const list = orList(names);
         return list === "" ? "" : I18n.tr("Install %1 to use this panel.", list);
     }
+    // The status line is the setup hint, and that hint's backend knows the
+    // command that clears it: clicking the line runs it in a terminal and the
+    // panel steps aside. Reopening re-probes, which brings the tool in.
+    readonly property bool setupActionable: vpn !== null && !providersOpen && !backend && vpn.notice === ""
+        && vpn.detectedBackends.length === 0 && vpn.setupHint !== "" && vpn.setupCommand !== ""
     readonly property bool statusIsError: vpn !== null && (vpn.notice !== "" || (backend !== null && backend.lastError !== "" && backend.actionStatus === ""))
     readonly property string statusLine: {
         if (!vpn)
@@ -344,9 +351,22 @@ Column {
         wrapMode: Text.WordWrap
         text: root.copiedText !== "" ? I18n.tr("Copied: %1", root.copiedText) : root.statusLine
         textFormat: Text.PlainText
-        color: root.copiedText === "" && root.statusIsError ? Theme.warning : Theme.muted
+        // Brighter when clicking it does something.
+        color: root.copiedText === "" && root.statusIsError ? Theme.warning : root.setupActionable ? Theme.foreground : Theme.muted
         font.family: Theme.fontFamily
         font.pixelSize: Theme.font.body
+        font.underline: root.setupActionable && setupMouse.containsMouse
+
+        MouseArea {
+            id: setupMouse
+
+            anchors.fill: parent
+            enabled: root.setupActionable
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: if (root.vpn.runSetup())
+                root.close()
+        }
     }
 
     // The tunnel that is up.
@@ -534,6 +554,9 @@ Column {
             required property int index
             readonly property bool current: root.cursorActive && index === root.rowIndex
             readonly property bool here: !root.providersOpen && root.backend !== null && root.backend.currentKey !== "" && modelData.key === root.backend.currentKey
+            // A target the backend will refuse reads as switched off; a click
+            // still reaches the backend, whose refusal says why.
+            readonly property bool blocked: modelData.blocked === true
 
             width: list.width
             height: Math.round(Theme.fontSize * 2.8)
@@ -551,7 +574,7 @@ Column {
                 anchors.leftMargin: Theme.gap
                 anchors.verticalCenter: parent.verticalCenter
                 glyph: row.modelData.glyph || ""
-                color: row.here ? Theme.accent : Theme.foreground
+                color: row.here ? Theme.accent : row.blocked ? Theme.muted : Theme.foreground
             }
 
             Column {
@@ -566,7 +589,7 @@ Column {
                     text: root.say(row.modelData.label)
                     textFormat: Text.PlainText
                     elide: Text.ElideRight
-                    color: row.here ? Theme.accent : Theme.foreground
+                    color: row.here ? Theme.accent : row.blocked ? Theme.muted : Theme.foreground
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.font.body
                 }

@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "id": "haseen.vpn",
   "name": "VPN",
-  "version": "1.4.1",
-  "description": "VPN status in the bar and a panel to connect and switch, across whichever VPN tools are installed: Proton VPN, Mullvad, Windscribe and NordVPN through their CLIs, and NetworkManager's OpenVPN, WireGuard, OpenConnect and VPNC profiles. One tunnel at a time; the public exit address over HTTPS on connection changes only. Adopted from t1nk33r.vpn (jkoestinger/omarchy-vpn with the NordVPN plugin merged in, MIT); off by default",
+  "version": "1.5.0",
+  "description": "VPN status in the bar and a panel to connect and switch, across whichever VPN tools are installed: Proton VPN, Mullvad, Windscribe, NordVPN and Cloudflare WARP through their CLIs, AmneziaWG profiles through awg-quick, and NetworkManager's OpenVPN, WireGuard, OpenConnect and VPNC profiles. One tunnel at a time; the public exit address over HTTPS on connection changes only. Adopted from t1nk33r.vpn (jkoestinger/omarchy-vpn with the NordVPN plugin merged in, MIT), at upstream 1.5.0; off by default",
   "kinds": [
     "service",
     "bar-widget",
@@ -23,17 +23,22 @@
     "preferredBackend": {
       "type": "string",
       "default": "Auto",
-      "description": "Tool the panel opens on: Auto (the connected one, else the first found), Proton VPN, Mullvad, Windscribe, NordVPN or NetworkManager"
+      "description": "Tool the panel opens on: Auto (the connected one, else the first found), Proton VPN, Mullvad, Windscribe, NordVPN, Cloudflare WARP, NetworkManager or AmneziaWG"
     },
     "favoriteCountries": {
       "type": "string",
       "default": "CH,NL,US",
       "description": "Two-letter codes listed first for Proton VPN, Mullvad and NordVPN; Windscribe matches region names and their leading words"
     },
+    "profilesDir": {
+      "type": "string",
+      "default": "~/.config/haseen/vpn/awg-profiles",
+      "description": "Directory of AmneziaWG *.conf profiles; created owner-only when missing. A profile with PreUp, PostUp, PreDown or PostDown lines is listed but refused"
+    },
     "hiddenBackends": {
       "type": "string",
       "default": "",
-      "description": "Tools the widget ignores (comma separated): proton, mullvad, windscribe, nordvpn, networkmanager; also set from the panel's gear"
+      "description": "Tools the widget ignores (comma separated): proton, mullvad, windscribe, nordvpn, warp, networkmanager, amneziawg; also set from the panel's gear"
     },
     "nordvpnAutoConnectCountry": {
       "type": "string",

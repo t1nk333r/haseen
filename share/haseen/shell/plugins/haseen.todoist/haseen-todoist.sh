@@ -39,7 +39,8 @@ Usage: haseen-todoist.sh dir
        haseen-todoist.sh set [--dry-run] < JSON-OBJECT
        haseen-todoist.sh clear-token [--dry-run]
 
-`set` keys: apiToken, filter, quickView, barCountMode, panelWidth, panelHeight.
+`set` keys: apiToken, filter, quickView, barCountMode, panelWidth, panelHeight,
+showTaskMeta.
 EOF
 }
 
@@ -106,11 +107,12 @@ cmd_set() {
     local dir request merged
     dir="$(state_dir)"
     request="$(cat)"
-    jq -e 'type == "object" and ((keys - ["apiToken","filter","quickView","barCountMode","panelWidth","panelHeight"]) | length == 0)
+    jq -e 'type == "object" and ((keys - ["apiToken","filter","quickView","barCountMode","panelWidth","panelHeight","showTaskMeta"]) | length == 0)
         and ((.apiToken // "") | type == "string") and ((.filter // "") | type == "string")
         and ((.quickView // "today") | IN("today","inbox","all","custom"))
         and ((.barCountMode // "hide") | IN("hide","today","inbox","all"))
-        and ((.panelWidth // 340) | type == "number") and ((.panelHeight // 480) | type == "number")' \
+        and ((.panelWidth // 340) | type == "number") and ((.panelHeight // 480) | type == "number")
+        and ((has("showTaskMeta") | not) or (.showTaskMeta | type == "boolean"))' \
         <<<"$request" >/dev/null 2>&1 || die "settings must be a JSON object of known keys"
     ensure_dir "$dir"
     merged="$(jq -s '.[0] * .[1]' <(current_settings "$dir") <(printf '%s\n' "$request"))"

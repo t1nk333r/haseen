@@ -73,6 +73,7 @@
     { "id": "obsidian", "category": "service", "label": "Obsidian", "icon": "", "source": "flatpak", "ref": "md.obsidian.Obsidian" },
     { "id": "tailscale", "category": "service", "label": "Tailscale", "icon": "", "source": "pacman", "ref": "tailscale" },
     { "id": "nordvpn", "category": "service", "label": "NordVPN", "icon": "󱇱", "source": "aur", "ref": "nordvpn-bin" },
+    { "id": "cloudflare-warp", "category": "service", "label": "Cloudflare WARP", "icon": "󰅟", "source": "aur", "ref": "cloudflare-warp-bin" },
     { "id": "once", "category": "service", "label": "ONCE", "icon": "󰏖", "source": "aur", "ref": "once-bin" },
 
     { "id": "jetbrains-mono", "category": "font", "label": "JetBrains Mono", "icon": "", "source": "pacman", "ref": "ttf-jetbrains-mono-nerd", "family": "JetBrainsMono Nerd Font" },
