@@ -265,6 +265,12 @@ Window {
             eq("accounts: the rows are translated where QML shows them",
                ["ADD A CLAUDE ACCOUNT\u2026"],
                A.rows(listed, "add claude", { tr: (text, ...args) => text.replace("%1", args[0] || "").toUpperCase() }).map(r => r.title));
+            // Plan 235: a translation that drops the English words still
+            // answers them, as the manifest's "type account" promises.
+            eq("accounts: the English words still find translated rows", ["ADD", "ADD", "ADD", "LIST"],
+               A.rows([], "account", { tr: text => /^Add/.test(text) ? "ADD" : text === "Agent accounts" ? "LIST" : "X" }).map(r => r.title));
+            eq("accounts: and the translated words too", ["LIST"],
+               A.rows([], "list", { tr: text => /^Add/.test(text) ? "ADD" : text === "Agent accounts" ? "LIST" : "X" }).map(r => r.title));
         } catch (e) {
             failures++;
             console.warn("UNIT-FAIL exception " + e + " " + e.stack);
@@ -280,7 +286,7 @@ if [[ -x $QML ]]; then
     while read -r line; do
         _fail "js: ${line#*UNIT-FAIL }"
     done < <(grep 'UNIT-FAIL' <<<"$units" || true)
-    assert_eq "provider model unit count" "76" "$(grep -c 'UNIT-PASS' <<<"$units")"
+    assert_eq "provider model unit count" "78" "$(grep -c 'UNIT-PASS' <<<"$units")"
 else
     _fail "qml runner missing: $QML"
 fi
@@ -546,8 +552,9 @@ QML
     assert_eq "accounts: account finds the three sign-ins and the list, before any app row" \
         "$(jq -c . <<<'["Add a Claude account…","Add a Codex account…","Add a Grok account…","Agent accounts"]')" "$(r .accountRows)"
     assert_eq "accounts: a listed account is a row, in use first, its provider and state on the detail line" \
-        "$(jq -c . <<<'["work | Claude account  ·  me@work.test  ·  Pro  ·  in use","Main | Claude account  ·  signed in","Add a Claude account… | sign in through a browser, in a home of its own","Add a Codex account… | sign in through a browser, in a home of its own","Add a Grok account… | sign in through a browser, in a home of its own","Agent accounts | list them: which account new sessions use; running ones stay"]')" "$(r .accountFixture)"
+        "$(jq -c . <<<'["work | Claude account  ·  me@work.test  ·  Pro  ·  in use","Main | Claude account  ·  signed in","Add a Claude account… | sign in through a browser, in a home of its own","Add a Codex account… | sign in through a browser, in a home of its own","Add a Grok account… | sign in through a browser, in a home of its own","Agent accounts | every account, and the one new sessions use"]')" "$(r .accountFixture)"
     assert_eq "accounts: every row has one of the menu's agent glyphs (one code point) and no icon-theme name" "true" "$(r .accountGlyphs)"
+    assert_not_contains "no binding loop from a provider's first query (plan 235)" "$OUTPUT" "Binding loop detected"
     assert_contains "accounts: Enter runs the CLI's use in a floating terminal, through Apps.launch" "$ARGV" \
         "|--|$REPO/bin/haseen|config|terminal|--|$REPO/bin/haseen|agent|account|use|claude|work"
     assert_eq "launcher: Enter on a hint row runs nothing and keeps the launcher open" "false" "$(r .inertWindows)"
