@@ -38,7 +38,7 @@ plugin code and passes with the fix. None was dropped.
 | # | Finding | Fix | Test | Commit |
 |---|---------|-----|------|--------|
 | 1 | omARR: j/k walk `snapshots` (settings order) while the fleet is drawn grouped (`Model.groupedServices`, groups by name, ungrouped last), so with groups the cursor jumps between rows (audit: Sonarr, SABnzbd, Radarr in settings order) | `fleetGroups` and the flattened `fleetOrder` (`haseen.omarr/Panel.qml:52-63`); `selectedSnap` (:105), `clampSelection` and `indexOfId` index `fleetOrder`; the fleet Repeater draws `fleetGroups` (:584), so keys and rows share one grouping | `tests/test-omarr.sh` keys harness (from :773): three Downs give `k-1,k-3,f-00` (main: `k-1,k-2,k-3`) | omarr commit |
-| 2 | omARR: j/k never scroll the fleet Flickable, so on a long fleet the cursor goes off screen | `revealCursor()` (`Panel.qml:165`) after each move (:230) clamps `fleetFlick.contentY` to the row, found by `objectName: "fleetRow:<id>"` (:614); the first row or the overview scrolls to the top so the FLEET heading shows | same harness, 18 services: the last drawn row (`k-4`) is reached and the view sits at its bottom; k back past the first row returns to 0 | omarr commit |
+| 2 | omARR: j/k never scroll the fleet Flickable, so on a long fleet the cursor goes off screen | `revealCursor()` (`Panel.qml:165`) after each move (:230) clamps `fleetFlick.contentY` to the row, found by `objectName: "fleetRow:<id>"` (:614); a group's first row brings its heading into view too (`firstInGroup`, the heading named `fleetHeading:<group>`; a review follow-up); the first row or the overview scrolls to the top so the FLEET heading shows | same harness, 18 services: the last drawn row (`k-4`) is reached and the view sits at its bottom; k back up to the first row of the Mid group (`f-00`, above the view) shows its heading (failed with the row-only scroll); k back past the first row returns to 0 | omarr commit |
 | 3 | omARR: with no service the 5 s tick still runs, and `publishFeed` rewrites an empty `feed.json` every `FEED_MAX_WRITE_MS` (120 s, `Model.js:2415`) | the tick runs on `root.ready && root.configured` (`Service.qml:1929`); `pollTicking` (:163, also in the debug IPC state, :1987) reports it, because Quickshell's `Scope` does not expose its child timers to a test. `addService` already polls the first service at once | same harness: `false` with `services: []`, `true` after one is set | omarr commit |
 | 4 | omARR: Seerr's SEARCH tab opens without focus in its field, so typing moves the fleet cursor or opens the settings | `showTab("search")` calls `searchField.forceActiveFocus()` (`SeerrPane.qml:139`); `search()` already hands the keys back | same harness: the field has `activeFocus` after `showTab("search")` | omarr commit |
 | 5 | omaconnect: `announced[id]` is never cleared, so a device that asks to pair again after a rejection, timeout or unpair is never notified again | `applyScan` rebuilds the map each scan (`haseen.omaconnect/Service.qml:132-151`): only a request still being made stays announced; a stopped request or a device gone from the scan is dropped | `tests/test-omaconnect.sh` repeat harness (from :286): request, no request, request gives two notifications (main: one) | omaconnect commit |
@@ -91,13 +91,16 @@ The audit's "Needs the owner" list, excluded from this plan by its brief:
 Each new check was run against main's plugin code first (red), then with the
 fix:
 
-- `tests/test-omarr.sh` 110/110 (102/110 on main's code: the eight new checks)
+- `tests/test-omarr.sh` 111/111 (102/110 on main's code: the eight new checks;
+  the heading check, added after review, failed with the row-only scroll)
 - `tests/test-omaconnect.sh` 97/97 (94/97 on main's code)
 - `tests/test-syncthing.sh` 83/83 (79/83 on main's code)
 - `tests/test-wooting.sh` 300/300 from a short bind (299/300 on main's code);
   from the worktree's long path its socket checks fail on the 108-byte limit,
-  as before this change
-- `tests/run.sh --affected origin/main` (14 files, from the short bind): 1453/1453
+  as before this change. Its engine harness passes `WOOTINGD_SOCKET` set to a
+  sandbox path, so the absent-keyboard checks never see a real wootingd.
+- `tests/run.sh --affected origin/main` (14 files, from the short bind): 1453/1453,
+  1454/1454 after the heading check
 - `tools/lint.sh` (shellcheck 0.11.0): lint OK; `tools/check-docs.sh`: OK;
   `tools/i18n.py check`: fresh and complete for en, ar
 

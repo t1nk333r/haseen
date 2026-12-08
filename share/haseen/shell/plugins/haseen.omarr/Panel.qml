@@ -172,10 +172,22 @@ Item {
         if (!row)
             return;
         const y = row.mapToItem(fleetContent, 0, 0).y;
-        if (y < fleetFlick.contentY)
-            fleetFlick.contentY = y;
+        // The first row of a group brings its heading (the group's column
+        // starts at the heading) into view as well.
+        const top = firstInGroup(selectedSnap.id) ? row.parent.mapToItem(fleetContent, 0, 0).y : y;
+        if (top < fleetFlick.contentY)
+            fleetFlick.contentY = top;
         else if (y + row.height > fleetFlick.contentY + fleetFlick.height)
             fleetFlick.contentY = Math.min(y + row.height - fleetFlick.height, Math.max(0, fleetFlick.contentHeight - fleetFlick.height));
+    }
+
+    function firstInGroup(id: string): bool {
+        for (let g = 0; g < fleetGroups.length; g++) {
+            const rows = fleetGroups[g].services;
+            if (rows.length && rows[0].id === id)
+                return true;
+        }
+        return false;
     }
 
     function rowItem(item: var, id: string): var {
@@ -592,6 +604,7 @@ Item {
                                         spacing: 2
 
                                         Text {
+                                            objectName: "fleetHeading:" + fleetGroup.modelData.group
                                             visible: fleetGroup.modelData.group !== ""
                                             width: parent.width
                                             textFormat: Text.PlainText

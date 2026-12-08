@@ -768,7 +768,8 @@ EOF
     # The fleet keys and the idle tick (plan 237). With no service the 5 s
     # tick does not run; the first service starts it. The keys walk the
     # fleet as it is drawn (groups by name, ungrouped last), not in settings
-    # order, and scroll the cursor's row into view on a long fleet. Seerr's
+    # order, and scroll the cursor's row (and a group's heading with its
+    # first row) into view on a long fleet. Seerr's
     # SEARCH tab gives its field the keys.
     harness4="$SANDBOX/shell-keys"
     mkdir -p "$harness4"
@@ -852,7 +853,7 @@ ShellRoot {
                     { id: "k-4", kind: "seerr", name: "Seerr", group: "", url: "http://127.0.0.1:5055" }
                 ];
                 for (let i = 0; i < 14; i++)
-                    list.push({ id: "f-" + (i < 10 ? "0" : "") + i, kind: "sabnzbd", name: "Filler " + i, group: "Zed", url: "http://127.0.0.1:" + (9100 + i) });
+                    list.push({ id: "f-" + (i < 10 ? "0" : "") + i, kind: "sabnzbd", name: "Filler " + i, group: i < 2 ? "Mid" : "Zed", url: "http://127.0.0.1:" + (9100 + i) });
                 probe.cfg = { pollSeconds: 60, services: list };
                 probe.step = 1;
             } else if (probe.step === 1 && s.snapshots.length === 18) {
@@ -876,6 +877,13 @@ ShellRoot {
                 probe.seen.scroll.last = probe.panel.selectedSnap ? probe.panel.selectedSnap.id : "";
                 probe.seen.scroll.after = flick ? flick.contentY : -1;
                 probe.seen.scroll.bottom = flick ? Math.round(flick.contentY + flick.height) >= Math.round(flick.contentHeight) : false;
+                // k back from the end to Mid's first row, above the view:
+                // its heading comes into view with it.
+                for (let i = 0; i < 15; i++)
+                    probe.panel.handleKey({ key: Qt.Key_Up, text: "", modifiers: 0, accepted: false });
+                const heading = probe.byName(probe.panel, "fleetHeading:Mid");
+                probe.seen.heading = { at: probe.panel.selectedSnap ? probe.panel.selectedSnap.id : "", scrolled: flick ? flick.contentY > 0 : false,
+                    shown: !!heading && !!flick && heading.mapToItem(flick.contentItem, 0, 0).y >= flick.contentY };
                 for (let i = 0; i < 20; i++)
                     probe.panel.handleKey({ key: Qt.Key_Up, text: "", modifiers: 0, accepted: false });
                 probe.seen.scroll.top = flick ? flick.contentY : -1;
@@ -906,6 +914,7 @@ EOF
     assert_eq "engine: the long fleet overflows its view" "true|0" "$(r '[.scroll.overflows, .scroll.before] | map(tostring) | join("|")')"
     assert_eq "engine: the cursor reaches the last drawn row, ungrouped Seerr" "k-4" "$(r .scroll.last)"
     assert_eq "engine: and the view scrolled down to show it" "true|true" "$(r '[(.scroll.after > 0), .scroll.bottom] | map(tostring) | join("|")')"
+    assert_eq "engine: k up to a group's first row brings its heading into view" "f-00|true|true" "$(r '[.heading.at, .heading.scrolled, .heading.shown] | map(tostring) | join("|")')"
     assert_eq "engine: k back past the first row scrolls to the top" "0" "$(r .scroll.top)"
     assert_eq "engine: Seerr's SEARCH tab gives its field the keys" "search|true" "$(r '[.search.tab, .search.focus] | map(tostring) | join("|")')"
     assert_eq "engine: no QML warnings in the keys scenario" "" "$(grep -E 'ReferenceError|TypeError|is not defined|Cannot read property|Unable to assign|Binding loop|Cannot anchor|Cannot open|haseen.omarr/.*(error|warning)' <<<"$OUTPUT" || true)"
