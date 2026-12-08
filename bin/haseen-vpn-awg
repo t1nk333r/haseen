@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# haseen:summary Bring an AmneziaWG profile up or down through polkit, refusing one with root hooks (haseen.vpn)
+# haseen:args <up|down> <profile.conf|interface> [--dry-run]
+#
+# The connect and disconnect of AmneziaWgBackend.qml of jkoestinger/omarchy-vpn
+# 1.5.0 (e0f2d97; MIT, Copyright (c) 2026 Justin Köstinger), as one haseen
+# command, plan 227. Upstream's panel runs `sudo -n awg-quick` when a NOPASSWD
+# rule allows it and `pkexec awg-quick` otherwise; here the panel runs this,
+# and root comes only from run_polkit, which asks through the desktop's
+# polkit agent.
+#
+# awg-quick runs a profile's PreUp, PostUp, PreDown and PostDown lines as
+# root. The panel already refuses a profile with one, but it decided on the
+# listing it read earlier; the file is read again here, just before polkit is
+# asked, with awg-quick's own parsing rules (model/AmneziaWg.js
+# confDirective): a `#` starts a comment anywhere, the key is what precedes the
+# first `=`, trimmed, and case does not matter. A bare interface name (a
+# tunnel started outside the panel, whose profile it cannot read) is passed to
+# `awg-quick down` alone, which finds the profile in its own root-owned
+# directory.
+set -Eeuo pipefail
+# shellcheck source=../share/haseen/lib/common.sh
+source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
+
+usage() {
+    cat <<'EOF'
+Usage: haseen vpn awg up <profile.conf> [--dry-run]
+       haseen vpn awg down <profile.conf|interface> [--dry-run]
+
+Runs awg-quick as root through polkit. A profile is an absolute path to a
+*.conf file; one with PreUp, PostUp, PreDown or PostDown lines is refused,
+because awg-quick would run them as root. `down` also takes the name of an
+interface that is up.
+EOF
+}
+
+parse_common_flags "$@"
+set -- "${REST[@]}"
+(($# == 2)) || {
+    usage >&2
+    exit 2
+}
+verb=$1 target=$2
+[[ $verb == up || $verb == down ]] || {
+    usage >&2
+    exit 2
+}
+
+# wg-quick's own rule for an interface name, which awg-quick keeps.
+valid_interface() { [[ $1 =~ ^[a-zA-Z0-9_=+.-]{1,15}$ ]]; }
+
+# has_hooks FILE — true when FILE has a line awg-quick would run as root.
+has_hooks() {
+    local line stripped key
+    while IFS= read -r line || [[ -n $line ]]; do
+        stripped=${line%%#*}
+        [[ $stripped == *=* ]] || continue
+        key=${stripped%%=*}
+        key=${key#"${key%%[![:space:]]*}"}
+        key=${key%"${key##*[![:space:]]}"}
+        case ${key,,} in
+        preup | postup | predown | postdown) return 0 ;;
+        esac
+    done <"$1"
+    return 1
+}
+
+check_profile() {
+    local file=$1 name
+    [[ $file == /* ]] || die "a profile is an absolute path: $file"
+    [[ $file == *.conf ]] || die "a profile ends in .conf: $file"
+    [[ -f $file && -r $file ]] || die "no readable profile at $file"
+    name=${file##*/}
+    name=${name%.conf}
+    valid_interface "$name" || die "awg-quick cannot name an interface after $file (letters, digits and _=+.- only, at most 15)"
+    if has_hooks "$file"; then
+        die "refused: $file has PreUp, PostUp, PreDown or PostDown lines, which awg-quick runs as root. Remove them to connect."
+    fi
+}
+
+have awg-quick || die "awg-quick is not installed (amneziawg-tools)"
+
+if [[ $verb == down && $target != */* ]]; then
+    valid_interface "$target" || die "not an interface name: $target"
+else
+    check_profile "$target"
+fi
+run_polkit awg-quick "$verb" "$target"

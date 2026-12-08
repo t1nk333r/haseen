@@ -86,6 +86,7 @@ var UI_LABELS = {
   apply: ["Apply", "تطبيق"],
   dismiss: ["Dismiss", "تجاهل"],
   approximate: ["At this latitude the times use a nearer latitude or an estimated Asr.", "عند خط العرض هذا تستخدم الأوقات خط عرض أقرب أو وقت عصر تقديريًا."],
+  nojumiNote: ["Standard Asr, and midnight between sunset and Fajr. Isha at 15° is an estimate: Nojumi does not publish it. Your saved Asr and midnight choices come back with another method.", "العصر بالظل المعتاد، ومنتصف الليل بين الغروب والفجر. العشاء بزاوية 15° تقديري ولا ينشره نجومي. يعود اختيارك المحفوظ للعصر ومنتصف الليل مع أي طريقة أخرى."],
   searchMethod: ["Search methods", "ابحث عن طريقة"],
   noMethod: ["No matching method", "لا توجد طريقة مطابقة"],
   display: ["Display", "العرض"],
@@ -229,6 +230,12 @@ function methodLabel(id, language) {
   return text(language) === "Arabic" ? method.name[1] : method.name[0]
 }
 
+// False for a method with a fixed Asr (Nojumi): the Asr choice is shown
+// disabled, and the saved school stays as it was.
+function hanafiSupported(id) {
+  return EngineRef.hanafiSupported(id)
+}
+
 function decimalText(value) {
   var numberValue = Number(value)
   if (!isFinite(numberValue)) return "0"
@@ -247,6 +254,13 @@ function methodDescription(method, language, methodSettings) {
     ? EngineRef.methodParameters({ method: 99, methodSettings: methodSettings })
     : method
   var parts = [methodValueText("Fajr", params.fajr, 0, language)]
+  if (method.code === "NOJUMI") {
+    parts.push(label("Maghrib", language) + (text(language) === "Arabic"
+      ? " 3.75° / 4.5° إيران" : " 3.75° / 4.5° Iran"))
+    parts.push(methodValueText("Isha", params.isha, params.ishaMinutes, language)
+      + (text(language) === "Arabic" ? " (تقديري)" : " (estimated)"))
+    return parts.join(" · ")
+  }
   if (method.id === 99) {
     if (params.maghrib > 0)
       parts.push(methodValueText("Maghrib", params.maghrib, 0, language))
@@ -973,6 +987,7 @@ if (typeof module !== "undefined") {
     optionLabel: optionLabel,
     optionModel: optionModel,
     methodOptions: methodOptions,
+    hanafiSupported: hanafiSupported,
     methodLabel: methodLabel,
     suggestedMethod: suggestedMethod,
     tuneValues: tuneValues,

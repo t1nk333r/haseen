@@ -43,12 +43,12 @@
     "calculationMethod": {
       "type": "integer",
       "default": 4,
-      "description": "Calculation method (0-99). Calculation authority. Pick it on the panel; ids are AlAdhan's: 0 Jafari, 1 Karachi, 2 ISNA, 3 MWL, 4 Umm al-Qura (default), 5 Egypt, 7 Tehran, 8 Gulf, 9 Kuwait, 10 Qatar, 11 Singapore, 12 France, 13 Turkey, 14 Russia, 15 Moonsighting, 16 Dubai, 17 Malaysia, 18 Tunisia, 19 Algeria, 20 Indonesia, 21 Morocco, 22 Portugal, 23 Jordan, 99 custom."
+      "description": "Calculation method (0-1000). Calculation authority. Pick it on the panel; ids are AlAdhan's: 0 Jafari, 1 Karachi, 2 ISNA, 3 MWL, 4 Umm al-Qura (default), 5 Egypt, 7 Tehran, 8 Gulf, 9 Kuwait, 10 Qatar, 11 Singapore, 12 France, 13 Turkey, 14 Russia, 15 Moonsighting, 16 Dubai, 17 Malaysia, 18 Tunisia, 19 Algeria, 20 Indonesia, 21 Morocco, 22 Portugal, 23 Jordan, plus local id 1000 Nojumi (A.R.C., Qom), 99 custom."
     },
     "hanafi": {
       "type": "boolean",
       "default": false,
-      "description": "Hanafi Asr"
+      "description": "Hanafi Asr. Kept but not applied under Nojumi (1000), which uses the standard Asr."
     },
     "highLatitudeRule": {
       "type": "string",
@@ -58,7 +58,7 @@
     "midnightMode": {
       "type": "string",
       "default": "Standard",
-      "description": "Midnight calculation (one of: Standard, Jafari)"
+      "description": "Midnight calculation (one of: Standard, Jafari). Kept but not applied under Nojumi (1000), which uses midnight between sunset and Fajr."
     },
     "shafaq": {
       "type": "string",
@@ -118,17 +118,12 @@
     "highlightBeforeMinutes": {
       "type": "integer",
       "default": 15,
-      "description": "Accent before prayer (minutes) (0-120)"
+      "description": "Accent before prayer (minutes) (0-120). With notifications on, the advance reminder comes this many minutes ahead too, and 0 sends none. A notifyBeforeMinutes value saved before plan 229 is still honoured for the reminder and wins over this."
     },
     "notifications": {
       "type": "boolean",
       "default": false,
       "description": "Prayer notifications"
-    },
-    "notifyBeforeMinutes": {
-      "type": "integer",
-      "default": 10,
-      "description": "Notify before prayer (minutes) (0-120)"
     },
     "notificationGraceMinutes": {
       "type": "integer",

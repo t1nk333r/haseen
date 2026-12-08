@@ -126,6 +126,10 @@ Scope {
         // A pairing that went through (or an unpair) ends its wait.
         const next = Object.assign({}, root.pairing);
         let changed = false;
+        // Only a request still being made stays announced: one the device
+        // stopped making (rejected, timed out, paired), or a device gone from
+        // the scan, is announced again when it asks again.
+        const announced = {};
         for (const d of scan.devices) {
             if ((next[d.id] === "requesting" && d.paired) || (next[d.id] === "removing" && !d.paired)) {
                 if (next[d.id] === "requesting")
@@ -133,13 +137,18 @@ Scope {
                 delete next[d.id];
                 changed = true;
             }
-            if (d.pairRequestedByPeer && !root.announced[d.id] && root.panelsOpen === 0) {
-                const a = Object.assign({}, root.announced);
-                a[d.id] = true;
-                root.announced = a;
-                Quickshell.execDetached([root.binDir + "/haseen-notification-send", "-a", "KDE Connect", "-i", "kdeconnect", I18n.tr("%1 wants to pair", d.name), I18n.tr("Check the key %1 in the KDE Connect panel", Model.formatKey(d.verificationKey))]);
+            if (!d.pairRequestedByPeer)
+                continue;
+            if (root.announced[d.id]) {
+                announced[d.id] = true;
+            } else if (root.panelsOpen === 0) {
+                announced[d.id] = true;
+                // The button opens the panel the body points to; the sender
+                // waits on the click, so it runs detached.
+                Quickshell.execDetached([root.binDir + "/haseen-notification-send", "-a", "KDE Connect", "-i", "kdeconnect", I18n.tr("%1 wants to pair", d.name), I18n.tr("Check the key %1 in the KDE Connect panel", Model.formatKey(d.verificationKey)), "--action-label", I18n.tr("Open"), "--exec", root.binDir + "/haseen", "shell", "ipc", "panel", "toggle", root.pluginId]);
             }
         }
+        root.announced = announced;
         if (changed)
             root.pairing = next;
         root.select(Model.pickDevice(scan.devices, root.selectedId));

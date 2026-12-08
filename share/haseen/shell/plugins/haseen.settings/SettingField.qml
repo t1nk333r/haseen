@@ -6,8 +6,9 @@ import "Model.js" as Model
 // Written for haseen's port (plan 096); no upstream code.
 // One declared setting: its key, type and description, the effective value
 // (marked when shell.json sets it), and an editor for its type. A boolean
-// flips on click; anything else is typed and staged on Enter or when the
-// field loses focus, and parsed for its type (arrays and objects as JSON).
+// flips on click; anything else is typed and staged on Enter, when the
+// field loses focus or when the form is saved, and parsed for its type
+// (arrays and objects as JSON).
 // Reset drops the key from shell.json, back to the manifest default.
 Item {
     id: root
@@ -22,6 +23,14 @@ Item {
     signal reset
 
     readonly property var shownValue: hasPending ? pending : resetting ? field.defaultValue : field.value
+
+    // Stages what is typed but not yet staged. Save calls it on every field
+    // first: a click on Save takes no focus, so the field being typed in
+    // would otherwise keep its value to itself (plan 236).
+    function commit(): void {
+        if (field.type !== "boolean" && input.text !== Model.formatValue(field.type, shownValue))
+            edited(input.text);
+    }
 
     height: column.implicitHeight + Theme.gap
 
@@ -91,6 +100,7 @@ Item {
             TextInput {
                 id: input
 
+                objectName: "setting-" + root.field.key
                 anchors.fill: parent
                 anchors.leftMargin: Theme.gap
                 anchors.rightMargin: Theme.gap
@@ -102,8 +112,8 @@ Item {
                 font.pixelSize: Theme.font.body
                 clip: true
                 onAccepted: root.edited(text)
-                onActiveFocusChanged: if (!activeFocus && text !== Model.formatValue(root.field.type, root.shownValue))
-                    root.edited(text)
+                onActiveFocusChanged: if (!activeFocus)
+                    root.commit()
             }
         }
 

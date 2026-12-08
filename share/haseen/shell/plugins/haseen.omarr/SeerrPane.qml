@@ -133,6 +133,10 @@ Column {
             load(1);
         else if (id === "search" && searchField.text.trim() !== "")
             load(1);
+        // The field takes the keys, so typing a title types it rather than
+        // moving the fleet cursor; search() hands them back.
+        if (id === "search")
+            searchField.forceActiveFocus();
     }
 
     function load(page: int): void {

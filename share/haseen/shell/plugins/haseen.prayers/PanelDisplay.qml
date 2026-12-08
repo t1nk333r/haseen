@@ -298,12 +298,27 @@ Column {
         id: schoolChoice
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
+        enabled: displayRoot.host.hanafiSupported
+        opacity: enabled ? 1 : 0.5
         options: Model.optionModel(Model.SCHOOLS, displayRoot.host.language)
         value: displayRoot.host.school === 1 ? "Hanafi" : "Shafi"
         onChanged: function(next) {
           displayRoot.host.setSetting("hanafi", next === "Hanafi")
         }
       }
+    }
+
+    // Only while a method fixes Asr and midnight (Nojumi): says so, and
+    // that the saved choices are kept.
+    Text {
+      textFormat: Text.PlainText
+      visible: !displayRoot.host.hanafiSupported
+      width: parent.width
+      text: Model.uiLabel("nojumiNote", displayRoot.host.language)
+      wrapMode: Text.WordWrap
+      color: displayRoot.host.faint
+      font.family: displayRoot.host.nameFontFamily
+      font.pixelSize: displayRoot.host.fCaption
     }
 
     Item {
