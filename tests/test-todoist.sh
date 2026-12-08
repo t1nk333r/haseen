@@ -13,8 +13,10 @@
 # upstream and haseen node suites over Model.js, haseen-todoist.sh (the token
 # only in a piped curl config, only to api.todoist.com, the legacy state
 # directory used in place, 0700/0600, --dry-run), and the service, bar widget
-# and panel in the real Quickshell engine against a scripted curl. The token
-# is a fixture string, never a real one.
+# and panel in the real Quickshell engine against a scripted curl, with
+# upstream 1.15-1.16's project and label line, quick add's @label matching,
+# the bar cell's three-digit width and the keys handed back (plan 228). The
+# token is a fixture string, never a real one.
 
 P="$HASEEN_PATH/shell/plugins/haseen.todoist"
 M="$P/manifest.json"
@@ -68,7 +70,7 @@ FIX="$SANDBOX/fixtures"
 mkdir -p "$FIX"
 today=$(date +%Y-%m-%d)
 jq -n --arg today "$today" '{results: [
-    {id: "101", content: "File the report", priority: 4, due: {date: "2001-01-01", string: "1 Jan"}},
+    {id: "101", content: "File the report", priority: 4, due: {date: "2001-01-01", string: "1 Jan"}, project_id: "p1", labels: ["errands"]},
     {id: "102", content: "Water <b>plants</b>", priority: 1, due: {date: $today, string: "today"}},
     {id: "103", content: "Call Sam", priority: 3, due: {date: $today, string: "today 9am"}}
 ], next_cursor: null}' >"$FIX/today.json"
@@ -91,7 +93,14 @@ case "$method $url" in
 "GET https://api.todoist.com/api/v1/tasks/filter?query=%23Inbox"*) printf "{\"results\":[{\"id\":\"201\",\"content\":\"In the inbox\"}],\"next_cursor\":null}\n200" ;;
 "GET https://api.todoist.com/api/v1/tasks/filter"*) cat "$CURL_FIX/today.json"; printf "\n200" ;;
 "GET https://api.todoist.com/api/v1/tasks?"*) cat "$CURL_FIX/all-page.json"; printf "\n200" ;;
-"POST https://api.todoist.com/api/v1/tasks/quick") printf "{\"id\":\"104\"}\n200" ;;
+"GET https://api.todoist.com/api/v1/projects?limit=200") printf "{\"results\":[{\"id\":\"p1\",\"name\":\"Home\"}],\"next_cursor\":null}\n200" ;;
+"GET https://api.todoist.com/api/v1/labels?limit=200") printf "{\"results\":[{\"id\":\"l1\",\"name\":\"errands\"},{\"id\":\"l2\",\"name\":\"Work Stuff\"}],\"next_cursor\":null}\n200" ;;
+"POST https://api.todoist.com/api/v1/tasks/quick")
+    case "$*" in
+    *broken*) printf "{\"id\":\"105\"}\n200" ;;
+    *) printf "{\"id\":\"104\"}\n200" ;;
+    esac ;;
+"POST https://api.todoist.com/api/v1/tasks/105") printf "{\"error\":\"down\"}\n503" ;;
 "POST https://api.todoist.com/api/v1/tasks/"*"/close") printf "\n204" ;;
 "POST https://api.todoist.com/api/v1/tasks/"*) printf "{}\n200" ;;
 "DELETE https://api.todoist.com/api/v1/tasks/"*) printf "\n204" ;;
@@ -116,6 +125,10 @@ capture bash -c 'printf "{\"filter\":\"#Work\"}" | "$1" set' _ "$H"
 assert_eq "helper set merges keys" "all|#Work|true" "$(jq -r '[.barCountMode, .filter, (.apiToken == env.TOKEN)] | map(tostring) | join("|")' "$state/settings.json")"
 capture bash -c 'printf "{\"apiToken\":\"x\",\"rm\":1}" | "$1" set' _ "$H"
 assert_status "helper set refuses unknown keys" 1 "$STATUS"
+capture bash -c 'printf "{\"showTaskMeta\":\"yes\"}" | "$1" set' _ "$H"
+assert_status "helper set refuses a showTaskMeta that is not a boolean" 1 "$STATUS"
+capture bash -c 'printf "{\"showTaskMeta\":false}" | "$1" set' _ "$H"
+assert_eq "helper set keeps showTaskMeta false (plan 228)" "0|false" "$STATUS|$(jq -r .showTaskMeta "$state/settings.json")"
 
 : >"$LOG"
 : >"$CONF"
@@ -174,6 +187,7 @@ else
 import QtQuick
 import Quickshell
 import qs.Haseen
+import qs.Haseen.Widgets
 
 ShellRoot {
     id: probe
@@ -194,12 +208,56 @@ ShellRoot {
         return o;
     }
 
+    // Every item under one, depth first, that answers pred.
+    function find(item: var, pred: var): var {
+        const out = [];
+        const walk = it => {
+            if (!it)
+                return;
+            if (pred(it))
+                out.push(it);
+            for (let i = 0; i < it.children.length; i++)
+                walk(it.children[i]);
+        };
+        walk(item);
+        return out;
+    }
+
+    function metaRows(): var {
+        const out = {};
+        for (const row of probe.find(probe.panel, it => it.metaLabel !== undefined && it.task !== undefined))
+            if (row.task)
+                out[row.task.id] = row.metaLabel;
+        return out;
+    }
+
+    // Which of the panel's keys and quick add holds focus in the panel's
+    // scope. An offscreen window is never active, so no item has active
+    // focus; the focus a hidden field kept is what took the keys away.
+    function focusName(): string {
+        const keys = probe.find(probe.panel, it => it.objectName === "todoistKeys")[0];
+        return keys && keys.focus ? "todoistKeys" : probe.quickAdd() && probe.quickAdd().focus ? "quick add" : "neither";
+    }
+
+    function quickAdd(): var {
+        return probe.find(probe.panel, it => it.placeholderText !== undefined && String(it.placeholderText).indexOf("Add a task") === 0)[0];
+    }
+
     FloatingWindow {
         id: win
 
         visible: true
         implicitWidth: 420
         implicitHeight: 560
+
+        // The bar cell a three-digit count takes (plan 228).
+        BarButton {
+            id: ref
+
+            inBar: true
+            glyph: "x"
+            text: "999"
+        }
     }
 
     // haseen:ui-timeout
@@ -222,18 +280,58 @@ ShellRoot {
             }
             const s = probe.svc;
             if (probe.step === 0 && s.lastSyncedAt > 0 && !s.loading) {
-                probe.widget = probe.make("Widget.qml", { pluginId: "haseen.todoist" });
+                probe.widget = probe.make("Widget.qml", { pluginId: "haseen.todoist", inBar: true });
                 probe.panel = probe.make("Panel.qml", { pluginId: "haseen.todoist", width: 420, height: 520 });
                 probe.seen.loaded = { stateDir: s.stateDir, tasks: s.tasks.map(t => t.id), overdue: s.overdueCount,
                     bar: probe.widget.text, glyph: probe.widget.glyph !== "", tooltip: s.tooltipText, panelOpen: s.panelOpen,
-                    settingsView: probe.panel.settingsView };
+                    settingsView: probe.panel.settingsView, width: probe.widget.implicitWidth, natural: probe.widget.contentWidth,
+                    reserve: ref.implicitWidth };
+                probe.step = 9;
+            } else if (probe.step === 9 && Object.keys(probe.metaRows()).length === s.tasks.length) {
+                // The rows are laid out a tick after the panel is made.
+                probe.seen.metaOff = probe.metaRows();
+                s.setShowTaskMeta(true);
+                // Quick add has the keys; opening the key list hides it.
+                probe.quickAdd().forceActiveFocus();
+                probe.seen.focus = { field: probe.focusName() };
+                probe.panel.helpOpen = true;
+                probe.step = 10;
+            } else if (probe.step === 10) {
+                probe.seen.focus.help = probe.focusName();
+                probe.panel.helpOpen = false;
+                probe.quickAdd().forceActiveFocus();
+                probe.panel.settingsView = true;
+                probe.step = 11;
+            } else if (probe.step === 11) {
+                probe.seen.focus.settings = probe.focusName();
+                probe.panel.settingsView = false;
+                probe.step = 12;
+            } else if (probe.step === 12 && Object.keys(s.projectsById).length > 0 && !s.loading
+                    && Object.keys(probe.metaRows()).length === s.tasks.length) {
+                probe.seen.meta = { on: s.showTaskMeta, rows: probe.metaRows() };
                 s.requestComplete("103");
                 probe.step = 1;
             } else if (probe.step === 1 && s.completingTaskIds.length === 0 && !s.loading) {
                 probe.seen.completed = { tasks: s.tasks.map(t => t.id) };
                 s.submitQuickAdd("buy milk");
                 probe.step = 2;
-            } else if (probe.step === 2 && s.quickAddDone > 0 && !s.loading) {
+            } else if (probe.step === 2 && s.quickAddDone > 0 && !s.quickAddSubmitting && !s.loading) {
+                // An "@word" is matched to a label and set on the new task.
+                s.submitQuickAdd("pay rent @err");
+                probe.step = 21;
+            } else if (probe.step === 21 && s.quickAddDone > 1 && !s.quickAddSubmitting && !s.loading) {
+                probe.seen.labelled = { error: s.errorText };
+                // The task is made but its labels are refused (503): the
+                // warning must outlive the refresh that follows.
+                probe.stamp = s.lastSyncedAt;
+                s.submitQuickAdd("broken thing @err");
+                probe.step = 22;
+            } else if (probe.step === 22 && s.quickAddDone > 2 && !s.quickAddSubmitting && !s.loading && s.lastSyncedAt > probe.stamp) {
+                probe.seen.warned = { error: s.errorText, failure: s.failure === null };
+                s.userRefresh();
+                probe.step = 23;
+            } else if (probe.step === 23 && !s.loading && s.listFetch === null) {
+                probe.seen.warnCleared = { error: s.errorText };
                 // The bar count's mode changed while a count runs: the
                 // Inbox count in flight must not show as the total.
                 s.setBarCountMode("inbox");
@@ -285,8 +383,26 @@ EOF
     assert_eq "engine: tooltip" "Todoist: 3 today" "$(r .loaded.tooltip)"
     assert_eq "engine: an open panel tells the service" "true" "$(r .loaded.panelOpen)"
     assert_eq "engine: a token opens the task list, not Settings" "false" "$(r .loaded.settingsView)"
+    assert_eq "engine: a bar count keeps a three-digit cell, wider than the count alone" "true|true" \
+        "$(r '[(.loaded.width == .loaded.reserve), (.loaded.width > .loaded.natural)] | map(tostring) | join("|")')"
+    assert_eq "engine: no project or label line while Settings leaves it off" '{"101":"","102":"","103":""}' "$(jq -c .metaOff <<<"${result:-"{}"}")"
+    assert_eq "engine: the line on: #Project then @labels, from the project names" "true|#Home  @errands|" \
+        "$(r '[.meta.on, .meta.rows["101"], .meta.rows["102"]] | map(tostring) | join("|")')"
+    assert_eq "engine: the project names were asked for once" "1" "$(grep -c 'GET https://api.todoist.com/api/v1/projects?limit=200 ' "$LOG")"
+    assert_eq "engine: the line's setting was saved" "true" "$(jq -r .showTaskMeta "$state/settings.json")"
+    assert_eq "engine: quick add had the keys" "quick add" "$(r .focus.field)"
+    assert_eq "engine: the keys come back when the key list opens over quick add" "todoistKeys" "$(r .focus.help)"
+    assert_eq "engine: the keys come back when Settings opens over quick add" "todoistKeys" "$(r .focus.settings)"
     assert_contains "engine: completing closes the task on the server" "$(cat "$LOG")" "POST https://api.todoist.com/api/v1/tasks/103/close"
     assert_contains "engine: quick add goes through Todoist's parser, due today" "$(cat "$LOG")" 'POST https://api.todoist.com/api/v1/tasks/quick ARGV:-sS --max-time 10 --proto =https -X POST -w \n%{http_code} -H Content-Type: application/json --data-binary {"text":"buy milk today"}'
+    assert_eq "engine: only the two quick adds with an @word ask for the labels" "2" "$(grep -c 'GET https://api.todoist.com/api/v1/labels?limit=200 ' "$LOG")"
+    assert_contains "engine: the matched @word leaves the text Todoist parses" "$(cat "$LOG")" '--data-binary {"text":"pay rent today"}'
+    assert_contains "engine: the matched label is set on the new task" "$(grep 'POST https://api.todoist.com/api/v1/tasks/104 ' "$LOG")" '{"labels":["errands"]}'
+    assert_eq "engine: and no error after the labelled quick add" "" "$(r .labelled.error)"
+    assert_eq "engine: refused labels leave a warning that outlives the list's refresh" \
+        "Added the task, but couldn't set its labels: Todoist is failing right now (HTTP 503). down|true" \
+        "$(r '[.warned.error, .warned.failure] | map(tostring) | join("|")')"
+    assert_eq "engine: a refresh the user asks for clears the warning" "" "$(r .warnCleared.error)"
     assert_eq "engine: a count asked for while one runs waits for it" "true" "$(r .countAsked.pending)"
     assert_eq "engine: the count in flight for the old mode is dropped, the new mode's shown" "2000|true|Todoist: 2000+ total" \
         "$(r '[.count.value, .count.truncated, .count.tooltip] | map(tostring) | join("|")')"

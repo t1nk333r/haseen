@@ -20,9 +20,11 @@ import "Picker.js" as Picker
 // the panel first, so the keys land in the window that had focus (the
 // startupDelayMs setting covers the hand-back). Opened from a hotkey, the
 // first Enter only shows the cursor on row 0, so a stray Enter cannot type
-// the clipboard unasked. `/` focuses the filter (Escape there clears it and
-// gives the keys back to the list); `s` pins a Recent row as a snippet; `dd`
-// or `x` deletes the cursor snippet; Escape closes.
+// the clipboard unasked; a typed filter puts the cursor on its first match.
+// `/` focuses the filter (Escape there clears it and gives the keys back to
+// the list; with a filter set, Escape in the list clears it too); `s` pins a
+// Recent row as a snippet; `dd` or `x` deletes the cursor snippet; Escape
+// closes.
 Column {
     id: root
 
@@ -153,13 +155,24 @@ Column {
     function pin(): void {
         disarmDelete();
         const row = currentRow();
-        if (!row || row.kind !== "recent" || decoder.running)
+        if (!row || row.kind !== "recent" || decoder.running || refuseUnreadable())
             return;
         decoder.command = ["sh", "-c", "printf '%s\\t\\n' \"$1\" | cliphist decode", "sh", row.id];
         decoder.running = true;
     }
 
+    // A typist.json that does not parse loads as no snippets; writing the
+    // list back would replace the user's whole file (plan 236).
+    function refuseUnreadable(): bool {
+        if (snippetConfig.unreadable !== true)
+            return false;
+        notice = I18n.tr("typist.json is not valid JSON: fix it first (right click the bar button).");
+        return true;
+    }
+
     function writeSnippets(next: var, message: string): void {
+        if (refuseUnreadable())
+            return;
         // Adopted at once: the file watch only feeds the write back a moment
         // later, and a second pin in between would compute from the old list.
         snippetConfig = next;
@@ -203,6 +216,14 @@ Column {
 
     onRowsChanged: if (cursorIndex > rows.length - 1)
         cursorIndex = Math.max(0, rows.length - 1)
+    // A typed filter is a deliberate pick: its first match takes the cursor,
+    // so Enter types it rather than the clipboard row or whatever slid under
+    // the old cursor (plan 236). The first-Enter guard is for a stray hotkey
+    // Enter, which never types a filter.
+    onFilterTextChanged: if (filterText.trim() !== "" && rows.length > 1) {
+        cursorIndex = 1;
+        cursorActive = true;
+    }
 
     width: Theme.fontSize * 32
     spacing: Theme.gap
@@ -223,6 +244,7 @@ Column {
         printErrors: false
         onLoaded: root.snippetConfig = Picker.parseSnippets(text())
         onLoadFailed: root.snippetConfig = Picker.parseSnippets("")
+        onSaveFailed: root.notice = I18n.tr("Could not save typist.json.")
         onFileChanged: reload()
     }
 
@@ -322,6 +344,9 @@ Column {
         height: header.height
         focus: true
 
+        // PanelPopup's window Shortcut takes Escape before any item; while
+        // a filter is set, Escape clears it instead of closing (plan 236).
+        Keys.onShortcutOverride: event => event.accepted = event.key === Qt.Key_Escape && root.filterText !== ""
         Keys.onPressed: event => {
             const k = event.key;
             const t = event.text;
@@ -367,6 +392,8 @@ Column {
             }
 
             Text {
+                id: title
+
                 anchors.left: heroGlyph.right
                 anchors.leftMargin: Theme.gap
                 anchors.verticalCenter: parent.verticalCenter
@@ -377,18 +404,33 @@ Column {
             }
 
             Text {
+                anchors.left: title.right
+                anchors.leftMargin: Theme.gap
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                width: parent.width / 2
                 horizontalAlignment: Text.AlignRight
-                text: root.notice !== "" ? root.notice : root.typing ? I18n.tr("Typing…") : I18n.tr("Pick a text to type")
+                text: root.typing ? I18n.tr("Typing…") : I18n.tr("Pick a text to type")
                 textFormat: Text.PlainText
-                elide: Text.ElideLeft
+                elide: Text.ElideRight
                 color: Theme.muted
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.font.body
             }
         }
+    }
+
+    // Notices are whole sentences: a line of their own under the header,
+    // wrapped, as haseen.settings shows its notice (plan 236).
+    Text {
+        objectName: "notice"
+        width: parent.width
+        visible: text !== ""
+        wrapMode: Text.WordWrap
+        text: root.notice
+        textFormat: Text.PlainText
+        color: Theme.muted
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.font.body
     }
 
     Rectangle {
@@ -411,6 +453,7 @@ Column {
             font.family: Theme.fontFamily
             font.pixelSize: Theme.font.subtitle
             clip: true
+            Keys.onShortcutOverride: event => event.accepted = event.key === Qt.Key_Escape && root.filterText !== ""
             onTextChanged: {
                 root.disarmDelete();
                 root.filterText = text;
