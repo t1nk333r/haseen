@@ -804,22 +804,29 @@ else
     cat >"$h/shell.qml" <<'QML'
 import QtQuick
 import Quickshell
+import qs.Haseen
 import "plugins/haseen.wooting" as W
 ShellRoot {
     FloatingWindow {
         visible: true; implicitWidth: 1100; implicitHeight: 700
         W.Widget { id: w; height: 28; pluginId: "haseen.wooting"; settings: ({}) }
+        W.Widget { id: kept; height: 28; pluginId: "haseen.wooting"; settings: ({ hideWhenAbsent: false }) }
         W.Panel { id: p; y: 40; pluginId: "haseen.wooting"; settings: ({}) }
     }
     function line(tag, o) { console.warn("RESULT " + tag + " " + JSON.stringify(o)); }
     Timer {
         interval: 600; running: true
-        onTriggered: { line("before", { shown: w.visible, width: w.implicitWidth }); t2.running = true; }
+        onTriggered: {
+            line("before", { shown: w.visible, width: w.implicitWidth });
+            line("kept-absent", { shown: kept.visible, muted: Qt.colorEqual(kept.color, Theme.muted) });
+            t2.running = true;
+        }
     }
     Timer {
         id: t2; interval: 3000
         onTriggered: {
             line("after", { shown: w.visible, text: w.text, profiles: p.keyboard.profiles.map(x => x.name), active: p.keyboard.active });
+            line("kept-present", { shown: kept.visible, live: Qt.colorEqual(kept.color, Theme.barForeground) });
             line("rows", p.children.filter(c => c.swatch !== undefined).map(c => c.detail + "|" + c.swatch));
             p.choose(2);
             t3.running = true;
@@ -865,6 +872,9 @@ QML
     if [[ $STATUS == 0 ]]; then _pass; else _fail "the harness completes in the real engine (exit $STATUS)" "$(tail -n 20 <<<"$OUTPUT")"; fi
     result() { sed -n "s/^.*RESULT $1 //p" <<<"$OUTPUT" | head -n1; }
     assert_eq "no keyboard: the widget takes no room" '{"shown":false,"width":0}' "$(result before)"
+    # hideWhenAbsent off keeps the cell, dimmed as its siblings dim (plan 237).
+    assert_eq "hideWhenAbsent off, no keyboard: the glyph stays, dimmed" '{"shown":true,"muted":true}' "$(result kept-absent)"
+    assert_eq "and in the bar colour once the keyboard is there" '{"shown":true,"live":true}' "$(result kept-present)"
     assert_eq "the daemon appears: the widget shows the short name, the panel lists the stored profiles" \
         '{"shown":true,"text":"Typing","profiles":["1 Typing Profile","Profile 2","Profile 3","Profile 4"],"active":0}' "$(result after)"
     assert_eq "each profile row shows its own settings and colour, and nothing it does not know (plan 153)" \
