@@ -53,7 +53,7 @@ wherever the text adds nothing. Hiding a stopped player removes an element.
 | Widget | Change | Omarchy reference (v4.6.0-rc2) | Test |
 |---|---|---|---|
 | haseen.network | hover text "Sign in to network" behind a captive portal, "Limited internet access" on a limited link, none otherwise | `shell/plugins/panels/network/Panel.qml:1292-1293` | `tests/test-network-panel.sh` |
-| haseen.active-window | hover text: the whole title, when the bar cut it | `shell/plugins/bar/widgets/ActiveWindow.qml:63` | `tests/test-bar-basics.sh` |
+| haseen.active-window | hover text: the whole title, when the bar shows less of it | `shell/plugins/bar/widgets/ActiveWindow.qml:63` | `tests/test-bar-basics.sh` |
 | haseen.media | hidden while the chosen player has no title and no artist; hover text: the whole label, when the bar cut it or shows only the glyph | `shell/plugins/services/media/BarWidget.qml:14,27,107` | `tests/test-media.sh`, `tests/test-widgets-a.sh` |
 | haseen.kblayout | hover text: the layout's name and " · Super + I" | `shell/plugins/bar/widgets/KeyboardLayout.qml:264`, `KeyboardLayoutModel.js:120-125` | `tests/test-keyboard.sh` |
 | haseen.audio | a right click mutes the output and the input, or unmutes both when nothing is audible; the middle click still mutes the output alone | `shell/plugins/panels/audio/Panel.qml:720-724` (`toggleAllMuted` at `:527-532`) | `tests/test-audio-panel.sh` |
@@ -81,11 +81,14 @@ panel already says "Sign in to network", and one wording reads better.
 ### haseen.active-window
 
 The widget names what it shows, `shown` (the title less a trailing app name,
-plan 155), and sets `barTooltip` to the raw title when the shown text is cut:
-by the character budget (`text !== shown`) or by the optional pixel clamp
-(`maxTextWidth > 0 && labelWidth >= maxTextWidth`, BarButton's own
-`labelWidth`). A title that fits has no hover text. Omarchy shows its title on
-every hover; haseen's widget already shows the whole title in that case.
+plan 155), and sets `barTooltip` to the raw title whenever the bar shows less
+than it: by the character budget, by dropping the app's name (both caught by
+`text !== title`), or by the optional pixel clamp (`maxTextWidth > 0 &&
+labelWidth >= maxTextWidth`, BarButton's own `labelWidth`). A title the bar
+shows whole has no hover text. Omarchy shows its title on every hover; haseen's
+widget already shows the whole title in that case. (Review: the first version
+compared with `shown`, so a title shown without its " - App" suffix had no
+hover text.)
 
 ### haseen.media
 
