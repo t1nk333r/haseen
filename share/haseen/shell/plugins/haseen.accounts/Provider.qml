@@ -13,7 +13,8 @@ import "Accounts.js" as Accounts
 // Every row runs the CLI's own verb in haseen's floating terminal
 // (`haseen config terminal -- …`): `add` needs a TTY for its name prompt and
 // the CLI's own browser hand-off, and `use` and `list` print the sentence
-// that says what changed. Credentials stay where the CLI put them, and the
+// that says what changed. The account in use starts a new session as it
+// instead, in the agent's own terminal (`haseen agent start`, plan 246). Credentials stay where the CLI put them, and the
 // list prints display fields only (plan 108).
 Scope {
     id: root
@@ -71,12 +72,12 @@ Scope {
     }
 
     // Enter: the CLI's verb in a floating terminal, which stays open until
-    // Enter so its output can be read.
+    // Enter so its output can be read; an agent opens its own.
     function run(row: var): void {
         const cmd = Accounts.command(row);
         if (cmd.length === 0)
             return;
-        Apps.launch([cli, "config", "terminal", "--", cli].concat(cmd));
+        Apps.launch((Accounts.ownWindow(row) ? [cli] : [cli, "config", "terminal", "--", cli]).concat(cmd));
     }
 
     // One read-only list per open of the launcher. A run that fails leaves

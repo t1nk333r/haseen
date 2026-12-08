@@ -47,8 +47,9 @@ Item {
   property bool _probed: false
 
   // Bringing an interface up or down needs root. haseen's helper re-reads the
-  // profile and refuses one with hooks before it asks polkit, so a file that
-  // changed since the listing cannot slip a PostUp past the row's check.
+  // profile and refuses one with hooks or SaveConfig = true before it asks
+  // polkit, so a file that changed since the listing is checked again. It
+  // cannot hold the file still through polkit's prompt (plan 239).
   readonly property string _helper: Paths.haseenPath.replace(/\/share\/haseen\/?$/, "") + "/bin/haseen-vpn-awg"
 
   function elevate(args) {
