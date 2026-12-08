@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# haseen:summary Clear the three Cloudflare WARP setup steps the haseen.vpn panel names: terms, service, register
+# haseen:args <terms|service|register> [--dry-run]
+#
+# The setup steps of WarpBackend.qml and model/Warp.js of
+# jkoestinger/omarchy-vpn 1.5.0 (e0f2d97, 48efd31; MIT, Copyright (c) 2026
+# Justin Köstinger), as one haseen command, plan 227. Upstream's panel runs
+# `warp-cli registration show`, `sudo systemctl enable --now warp-svc` and
+# `warp-cli registration new` in a terminal; here the panel runs this in
+# `haseen config terminal`, so the one step that needs root goes through
+# run_root and every step takes --dry-run.
+#
+# Accepting Cloudflare's terms stays the user's answer: `terms` runs warp-cli
+# at a terminal, where it asks, and never passes --accept-tos. warp-cli is
+# Cloudflare's (cloudflare-warp-bin, AUR); nothing here installs it, and a
+# missing one is answered with `haseen install app cloudflare-warp`, which
+# applies haseen's package-source order.
+set -Eeuo pipefail
+# shellcheck source=../share/haseen/lib/common.sh
+source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
+
+usage() {
+    cat <<'EOF'
+Usage: haseen vpn warp <step> [--dry-run]
+
+  terms     run `warp-cli registration show`, which asks you to accept
+            Cloudflare's terms of service once
+  service   enable and start warp-svc (systemctl, through sudo)
+  register  register this device: `warp-cli registration new`
+
+The haseen.vpn panel names the step WARP is waiting on and runs it here in a
+floating terminal. Install WARP with: haseen install app cloudflare-warp
+EOF
+}
+
+parse_common_flags "$@"
+set -- "${REST[@]}"
+(($# == 1)) || {
+    usage >&2
+    exit 2
+}
+
+need_warp() {
+    have warp-cli || die "warp-cli is not installed. Install it with: haseen install app cloudflare-warp"
+}
+
+case "$1" in
+terms)
+    need_warp
+    run warp-cli registration show
+    ;;
+service)
+    need_warp
+    run_root systemctl enable --now warp-svc.service
+    ;;
+register)
+    need_warp
+    run warp-cli registration new
+    ;;
+*)
+    usage >&2
+    exit 2
+    ;;
+esac

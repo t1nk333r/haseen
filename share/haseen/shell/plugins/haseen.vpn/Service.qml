@@ -6,6 +6,9 @@
 // here from the panel; a terminal for credentials through `haseen config
 // terminal`; the exclusive-connect wait reads every 2 s for up to 10 s; the
 // refresh is a 5 s sampler that acts every refreshIntervalSec.
+// Plan 227 (upstream 1.5.0, e0f2d97): the Cloudflare WARP and AmneziaWG
+// backends, and a setup hint that carries the command clearing it, run in
+// `haseen config terminal` from the panel or IPC `setup` (48efd31).
 import QtQuick
 import Quickshell
 import Quickshell.Io
@@ -24,9 +27,12 @@ import "model/Shared.js" as Shared
 //   filter                           panel writes the current filter text here
 //   detected                         tool is installed and has something to offer
 //   setupHint                        optional: what to do about being undetected
+//   setupCommand                     optional: terminal command that resolves setupHint
 //   connected, summary               headline state
 //   details                          [{ label, value }] shown while connected
 //   targets                          [{ key, label, detail, glyph, args }]
+//                                    a row may say `blocked: true`: the backend
+//                                    will refuse it, and the panel dims it
 //                                    a row may carry `copy` instead of args:
 //                                    text the panel puts on the clipboard,
 //                                    never a connect, so exclusivity does not
@@ -54,7 +60,8 @@ Scope {
   // Set when the user picks a chip; "" follows `preferredBackend`.
   property string selectedId: ""
 
-  readonly property var backends: [proton, mullvad, windscribe, nordVpn, networkManager]
+  // The order of the chips, and of the setup hints: the first hint wins.
+  readonly property var backends: [proton, mullvad, windscribe, nordVpn, warp, networkManager, amneziaWg]
   // Tools this machine has. Hiding one is a statement about the widget, not
   // about the machine, so the settings view lists these — including the hidden
   // ones, which would otherwise be unreachable once they were switched off.
@@ -119,13 +126,27 @@ Scope {
   // An installed tool with nothing to show hides itself, so the panel would
   // otherwise tell you to install what you already have. Optional: a backend
   // without the property simply has nothing to say.
-  readonly property string setupHint: {
-    for (var i = 0; i < backends.length; i++) {
-      if (isHidden(backends[i].backendId)) continue
-      var hint = backends[i].setupHint
-      if (hint !== undefined && String(hint) !== "") return String(hint)
-    }
-    return ""
+  //
+  // `setupCommand` resolves that hint and comes from the same backend, so the
+  // panel can run it when the hint is clicked. Empty when that backend has no
+  // command to offer; the hint is then text and nothing more. The properties are
+  // read here rather than inside Shared.pickSetup so the binding tracks them.
+  readonly property var _setup: Shared.pickSetup(backends.map(function(backend) {
+    return { id: backend.backendId, detected: backend.detected, hint: backend.setupHint, command: backend.setupCommand }
+  }), hiddenBackendIds)
+  readonly property string setupHint: _setup.hint
+  readonly property string setupCommand: _setup.command
+
+  // The fix needs a person at a keyboard (a terms prompt, sudo's password), so
+  // a floating terminal owns it, as it owns NetworkManager's credentials. Every
+  // command a backend offers here is a `haseen` command, found through this
+  // tree's bin first. Answers whether a terminal was asked for.
+  function runSetup() {
+    var command = root.setupCommand
+    if (command === "") return false
+    Apps.launch([root.bin + "/haseen-config-terminal", "--", "env",
+      "PATH=" + root.bin + ":" + (Quickshell.env("PATH") || "/usr/bin"), "bash", "-c", command])
+    return true
   }
 
   // ------------------------------------------------------------- public IP
@@ -402,6 +423,16 @@ Scope {
     settings: root.settings
   }
 
+  WarpBackend {
+    id: warp
+    settings: root.settings
+  }
+
+  AmneziaWgBackend {
+    id: amneziaWg
+    settings: root.settings
+  }
+
   // Architecture 6 wants a literal interval: the sampler ticks every 5 s and
   // refreshes every refreshIntervalSec (rounded up to 5 s). It exists only
   // while the plugin is enabled, as the service does.
@@ -445,6 +476,12 @@ Scope {
     function refresh(): string { root.refreshAll(true); root.refreshPublicIp(); return "ok" }
     function status(): string { return root.barSummary }
     function ip(): string { return root.publicIp !== "" ? root.publicIp : "unknown" }
+    // The command that clears the setup hint, run in a terminal as a click on
+    // the hint would. Answers "none" when nothing needs setting up.
+    function setup(): string {
+      var command = root.setupCommand
+      return root.runSetup() ? command : "none"
+    }
     function backends(): string {
       return root.availableBackends.map(function(b) { return b.backendId }).join(" ")
     }
