@@ -1,4 +1,5 @@
 import QtQuick
+import Qt.labs.folderlistmodel
 import Quickshell
 import Quickshell.Io
 import qs.Haseen
@@ -21,7 +22,9 @@ import "Agents.js" as Agents
 //                With settings.accounts, Claude, Codex and Grok get a line
 //                per account once one is signed in or there are two (plan
 //                108): a click makes
-//                new sessions start as it, its pencil renames it;
+//                new sessions start as it, its pencil renames it; a click
+//                on the one in use starts a new session as it, and on a
+//                signed-out one signs it in again (plan 246);
 //   the head     Omarchy's PanelHero with 4.6's hero buttons (Ui/HeroButton.qml,
 //                plan 222): grey squares outlined in the accent under the
 //                pointer;
@@ -44,7 +47,8 @@ import "Agents.js" as Agents
 //   Running      the coding agents running now, read from /proc
 //                (agents-list.sh), read-only;
 //   Usage        settings.usage: the records omarchy's collectors keep in
-//                haseen's state, read as files (plans 108, 124, 146).
+//                haseen's state, read as files (plans 108, 124, 146), every
+//                one in the directory (plan 246).
 //
 // Nothing runs until the panel opens, and nothing polls: one list and one
 // scan when it opens, one more per `r` or change (a list that a later change
@@ -64,6 +68,8 @@ Column {
     readonly property bool showAccounts: settings.accounts === true
     readonly property bool showUsage: settings.usage === true
     readonly property string usageDir: Paths.userState + "/agents/usage/"
+    // The usage records in that directory, as Agents.usageRecords orders them.
+    property var usageRecords: []
     readonly property var commands: Array.isArray(settings.commands) ? settings.commands.map(c => String(c)) : []
     readonly property bool showPaths: settings.paths !== false
     readonly property int rowHeight: Theme.fontSize * (showPaths ? 3.2 : 2.2)
@@ -158,6 +164,26 @@ Column {
         const win = QsWindow.window;
         if (win && typeof win.closeRequested === "function")
             win.closeRequested();
+    }
+
+    // A click on a line (plan 246): a signed-out account signs in again and
+    // the account in use starts a new session as it, each in a window of its
+    // own; another account becomes the one new sessions use.
+    function clickRow(row): void {
+        const argv = Agents.openCommand(root.cli, row);
+        if (argv.length > 0)
+            root.launch(argv);
+        else
+            root.change(Agents.useCommand(root.cli, row));
+    }
+
+    // The usage directory's records, once listed (plan 246).
+    function readUsage(): void {
+        const model = usageLoader.item;
+        const files = [];
+        for (let i = 0; model && i < model.count; i++)
+            files.push(String(model.get(i, "fileName")));
+        root.usageRecords = Agents.usageRecords(files);
     }
 
     // Moves the row at index up (-1) or down (+1): drawn at once, then saved.
@@ -330,6 +356,13 @@ Column {
             return root.press(key, Qt.NoModifier);
         }
 
+        // A click on the line with that key, as the mouse gives it.
+        function click(key: string): void {
+            const row = root.agents.find(a => a.key === key);
+            if (row)
+                root.clickRow(row);
+        }
+
         // The star on a key, listed or not (a line a later change removed).
         function star(key: string): void {
             root.change(Agents.starCommand(root.cli, {
@@ -359,6 +392,7 @@ Column {
                 count: root.rows.length,
                 agents: root.agents.map(a => a.key + (a.default ? ":default" : "")),
                 running: root.rows.map(r => r.name + ":" + r.pid + ":" + r.project),
+                usage: root.usageRecords,
                 offers: root.offers.subscription.concat(root.offers.payg).map(o => o.id),
                 local: root.offers.local.map(o => o.id + (o.short ? ":short" : "") + (o.reason !== "" ? ":unavailable" : "")),
                 models: root.agents.filter(a => a.kind === "local").map(a => {
@@ -608,7 +642,7 @@ Column {
                     hoverEnabled: true
                     enabled: !agentRow.editing
                     onEntered: root.cursor = agentRow.index
-                    onClicked: root.change(Agents.useCommand(root.cli, agentRow.modelData))
+                    onClicked: root.clickRow(agentRow.modelData)
                 }
 
                 Glyph {
@@ -1153,11 +1187,41 @@ Column {
             text: I18n.tr("Usage · as last collected").toUpperCase()
         }
 
-        // One record per collector, read once when the panel opens: Omarchy's
-        // five and haseen's own CLIProxyAPI (cpa, plan 124). A record that is
-        // missing or says nothing draws no line.
+        // The directory's records, listed while the panel is open: Omarchy's
+        // five and haseen's own CLIProxyAPI (cpa, plan 124) first, then any
+        // other collector's (plan 246). Each is read once; a record that
+        // says nothing draws no line. FolderListModel falls back to the
+        // working directory for a missing folder, so it is made only once a
+        // FileView probe (NotAFile = a directory) says the directory is
+        // there, as Plugins.qml does.
+        FileView {
+            id: usageProbe
+
+            property bool isDir: false
+
+            path: root.showUsage ? root.usageDir.replace(/\/$/, "") : ""
+            printErrors: false
+            onLoadFailed: error => usageProbe.isDir = error === FileViewError.NotAFile
+        }
+
+        LazyLoader {
+            id: usageLoader
+
+            active: root.showUsage && usageProbe.isDir
+
+            FolderListModel {
+                folder: Paths.fileUrl(root.usageDir)
+                nameFilters: ["*.json"]
+                showDirs: false
+                showDotAndDotDot: false
+                sortField: FolderListModel.Name
+                onCountChanged: root.readUsage()
+                onStatusChanged: root.readUsage()
+            }
+        }
+
         Repeater {
-            model: root.showUsage ? ["claude", "codex", "grok", "kimi", "fireworks", "cpa"] : []
+            model: root.usageRecords
 
             delegate: Column {
                 id: usageRow
@@ -1171,7 +1235,7 @@ Column {
                 FileView {
                     path: root.usageDir + usageRow.modelData + ".json"
                     printErrors: false
-                    onLoaded: usageRow.line = Agents.usage(text(), root.tx, Date.now())
+                    onLoaded: usageRow.line = Agents.usage(text(), root.tx, Date.now(), usageRow.modelData)
                 }
 
                 Text {

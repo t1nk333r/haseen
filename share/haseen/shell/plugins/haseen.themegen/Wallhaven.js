@@ -46,6 +46,12 @@ function getArgv(cli, id) {
     return [cli, "wallhaven", "get", id];
 }
 
+// Quick Look's large thumbnail (plan 242): the CLI caches the listing's URL
+// and prints the file's path, as `get` does.
+function thumbArgv(cli, id, url) {
+    return [cli, "wallhaven", "thumb", id, url];
+}
+
 function failed(error) {
     return {
         ok: false,
@@ -59,7 +65,8 @@ function failed(error) {
 }
 
 // parseSearch(text) -> {ok, error, page, lastPage, total, seed, items}; an
-// item is {id, thumb, label, url}, the label its resolution.
+// item is {id, thumb, large, label, url}, the label its resolution, thumb the
+// cached small thumbnail and large the URL of the large one (plan 242).
 function parseSearch(text) {
     var data;
     try {
@@ -77,6 +84,7 @@ function parseSearch(text) {
         items.push({
             id: r.id,
             thumb: String(r.thumb || ""),
+            large: String(r.thumb_large_url || ""),
             label: String(r.resolution || r.id),
             url: String(r.url || "")
         });

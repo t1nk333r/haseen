@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # haseen:covers bin/haseen-* share/haseen/default/hypr/** share/haseen/lib/keybinds-scan.lua
 # haseen:covers share/haseen/default/fcitx5/config share/haseen/default/keyd/**
-# haseen:covers share/haseen/shell/plugins/*/manifest.json share/haseen/lib/*
+# haseen:covers share/haseen/shell/plugins/*/manifest.json share/haseen/lib/* share/haseen/shell/shell.qml
 # haseen:covers share/haseen/shell/plugins/haseen.keybinds/**
 # Run through tests/run.sh: it sources tests/lib.sh, whose sandbox moves HOME
 # off the live machine. Run directly, the fixtures land in the real ~/.config.
@@ -259,6 +259,35 @@ LUA
     assert_eq "OCR is on SUPER + CTRL + PRINT" "haseen search screen text" "$(action_of 'SUPER + CTRL + PRINT')"
     assert_eq "circle-to-search is on SUPER + SHIFT + PRINT" "haseen search screen image" \
         "$(action_of 'SUPER + SHIFT + PRINT')"
+
+    # Omarchy 4.6's notification keys (plan 244; its default/hypr/bindings/
+    # utilities.lua:26-31). SUPER + CTRL + comma stays haseen's Do Not Disturb.
+    assert_eq "SUPER + comma clicks the newest notification" "haseen shell ipc notifications act" "$(action_of 'SUPER + comma')"
+    assert_eq "SUPER + SHIFT + comma dismisses what is shown, Recent kept" "haseen shell ipc notifications dismissAll" \
+        "$(action_of 'SUPER + SHIFT + comma')"
+    # The fallback notifications plugin has no dismissShown: the shell's
+    # dismissAll clears its cards instead, so the key still works there.
+    dismiss_all="$(sed -n '/function dismissAll(): string {/,/^        }/p' "$REPO/share/haseen/shell/shell.qml")"
+    assert_contains "dismissAll tries the pager's dismissShown first" "$dismiss_all" 'Plugins.callRole("notifications", "dismissShown", [])'
+    assert_contains "dismissAll falls back to clear without the pager" "$dismiss_all" 'shell.routeRole("notifications", "clear")'
+    assert_eq "SUPER + CTRL + comma stays Do Not Disturb" "haseen toggle dnd" "$(action_of 'SUPER + CTRL + comma')"
+    assert_eq "SUPER + ALT + comma dismisses the newest" "haseen shell ipc notifications dismissOne" "$(action_of 'SUPER + ALT + comma')"
+    assert_eq "SUPER + SHIFT + ALT + comma replays history" "haseen shell ipc notifications showHistory" \
+        "$(action_of 'SUPER + SHIFT + ALT + comma')"
+    assert_eq "Omarchy's SUPER + CTRL + ALT + comma toggles Do Not Disturb too" "haseen toggle dnd" \
+        "$(action_of 'SUPER + CTRL + ALT + comma')"
+
+    # Every verb a bind calls on one of shell.qml's own IPC targets exists
+    # there; a missing one fails quietly at the key press.
+    shell_verbs="$(awk '/^    IpcHandler \{/ { t = "" } /^        target: "/ { split($0, q, "\""); t = q[2] }
+        t != "" && /^        function [A-Za-z]+\(/ { sub(/^        function /, ""); sub(/\(.*/, ""); print t " " $0 }' \
+        "$REPO/share/haseen/shell/shell.qml")"
+    unknown=""
+    while read -r target verb; do
+        grep -q "^$target " <<<"$shell_verbs" || continue
+        grep -qx "$target $verb" <<<"$shell_verbs" || unknown+="$target $verb"$'\n'
+    done < <(awk -F'\t' '$1 == "BIND" && $4 == "cmd" && $5 ~ /^haseen shell ipc / { split($5, w, " "); print w[4] " " w[5] }' <<<"$layout" | sort -u)
+    assert_eq "every bound verb on a shell.qml IPC target exists" "" "${unknown%$'\n'}"
 
     for pair in "H l left" "J d down" "K u up" "L r right"; do
         read -r key dir name <<<"$pair"

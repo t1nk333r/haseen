@@ -1,12 +1,17 @@
 import QtQuick
 import qs.Haseen
 
-// Large in-panel preview of the current local file or cached Wallhaven thumb.
+// Large in-panel preview of the current local file or Wallhaven thumbnail.
+// placeholderPath (Wallhaven's small thumbnail, plan 242) is drawn while
+// imagePath (its large one) loads, so browsing never flashes the loading text
+// between two pictures that are already on screen.
 Item {
     id: root
 
     property string imagePath: ""
+    property string placeholderPath: ""
     readonly property string imageSource: picture.source
+    readonly property string placeholderSource: placeholder.source
     property real pixelRatio: 1
 
     Rectangle {
@@ -24,6 +29,19 @@ Item {
             Item {
                 width: parent.width
                 height: Math.max(1, parent.height - footer.implicitHeight - parent.spacing)
+
+                Image {
+                    id: placeholder
+
+                    anchors.fill: parent
+                    source: root.placeholderPath !== "" ? Paths.fileUrl(root.placeholderPath) : ""
+                    sourceSize.width: Math.max(1, Math.round(width * root.pixelRatio))
+                    sourceSize.height: Math.max(1, Math.round(height * root.pixelRatio))
+                    fillMode: Image.PreserveAspectFit
+                    asynchronous: true
+                    cache: false
+                    visible: status === Image.Ready && picture.status !== Image.Ready
+                }
 
                 Image {
                     id: picture
@@ -44,7 +62,7 @@ Item {
                     color: Theme.subtle(Theme.surface)
                     font.family: Theme.fontFamily
                     font.pixelSize: Theme.font.body
-                    visible: picture.status !== Image.Ready
+                    visible: picture.status !== Image.Ready && placeholder.status !== Image.Ready
                 }
             }
 

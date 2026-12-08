@@ -195,6 +195,26 @@ function waitMs(state, closeMs) {
     return Math.max(floor, (state.mode === "audio" ? 0 : delay(state.delay)) * 1000)
 }
 
+// The delay's countdown (plan 241) leaves the screen this long before the
+// capture, as the toolbar does, so it never lands in a screenshot.
+var COUNTDOWN_CLEAR_MS = 300
+
+// The whole seconds a capture due at untilMs still waits, at nowMs (both in
+// ms), or 0 once the countdown has left the screen.
+function countdownLeft(untilMs, nowMs) {
+    var left = Number(untilMs) - Number(nowMs)
+    return left > COUNTDOWN_CLEAR_MS ? Math.ceil(left / 1000) : 0
+}
+
+// How long until the countdown changes: its next second, or its leaving the
+// screen; 0 when it has left.
+function countdownNext(untilMs, nowMs) {
+    var left = Number(untilMs) - Number(nowMs)
+    if (!(left > COUNTDOWN_CLEAR_MS))
+        return 0
+    return Math.min(left % 1000 || 1000, left - COUNTDOWN_CLEAR_MS)
+}
+
 // The flag's first line is the recording's start, in seconds since the epoch.
 function sinceSeconds(value) {
     var s = String(value === undefined || value === null ? "" : value).trim()
@@ -237,14 +257,17 @@ function optionRows(state) {
 // ids: mode:<id>, target:<id>, desktop, mic, capture, options and close on
 // the bar; delay:<n>, edit, desktop, mic and format:<f> in the options card,
 // which opens above the bar. While a recording runs the bar is its stop and
-// close buttons.
-function rows(state, recording, options) {
+// close buttons; while a capture waits out its delay, cancel and close.
+function rows(state, recording, options, pending) {
     if (recording)
         return [["stop", "close"]]
+    if (pending === true)
+        return [["cancel", "close"]]
     return (options === true ? optionRows(state) : []).concat([barRow(state)])
 }
 
-// Where the cursor starts: the capture button, or stop while recording.
+// Where the cursor starts: the capture button, or stop while recording, or
+// cancel while a capture waits.
 function home(rowList) {
     var list = toList(rowList)
     for (var r = 0; r < list.length; r++) {
@@ -253,6 +276,8 @@ function home(rowList) {
             return "capture"
         if (row.indexOf("stop") >= 0)
             return "stop"
+        if (row.indexOf("cancel") >= 0)
+            return "cancel"
     }
     return list.length > 0 && toList(list[0]).length > 0 ? toList(list[0])[0] : ""
 }
@@ -299,6 +324,7 @@ var LABELS = {
     options: N_("Options"),
     close: N_("Close"),
     stop: N_("Stop"),
+    cancel: N_("Cancel"),
     edit: N_("Open in the editor")
 }
 
@@ -327,7 +353,7 @@ function label(state, id) {
 }
 
 // What activating control id does: { key, value } for withChange, or
-// { action: "capture" | "stop" | "options" | "close" }.
+// { action: "capture" | "stop" | "cancel" | "options" | "close" }.
 function activate(state, id) {
     var s = String(id || "")
     var colon = s.indexOf(":")
@@ -339,7 +365,7 @@ function activate(state, id) {
         return { key: "delay", value: Number(arg) }
     if (kind === "desktop" || kind === "mic" || kind === "edit")
         return { key: kind, value: !state[kind] }
-    if (kind === "capture" || kind === "stop" || kind === "options" || kind === "close")
+    if (kind === "capture" || kind === "stop" || kind === "cancel" || kind === "options" || kind === "close")
         return { action: kind }
     return null
 }
@@ -355,10 +381,11 @@ function stepIn(list, id, step) {
 // D-pad and left stick move the cursor, A presses the control under it,
 // B closes (the options card first), Y opens or closes the options, LT/RT
 // change the mode, LB/RB the target, Start captures, the Guide button stops
-// a recording.
+// a recording. While a capture waits out its delay only the cursor, A and B
+// (which cancels it) mean something.
 //   -> { move: dir } | { press: true } | { close: true } | { change: {key, value} }
 //      | { action: "capture" | "stop" | "options" } | null
-function padAction(state, button, recording) {
+function padAction(state, button, recording, pending) {
     switch (button) {
     case "up":
     case "down":
@@ -369,6 +396,10 @@ function padAction(state, button, recording) {
         return { press: true }
     case "b":
         return { close: true }
+    }
+    if (pending === true)
+        return null
+    switch (button) {
     case "y":
         return recording ? null : { action: "options" }
     case "start":

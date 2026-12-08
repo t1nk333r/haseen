@@ -263,7 +263,16 @@ Window {
                A.rows(listed, "claude").map(r => r.title));
             eq("accounts: the account's name finds it", ["work"], A.rows(listed, "work").map(r => r.title));
             eq("accounts: every word has to match", [], A.rows(listed, "claude grok"));
-            eq("accounts: Enter switches through the CLI", ["agent", "account", "use", "claude", "work"], A.command(A.rows(listed, "work")[0]));
+            eq("accounts: Enter switches through the CLI", ["agent", "account", "use", "claude", "main"], A.command(A.rows(listed, "me@home.test")[0]));
+            // Plan 246: Enter on the account in use starts a new session as
+            // it, in the agent's own terminal; on a signed-out one, the CLI's
+            // own login for it again, in the floating terminal.
+            eq("accounts: Enter on the account in use starts its agent", ["agent", "start", "claude:work"], A.command(A.rows(listed, "work")[0]));
+            eq("accounts: the agent opens its own terminal; the rest need the floating one", [true, false, false, false],
+               [A.rows(listed, "work")[0], A.rows(listed, "me@home.test")[0], A.rows(listed, "old")[0], A.rows(listed, "add grok")[0]].map(r => A.ownWindow(r)));
+            eq("accounts: Enter on a signed-out account signs it in again", ["agent", "account", "add", "claude", "--reauth", "old"], A.command(A.rows(listed, "old")[0]));
+            eq("accounts: a signed-out account in use signs in again too", ["agent", "account", "add", "codex", "--reauth", "main"],
+               A.command({ kind: "use", provider: "codex", id: "main", active: true, signedIn: false }));
             eq("accounts: an add row runs the CLI's add", ["agent", "account", "add", "grok"], A.command(A.rows(listed, "add grok")[0]));
             eq("accounts: the list row runs the CLI's list", ["agent", "account", "list"], A.command(A.rows(listed, "agent accounts")[0]));
             eq("accounts: an unknown kind runs nothing", [], A.command({ kind: "nope" }));
@@ -291,7 +300,7 @@ if [[ -x $QML ]]; then
     while read -r line; do
         _fail "js: ${line#*UNIT-FAIL }"
     done < <(grep 'UNIT-FAIL' <<<"$units" || true)
-    assert_eq "provider model unit count" "78" "$(grep -c 'UNIT-PASS' <<<"$units")"
+    assert_eq "provider model unit count" "82" "$(grep -c 'UNIT-PASS' <<<"$units")"
 else
     _fail "qml runner missing: $QML"
 fi
@@ -453,13 +462,18 @@ ShellRoot {
                 const accounts = JSON.stringify([
                     { provider: "claude", name: "Claude", active: "work", accounts: [
                         { id: "main", label: "Main", active: false, signedIn: true },
-                        { id: "work", label: "work", email: "me@work.test", plan: "Pro", active: true, signedIn: true } ] }
+                        { id: "work", label: "work", email: "me@work.test", plan: "Pro", active: true, signedIn: true },
+                        { id: "old", label: "old", active: false, signedIn: false } ] }
                 ]);
                 const rows = probe.provider("haseen.accounts").rowsFor(accounts, "account");
                 probe.put("accountFixture", rows.map(r => r.title + " | " + r.subtitle));
                 probe.put("accountGlyphs", rows.every(r => [0xF06C4, 0xF06A9].some(c => r.glyph === String.fromCodePoint(c)) && r.icon === ""));
-                // Enter on an account: the CLI's use in a floating terminal.
+                // Enter on an account: the CLI's use in a floating terminal;
+                // on the one in use, its agent; on a signed-out one, its
+                // sign-in again (plan 246).
+                probe.provider("haseen.accounts").rowsFor(accounts, "Main")[0].exec();
                 probe.provider("haseen.accounts").rowsFor(accounts, "work")[0].exec();
+                probe.provider("haseen.accounts").rowsFor(accounts, "old")[0].exec();
                 probe.step = 2;
             } else if (probe.step === 2 && probe.provider("haseen.commands").defaultText !== "" && probe.provider("haseen.commands").userText !== "") {
                 // The first `/` query: no guard has answered yet.
@@ -569,11 +583,15 @@ QML
     assert_eq "accounts: account finds the three sign-ins and the list, before any app row" \
         "$(jq -c . <<<'["Add a Claude account…","Add a Codex account…","Add a Grok account…","Agent accounts"]')" "$(r .accountRows)"
     assert_eq "accounts: a listed account is a row, in use first, its provider and state on the detail line" \
-        "$(jq -c . <<<'["work | Claude account  ·  me@work.test  ·  Pro  ·  in use","Main | Claude account  ·  signed in","Add a Claude account… | sign in through a browser, in a home of its own","Add a Codex account… | sign in through a browser, in a home of its own","Add a Grok account… | sign in through a browser, in a home of its own","Agent accounts | every account, and the one new sessions use"]')" "$(r .accountFixture)"
+        "$(jq -c . <<<'["work | Claude account  ·  me@work.test  ·  Pro  ·  in use","Main | Claude account  ·  signed in","old | Claude account  ·  signed out","Add a Claude account… | sign in through a browser, in a home of its own","Add a Codex account… | sign in through a browser, in a home of its own","Add a Grok account… | sign in through a browser, in a home of its own","Agent accounts | every account, and the one new sessions use"]')" "$(r .accountFixture)"
     assert_eq "accounts: every row has one of the menu's agent glyphs (one code point) and no icon-theme name" "true" "$(r .accountGlyphs)"
     assert_not_contains "no binding loop from a provider's first query (plan 235)" "$OUTPUT" "Binding loop detected"
     assert_contains "accounts: Enter runs the CLI's use in a floating terminal, through Apps.launch" "$ARGV" \
-        "|--|$REPO/bin/haseen|config|terminal|--|$REPO/bin/haseen|agent|account|use|claude|work"
+        "|--|$REPO/bin/haseen|config|terminal|--|$REPO/bin/haseen|agent|account|use|claude|main"
+    assert_contains "accounts: Enter on the account in use starts its agent, which opens its own terminal (plan 246)" "$ARGV" \
+        "|--|$REPO/bin/haseen|agent|start|claude:work"
+    assert_contains "accounts: Enter on a signed-out account signs it in again in a floating terminal (plan 246)" "$ARGV" \
+        "|--|$REPO/bin/haseen|config|terminal|--|$REPO/bin/haseen|agent|account|add|claude|--reauth|old"
     assert_eq "launcher: Enter on a hint row runs nothing and keeps the launcher open" "false" "$(r .inertWindows)"
     assert_eq "launcher: Enter on an incomplete expression keeps it open with the query" '[["12*("],false]' "$(r .inertCalc)"
     assert_eq "no provider gives a row an action that does nothing" "" \
