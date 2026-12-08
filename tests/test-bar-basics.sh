@@ -532,7 +532,7 @@ ShellRoot {
     property var states: []
 
     function snap(): var {
-        return { visible: power.visible, width: power.implicitWidth, glyph: power.glyph, text: power.text };
+        return { visible: power.visible, width: power.implicitWidth, glyph: power.glyph, text: power.text, barPanel: power.barPanel };
     }
 
     FloatingWindow {
@@ -593,6 +593,9 @@ QML
     assert_eq "power: the right click is saved to shell.json" "false" \
         "$(jq '.plugins["haseen.power"].settings.showPercentage' "$XDG_CONFIG_HOME/haseen/shell.json" 2>/dev/null)"
     assert_contains "power: a left click opens haseen.battery's panel" "$(cat "$LOG")" "call panel toggle haseen.battery"
+    # BarSlot marks the widget whose panel is open by its id or its barPanel
+    # (plan 230).
+    assert_eq "power: the open battery panel marks the power button" '"haseen.battery"' "$(jq -c '.[0].barPanel' <<<"$RESULT")"
 fi
 
 # --- the migration on fixture HOMEs --------------------------------------------------

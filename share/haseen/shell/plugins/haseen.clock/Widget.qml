@@ -39,9 +39,12 @@ BarButton {
     // setting is the owner's and stays as written.
     text: I18n.formatDate(clock.date, format)
 
+    // By pid, as every other bar widget: `qs -p` reaches the newest shell
+    // running this tree, which a second one (a test, an overlapping reload)
+    // can be (plan 230).
     onClicked: button => {
         if (button === Qt.LeftButton && calendar !== "")
-            Quickshell.execDetached(["qs", "-p", Quickshell.shellDir, "ipc", "call", "panel", "toggle", calendar]);
+            Quickshell.execDetached(["qs", "ipc", "--pid", String(Quickshell.processId), "call", "panel", "toggle", calendar]);
     }
 
     // Briefly true on a resync: turning the clock off and on is the only way
