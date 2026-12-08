@@ -165,6 +165,9 @@ Item {
         out("noevents", [M.parseEvents("[]", 9, []).lastId, M.parseEvents("garbage", 9, []).changed]);
         out("misc", [M.formatBytes(0), M.formatBytes(1536), M.formatBytes(5 * 1024 * 1024 * 1024), M.expandHome("~/Sync", "/srv/u"), M.expandHome("/abs", "/srv/u"), M.backoff(0, 60), M.backoff(3, 60), M.backoff(9, 300), M.backoff(9, 0)]);
         out("guards", [M.parseStatus("nope"), M.parseStatus('{"folders":[],"devices":[],"guiUrl":"http://example.test:80/"}').guiUrl]);
+        const st = state => ({ label: "S", paused: false, state: state, error: "", pullErrors: 0, needFiles: 0, needBytes: 0, globalBytes: 0 });
+        const one = state => ({ folders: [st(state)], devices: [], pendingDevices: [], pendingFolders: [] });
+        out("states", ["cleaning", "clean-waiting", "unknown", "brand-new"].map(x => M.folderText(st(x))).concat([M.overall(one("clean-waiting"), true).kind, M.overall(one("cleaning"), true).kind]));
         Qt.quit();
     }
 }
@@ -180,6 +183,9 @@ EOF
     assert_eq "Model: no events, or garbage, change nothing" '[9,false]' "$(r noevents)"
     assert_eq "Model: bytes, home, backoff" '["0 B","1.5 KB","5.0 GB","/srv/u/Sync","/abs",5,40,300,60]' "$(r misc)"
     assert_eq "Model: bad input refused; a non-local web UI is not offered" '[null,""]' "$(r guards)"
+    # Syncthing's cleaning states and the status helper's "unknown" read as
+    # words; a state Syncthing adds later still shows as it names it.
+    assert_eq "Model: cleaning, clean-waiting and unknown are named; clean-waiting is busy" '["Cleaning up","Cleaning up","State unknown","Brand-new","syncing","syncing"]' "$(r states)"
 else
     echo "  skip: $QML_BIN not installed, Model.js not exercised" >&2
 fi
@@ -262,4 +268,72 @@ QML
     assert_eq "engine: the change went through" '"Paused"' "$(jq -c .message <<<"$RESULT")"
     assert_contains "engine: as a PATCH" "$(cat "$LOG")" 'PATCH /rest/config/folders/docs-1 {"paused":true}'
     assert_contains "engine: long polls follow the last id" "$(cat "$LOG")" "GET /rest/events?since=8&timeout=60"
+
+    # Syncthing stopped outside the panel (a terminal, a crash): once it no
+    # longer answers, the unit's state is read again, so the button says
+    # Start rather than Restart (plan 237). Files flip the fakes mid-run.
+    UNIT="$SANDBOX/unit-state"
+    DOWN="$SANDBOX/syncthing-down"
+    printf 'active\n' >"$UNIT"
+    command rm -f "$DOWN"
+    stub systemctl "cat '$UNIT'"
+    command mv "$SANDBOX/stubs/curl" "$SANDBOX/fake-curl"
+    stub curl "[ -e '$DOWN' ] && export FAKE_ST_DOWN=1; exec '$SANDBOX/fake-curl' \"\$@\""
+    harness2="$SANDBOX/shell-unit"
+    mkdir -p "$harness2"
+    for module in Haseen Compat Ui Commons plugins; do
+        ln -s "$SHELL_DIR/$module" "$harness2/$module"
+    done
+    cat >"$harness2/shell.qml" <<QML
+import QtQuick
+import Quickshell
+import "plugins/haseen.syncthing" as St
+ShellRoot {
+    id: shell
+
+    property var seen: ({})
+    property int step: 0
+    property int ticks: 0
+
+    St.Service {
+        id: svc
+
+        pluginId: "haseen.syncthing"
+        settings: ({})
+    }
+
+    Timer {
+        interval: 100
+        repeat: true
+        running: true
+        onTriggered: {
+            if (++shell.ticks > 300) {
+                console.warn("RESULT " + JSON.stringify({ error: "timeout at step " + shell.step, seen: shell.seen }));
+                Qt.quit();
+                return;
+            }
+            if (shell.step === 0 && svc.online && svc.serviceState === "active") {
+                shell.seen.up = { online: svc.online, unit: svc.serviceState };
+                Quickshell.execDetached(["sh", "-c", "printf 'inactive\\\\n' >'$UNIT' && : >'$DOWN'"]);
+                shell.step = 1;
+            } else if (shell.step === 1 && shell.ticks % 5 === 0) {
+                svc.refresh();
+                if (!svc.online)
+                    shell.step = 2;
+            } else if (shell.step === 2 && svc.serviceState === "inactive") {
+                shell.seen.down = { online: svc.online, unit: svc.serviceState };
+                console.warn("RESULT " + JSON.stringify(shell.seen));
+                Qt.quit();
+            }
+        }
+    }
+}
+QML
+    capture env QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
+        timeout 60 dbus-run-session --config-file="$REPO/tools/smoke-session.conf" -- "$QS_BIN" -p "$harness2"
+    RESULT="$(sed -n 's/^.*RESULT //p' <<<"$OUTPUT" | head -1)"
+    assert_eq "engine: no error in the unit harness" null "$(jq -c .error <<<"${RESULT:-"{}"}")"
+    assert_eq "engine: running, the unit reads active" '{"online":true,"unit":"active"}' "$(jq -c .up <<<"${RESULT:-"{}"}")"
+    assert_eq "engine: stopped outside the panel, the unit is read again" '{"online":false,"unit":"inactive"}' "$(jq -c .down <<<"${RESULT:-"{}"}")"
+    assert_not_contains "engine: no QML errors in the unit harness" "$OUTPUT" "plugins/haseen.syncthing/"
 fi

@@ -74,7 +74,7 @@ function completion(f) {
 }
 
 function folderBusy(f) {
-    return !f.paused && /^(syncing|scanning|sync-preparing|scan-waiting|sync-waiting|cleaning)$/.test(f.state);
+    return !f.paused && /^(syncing|scanning|sync-preparing|scan-waiting|sync-waiting|cleaning|clean-waiting)$/.test(f.state);
 }
 
 function folderFailed(f) {
@@ -99,6 +99,11 @@ function folderText(f, t) {
         return T.tr(N_("Scanning"));
     if (f.state === "sync-waiting")
         return T.tr(N_("Waiting to sync"));
+    if (f.state === "cleaning" || f.state === "clean-waiting")
+        return T.tr(N_("Cleaning up"));
+    // `haseen syncthing status` writes "unknown" when a folder's status read fails.
+    if (f.state === "unknown")
+        return T.tr(N_("State unknown"));
     if (f.state === "idle")
         return f.needFiles > 0 ? T.tr(N_("Out of sync (%1)"), f.needFiles) : T.tr(N_("Up to date"));
     return f.state.charAt(0).toUpperCase() + f.state.slice(1);
