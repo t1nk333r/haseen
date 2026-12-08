@@ -31,7 +31,8 @@ this branch's base; all fifteen findings reproduced, none was dropped.
 ## Findings
 
 Line numbers are those of e36d543d. The test column names checks in
-`tests/test-adopted-tools.sh`. All fixes are in this plan's one commit.
+`tests/test-adopted-tools.sh`. The fixes are in the plan's first commit; the
+review follow-ups (below) in its second.
 
 | # | Finding | Fix | Test |
 |---|---|---|---|
@@ -54,6 +55,26 @@ Line numbers are those of e36d543d. The test column names checks in
 Strings: six new English keys (`tools/i18n.py extract`), each with an Arabic
 value in `share/haseen/i18n/ar/shell.json`. `ar/provenance.json` records no
 per-key entries for machine translations, so it is unchanged.
+
+## Review follow-ups
+
+Sonnet approved the first head and noted two nits, fixed in a second commit:
+
+- **A selected row lost its tint under the pointer or the keyboard cursor**
+  (`PluginRow.qml`): `CursorSurface` paints its hover and current fills over
+  its `background`. The tint is now its own `Theme.selection` rectangle over
+  that fill and inside its border, at 0.6 opacity while hovered or current.
+  Test: in the settings harness, the selected `me.demo` under the cursor shows
+  one tint, at 0.6.
+- **A save whose command cannot start showed nothing** (`Panel.qml`): a
+  Process that never starts never exits. The saver now carries a `pending`
+  flag set at start and cleared on exit, and checks it after `running` turns
+  false, the guard `Haseen/ClockSettings.qml` uses; the notice is "Could not
+  start haseen plugin settings.", and the edit stays unsaved. Test: a harness
+  whose `HASEEN_PATH` points at a tree with no `bin/haseen-plugin-settings`.
+
+With the first head's two QML files the two new checks fail (275/277); with
+these, 277/277.
 
 ## Seen offscreen
 
@@ -105,11 +126,12 @@ The report's "Needs the owner" list, unchanged:
 
 ## Tests
 
-- `tests/test-adopted-tools.sh`: 274/274 on this branch (249 before, 25 new
-  checks). The same file against origin/main e36d543d's code: 243/274, the 31
+- `tests/test-adopted-tools.sh`: 277/277 on this branch (249 before, 28 new
+  checks; 274 at the first head). The same file against origin/main e36d543d's code: 243/274, the 31
   failures being every new check plus the settings harness's existing checks,
   which cascade when the harness calls a function the old panel lacks.
-- `tests/run.sh --affected origin/main`: 14 test files, 1870/1870.
+- `tests/run.sh --affected origin/main`: 14 test files, 1873/1873 (1870 at
+  the first head).
 - `tools/lint.sh` (shellcheck 0.12.0, as CI): lint OK. `tools/check-docs.sh`:
   OK. `tools/i18n.py check`: catalogs fresh and complete for en, ar.
 - gitleaks 8.30.1 over the branch's range: no leaks; the privacy patterns

@@ -520,6 +520,7 @@
   "Could not read tools": "تعذّرت قراءة الأدوات",
   "Could not save typist.json.": "تعذّر حفظ typist.json.",
   "Could not save: %1": "تعذّر الحفظ: %1",
+  "Could not start haseen plugin settings.": "تعذّر تشغيل haseen plugin settings.",
   "Could not switch to %1": "تعذّر التبديل إلى %1",
   "Couldn't reach Todoist. Check your connection.": "تعذّر الوصول إلى Todoist. تحقّق من اتصالك.",
   "Couldn't read the response from Todoist.": "تعذّرت قراءة الرد من Todoist.",

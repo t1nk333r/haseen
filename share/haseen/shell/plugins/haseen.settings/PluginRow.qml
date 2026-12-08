@@ -29,10 +29,24 @@ Item {
     height: Math.round(Theme.fontSize * (problem !== "" ? 4.2 : 3))
 
     CursorSurface {
+        id: surface
+
         anchors.fill: parent
         current: root.current
         hasCursor: hover.containsMouse
-        background: root.selected ? Theme.selection : "transparent"
+    }
+
+    // A row picked for deletion keeps its tint under the pointer and the
+    // keyboard cursor: drawn over their fill, inside their border, and
+    // lighter there so both still read (plan 236).
+    Rectangle {
+        objectName: "selectionTint"
+        anchors.fill: parent
+        anchors.margins: surface.border.width
+        radius: Theme.radius
+        visible: root.selected
+        color: Theme.selection
+        opacity: root.current || hover.containsMouse ? 0.6 : 1
     }
 
     MouseArea {

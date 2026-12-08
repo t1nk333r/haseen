@@ -653,6 +653,11 @@ ShellRoot {
         for (const c of item.children) { const f = find(c, name); if (f) return f; }
         return null;
     }
+    function all(item, name) {
+        let out = item.objectName === name ? [item] : [];
+        for (const c of item.children) out = out.concat(all(c, name));
+        return out;
+    }
     Timer {
         interval: 3000; running: true
         onTriggered: {
@@ -694,8 +699,19 @@ ShellRoot {
         onTriggered: {
             console.warn("RESULT saved " + JSON.stringify({ notice: p.notice, live: p.formFields.map(x => x.key + "=" + JSON.stringify(x.value)) }));
             p.formId = "";
-            p.filter = "all";
             p.toggleSelected(p.allRows.find(r => r.id === "me.demo"));
+            // The selected row under the keyboard cursor keeps its tint.
+            p.filter = "installed";
+            p.moveCursor(1); p.moveCursor(1);
+            tint.running = true;
+        }
+    }
+    Timer {
+        id: tint; interval: 500
+        onTriggered: {
+            const tints = all(p, "selectionTint").filter(t => t.visible);
+            console.warn("RESULT tint " + JSON.stringify({ shown: tints.length, opacity: tints.length ? tints[0].opacity : null }));
+            p.filter = "all";
             p.requestDelete(p.selectedNames);
             console.warn("RESULT armed " + JSON.stringify(p.notice));
             p.requestDelete(p.selectedNames);
@@ -742,6 +758,40 @@ QML
     assert_eq "settings: the Omarchy plugin is byte for byte untouched" "$before" "$(cd "$O" && find . -type f -print0 | sort -z | xargs -0 sha256sum)"
     assert_eq "settings: a refused save says why, keeps the edit unsaved and applies nothing" \
         '{"notice":"Could not save: refusing settings for invalid plugin me.broken","live":null,"edits":{"n":5}}' "$(result refused)"
+    assert_eq "settings: a row picked for deletion keeps its tint, lighter, under the keyboard cursor" '{"shown":1,"opacity":0.6}' "$(result tint)"
+
+    # settings: a haseen plugin settings that cannot start still gets a word
+    # (plan 236): a tree whose bin/ lacks the command.
+    sandbox adopted-engine-settings-nobin
+    h="$SANDBOX/shell"
+    harness "$h"
+    mkdir -p "$SANDBOX/root/share" "$XDG_CONFIG_HOME/haseen/plugins/me.demo"
+    ln -s "$HASEEN_PATH" "$SANDBOX/root/share/haseen"
+    printf '{"schemaVersion":1,"id":"me.demo","name":"Demo","version":"1.0.0","kinds":["panel"],"entry":{"panel":"P.qml"},"settings":{"count":{"type":"integer","default":3}}}\n' >"$XDG_CONFIG_HOME/haseen/plugins/me.demo/manifest.json"
+    echo 'import QtQuick; Item {}' >"$XDG_CONFIG_HOME/haseen/plugins/me.demo/P.qml"
+    cat >"$h/shell.qml" <<'QML'
+import QtQuick
+import Quickshell
+import "plugins/haseen.settings" as S
+ShellRoot {
+    FloatingWindow {
+        visible: true; implicitWidth: 600; implicitHeight: 700
+        S.Panel { id: p; pluginId: "haseen.settings"; settings: ({}) }
+    }
+    Timer {
+        interval: 3000; running: true
+        onTriggered: { p.openForm("me.demo"); p.stage(p.formFields[0], "4"); p.save(); done.running = true; }
+    }
+    Timer {
+        id: done; interval: 1500
+        onTriggered: { console.warn("RESULT nobin " + JSON.stringify({ notice: p.notice, edits: p.edits })); Qt.quit(); }
+    }
+}
+QML
+    engine "$h" HASEEN_PATH="$SANDBOX/root/share/haseen"
+    if [[ $STATUS == 0 ]]; then _pass; else _fail "settings: no-command harness completes in the real engine (exit $STATUS)" "$(tail -n 20 <<<"$OUTPUT")"; fi
+    assert_eq "settings: a save whose command cannot start says so and keeps the edit" \
+        '{"notice":"Could not start haseen plugin settings.","edits":{"count":4}}' "$(result nobin)"
 fi
 
 # --- the migration ------------------------------------------------------------------------------

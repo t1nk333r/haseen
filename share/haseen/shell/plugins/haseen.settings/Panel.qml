@@ -143,6 +143,7 @@ Column {
         if (!formDirty || Object.keys(fieldErrors).length > 0)
             return;
         saver.target = formId;
+        saver.pending = true;
         saver.applied = Object.assign({}, edits);
         saver.payload = JSON.stringify(Model.request(formId, edits, resets));
         saver.command = [root.bin + "/haseen-plugin-settings", formId, "--yes"];
@@ -204,6 +205,10 @@ Column {
         property string payload: ""
         property string target: ""
         property var applied: ({})
+        // Set at start, cleared on exit: a CLI that never starts never
+        // exits, so a stop without an exit is a failed start (the guard
+        // Haseen/ClockSettings.qml uses).
+        property bool pending: false
 
         stdinEnabled: true
         stdout: StdioCollector {}
@@ -214,7 +219,19 @@ Column {
             write(payload + "\n");
             stdinEnabled = false;
         }
+        onRunningChanged: {
+            if (running)
+                return;
+            Qt.callLater(() => {
+                if (!saver.pending || saver.running)
+                    return;
+                saver.pending = false;
+                saver.stdinEnabled = true;
+                root.notice = I18n.tr("Could not start haseen plugin settings.");
+            });
+        }
         onExited: code => {
+            pending = false;
             stdinEnabled = true;
             if (code === 0) {
                 // The file watch reloads shell.json a moment later; until

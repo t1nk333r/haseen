@@ -408,6 +408,7 @@
   "Could not read tools": "Could not read tools",
   "Could not save typist.json.": "Could not save typist.json.",
   "Could not save: %1": "Could not save: %1",
+  "Could not start haseen plugin settings.": "Could not start haseen plugin settings.",
   "Could not switch to %1": "Could not switch to %1",
   "Couldn't reach Todoist. Check your connection.": "Couldn't reach Todoist. Check your connection.",
   "Couldn't read the response from Todoist.": "Couldn't read the response from Todoist.",
