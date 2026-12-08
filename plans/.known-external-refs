@@ -25,6 +25,13 @@ de754a6b36148a9f54074a060b62070146e7d57b	ShayBox/Wooting-Profile-Switcher master
 247a784869e30bb6cb89406fa9726db63f899ebf	clemenscodes/wootswitch main, read for facts only by plan 099
 03ff1eff3812933f7088484533784d2f63eaf19a	Omarchy v4.5.0-rc1, the theme asset pin since plan 106
 4029a069189e5542e86ebceaac9d95e8b95e885e	OpenKeyboard-Pr0ject/openkeyboard main, wootingd's profile-settings fact pin (plan 153)
+1cdbbb1	K53N0/omarchy-browser-picker, "Never persist state or rules before their files have loaded (#1)" (plan 226)
+377a275	K53N0/omarchy-browser-picker, "Take the default-browser slot that Omarchy actually reads (#8)" (plan 226)
+377a275f61bc2a0f19c5e810ddbc9779d51a66eb	K53N0/omarchy-browser-picker, "Take the default-browser slot that Omarchy actually reads (#8)" (plan 226)
+44b2ae6	K53N0/omarchy-browser-picker, "Forward only known launch-mode flags to the browser (#3)" (plan 226)
+60270bf	K53N0/omarchy-browser-picker, "Add a newWindow setting: open links in a new window (#4)" (plan 226)
+7dcd7ab	K53N0/omarchy-browser-picker, "Survive plugin removal without killing every link (#2)" (plan 226)
+93f9136	K53N0/omarchy-browser-picker, "Find Zen profiles when they live in the XDG config dir (#6)" (plan 226)
 0b090c6	Aryan-Techie/omarchy-todoist v1.15.0 release commit, plan 228
 2488cad	Aryan-Techie/omarchy-todoist rotating-phrases switch (not ported), plan 228
 367fd54	Aryan-Techie/omarchy-todoist focus fix, haseen.todoist upstream base, plan 228

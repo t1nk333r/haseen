@@ -12,7 +12,7 @@ import qs.Haseen
 import qs.Haseen.Widgets
 import "Model.js" as Model
 
-// Whether links ask at all (the default browser), the four settings, and
+// Whether links ask at all (the default browser), the five settings, and
 // every routing rule: edit a site in place, click its profile to pick
 // another, ✕ removes it; "Add a rule" takes a site and then a profile.
 Column {
@@ -33,6 +33,8 @@ Column {
     readonly property var rules: service ? Model.filterRules(service.rules, ruleFilter) : []
 
     property string defaultBrowser: ""
+    // Why the last "Make default" did not take, from the command's stderr.
+    property string defaultError: ""
     readonly property bool isDefault: defaultBrowser === "haseen-browser-picker.desktop"
     property string ruleFilter: ""
     // The rule whose profile is being chosen; "" with addPattern set: a new one.
@@ -83,7 +85,10 @@ Column {
     Process {
         id: defaultProbe
 
-        command: ["sh", "-c", "env -u BROWSER xdg-settings get default-web-browser"]
+        // haseen's slot, ~/.config/mimeapps.list: with XDG_CURRENT_DESKTOP set
+        // xdg-settings reads a desktop-specific list first, and an Omarchy
+        // install leaves one that names its router (upstream 377a275).
+        command: ["sh", "-c", "env -u BROWSER XDG_CURRENT_DESKTOP= xdg-settings get default-web-browser"]
         stdout: StdioCollector {
             id: defaultOut
         }
@@ -94,7 +99,13 @@ Column {
         id: makeDefault
 
         command: [root.bin + "/haseen-browser-picker", "--default"]
-        onExited: defaultProbe.running = true
+        stderr: StdioCollector {
+            id: makeDefaultErr
+        }
+        onExited: code => {
+            root.defaultError = code === 0 ? "" : makeDefaultErr.text.trim().split("\n").pop().replace(/^Error: /, "");
+            defaultProbe.running = true;
+        }
     }
 
     // Test hook (settings.debugIpc): read and drive the open panel.
@@ -184,10 +195,12 @@ Column {
             anchors.left: parent.left
             anchors.right: defaultButton.left
             anchors.verticalCenter: parent.verticalCenter
-            text: root.isDefault ? I18n.tr("Every link asks here (the default browser)") : root.defaultBrowser.replace(/\.desktop$/, "") !== "" ? I18n.tr("Links open in %1", root.defaultBrowser.replace(/\.desktop$/, "")) : I18n.tr("Links open in another browser")
+            text: root.defaultError !== "" ? root.defaultError : root.isDefault ? I18n.tr("Every link asks here (the default browser)") : root.defaultBrowser.replace(/\.desktop$/, "") !== "" ? I18n.tr("Links open in %1", root.defaultBrowser.replace(/\.desktop$/, "")) : I18n.tr("Links open in another browser")
             textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            maximumLineCount: 2
             elide: Text.ElideRight
-            color: Theme.foreground
+            color: root.defaultError !== "" ? Theme.urgent : Theme.foreground
             font.family: Theme.fontFamily
             font.pixelSize: Theme.font.body
         }
@@ -224,6 +237,15 @@ Column {
         detail: I18n.tr("browsers without profiles head the unfiltered list")
         checked: root.pickerSettings.genericFirst
         onToggled: on => root.setSetting("genericFirst", on)
+    }
+
+    // Upstream 60270bf: a tab lands in the profile's last window, often on
+    // another workspace. A row in the settings list, like the others.
+    SettingRow {
+        label: I18n.tr("Open links in a new window")
+        detail: I18n.tr("on this workspace, not a tab in a window elsewhere")
+        checked: root.pickerSettings.newWindow
+        onToggled: on => root.setSetting("newWindow", on)
     }
 
     Text {
