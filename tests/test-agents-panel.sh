@@ -14,6 +14,9 @@
 # and the shared instructions, which never touch a file that exists. Plan
 # 208: Omarchy 4.6's omarchy-agent flags, a saved account key ranking its
 # agent's unsplit line, and the panel dropping a list a change overtook.
+# Plan 246: a click on a signed-out account signs it in again, one on the
+# account in use starts a new session as it, and the usage section lists
+# every record in its directory.
 
 AGENT_CMDS=" claude codex grok gemini muse cursor-agent copilot opencode agy kimi pi omp crush ori hermes openclaw "
 
@@ -246,6 +249,69 @@ assert_dry_pure "agent start" "$OUTPUT"
 capture haseen agent start --dry-run claude:nobody
 assert_status "an account that does not exist fails" 1 "$STATUS"
 assert_not_contains "and starts nothing" "$OUTPUT" "--permission-mode"
+# Plan 246: the account in use, clicked in the panel or entered in the
+# launcher, starts a new session as it and changes nothing.
+capture haseen agent start --dry-run claude:main
+assert_status "starting the account in use plans fine" 0 "$STATUS"
+assert_contains "it says the account is already in use" "$OUTPUT" "New Claude sessions already use Main."
+assert_contains "and starts its agent" "$OUTPUT" "claude --permission-mode auto"
+assert_not_contains "without writing the registry" "$OUTPUT" "DRYRUN: write $STATE/agents/accounts/claude.json"
+
+# --- Agents.js for plan 246, in the Qt JS engine -------------------------------------------
+QML_BIN=${QML_BIN:-/usr/lib/qt6/bin/qml}
+if [[ -x $QML_BIN ]]; then
+    js="$SANDBOX/js246"
+    mkdir -p "$js"
+    cat >"$js/Harness.qml" <<EOF
+import QtQuick
+import "file://$HASEEN_PATH/shell/plugins/haseen.agents/Agents.js" as A
+Item {
+    function out(k, v) { console.warn("RESULT " + k + " " + JSON.stringify(v)); }
+    Component.onCompleted: {
+        const rows = A.agents(JSON.stringify([
+            {key: "claude:main", id: "claude", kind: "subscription", name: "Claude", label: "Main", plan: "Max", installed: true, provider: "claude", account: "main", active: true, signedIn: true},
+            {key: "claude:work", id: "claude", kind: "subscription", name: "Claude", label: "Work", installed: true, provider: "claude", account: "work", active: false, signedIn: false},
+            {key: "claude:spare", id: "claude", kind: "subscription", name: "Claude", label: "Spare", installed: true, provider: "claude", account: "spare", active: false, signedIn: true},
+            {key: "claude:lapsed", id: "claude", kind: "subscription", name: "Claude", label: "Lapsed", plan: "Pro", installed: true, provider: "claude", account: "lapsed", active: true, signedIn: false},
+            {key: "pi", id: "pi", kind: "harness", name: "Pi", installed: true}]));
+        out("reauth", rows.map(r => A.reauthCommand("h", r)));
+        out("open", rows.map(r => A.openCommand("h", r)));
+        out("use", rows.map(r => A.useCommand("h", r)));
+        out("enter", rows.map(r => A.enterCommand("h", r)));
+        out("details", rows.map(r => A.detailText(r)));
+        out("records", [A.usageRecords(["zai.json", "cpa.json", "copilot.json", "claude.json", ".claude.AbC123", "notes.txt", "claude.json.bak", "codex.json"]), A.usageRecords([]), A.usageRecords(null)]);
+        out("names", ["cpa", "kimi", "openrouter", "open-router", "z_ai", ""].map(id => A.usageName(id)));
+        const limits = [{label: "Month", percent: 0.25}];
+        out("usageNames", [
+            A.usage(JSON.stringify({id: "copilot", name: "Copilot", limits: limits}), undefined, 0, "copilot").name,
+            A.usage(JSON.stringify({limits: limits}), undefined, 0, "open-router").name,
+            A.usage(JSON.stringify({limits: limits}), undefined, 0, "cpa").name,
+            A.usage(JSON.stringify({id: "kimi", limits: limits})).name]);
+        Qt.quit();
+    }
+}
+EOF
+    qml_out="$(cd "$js" && QT_QPA_PLATFORM=offscreen QT_FORCE_STDERR_LOGGING=1 timeout 30 "$QML_BIN" Harness.qml 2>&1 | sed -n 's/^.*RESULT //p')"
+    r() { sed -n "s/^$1 //p" <<<"$qml_out"; }
+    assert_eq "Agents: a signed-out account signs in again in the floating terminal; the rest ask for nothing" \
+        '[[],["h","config","terminal","--","h","agent","account","add","claude","--reauth","work"],[],["h","config","terminal","--","h","agent","account","add","claude","--reauth","lapsed"],[]]' "$(r reauth)"
+    assert_eq "Agents: a click opens the sign-in for a signed-out account, the agent for the one in use, nothing for the rest" \
+        '[["h","agent","start","claude:main"],["h","config","terminal","--","h","agent","account","add","claude","--reauth","work"],[],["h","config","terminal","--","h","agent","account","add","claude","--reauth","lapsed"],[]]' "$(r open)"
+    assert_eq "Agents: which the click switches to instead" \
+        '[[],["h","agent","account","use","claude","work"],["h","agent","account","use","claude","spare"],[],[]]' "$(r use)"
+    assert_eq "Agents: Enter signs a signed-out account in again, and starts the rest" \
+        '[["h","agent","start","claude:main"],["h","config","terminal","--","h","agent","account","add","claude","--reauth","work"],["h","agent","start","claude:spare"],["h","config","terminal","--","h","agent","account","add","claude","--reauth","lapsed"],["h","agent","start","pi"]]' "$(r enter)"
+    assert_eq "Agents: a signed-out account's line says a click signs it in again" \
+        '["in use · Max","signed out, click to sign in again","click to use","in use · Pro · signed out, click to sign in again","Agent"]' "$(r details)"
+    assert_eq "Agents: every usage record, the known six first in their order, then the rest by name" \
+        '[["claude","codex","cpa","copilot","zai"],[],[]]' "$(r records)"
+    assert_eq "Agents: a record's readable name, a known one's label first" \
+        '["CLIProxyAPI","Kimi","Openrouter","Open Router","Z Ai",""]' "$(r names)"
+    assert_eq "Agents: a record's own name wins; one that names nothing is called by its file" \
+        '["Copilot","Open Router","CLIProxyAPI","Kimi"]' "$(r usageNames)"
+else
+    echo "  skip: $QML_BIN not installed, Agents.js for plan 246 not exercised" >&2
+fi
 
 # --- Omarchy 4.6's omarchy-agent flags (plan 208) ------------------------------------------
 # Omarchy's own tools pass these: omarchy-agent-resume@v4.6.0-rc2:199 and :363,
@@ -802,6 +868,135 @@ QML
     assert_contains "Enter in Add an agent adds the entry the cursor is on" "$launched" "agent add claude"
     assert_eq "and nothing else was launched" "2" "$(grep -c 'agent add' <<<"$launched")"
     assert_eq "no QML error or warning from the panel in the plan 235 harness" "" \
+        "$(grep -E 'haseen\.agents/|TypeError|ReferenceError|Cannot anchor|Unable to assign|is not a type' <<<"$OUTPUT" || true)"
+
+    # Plan 246: a click on a signed-out account signs it in again, a click
+    # on the account in use starts a new session as it, Enter on the
+    # signed-out one signs it in again too, and the usage section lists
+    # every record in its directory. systemd-run logs what the panel opens.
+    agents_sandbox agents-engine-246
+    fake_agent claude pi
+    stub systemd-run "printf '%s\n' \"\$*\" >>'$SANDBOX/launched'"
+    # The main login, signed in (made-up values, no token); Work signed out.
+    mkdir -p "$HOME/.claude" "$STATE/agents/accounts/claude/work"
+    printf '{"claudeAiOauth":{"rateLimitTier":"default_claude_max_20x","subscriptionType":"max"}}\n' >"$HOME/.claude/.credentials.json"
+    printf '{"oauthAccount":{"accountUuid":"fixture-id","emailAddress":"main@example.com"}}\n' >"$HOME/.claude.json"
+    jq -nc --arg home "$STATE/agents/accounts/claude/work" \
+        '{active: "main", switch: "manual", threshold: 95, alert: "",
+          accounts: [{id: "main", label: "Main", home: "", primary: true},
+                     {id: "work", label: "Work", home: $home, primary: false}]}' >"$STATE/agents/accounts/claude.json"
+    usage="$STATE/agents/usage"
+    mkdir -p "$usage"
+    printf '{"id":"claude","name":"Claude","limits":[{"label":"Session","percent":0.42}]}\n' >"$usage/claude.json"
+    printf '{"id":"copilot","name":"Copilot","limits":[{"label":"Month","percent":0.25}]}\n' >"$usage/copilot.json"
+    printf '{"id":"zz-extra","limits":[{"label":"Day","percent":0.5}]}\n' >"$usage/zz-extra.json"
+    printf '{"id":"codex","name":"Codex","limits":[]}\n' >"$usage/codex.json"
+    printf '{"id":"claude","name":"Half","limits":[{"label":"x","percent":1}]}\n' >"$usage/.claude.AbC123"
+    printf 'not a record\n' >"$usage/notes.txt"
+    root="$SANDBOX/sysroot"
+    mkdir -p "$root/etc" "$root/var/lib/pacman/sync" "$root/var/lib/pacman/local" "$root/proc"
+    printf '[options]\n[extra]\n' >"$root/etc/pacman.conf"
+    harness="$SANDBOX/shell"
+    mkdir -p "$harness"
+    for module in Haseen Compat Ui Commons; do
+        ln -s "$HASEEN_PATH/shell/$module" "$harness/$module"
+    done
+    ln -s "$HASEEN_PATH/shell/plugins" "$harness/plugins"
+    cat >"$harness/shell.qml" <<'QML'
+import QtQuick
+import Quickshell
+import qs.Haseen
+import "plugins/haseen.agents" as Agents
+ShellRoot {
+    id: shell
+
+    property int step: 0
+
+    function hook(): var {
+        for (const o of panel.data)
+            if (o && o.target === "haseen.agents")
+                return o;
+        return null;
+    }
+
+    function findAll(item, pred, out): var {
+        if (pred(item))
+            out.push(item);
+        for (const child of item.children)
+            findAll(child, pred, out);
+        return out;
+    }
+
+    FloatingWindow {
+        implicitWidth: 480
+        implicitHeight: 800
+        visible: true
+
+        Agents.Panel {
+            id: panel
+
+            pluginId: "haseen.agents"
+            settings: ({debugIpc: true, accounts: true, usage: true})
+        }
+    }
+
+    Timer {
+        interval: 1500
+        repeat: true
+        running: true
+        onTriggered: {
+            const h = shell.hook();
+            const state = h.state();
+            console.warn("STATE " + shell.step + " " + state);
+            if (shell.step === 0) {
+                const lines = shell.findAll(panel, o => o.line !== undefined && typeof o.modelData === "string", []);
+                console.warn("USAGE " + JSON.stringify(lines.filter(o => o.line !== null).map(o => o.modelData + "=" + o.line.name)));
+                h.click("claude:work");
+                h.click("claude:main");
+                h.click("pi");
+            } else if (shell.step === 1) {
+                const work = JSON.parse(state).agents.findIndex(k => k.startsWith("claude:work"));
+                for (let i = 0; i < 10; i++)
+                    h.press(Qt.Key_Up);
+                for (let i = 0; i < work; i++)
+                    h.press(Qt.Key_Down);
+                h.press(Qt.Key_Return);
+            } else {
+                Qt.quit();
+                return;
+            }
+            shell.step++;
+        }
+    }
+}
+QML
+    run="$(mktemp -d "$SANDBOX/run.XXXXXX")"
+    chmod 700 "$run"
+    setsid env XDG_RUNTIME_DIR="$run" HASEEN_SYSROOT="$root" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' \
+        QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
+        timeout -k 5 60 dbus-run-session --config-file="$REPO/tools/smoke-session.conf" -- "$QS_BIN" -p "$harness" \
+        >"$SANDBOX/qs.out" 2>&1 &
+    group=$!
+    STATUS=0
+    wait "$group" || STATUS=$?
+    kill -- -"$group" 2>/dev/null || true
+    OUTPUT="$(cat "$SANDBOX/qs.out")"
+    assert_status "the plan 246 harness runs in the real engine" 0 "$STATUS"
+    assert_eq "a line per Claude account" "claude:main claude:work" \
+        "$(state 0 '[.agents[] | select(startswith("claude"))] | join(" ")')"
+    assert_eq "the usage section lists every record, the known ones first, hidden and other files left out" \
+        "claude codex copilot zz-extra" "$(state 0 '.usage | join(" ")')"
+    assert_eq "a record that says nothing draws no line; one that names nothing is called by its file" \
+        '["claude=Claude","copilot=Copilot","zz-extra=Zz Extra"]' "$(sed -n 's/^.*USAGE //p' <<<"$OUTPUT" | head -1)"
+    launched="$(cat "$SANDBOX/launched" 2>/dev/null || true)"
+    cli="$HASEEN_PATH/../../bin/haseen"
+    assert_contains "a click on a signed-out account signs it in again in the floating terminal" "$launched" \
+        "config terminal -- $cli agent account add claude --reauth work"
+    assert_contains "a click on the account in use starts a new session as it" "$launched" "$cli agent start claude:main"
+    assert_eq "Enter on the signed-out account signs it in again too" "2" "$(grep -c -- '--reauth work' <<<"$launched")"
+    assert_eq "and nothing else was opened: the plain agent's click does nothing" "3" "$(grep -c "$cli" <<<"$launched")"
+    assert_eq "no account was switched" "main" "$(jq -r .active "$STATE/agents/accounts/claude.json")"
+    assert_eq "no QML error or warning from the panel in the plan 246 harness" "" \
         "$(grep -E 'haseen\.agents/|TypeError|ReferenceError|Cannot anchor|Unable to assign|is not a type' <<<"$OUTPUT" || true)"
 fi
 
