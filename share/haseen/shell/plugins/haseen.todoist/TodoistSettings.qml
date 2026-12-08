@@ -168,10 +168,7 @@ Column {
         Pill {
             text: root.service && root.service.loading ? I18n.tr("Refreshing…") : I18n.tr("Refresh now")
             enabled: root.hasToken
-            onClicked: {
-                root.service.refresh();
-                root.service.refreshBarCount();
-            }
+            onClicked: root.service.userRefresh()
         }
 
         Pill {

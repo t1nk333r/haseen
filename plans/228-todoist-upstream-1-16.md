@@ -38,6 +38,7 @@ of `f391bf4` but came after the fork's 1.14.0):
 | Upstream commit | What it does | Here |
 |---|---|---|
 | `6077410` "added tags and projects" (ancestor of `f391bf4`; released in `0b090c6` v1.15.0) | a `#Project  @label` line under each task, a Settings switch, project names from `/projects` | ported; the switch defaults off |
+| `44fee4e` "Fix stats grid shifting left on the All tab" (ancestor of `f391bf4`) | the stats grid's columns no longer resize with the VIEW cell's text | already equivalent: `Panel.qml:303` gives the four stats equal `stats.cell` widths, so no column depends on its text |
 | `ed25e87` "Restore fixed bar-pill width when Bar Count shows a number" (ancestor of `f391bf4`) | the bar cell keeps a three-digit width while a count shows | ported |
 | `2488cad` "Add a toggle for the rotating header status phrases" (v1.16.0, `52ecb0e`) | a switch for the header's rotating phrases | not ported: plan 097 dropped the phrases (`UPSTREAM.md`, "What was dropped") and haseen's header shows the view instead, so there is nothing to switch |
 | `83d044d` "Match quick-add @labels like the app's autocomplete" | each `@word` matched to a label, set on the new task after it is made | ported |
@@ -78,10 +79,11 @@ of argv, plan 193's action queue and stale-count drop).
   `Model.projectNamesById` (`Model.js:457`) keeps rows that have a name.
   Upstream asks for `/projects`, whose default page is 50; 200 is the
   documented maximum the task pages already use (`Model.TASK_PAGE_LIMIT`).
-- The names are forgotten when the token is saved or removed
-  (`Service.qml:181,204`): another token may be another account, and plan
-  193's credential work treats a token change as an account change. Upstream
-  keeps them until a restart.
+- The names are forgotten when the token is saved or removed, and a
+  `/projects` answer still in flight for the old token is stopped, in both
+  cases (`saveToken` and `clearToken` in `Service.qml`): another token may be
+  another account, and plan 193's credential work treats a token change as an
+  account change. Upstream keeps them until a restart.
 
 ### Quick add's label matching (`83d044d`)
 
@@ -104,7 +106,16 @@ of argv, plan 193's action queue and stale-count drop).
   the shell; the helper's path rule already admits `labels?limit=200` and
   `projects?limit=200`.
 - Upstream's two wordings for a labelling failure
-  (`omarchy-todoist@367fd54:Panel.qml:953,976`) are kept, translated.
+  (`omarchy-todoist@367fd54:Panel.qml:953,976`) are kept, translated, but not
+  where upstream puts them. Upstream sets `errorText` and then calls
+  `refresh()`, which clears `errorText` before the list loads (`6077410`'s
+  `refresh()` has `root.errorText = ""`), so the warning never shows. haseen's
+  first version of this port had the same defect: `refresh()` and
+  `finishList()` reset `failure` (found in review of pull request #184). The
+  warning now lives in its own `quickAddWarning`, shown on the same line as
+  `failure` through `errorText`, and cleared only by the next quick add, a
+  token removal, or a refresh the user asks for (`userRefresh`: `r`, Refresh
+  now, a middle click on the bar mark, IPC `refresh`).
 
 ### The bar cell's width (`ed25e87`)
 
@@ -178,22 +189,30 @@ Todoist and Keys.
   typed out or by prefix, unmatched words kept, duplicates once) and
   `mergeLabels`; `readSettings` reads `showTaskMeta`, off unless `true`.
   `tests/model.test.mjs`: 13/13, unchanged.
-- `tests/test-todoist.sh`: 83/83 (69 before). New: the helper refuses a
-  non-boolean `showTaskMeta` and keeps `false`; in the engine, the bar cell is
-  as wide as a three-digit count's and wider than the count alone; no line
-  while the switch is off; with it on, "#Home  @errands" from one
-  `/projects` request and the setting saved; quick add held the keys, and
-  they come back when the key list and when Settings open over it; only the
-  quick add with an `@word` asks for labels, the matched word leaves the text
-  Todoist parses ("pay rent today"), and `{"labels":["errands"]}` goes to the
-  new task. With the focus handoff and the width reserve removed, three of
-  them fail (80/83).
-- `tests/run.sh --affected origin/main`: 20 of 197 files, 1860/1863; the
-  three failures were `tests/test-wooting.sh` failing to bind its socket from
-  the T3 worktree's long path ("no daemon socket at …/tests/.out/wt-ipc/run/
-  ipcg.sock", past the 108-byte limit), which then aborted. From a short bind
-  mount (`bwrap --bind <worktree> ~/.cache/haseen-wt/t/s228`) it passes
-  298/298.
+- `tests/test-todoist.sh`: 85/85 (69 before), five runs in a row 85/85 each.
+  New: the helper refuses a non-boolean `showTaskMeta` and keeps `false`; in
+  the engine, the bar cell is as wide as a three-digit count's and wider than
+  the count alone; no line while the switch is off; with it on,
+  "#Home  @errands" from one `/projects` request and the setting saved;
+  quick add held the keys, and they come back when the key list and when
+  Settings open over it; only the quick adds with an `@word` ask for labels,
+  the matched word leaves the text Todoist parses ("pay rent today"), and
+  `{"labels":["errands"]}` goes to the new task; a label request refused with
+  503 leaves "Added the task, but couldn't set its labels: Todoist is failing
+  right now (HTTP 503). down" after the list's refresh has settled, and a
+  refresh the user asks for clears it. The row reads wait until every task's
+  row exists (the first version read them a tick early and saw one row in
+  about one run in five). With the focus handoff and the width reserve
+  removed, three checks fail (80/83 at the time); with the warning written to
+  `failure` again, the warning check fails (84/85).
+- `tests/run.sh --affected origin/main` (through the batch's `testlane.sh`):
+  20 of 197 files, 1862/1865. The failures are two files, neither touched
+  here. `tests/test-wooting.sh` cannot bind its socket from the T3
+  worktree's long path (past the 108-byte limit) and aborts; from a short
+  bind mount (`bwrap --bind <worktree> ~/.cache/haseen-wt/t/s228`) it passes
+  298/298. `tests/test-theme-haseen.sh` fails "Hyprland accepts the theme at
+  36 s a turn" and "at 10 s a turn" (78/80), and fails the same way on
+  origin/main `d39098d9` with this laptop's Hyprland 0.57.2.
 
 ## Owner steps
 

@@ -58,7 +58,13 @@ Scope {
     // The last failure the panel shows ({text, args}, Model.failure), or
     // null; errorText is its line in the interface language.
     property var failure: null
-    readonly property string errorText: Model.failureText(failure, I18n)
+    // A quick add that went through but could not take its labels (plan
+    // 228), kept apart from `failure`: the refresh that follows it resets
+    // `failure` once the list loads, which erased this warning (upstream has
+    // the same order). Cleared by the next quick add or a refresh the user
+    // asks for (userRefresh).
+    property var quickAddWarning: null
+    readonly property string errorText: [Model.failureText(failure, I18n), Model.failureText(quickAddWarning, I18n)].filter(line => line !== "").join("\n")
     property bool refreshPending: false
     property real lastSyncedAt: 0
     // A 401/403 from any request: the bar mark dims and its count hides.
@@ -177,7 +183,9 @@ Scope {
         root.hasToken = true;
         root.tokenInvalid = false;
         root.failure = null;
-        // Another token may be another account, with other projects.
+        // Another token may be another account, with other projects: drop
+        // the names, and an answer in flight for the old token.
+        projectsProc.running = false;
         root.projectsById = {};
         root.saveSettings({ apiToken: value });
         // The first request reads the file the write above creates.
@@ -203,6 +211,7 @@ Scope {
         root.tasks = [];
         root.projectsById = {};
         root.failure = null;
+        root.quickAddWarning = null;
         root.tokenInvalid = false;
         root.writes = root.writes.concat([{ verb: "clear-token" }]);
         root.startWrite();
@@ -266,6 +275,14 @@ Scope {
             root.refresh();
             root.refreshBarCount();
         }
+    }
+
+    // A refresh asked for by the user (r, Refresh now, a middle click, IPC):
+    // it also clears a quick add's leftover warning.
+    function userRefresh(): void {
+        root.quickAddWarning = null;
+        root.refresh();
+        root.refreshBarCount();
     }
 
     // ---- The task list. Every action and both poll timers come through
@@ -454,6 +471,7 @@ Scope {
             return;
         root.quickAddSubmitting = true;
         root.failure = null;
+        root.quickAddWarning = null;
         if (Model.quickAddMentionsLabel(text)) {
             labelsProc.pendingContent = text;
             root.api(labelsProc, "GET", "labels?limit=" + Model.TASK_PAGE_LIMIT, null);
@@ -489,7 +507,7 @@ Scope {
         }
         root.quickAddSubmitting = false;
         if (labels.length > 0)
-            root.failure = Model.failure(I18n.mark("Added the task, but couldn't set its labels."));
+            root.quickAddWarning = Model.failure(I18n.mark("Added the task, but couldn't set its labels."));
         root.refresh();
     }
 
@@ -742,7 +760,7 @@ Scope {
             root.quickAddSubmitting = false;
             const failed = root.responseFailure(Model.parseCurlResponse(String(labelTaskOut.text || "")), code, String(labelTaskErr.text || ""));
             if (failed !== null)
-                root.failure = Model.failure(I18n.mark("Added the task, but couldn't set its labels: %1"), [Model.failureText(failed, I18n)]);
+                root.quickAddWarning = Model.failure(I18n.mark("Added the task, but couldn't set its labels: %1"), [Model.failureText(failed, I18n)]);
             root.refresh();
         }
     }
@@ -837,8 +855,7 @@ Scope {
         target: "haseen.todoist"
 
         function refresh(): void {
-            root.refresh();
-            root.refreshBarCount();
+            root.userRefresh();
         }
 
         function tasks(): string {

@@ -48,7 +48,7 @@ BarButton {
 
     onClicked: button => {
         if (button === Qt.MiddleButton)
-            root.service.refresh();
+            root.service.userRefresh();
         else
             Quickshell.execDetached(["qs", "ipc", "--pid", String(Quickshell.processId), "call", "panel", "toggle", root.pluginId]);
     }

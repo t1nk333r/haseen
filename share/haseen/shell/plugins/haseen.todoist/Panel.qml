@@ -187,8 +187,7 @@ FocusScope {
             if (t === "?") {
                 root.helpOpen = !root.helpOpen;
             } else if (t === "r" || t === "R") {
-                root.service.refresh();
-                root.service.refreshBarCount();
+                root.service.userRefresh();
             } else if (t === "p" || t === "P") {
                 root.settingsView = !root.settingsView;
             } else if (root.settingsView) {

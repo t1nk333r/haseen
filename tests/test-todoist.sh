@@ -95,7 +95,12 @@ case "$method $url" in
 "GET https://api.todoist.com/api/v1/tasks?"*) cat "$CURL_FIX/all-page.json"; printf "\n200" ;;
 "GET https://api.todoist.com/api/v1/projects?limit=200") printf "{\"results\":[{\"id\":\"p1\",\"name\":\"Home\"}],\"next_cursor\":null}\n200" ;;
 "GET https://api.todoist.com/api/v1/labels?limit=200") printf "{\"results\":[{\"id\":\"l1\",\"name\":\"errands\"},{\"id\":\"l2\",\"name\":\"Work Stuff\"}],\"next_cursor\":null}\n200" ;;
-"POST https://api.todoist.com/api/v1/tasks/quick") printf "{\"id\":\"104\"}\n200" ;;
+"POST https://api.todoist.com/api/v1/tasks/quick")
+    case "$*" in
+    *broken*) printf "{\"id\":\"105\"}\n200" ;;
+    *) printf "{\"id\":\"104\"}\n200" ;;
+    esac ;;
+"POST https://api.todoist.com/api/v1/tasks/105") printf "{\"error\":\"down\"}\n503" ;;
 "POST https://api.todoist.com/api/v1/tasks/"*"/close") printf "\n204" ;;
 "POST https://api.todoist.com/api/v1/tasks/"*) printf "{}\n200" ;;
 "DELETE https://api.todoist.com/api/v1/tasks/"*) printf "\n204" ;;
@@ -282,7 +287,7 @@ ShellRoot {
                     settingsView: probe.panel.settingsView, width: probe.widget.implicitWidth, natural: probe.widget.contentWidth,
                     reserve: ref.implicitWidth };
                 probe.step = 9;
-            } else if (probe.step === 9) {
+            } else if (probe.step === 9 && Object.keys(probe.metaRows()).length === s.tasks.length) {
                 // The rows are laid out a tick after the panel is made.
                 probe.seen.metaOff = probe.metaRows();
                 s.setShowTaskMeta(true);
@@ -301,7 +306,8 @@ ShellRoot {
                 probe.seen.focus.settings = probe.focusName();
                 probe.panel.settingsView = false;
                 probe.step = 12;
-            } else if (probe.step === 12 && Object.keys(s.projectsById).length > 0 && !s.loading) {
+            } else if (probe.step === 12 && Object.keys(s.projectsById).length > 0 && !s.loading
+                    && Object.keys(probe.metaRows()).length === s.tasks.length) {
                 probe.seen.meta = { on: s.showTaskMeta, rows: probe.metaRows() };
                 s.requestComplete("103");
                 probe.step = 1;
@@ -315,6 +321,17 @@ ShellRoot {
                 probe.step = 21;
             } else if (probe.step === 21 && s.quickAddDone > 1 && !s.quickAddSubmitting && !s.loading) {
                 probe.seen.labelled = { error: s.errorText };
+                // The task is made but its labels are refused (503): the
+                // warning must outlive the refresh that follows.
+                probe.stamp = s.lastSyncedAt;
+                s.submitQuickAdd("broken thing @err");
+                probe.step = 22;
+            } else if (probe.step === 22 && s.quickAddDone > 2 && !s.quickAddSubmitting && !s.loading && s.lastSyncedAt > probe.stamp) {
+                probe.seen.warned = { error: s.errorText, failure: s.failure === null };
+                s.userRefresh();
+                probe.step = 23;
+            } else if (probe.step === 23 && !s.loading && s.listFetch === null) {
+                probe.seen.warnCleared = { error: s.errorText };
                 // The bar count's mode changed while a count runs: the
                 // Inbox count in flight must not show as the total.
                 s.setBarCountMode("inbox");
@@ -378,10 +395,14 @@ EOF
     assert_eq "engine: the keys come back when Settings opens over quick add" "todoistKeys" "$(r .focus.settings)"
     assert_contains "engine: completing closes the task on the server" "$(cat "$LOG")" "POST https://api.todoist.com/api/v1/tasks/103/close"
     assert_contains "engine: quick add goes through Todoist's parser, due today" "$(cat "$LOG")" 'POST https://api.todoist.com/api/v1/tasks/quick ARGV:-sS --max-time 10 --proto =https -X POST -w \n%{http_code} -H Content-Type: application/json --data-binary {"text":"buy milk today"}'
-    assert_eq "engine: only a quick add with an @word asks for the labels" "1" "$(grep -c 'GET https://api.todoist.com/api/v1/labels?limit=200 ' "$LOG")"
+    assert_eq "engine: only the two quick adds with an @word ask for the labels" "2" "$(grep -c 'GET https://api.todoist.com/api/v1/labels?limit=200 ' "$LOG")"
     assert_contains "engine: the matched @word leaves the text Todoist parses" "$(cat "$LOG")" '--data-binary {"text":"pay rent today"}'
     assert_contains "engine: the matched label is set on the new task" "$(grep 'POST https://api.todoist.com/api/v1/tasks/104 ' "$LOG")" '{"labels":["errands"]}'
     assert_eq "engine: and no error after the labelled quick add" "" "$(r .labelled.error)"
+    assert_eq "engine: refused labels leave a warning that outlives the list's refresh" \
+        "Added the task, but couldn't set its labels: Todoist is failing right now (HTTP 503). down|true" \
+        "$(r '[.warned.error, .warned.failure] | map(tostring) | join("|")')"
+    assert_eq "engine: a refresh the user asks for clears the warning" "" "$(r .warnCleared.error)"
     assert_eq "engine: a count asked for while one runs waits for it" "true" "$(r .countAsked.pending)"
     assert_eq "engine: the count in flight for the old mode is dropped, the new mode's shown" "2000|true|Todoist: 2000+ total" \
         "$(r '[.count.value, .count.truncated, .count.tooltip] | map(tostring) | join("|")')"
