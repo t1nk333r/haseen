@@ -27,6 +27,9 @@
 # Plan 232: a hint or error row has no action, so Enter on it keeps the
 # launcher open with the query; and the `>` clipboard provider reads cliphist
 # only on its first `>` query, with a row while it loads and when it is empty.
+# Plan 240 (owner, 2026-12-08): Enter on a `:` row types the emoji and on a
+# `>` row pastes the entry, with the emoji picker's and the clipboard card's
+# own scripts (plan 223), not a copy.
 
 PLUGINS="$HASEEN_PATH/shell/plugins"
 IDS=(haseen.windows haseen.emojisearch haseen.commands haseen.websearch)
@@ -80,6 +83,7 @@ cat >"$H/Units.qml" <<EOF
 import QtQuick
 import "file://$PLUGINS/haseen.windows/Windows.js" as W
 import "file://$PLUGINS/haseen.emojisearch/Emoji.js" as E
+import "file://$PLUGINS/haseen.clipboard/Cliphist.js" as P
 import "file://$PLUGINS/haseen.commands/Commands.js" as C
 import "file://$PLUGINS/haseen.menu/MenuModel.js" as M
 import "file://$PLUGINS/haseen.websearch/WebSearch.js" as S
@@ -156,7 +160,8 @@ Window {
             eq("emoji: cat in the real list: the cat-named emoji first", ["😹", "😼", "🐱", "🐈"], glyphs(E.rank(D.emojis, "cat", 4)));
             eq("emoji: red heart in the real list", "❤️", E.rank(D.emojis, "red heart", 50)[0].e);
             eq("emoji: 50 rows at most", 50, E.rank(D.emojis, "", 50).length);
-            eq("emoji: Enter copies with wl-copy", ["wl-copy", "--", "❤️"], E.copyArgv("❤️"));
+            eq("emoji: Enter copies the emoji, then the clipboard card's keys type it",
+               [true, true], [E.insertScript().startsWith("printf '%s' \"\$1\" | wl-copy --type text/plain || exit; "), E.insertScript().endsWith(P.pasteTail())]);
 
             // Commands: the menu's leaves, guards respected.
             const menu = M.mergeMenuSources(M.parseMenuJsonc(JSON.stringify({
@@ -305,9 +310,12 @@ else
     ln -s "$HASEEN_PATH/shell/plugins" "$harness/plugins"
     LOG="$SANDBOX/argv.log"
     # Each stub logs "name|arg|arg…" in one write and exits 0.
-    for name in hyprctl wl-copy systemd-run qs fakeapp; do
+    for name in wl-copy wtype systemd-run qs fakeapp; do
         stub "$name" "l='$name'; for a; do l=\"\$l|\$a\"; done; printf '%s\n' \"\$l\" >>'$LOG'"
     done
+    # The paste reads the focused window: a Wayland one, never the live
+    # compositor's answer (the windows provider's `clients` read stays empty).
+    stub hyprctl "l='hyprctl'; for a; do l=\"\$l|\$a\"; done; printf '%s\n' \"\$l\" >>'$LOG'; [ \"\$2\" = activewindow ] && printf '{\"address\": \"0x1\", \"xwayland\": false}\n'; exit 0"
     # One entry in the history.
     stub cliphist "printf 'cliphist|%s\n' \"\$*\" >>'$LOG'; [ \"\$1\" = list ] && printf '1\tfirst entry\n'; exit 0"
     cat >"$XDG_CONFIG_HOME/haseen/shell.json" <<'JSON'
@@ -331,6 +339,7 @@ import Quickshell
 import qs.Haseen
 import "plugins/haseen.launcher" as Launcher
 import "plugins/haseen.emoji" as EmojiPanel
+import "plugins/haseen.emojisearch/Emoji.js" as EmojiJs
 ShellRoot {
     id: probe
 
@@ -471,12 +480,16 @@ ShellRoot {
                 probe.pick("Fixture Panel");
                 probe.launcher.query = ">";
                 probe.put("clipRows", probe.titles());
+                probe.put("clipSubtitle", probe.launcher.results[0].subtitle);
+                probe.launcher.results[0].run();
                 probe.launcher.query = ">zzz";
                 probe.put("clipNoMatch", probe.titles());
                 probe.launcher.query = ":red heart";
                 probe.put("newQueryIndex", probe.list(probe.launcher).currentIndex);
                 probe.put("emoji", probe.titles().slice(0, 2));
                 probe.put("emojiGlyph", probe.launcher.results[0].glyph);
+                probe.put("emojiSubtitle", probe.launcher.results[0].subtitle);
+                probe.put("sameInsert", EmojiJs.insertScript() === probe.emojiPanel.insertScript);
                 probe.launcher.results[0].run();
                 // A second open: the shell-wide cache now holds this
                 // open's answers, but a new open must not run a guarded row
@@ -547,7 +560,11 @@ QML
         "[$(jq length "$PLUGINS/haseen.emoji/emojis.json"),$(jq length "$PLUGINS/haseen.emoji/emojis.json")]" "$(r .emojiPanel)"
     assert_eq "emoji: :red heart lists the red heart first, the emoji in the icon column" '"❤️"' "$(r .emojiGlyph)"
     assert_eq "emoji: its title is its words, without the emoji" '"red heart heart love"' "$(r '.emoji[0]')"
-    assert_contains "emoji: Enter copies it with wl-copy" "$ARGV" "wl-copy|--|❤️"
+    assert_eq "emoji: the row says Enter types" '"Emoji  ·  Enter types"' "$(r .emojiSubtitle)"
+    assert_eq "emoji: the row types with the emoji picker's own script" true "$(r .sameInsert)"
+    assert_contains "emoji: Enter copies it as text" "$ARGV" "wl-copy|--type|text/plain"
+    assert_contains "emoji and clipboard: Enter presses the paste keys in the window under the launcher" "$ARGV" "wtype|-M|shift|-k|Insert|-m|shift"
+    assert_eq "emoji and clipboard: one key press each" 2 "$(grep -c '^wtype|' <<<"$ARGV")"
     assert_eq "accounts: no row is shown before the one list answers" "[]" "$(r .accountPending)"
     assert_eq "accounts: account finds the three sign-ins and the list, before any app row" \
         "$(jq -c . <<<'["Add a Claude account…","Add a Codex account…","Add a Grok account…","Agent accounts"]')" "$(r .accountRows)"
@@ -564,6 +581,8 @@ QML
     assert_eq "clipboard: nothing is read before the first > query" true "$(r .clipUnread)"
     assert_eq "clipboard: while cliphist answers, > says so" '["Loading clipboard history…"]' "$(r .clipLoading)"
     assert_eq "clipboard: then > lists the history" '["first entry"]' "$(r .clipRows)"
+    assert_eq "clipboard: the row says Enter pastes" '"Clipboard  ·  Enter pastes"' "$(r .clipSubtitle)"
+    assert_contains "clipboard: Enter decodes the entry back onto the clipboard before the keys" "$ARGV" "cliphist|decode"
     assert_eq "clipboard: a query with no match says so" '["No matching entry"]' "$(r .clipNoMatch)"
     assert_eq "clipboard: two launcher opens, one > query: cliphist list ran once" "1" "$(grep -c '^cliphist|list' <<<"$ARGV")"
     assert_not_contains "nothing reached a stubbed binary" "$OUTPUT" "STUB-CALLED"

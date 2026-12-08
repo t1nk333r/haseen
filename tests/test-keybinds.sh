@@ -13,7 +13,8 @@
 # last rows and shows the CLI's reason, a first read says it is reading, and a
 # search with no match says so; and the keyboard scrolls it. Its reader and
 # key model run in the engine; Overlay.qml's layer-shell window cannot load
-# offscreen.
+# offscreen. Plan 240: Escape clears a typed query before it closes the
+# sheet, and the sheet draws on the menu's card with no dim behind it.
 sandbox keybinds
 
 tree="$SANDBOX/tree"
@@ -870,6 +871,7 @@ ShellRoot {
                 probe.reader.binds = [{ combo: "SUPER + A", description: "Alpha", action: "", category: "Shell" }];
                 probe.reader.read();
                 probe.put("reading", [probe.reader.reading, Sheet.emptyState(0, probe.reader.error, probe.reader.reading, "")]);
+                probe.put("escape", [Sheet.escapeAction("zz"), Sheet.escapeAction(" "), Sheet.escapeAction("")]);
                 // A CLI that cannot start at all.
                 probe.missing = readerComponent.createObject(null, { cli: "/nonexistent/haseen" });
                 probe.missing.read();
@@ -924,4 +926,128 @@ assert_contains "sheet: a failed read's reason is the field's hint only while ro
 for text in 'I18n.tr("Reading key bindings…")' 'I18n.tr("No bindings match \"%1\"", query.trim())' 'Sheet.scrolledY(event.key'; do
     assert_contains "sheet: Overlay.qml uses $text" "$overlay" "$text"
 done
+assert_eq "sheet: Escape clears a typed query (spaces too), then closes" '["clear","clear","close"]' "$(r .escape)"
+assert_contains "sheet: Escape asks the sheet's rule, given the field's text" "$overlay" "Sheet.escapeAction(search.text)"
+assert_contains "sheet: it draws on the menu's card" "$overlay" "MenuCard {"
+assert_eq "sheet: no dim, no card of its own, no colour outside the [menu] tokens" "" \
+    "$(grep -nE 'Theme\.(background|surface|foreground|muted|accent|border)\b|opacity: 0\.75|scrim' "$REPO/share/haseen/shell/plugins/haseen.keybinds/Overlay.qml" | grep -vE '^[0-9]+:\s*//' || true)"
 assert_eq "the sheet loads without a warning" "" "$(grep -E 'qml.*(TypeError|ReferenceError|Cannot|Binding loop|Unable to assign)' <<<"$OUTPUT" || true)"
+
+# --- the sheet's window (plan 240) -------------------------------------------
+# Offscreen there is no layer shell, so a copy of Overlay.qml runs in a plain
+# window: PanelWindow becomes a FloatingWindow, the layer-shell lines go, the
+# CLI is the fixture and two hooks hand the window and the Escape shortcut to
+# the probe. Everything else is the shipped file.
+sandbox keybinds-card
+mkdir -p "$SANDBOX/run" "$SANDBOX/shell/sheet"
+chmod 700 "$SANDBOX/run"
+harness="$SANDBOX/shell"
+for entry in "$REPO"/share/haseen/shell/*; do
+    [[ $(basename "$entry") == shell.qml ]] || ln -s "$entry" "$harness/$(basename "$entry")"
+done
+sheet="$REPO/share/haseen/shell/plugins/haseen.keybinds"
+cp "$sheet/Reader.qml" "$sheet/Sheet.js" "$harness/sheet/"
+sed -e 's/^        PanelWindow {$/        FloatingWindow {\n            implicitWidth: 1280\n            implicitHeight: 800/' \
+    -e '/WlrLayershell\./d' -e '/exclusionMode:/d' -e '/^            anchors\.\(top\|bottom\|left\|right\): true$/d' \
+    -e 's|^    readonly property string cli: .*|    property string cli: Quickshell.env("FAKE_HASEEN")\n    property var probeWindow: null\n    property var probeEscape: null|' \
+    -e 's/^            id: window$/            id: window\n            Component.onCompleted: root.probeWindow = window/' \
+    -e 's/^                sequence: "Escape"$/                sequence: "Escape"\n                Component.onCompleted: root.probeEscape = this/' \
+    "$sheet/Overlay.qml" >"$harness/sheet/Overlay.qml"
+assert_eq "card harness: the copy differs only in the window and the hooks" 4 "$(grep -c 'probe' "$harness/sheet/Overlay.qml")"
+cat >"$SANDBOX/fake-haseen" <<'SH'
+#!/bin/sh
+printf '%s\n' '[{"combo":"SUPER + SPACE","description":"Launcher","action":"","category":"Shell"},{"combo":"PRINT","description":"Screenshot region","action":"","category":"Capture"}]'
+SH
+chmod +x "$SANDBOX/fake-haseen"
+cat >"$harness/shell.qml" <<'QML'
+import QtQuick
+import Quickshell
+import qs.Haseen
+import "sheet" as Sheet
+ShellRoot {
+    id: probe
+
+    property var out: ({})
+    property var sheet: null
+    property int step: 0
+
+    function put(key: string, value: var): void {
+        const next = Object.assign({}, probe.out);
+        next[key] = value;
+        probe.out = next;
+    }
+    function find(item: var, test: var): var {
+        for (const child of item.children) {
+            if (test(child))
+                return child;
+            const hit = find(child, test);
+            if (hit)
+                return hit;
+        }
+        return null;
+    }
+
+    Component {
+        id: sheetComponent
+        Sheet.Overlay {
+            pluginId: "haseen.keybinds"
+        }
+    }
+
+    Timer {
+        interval: 200
+        repeat: true
+        running: true
+        onTriggered: {
+            if (probe.step === 0 && Plugins.ready) {
+                probe.sheet = sheetComponent.createObject(null, { settings: {} });
+                probe.sheet.show();
+                probe.step = 1;
+            } else if (probe.step >= 1 && probe.step < 40 && (probe.sheet.binds.length === 0 || !probe.sheet.probeWindow)) {
+                probe.step++;
+            } else if (probe.step >= 1 && probe.step < 41) {
+                const content = probe.sheet.probeWindow.contentItem;
+                const card = probe.find(content, c => c.contentTop !== undefined && c.ringBorder !== undefined);
+                probe.put("card", card ? [String(card.color) === String(Theme.menu.background), card.radius === Theme.radius] : null);
+                // Nothing fills the window behind the card: its other child
+                // is the click-outside area, which draws nothing.
+                probe.put("noDim", content.children.filter(c => c !== card).every(c => c.color === undefined));
+                const field = probe.find(content, c => c.cursorPosition !== undefined);
+                field.text = "laun";
+                probe.put("typed", [probe.sheet.query, probe.sheet.rows.length]);
+                probe.sheet.probeEscape.activated();
+                probe.put("firstEscape", [field.text, probe.sheet.query, probe.sheet.shown]);
+                probe.sheet.probeEscape.activated();
+                probe.put("secondEscape", probe.sheet.shown);
+                probe.step = 41;
+                quit.start();
+            }
+        }
+    }
+
+    Timer {
+        id: quit
+        interval: 300
+        onTriggered: {
+            console.warn("RESULT " + JSON.stringify(probe.out));
+            Qt.quit();
+        }
+    }
+}
+QML
+setsid env HOME="$HOME" HASEEN_PATH="$REPO/share/haseen" FAKE_HASEEN="$SANDBOX/fake-haseen" XDG_RUNTIME_DIR="$SANDBOX/run" \
+    QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
+    timeout -k 5 60 "$QS_BIN" -p "$harness" >"$SANDBOX/card.out" 2>&1 &
+group=$!
+STATUS=0
+wait "$group" || STATUS=$?
+kill -- -"$group" 2>/dev/null || true
+OUTPUT="$(cat "$SANDBOX/card.out")"
+assert_status "the sheet's window runs in the real engine" 0 "$STATUS"
+RESULT="$(sed -n 's/^.*RESULT //p' <<<"$OUTPUT" | head -1)"
+assert_eq "sheet: it draws on the menu's card, [menu] background and Hyprland's rounding" '[true,true]' "$(r .card)"
+assert_eq "sheet: nothing dims the screen behind it" true "$(r .noDim)"
+assert_eq "sheet: a typed query filters it" '["laun",2]' "$(r .typed)"
+assert_eq "sheet: the first Escape clears the query and keeps it open" '["","",true]' "$(r .firstEscape)"
+assert_eq "sheet: the second Escape closes it" false "$(r .secondEscape)"
+assert_eq "the sheet's window loads without a warning" "" "$(grep -E 'qml.*(TypeError|ReferenceError|Cannot|Binding loop|Unable to assign)' <<<"$OUTPUT" || true)"
