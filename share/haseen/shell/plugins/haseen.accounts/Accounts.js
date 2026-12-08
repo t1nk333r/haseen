@@ -85,46 +85,58 @@ function entries(list) {
 
 // rows(list, text) — the launcher's rows for a query: the accounts, an add
 // row per provider and the list, keeping the rows whose title or detail line
-// holds every word. An empty query gives none: the launcher at rest stays the
-// menu's ten app rows (plan 122). A row is {kind, provider, id, title,
-// subtitle, glyph}; command() turns `kind` into argv.
+// holds every word, in the interface's language or in English, so `account`
+// finds them under any translation (plan 235). An empty query gives none:
+// the launcher at rest stays the menu's ten app rows (plan 122). A row is
+// {kind, provider, id, title, subtitle, glyph, search}; command() turns
+// `kind` into argv.
 function rows(list, text, tx) {
-    const t = tx || ENGLISH;
     const q = String(text || "").trim().toLowerCase();
     if (q === "")
         return [];
     const words = q.split(/\s+/);
     const out = [];
-    for (const a of entries(list)) {
-        const state = a.active ? t.tr(N_("in use")) : (a.signedIn ? t.tr(N_("signed in")) : t.tr(N_("signed out")));
-        out.push({
-            kind: "use",
-            provider: a.provider,
-            id: a.id,
-            title: a.label,
-            subtitle: [t.tr(N_("%1 account"), a.name), a.email, a.plan, state].filter(s => s !== "").join("  ·  "),
-            glyph: GLYPHS[a.provider] || GLYPHS.claude
-        });
-    }
-    for (const p of PROVIDERS) {
-        out.push({
-            kind: "add",
-            provider: p,
+    for (const t of tx ? [tx, ENGLISH] : [ENGLISH]) {
+        const made = [];
+        for (const a of entries(list)) {
+            const state = a.active ? t.tr(N_("in use")) : (a.signedIn ? t.tr(N_("signed in")) : t.tr(N_("signed out")));
+            made.push({
+                kind: "use",
+                provider: a.provider,
+                id: a.id,
+                title: a.label,
+                subtitle: [t.tr(N_("%1 account"), a.name), a.email, a.plan, state].filter(s => s !== "").join("  ·  "),
+                glyph: GLYPHS[a.provider] || GLYPHS.claude
+            });
+        }
+        for (const p of PROVIDERS) {
+            made.push({
+                kind: "add",
+                provider: p,
+                id: "",
+                title: t.tr(N_("Add a %1 account…"), NAMES[p]),
+                subtitle: t.tr(N_("sign in through a browser, in a home of its own")),
+                glyph: GLYPHS[p]
+            });
+        }
+        made.push({
+            kind: "list",
+            provider: "",
             id: "",
-            title: t.tr(N_("Add a %1 account…"), NAMES[p]),
-            subtitle: t.tr(N_("sign in through a browser, in a home of its own")),
-            glyph: GLYPHS[p]
+            title: t.tr(N_("Agent accounts")),
+            subtitle: t.tr(N_("every account, and the one new sessions use")),
+            glyph: GLYPHS.claude
+        });
+        // The first pass is what the launcher shows; the English one only
+        // adds its words to each row's search text.
+        made.forEach((r, i) => {
+            if (out[i])
+                out[i].search += " " + r.title + " " + r.subtitle;
+            else
+                out.push(Object.assign(r, {search: r.title + " " + r.subtitle}));
         });
     }
-    out.push({
-        kind: "list",
-        provider: "",
-        id: "",
-        title: t.tr(N_("Agent accounts")),
-        subtitle: t.tr(N_("list them: which account new sessions use; running ones stay")),
-        glyph: GLYPHS.claude
-    });
-    return out.filter(r => words.every(w => (r.title + " " + r.subtitle).toLowerCase().indexOf(w) >= 0));
+    return out.filter(r => words.every(w => r.search.toLowerCase().indexOf(w) >= 0));
 }
 
 // command(row) — the haseen argv after the binary: the CLI's own verb, so a

@@ -654,6 +654,155 @@ QML
     assert_eq "the order the panel shows is the one saved" "$(printf 'claude\npi\nopencode')" "$(cat "$STATE/agents/order")"
     assert_eq "no QML error or warning from the panel in the race" "" \
         "$(grep -E 'haseen\.agents/|TypeError|ReferenceError|Cannot anchor|Unable to assign|is not a type' <<<"$OUTPUT" || true)"
+
+    # Plan 235: a refused change says why, lines drawn anew mid-rename keep
+    # the field and its keys, Enter on the default agent that is not
+    # installed adds it, and "Add an agent" takes the arrows, Enter and r.
+    # systemd-run is a stub that logs what the panel launches.
+    agents_sandbox agents-engine-fixes
+    fake_agent claude opencode pi
+    haseen agent default codex >/dev/null 2>&1
+    stub systemd-run "printf '%s\n' \"\$*\" >>'$SANDBOX/launched'"
+    mkdir -p "$STATE/agents/accounts/claude/work"
+    jq -nc --arg home "$STATE/agents/accounts/claude/work" \
+        '{active: "work", switch: "manual", threshold: 95, alert: "",
+          accounts: [{id: "main", label: "Main", home: "", primary: true},
+                     {id: "work", label: "Work", home: $home, primary: false}]}' >"$STATE/agents/accounts/claude.json"
+    root="$SANDBOX/sysroot"
+    mkdir -p "$root/etc" "$root/var/lib/pacman/sync" "$root/var/lib/pacman/local" "$root/proc"
+    printf '[options]\n[extra]\n[omarchy]\n' >"$root/etc/pacman.conf"
+    printf 'openai-codex\nopencode\n' >"$root/var/lib/pacman/sync/extra.pkgs"
+    printf 'cursor-cli\n' >"$root/var/lib/pacman/sync/omarchy.pkgs"
+    harness="$SANDBOX/shell"
+    mkdir -p "$harness"
+    for module in Haseen Compat Ui Commons; do
+        ln -s "$HASEEN_PATH/shell/$module" "$harness/$module"
+    done
+    ln -s "$HASEEN_PATH/shell/plugins" "$harness/plugins"
+    cat >"$harness/shell.qml" <<'QML'
+import QtQuick
+import Quickshell
+import qs.Haseen
+import "plugins/haseen.agents" as Agents
+ShellRoot {
+    id: shell
+
+    property int step: 0
+
+    function hook(): var {
+        for (const o of panel.data)
+            if (o && o.target === "haseen.agents")
+                return o;
+        return null;
+    }
+
+    function find(item, pred): var {
+        if (pred(item))
+            return item;
+        for (const child of item.children) {
+            const hit = find(child, pred);
+            if (hit)
+                return hit;
+        }
+        return null;
+    }
+
+    FloatingWindow {
+        implicitWidth: 480
+        implicitHeight: 800
+        visible: true
+
+        Agents.Panel {
+            id: panel
+
+            pluginId: "haseen.agents"
+            settings: ({debugIpc: true, accounts: true})
+        }
+    }
+
+    Timer {
+        interval: 1500
+        repeat: true
+        running: true
+        onTriggered: {
+            const h = shell.hook();
+            const state = h.state();
+            console.warn("STATE " + shell.step + " " + state);
+            if (shell.step === 0) {
+                // A line a later change removed: the CLI refuses the star.
+                h.star("local:gone");
+            } else if (shell.step === 1) {
+                h.rename("claude:main");
+            } else if (shell.step === 2) {
+                // A reorder draws the lines anew, the rename field with them.
+                h.move(3, 1);
+            } else if (shell.step === 3) {
+                // A rename whose line is gone (renamed in a terminal) ends
+                // when the next list lands, and the list gets the keys back.
+                h.rename("claude:gone");
+                h.press(Qt.Key_R);
+            } else if (shell.step === 4) {
+                const codex = JSON.parse(state).agents.findIndex(k => k.startsWith("codex"));
+                for (let i = 0; i < 10; i++)
+                    h.press(Qt.Key_Up);
+                for (let i = 0; i < codex; i++)
+                    h.press(Qt.Key_Down);
+                h.press(Qt.Key_Return);
+                h.picker();
+            } else if (shell.step === 5) {
+                // The pointer passing over Cursor's tile is not the keys.
+                const area = shell.find(panel, o => String(o).startsWith("QQuickMouseArea") && o.parent && o.parent.entry !== undefined && o.parent.modelData && o.parent.modelData.id === "cursor-agent");
+                area.entered();
+                area.exited();
+                console.warn("HOVER " + (area ? "found " : "missing ") + JSON.parse(h.state()).pickCursor);
+                h.press(Qt.Key_Down);
+                h.press(Qt.Key_Down);
+            } else if (shell.step === 6) {
+                h.press(Qt.Key_R);
+            } else if (shell.step === 7) {
+                h.press(Qt.Key_Up);
+                h.press(Qt.Key_Return);
+            } else {
+                Qt.quit();
+                return;
+            }
+            shell.step++;
+        }
+    }
+}
+QML
+    run="$(mktemp -d "$SANDBOX/run.XXXXXX")"
+    chmod 700 "$run"
+    setsid env XDG_RUNTIME_DIR="$run" HASEEN_SYSROOT="$root" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' \
+        QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
+        timeout -k 5 60 dbus-run-session --config-file="$REPO/tools/smoke-session.conf" -- "$QS_BIN" -p "$harness" \
+        >"$SANDBOX/qs.out" 2>&1 &
+    group=$!
+    STATUS=0
+    wait "$group" || STATUS=$?
+    kill -- -"$group" 2>/dev/null || true
+    OUTPUT="$(cat "$SANDBOX/qs.out")"
+    assert_status "the plan 235 harness runs in the real engine" 0 "$STATUS"
+    assert_eq "the list lists, the default agent that is not installed among it" "true false" \
+        "$(state 0 '"\(.listed) \(.listFailed)"')"
+    assert_contains "the star's refusal shows the CLI's reason" "$(state 1 .failure)" "gone"
+    assert_eq "the rename field has the keys" "claude:main true" "$(state 2 '"\(.renaming) \(.renameFocused)"')"
+    assert_eq "and keeps them when the lines are drawn anew mid-rename" "claude:main true" "$(state 3 '"\(.renaming) \(.renameFocused)"')"
+    assert_eq "the reorder was drawn" "opencode" "$(state 3 '.agents[4]')"
+    assert_eq "the next change clears the refusal" "" "$(state 3 .failure)"
+    assert_eq "a rename whose line is gone ends with the next list, which gets the keys back" " true" \
+        "$(state 4 '"\(.renaming) \(.rootFocused)"')"
+    assert_eq "Add an agent opens on no entry, having asked once" "true  1" "$(state 5 '"\(.picking) \(.pickCursor) \(.offerRuns)"')"
+    assert_eq "hovering a tile leaves the keyboard's entry where it was" "found " "$(sed -n 's/^.*HOVER //p' <<<"$OUTPUT" | head -1)"
+    assert_eq "the arrows step through its entries" "codex" "$(state 6 .pickCursor)"
+    assert_eq "r there asks for the offers again" "2 codex" "$(state 7 '"\(.offerRuns) \(.pickCursor)"')"
+    launched="$(cat "$SANDBOX/launched" 2>/dev/null || true)"
+    assert_contains "Enter on the default agent that is not installed adds it in the floating terminal" "$launched" \
+        "config terminal -- $HASEEN_PATH/../../bin/haseen agent add codex"
+    assert_contains "Enter in Add an agent adds the entry the cursor is on" "$launched" "agent add claude"
+    assert_eq "and nothing else was launched" "2" "$(grep -c 'agent add' <<<"$launched")"
+    assert_eq "no QML error or warning from the panel in the plan 235 harness" "" \
+        "$(grep -E 'haseen\.agents/|TypeError|ReferenceError|Cannot anchor|Unable to assign|is not a type' <<<"$OUTPUT" || true)"
 fi
 
 # --- every command explains itself ------------------------------------------------------------

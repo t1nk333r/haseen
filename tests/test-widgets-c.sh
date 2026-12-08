@@ -203,6 +203,25 @@ mkdir -p "$SANDBOX/empty/proc"
 capture bash "$scan"
 assert_status "an empty /proc is not an error" 0 "$STATUS"
 assert_eq "an empty /proc lists nobody" "" "$OUTPUT"
+# Plan 235: the agents plan 205's catalogue added are looked for too, Pi
+# (what the panel's own terminal button opens on a local model) among them.
+proc="$SANDBOX/more/proc"
+mkdir -p "$proc"
+printf '200000.0 1.0\n' >"$proc/uptime"
+n=2000
+for argv in "node|/usr/bin/pi" "omp" "copilot|--banner" "node|/usr/lib/muse/muse" "hermes" "openclaw|tui"; do
+    n=$((n + 1))
+    mkdir -p "$proc/$n"
+    tr '|' '\0' <<<"$argv" | head -c -1 >"$proc/$n/cmdline"
+    printf '%s (x) S 1 %s %s 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 100 0 0\n' "$n" "$n" "$n" >"$proc/$n/stat"
+    ln -s /srv/work "$proc/$n/cwd"
+done
+export HASEEN_SYSROOT="$SANDBOX/more"
+capture bash "$scan"
+assert_eq "the default list finds Pi, Oh My Pi, Copilot, Muse, Hermes and OpenClaw" \
+    "pi omp copilot muse hermes openclaw" "$(cut -f2 <<<"$OUTPUT" | tr '\n' ' ' | sed 's/ $//')"
+assert_contains "the manifest's setting names them" "$(jq -r .settings.commands.description "$PLUGINS/haseen.agents/manifest.json")" \
+    "muse, copilot, pi, omp, hermes and openclaw"
 unset HASEEN_SYSROOT
 
 # --- pure JS under the Qt JS engine -----------------------------------------------
@@ -261,6 +280,10 @@ Item {
         out("offers", A.offers(D.offers));
         out("offersBad", A.offers("nope"));
         out("pick", A.pickCommand("/opt/haseen/bin/haseen", "codex"));
+        const picks = A.pickEntries({subscription: [{id: "claude"}], payg: [{id: "opencode"}], local: [{id: "big", reason: "", short: {needs: 40, free: 8}}, {id: "small", reason: ""}]});
+        out("pickEntries", picks.map(e => e.id + ":" + e.kind + ":" + e.choosable));
+        out("pickStep", [A.pickStep(picks, -1, 1), A.pickStep(picks, 0, 1), A.pickStep(picks, 1, 1), A.pickStep(picks, 3, 1), A.pickStep(picks, 3, -1), A.pickStep(picks, 0, -1), A.pickStep([], -1, 1)]);
+        out("enter", [A.enterCommand("h", agents[4]), A.enterCommand("h", agents[3]), A.enterCommand("h", agents[1])]);
         out("rename", [A.renameCommand("h", agents[0], "  Personal  "), A.renameCommand("h", agents[0], "Main"), A.renameCommand("h", agents[0], "   "), A.renameCommand("h", agents[2], "x"), A.renameCommand("h", null, "x")]);
         Qt.quit();
     }
@@ -330,6 +353,13 @@ EOF
     assert_eq "Agents: an unreadable picker list offers nothing" '{"subscription":[],"payg":[],"local":[]}' "$(r offersBad)"
     assert_eq "Agents: a picker entry runs haseen agent add in the floating terminal" \
         '["/opt/haseen/bin/haseen","config","terminal","--","/opt/haseen/bin/haseen","agent","add","codex"]' "$(r pick)"
+    # Plan 235: the picker's keyboard cursor, and Enter on a line.
+    assert_eq "Agents: the picker's entries in the page's order; a local model too big for free memory cannot be chosen" \
+        '["claude:subscription:true","opencode:payg:true","big:local:false","small:local:true"]' "$(r pickEntries)"
+    assert_eq "Agents: the picker's cursor steps over what cannot be chosen and stops at the ends" \
+        '[0,1,3,3,1,0,-1]' "$(r pickStep)"
+    assert_eq "Agents: Enter adds a default agent that is not installed, and starts the rest" \
+        '[["h","config","terminal","--","h","agent","add","codex"],["h","agent","start","pi"],["h","agent","start","claude:work"]]' "$(r enter)"
     assert_eq "Agents: a rename trims the name; blank, unchanged or not an account asks for nothing" \
         '[["h","agent","account","rename","claude","main","Personal"],[],[],[],[]]' "$(r rename)"
 else

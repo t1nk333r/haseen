@@ -14,7 +14,7 @@
     "commands": {
       "type": "array",
       "default": [],
-      "description": "Agent commands to look for; empty means claude, codex, grok, opencode, aider, goose, crush, gemini, agy, kimi, ori and cursor-agent"
+      "description": "Agent commands to look for; empty means claude, codex, grok, opencode, aider, goose, crush, gemini, agy, kimi, ori, cursor-agent, muse, copilot, pi, omp, hermes and openclaw"
     },
     "paths": {
       "type": "boolean",
