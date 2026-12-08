@@ -41,9 +41,18 @@ Column {
     // and that page is dropped.
     property bool restart: false
     readonly property int count: results.count
-    // The cached thumbs.small path is the largest preview search keeps; the
-    // full image is not fetched until the user chooses it with Enter.
+    // The cached thumbs.small path, which the grid shows; the full image is
+    // not fetched until the user chooses it with Enter.
     readonly property string previewPath: currentIndex >= 0 && currentIndex < results.count ? results.get(currentIndex).thumb : ""
+    // Quick Look (plan 242): while the panel's is open (`wantLarge`), the
+    // current cell's thumbs.large is cached by `haseen wallhaven thumb`, one
+    // at a time, and `largePath` is its file once it lands. Browsing faster
+    // than they come fetches only the cell the keys stop on.
+    property bool wantLarge: false
+    // The large thumbnails cached so far (id -> path).
+    property var largePaths: ({})
+    property bool largeQueued: false
+    readonly property string largePath: currentIndex >= 0 && currentIndex < results.count ? largePaths[results.get(currentIndex).wallId] || "" : ""
     readonly property bool fetching: getProc.running
     readonly property bool busy: searchProc.running || getProc.running
     // For the panel's debugIpc state: the view's scroll position.
@@ -126,6 +135,21 @@ Column {
         fetch(id);
     }
 
+    function fetchLarge(): void {
+        if (!wantLarge || currentIndex < 0 || currentIndex >= results.count)
+            return;
+        const entry = results.get(currentIndex);
+        if (entry.large === "" || largePaths[entry.wallId])
+            return;
+        if (thumbProc.running) {
+            largeQueued = true;
+            return;
+        }
+        thumbProc.wallId = entry.wallId;
+        thumbProc.command = Wh.thumbArgv(cli, entry.wallId, entry.large);
+        thumbProc.running = true;
+    }
+
     function fetch(id: string): void {
         downloading = id;
         progress = 0;
@@ -134,6 +158,9 @@ Column {
         getProc.command = Wh.getArgv(cli, id);
         getProc.running = true;
     }
+
+    onCurrentIndexChanged: fetchLarge()
+    onWantLargeChanged: fetchLarge()
 
     width: columns * (cardWidth + Theme.gap)
     spacing: Theme.gap
@@ -172,6 +199,7 @@ Column {
                 results.append({
                     wallId: item.id,
                     thumb: item.thumb,
+                    large: item.large,
                     caption: item.label
                 });
             root.page = result.page;
@@ -225,6 +253,30 @@ Column {
             }
             root.said("", false);
             root.picked(path, id);
+        }
+    }
+
+    // A large thumbnail that does not land leaves Quick Look on the small
+    // one; nothing is said, the grid works as before.
+    Process {
+        id: thumbProc
+
+        property string wallId: ""
+
+        stdout: StdioCollector {
+            id: thumbOut
+        }
+        onExited: code => {
+            const path = code === 0 ? Wh.pathOf(thumbOut.text) : "";
+            if (path !== "") {
+                const next = Object.assign({}, root.largePaths);
+                next[wallId] = path;
+                root.largePaths = next;
+            }
+            if (root.largeQueued) {
+                root.largeQueued = false;
+                root.fetchLarge();
+            }
         }
     }
 
