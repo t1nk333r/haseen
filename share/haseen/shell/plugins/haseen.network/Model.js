@@ -65,6 +65,17 @@ function restricted(connectivity) {
     return connectivity === "portal" || connectivity === "limited";
 }
 
+// The bar button's hover text: behind a portal or on a limited link it says
+// why the icon took the active colour; otherwise nothing (Omarchy's
+// network/Panel.qml:1292-1293, plan 243).
+function barHint(connectivity) {
+    if (connectivity === "portal")
+        return N_("Sign in to network");
+    if (connectivity === "limited")
+        return N_("Limited internet access");
+    return "";
+}
+
 // Ping and loss only mean something once the internet answers: behind a
 // portal, on a limited link or offline every probe is lost by design, so the
 // rows read "--" rather than restate it (Omarchy 3357f9059).

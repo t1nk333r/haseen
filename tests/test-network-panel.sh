@@ -151,6 +151,8 @@ Window {
         eq("disconnected is none whatever NetworkManager kept", "none", N.connectivityState("disconnected", 2, C, true));
         eq("checking off: a cached portal answer is not trusted", "unknown", N.connectivityState("ethernet", 2, C, false));
         eq("portal and limited offer the sign-in row", [true, true, false, false, false], ["portal", "limited", "full", "none", "unknown"].map(N.restricted));
+        // The bar button's hover text (plan 243; Omarchy's network/Panel.qml:1292-1293).
+        eq("bar hover text only behind a portal or on a limited link", ["Sign in to network", "Limited internet access", "", "", ""], ["portal", "limited", "full", "none", "unknown"].map(N.barHint));
         eq("ping readable once the internet answers", true, N.internetPingReadable([12], "full"));
         eq("ping reads -- behind a portal, on a limited link, offline", [false, false, false], ["portal", "limited", "none"].map(c => N.internetPingReadable([null, null], c)));
         eq("no ping before any sample", false, N.internetPingReadable([], "full"));
@@ -189,7 +191,7 @@ if [[ -x $QML ]]; then
     while read -r line; do
         assert_eq "js: ${line#*UNIT-FAIL }" "" "fail"
     done < <(grep 'UNIT-FAIL' <<<"$units" || true)
-    assert_eq "js unit count" "89" "$(grep -c 'UNIT-PASS' <<<"$units")"
+    assert_eq "js unit count" "90" "$(grep -c 'UNIT-PASS' <<<"$units")"
 else
     _fail "qml runner missing: $QML"
 fi
@@ -201,6 +203,11 @@ assert_contains "the re-check runs only while open on a restricted link" "$panel
 assert_contains "signing in runs haseen network portal in its own scope" "$panel" 'Apps.launch([binDir + "/haseen-network-portal"]);'
 assert_eq "the panel never opens a URL itself" "" "$(grep -nE 'xdg-open|launch-browser|openUrlExternally|https?://' "$PLUGIN/Panel.qml" || true)"
 assert_eq "the bar widget never re-checks" "" "$(grep -nE 'checkConnectivity|Timer' "$PLUGIN/Widget.qml" || true)"
+# Its hover text (plan 243): NetworkManager's answer read as the panel reads
+# it (checks off: no claim), through barHint, and translated.
+widget="$(cat "$PLUGIN/Widget.qml")"
+assert_contains "the bar button's hover text comes from barHint" "$widget" "readonly property string barTooltip: I18n.tr(Model.barHint(connectivity))"
+assert_contains "the bar reads connectivity as the panel does" "$widget" "readonly property string connectivity: Model.connectivityState(kind, Networking.connectivity, {"
 # The hero's action row hides when all three of its controls do, so the hero
 # keeps no room for it (plan 222). A Row cannot read its children's
 # visibility without a binding loop, so it repeats their three conditions.

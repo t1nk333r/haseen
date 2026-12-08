@@ -200,8 +200,35 @@ ShellRoot {
             shuffle: p ? p.shuffle : null,
             loop: p ? p.loopState : null,
             volume: p ? Math.round(p.volume * 100) : null,
-            playing: p ? p.isPlaying : null
+            playing: p ? p.isPlaying : null,
+            bar: {
+                cut: { visible: cut.visible, text: cut.text, tip: cut.barTooltip },
+                whole: { visible: whole.visible, text: whole.text, tip: whole.barTooltip }
+            }
         };
+    }
+
+    // The bar label twice (plan 243's hover text): cut to 8 characters, and
+    // with room for the whole label.
+    FloatingWindow {
+        implicitWidth: 400
+        implicitHeight: 40
+        visible: true
+
+        Row {
+            height: 28
+
+            Media.Widget {
+                id: cut
+                pluginId: "haseen.media"
+                settings: ({ maxLength: 8 })
+            }
+
+            Media.Widget {
+                id: whole
+                pluginId: "haseen.media"
+            }
+        }
     }
 
     FloatingWindow {
@@ -292,6 +319,9 @@ QML
     assert_eq "two players, two pills" '["Spotify","Radio"]' "$(jq -c '.[0].labels | sort_by(. != "Spotify")' <<<"$RESULT")"
     assert_eq "the playing player is shown" '"Spotify"' "$(s 0 .player)"
     assert_eq "its title" '"Song One"' "$(s 0 .title)"
+    # The bar's hover text (plan 243): the whole label when the bar cut it.
+    assert_eq "bar: a cut label's hover text is the whole label" '{"visible":true,"text":"Someone…","tip":"Someone - Song One"}' "$(s 0 .bar.cut)"
+    assert_eq "bar: a label that fits has no hover text" '{"visible":true,"text":"Someone - Song One","tip":""}' "$(s 0 .bar.whole)"
     assert_eq "its local art shows" "\"file://$SANDBOX/art.png\"" "$(s 0 .art)"
     assert_eq "a full player shows every control" \
         '{"previous":true,"playPause":true,"next":true,"seek":true,"time":true,"shuffle":true,"loop":true,"volume":true}' \
@@ -317,4 +347,65 @@ QML
         "$(s 2 .controls)"
     assert_not_contains "nothing hidden reaches the limited player" "$RADIO" "fake-mpris: set"
     assert_not_contains "no seek reaches the limited player" "$RADIO" "SetPosition"
+
+    # A player with no title and no artist (a browser after its video ended)
+    # hides the bar widget, as Omarchy's media BarWidget.qml:14,27 does
+    # (plan 243); before, it showed the player's name and a click did nothing.
+    sandbox media-untitled
+    harness="$SANDBOX/shell"
+    mkdir -p "$harness"
+    for module in Haseen Compat Ui Commons; do
+        ln -s "$HASEEN_PATH/shell/$module" "$harness/$module"
+    done
+    ln -s "$HASEEN_PATH/shell/plugins" "$harness/plugins"
+    cat >"$harness/shell.qml" <<'QML'
+import QtQuick
+import Quickshell
+import "plugins/haseen.media" as Media
+ShellRoot {
+    FloatingWindow {
+        implicitWidth: 200
+        implicitHeight: 40
+        visible: true
+
+        Media.Widget {
+            id: idle
+            pluginId: "haseen.media"
+            height: 28
+        }
+    }
+
+    Timer {
+        interval: 2500
+        running: true
+        onTriggered: {
+            console.warn("RESULT " + JSON.stringify({
+                player: idle.player ? idle.player.identity : null,
+                visible: idle.visible,
+                width: idle.implicitWidth,
+                tip: idle.barTooltip
+            }));
+            Qt.quit();
+        }
+    }
+}
+QML
+    bus="$(mktemp -d "${TMPDIR:-/tmp}/haseen-media.XXXXXX")"
+    dbus-daemon --config-file="$REPO/tools/smoke-session.conf" --fork \
+        --address="unix:path=$bus/session" --print-pid=3 3>"$bus/pid"
+    export DBUS_SESSION_BUS_ADDRESS="unix:path=$bus/session"
+    timeout 60 python3 "$REPO/tools/fake-mpris.py" chromium Identity=Chromium PlaybackStatus=Paused \
+        </dev/null >"$SANDBOX/idle.log" 2>&1 &
+    idle=$!
+    for _ in $(seq 50); do grep -q ready "$SANDBOX/idle.log" && break; sleep 0.1; done
+    capture env QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
+        timeout 60 "$QS_BIN" -p "$harness"
+    kill "$idle" 2>/dev/null || true
+    wait "$idle" 2>/dev/null || true
+    kill "$(cat "$bus/pid")" 2>/dev/null || true
+    rm -rf "$bus"
+    export DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent
+    assert_status "the untitled-player harness completes" 0 "$STATUS"
+    assert_eq "an untitled player is picked but takes no room in the bar" \
+        '{"player":"Chromium","visible":false,"width":0,"tip":""}' "$(sed -n 's/^.*RESULT //p' <<<"$OUTPUT" | head -1)"
 fi

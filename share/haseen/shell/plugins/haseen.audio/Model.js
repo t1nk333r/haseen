@@ -157,6 +157,14 @@ function clampVolume(v) {
     return Math.max(0, Math.min(1, Number(v) || 0));
 }
 
+// The bar button's right click mutes everything while anything is audible,
+// else unmutes everything (Omarchy's toggleAllMuted, audio/Panel.qml:527-532;
+// plan 243). Each argument is that device's muted flag, or null when the
+// device is not there.
+function muteAll(outputMuted, inputMuted) {
+    return outputMuted === false || inputMuted === false;
+}
+
 // omarchy-audio-sink-availability's "<name><TAB>0|1" lines as { name: bool }.
 function parseAvailability(raw) {
     const next = {};

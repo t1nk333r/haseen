@@ -95,6 +95,11 @@ Window {
         eq("hero glyph: low, middle, high", ["\u{F026}", "\u{F027}", "\u{F028}"], [0.2, 0.5, 0.9].map(v => A.outputGlyph(speaker, v, false)));
         eq("clamp high", 1, A.clampVolume(1.4));
         eq("clamp junk", 0, A.clampVolume("x"));
+        // The bar's right click (plan 243; Omarchy's toggleAllMuted): mute
+        // everything while anything is audible, else unmute; null is a
+        // device that is not there.
+        eq("mute all: while anything is audible", [true, true, true, false, false, false],
+           [A.muteAll(false, false), A.muteAll(true, false), A.muteAll(false, null), A.muteAll(true, true), A.muteAll(true, null), A.muteAll(null, null)]);
 
         // Unplugged devices leave the lists, inputs as well as outputs; the
         // current one stays (Omarchy #18725, plan 216).
@@ -117,7 +122,7 @@ if [[ -x $QML ]]; then
     while read -r line; do
         assert_eq "js: ${line#*UNIT-FAIL }" "" "fail"
     done < <(grep 'UNIT-FAIL' <<<"$units" || true)
-    assert_eq "js unit count" "28" "$(grep -c 'UNIT-PASS' <<<"$units")"
+    assert_eq "js unit count" "29" "$(grep -c 'UNIT-PASS' <<<"$units")"
 else
     _fail "qml runner missing: $QML"
 fi
@@ -136,3 +141,13 @@ assert_contains "output availability comes from the command" "$panel" "onStreamF
 assert_contains "input availability comes from its sources mode" "$panel" 'command: [root.availabilityCommand, "sources"]'
 assert_contains "and is parsed into the input map" "$panel" "onStreamFinished: root.sourceAvailability = Model.parseAvailability(text)"
 assert_contains "it is read only while the panel shows" "$panel" "running: root.visible"
+
+# The bar button (plan 243): a right click mutes or unmutes the output and
+# the input together, as Omarchy's does; the middle click keeps muting the
+# output alone. Pipewire cannot be faked here (above), so the wiring is read.
+widget="$(cat "$PLUGIN/Widget.qml")"
+assert_contains "a right click mutes everything" "$widget" $'if (button === Qt.RightButton) {\n            root.toggleAllMuted();'
+assert_contains "the middle click still mutes the output alone" "$widget" $'if (button === Qt.MiddleButton) {\n            if (ready)\n                sink.audio.muted = !sink.audio.muted;'
+assert_contains "the input is the default source" "$widget" "readonly property PwNode source: Pipewire.defaultAudioSource"
+assert_contains "one decision for both devices" "$widget" "const mute = Model.muteAll(ready ? sink.audio.muted : null, inputReady ? source.audio.muted : null);"
+assert_contains "the source is tracked so its mute is live" "$widget" "objects: [root.sink, root.source]"

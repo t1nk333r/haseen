@@ -231,6 +231,10 @@ Window {
         eq("label", "Artist - Song", M.label("Song", "Artist", "spotify", true));
         eq("label no artist", "Song", M.label("Song", "Artist", "spotify", false));
         eq("label untitled", "spotify", M.label("", "", "spotify", true));
+        // Plan 243: no title, the artist before the player's name; a player
+        // with neither is no track at all (Omarchy hides it).
+        eq("label artist only", "Artist", M.label("", "Artist", "spotify", true));
+        eq("has a track: title or artist", [true, true, false, false], [M.hasTrack("Song", ""), M.hasTrack("", "Artist"), M.hasTrack(" ", ""), M.hasTrack(undefined, null)]);
         eq("truncate", "abcd…", M.truncate("abcdefgh", 5));
         eq("truncate short", "abc", M.truncate("abc", 5));
         eq("truncate emoji safe", "🎵🎵…", M.truncate("🎵🎵🎵🎵", 3));
@@ -249,7 +253,7 @@ if [[ -x $QML ]]; then
     while read -r line; do
         assert_eq "js: ${line#*UNIT-FAIL }" "" "fail"
     done < <(grep 'UNIT-FAIL' <<<"$units" || true)
-    assert_eq "js unit count" "64" "$(grep -c 'UNIT-PASS' <<<"$units")"
+    assert_eq "js unit count" "66" "$(grep -c 'UNIT-PASS' <<<"$units")"
 else
     _fail "qml runner missing: $QML"
 fi
