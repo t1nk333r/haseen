@@ -45,6 +45,10 @@ Column {
     property var devices: []
     // The newest brightness asked for while one is being written.
     property var brightnessQueued: null
+    property string brightnessQueuedId: ""
+    // The line a refused brightness write left, so the next write that lands
+    // clears it and nothing else's.
+    property string brightnessRefused: ""
     // The commands run, for the debugIpc test hook only.
     property var sent: []
 
@@ -98,10 +102,31 @@ Column {
             root.sent = root.sent.concat(["brightness set " + id + " " + percent + "%"]);
         if (bright.running) {
             root.brightnessQueued = command;
+            root.brightnessQueuedId = id;
             return;
         }
+        bright.deviceId = id;
         bright.command = command;
         bright.running = true;
+    }
+
+    // brightnessLabel(id): the monitor a brightness device belongs to, by
+    // the name the panel shows it under.
+    function brightnessLabel(id: string): string {
+        const m = root.monitors.find(v => {
+            const d = Model.brightnessFor(v, root.devices);
+            return d !== null && d.id === id;
+        });
+        return m ? I18n.tr(m.label) : id;
+    }
+
+    // readLevels — the devices' levels again (the `list` pattern: a read
+    // asked for during one runs once more after it).
+    function readLevels(): void {
+        if (levels.running)
+            levels.again = true;
+        else
+            levels.running = true;
     }
 
     Process {
@@ -130,8 +155,12 @@ Column {
 
     // Once per open: a DDC read takes a moment per monitor, so the panel
     // shows the rest first and the slider when the levels come in.
+    // And again after a refused write, so the slider shows the level the
+    // device kept.
     Process {
         id: levels
+
+        property bool again: false
 
         running: true
         command: [root.binDir + "/haseen-brightness", "list"]
@@ -139,16 +168,38 @@ Column {
             waitForEnd: true
             onStreamFinished: root.devices = Model.parseBrightness(text)
         }
+        onExited: {
+            if (again) {
+                again = false;
+                running = true;
+            }
+        }
     }
 
+    // A refused write (a DDC monitor asleep or with DDC/CI off, no ddcutil,
+    // the write lock timing out) puts the slider back and says so, as the
+    // display panel does (plan 231). A newer value waiting replaces it.
     Process {
         id: bright
 
-        onExited: {
+        property string deviceId: ""
+
+        onExited: code => {
             if (root.brightnessQueued) {
                 command = root.brightnessQueued;
+                deviceId = root.brightnessQueuedId;
                 root.brightnessQueued = null;
                 running = true;
+                return;
+            }
+            if (code !== 0) {
+                root.brightnessRefused = I18n.tr("%1 did not accept the change", root.brightnessLabel(deviceId));
+                root.error = root.brightnessRefused;
+                root.readLevels();
+            } else if (root.brightnessRefused !== "") {
+                if (root.error === root.brightnessRefused)
+                    root.error = "";
+                root.brightnessRefused = "";
             }
         }
     }
