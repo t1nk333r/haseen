@@ -28,11 +28,20 @@ Scope {
     // A capture waiting out its delay, and the state it was asked with.
     property bool pending: false
     property var pendingCommand: []
-    // Reopening the toolbar during the delay cancels the capture, so the
-    // toolbar never lands in its own screenshot or recording (plan 233).
-    // The toolbar's own capture sets `pending` while it is still open, and
-    // the toolbar closes after it.
-    onPanelOpenChanged: if (panelOpen && pending)
+    // When the waiting capture runs (epoch ms), the whole seconds it still
+    // waits for its countdown (0 once that has left the screen, 300 ms ahead
+    // of the capture), and the screen the countdown shows on: the one focused
+    // when the capture was asked for, which the capture takes (plan 241).
+    property real pendingUntil: 0
+    property int countdown: 0
+    property var countdownScreen: null
+    // Reopened during the delay, the toolbar shows the waiting capture with
+    // its countdown, and closes itself as the countdown leaves (plan 241). In
+    // the last moment, with no countdown left to show, reopening cancels the
+    // capture instead, so the toolbar never lands in its own screenshot or
+    // recording (plan 233). The toolbar's own capture sets `pending` while it
+    // is still open, and the toolbar closes after it.
+    onPanelOpenChanged: if (panelOpen && pending && countdown === 0)
         cancel()
 
     readonly property string recordingKind: Model.recordingKind(Flags.recording, Flags.audioRecording)
@@ -94,15 +103,33 @@ Scope {
             return false;
         pendingCommand = Model.startCommand(state, edit);
         pending = true;
-        waitTimer.interval = Model.waitMs(state, 300);
+        const wait = Model.waitMs(state, 300);
+        pendingUntil = Date.now() + wait;
+        countdownScreen = focusedScreen();
+        countDown();
+        waitTimer.interval = wait;
         waitTimer.restart();
         return true;
     }
 
+    // `pending` drops before the countdown, so the toolbar can tell a
+    // cancelled capture from one whose countdown has run out.
     function cancel(): void {
         waitTimer.stop();
         pending = false;
         pendingCommand = [];
+        countdownTimer.stop();
+        countdown = 0;
+    }
+
+    function countDown(): void {
+        const now = Date.now();
+        countdown = pending ? Model.countdownLeft(pendingUntil, now) : 0;
+        const next = pending ? Model.countdownNext(pendingUntil, now) : 0;
+        if (next > 0) {
+            countdownTimer.interval = next;
+            countdownTimer.restart();
+        }
     }
 
     function stop(): void {
@@ -151,9 +178,20 @@ Scope {
             if (argv.length > 0)
                 Capture.expect();
             root.pending = false;
+            root.countdown = 0;
             if (argv.length > 0)
                 Apps.launch(argv, {});
         }
+    }
+
+    // The countdown's next second, or its leaving the screen: single-shot,
+    // re-armed by countDown() and only while a capture waits out its delay.
+    // haseen:ui-timeout
+    Timer {
+        id: countdownTimer
+
+        repeat: false
+        onTriggered: root.countDown()
     }
 
     // The clock's second: single-shot, re-armed from onTriggered while
@@ -189,6 +227,14 @@ Scope {
         }
     }
 
+    // The delay's countdown in the pill's spot, only while it runs.
+    LazyLoader {
+        active: root.countdown > 0
+        source: Qt.resolvedUrl("CountdownWindow.qml")
+        onItemChanged: if (item)
+            item.service = root
+    }
+
     LazyLoader {
         active: root.recording && root.settings.pill !== false
         source: Qt.resolvedUrl("PillWindow.qml")
@@ -208,6 +254,7 @@ Scope {
                 state: root.state,
                 pending: root.pending,
                 command: root.pendingCommand,
+                countdown: root.countdown,
                 recording: root.recordingKind,
                 since: root.recordingSince,
                 listening: pad.running,

@@ -41,6 +41,18 @@ PID_FILE="$RUN_DIR/pid"
 FFMPEG_PID_FILE="$RUN_DIR/ffmpeg.pid"
 
 notify() { have notify-send && notify-send -a haseen "$@" || true; }
+# notify_saved FILE [OPTIONS] HEADLINE BODY: a "saved" notice with an Open
+# button that hands FILE to xdg-open, as Omarchy 4.6's (plan 241). `haseen
+# notification send` waits on the button, so it runs beside this script with
+# its output closed: the stop, which waits for the supervisor to end, never
+# waits on the notice.
+notify_saved() {
+    local file=$1
+    shift
+    have notify-send || return 0
+    "$(dirname "$SELF")/haseen-notification-send" --action-label "$(i18n "Open")" "$@" \
+        --exec xdg-open "$file" </dev/null >/dev/null 2>&1 &
+}
 
 music_dir() {
     local d=${HASEEN_AUDIORECORD_DIR:-}
@@ -119,13 +131,15 @@ supervise() {
     ffmpeg_pid=$!
     record "$ffmpeg_pid" "$FFMPEG_PID_FILE"
     date +%s >"$FLAG"
-    notify "$(i18n "Sound recording started")" "$(i18n "Run it again to stop")"
+    # How to stop it, in the words of what started it: the toolbar (PRINT,
+    # then Space) or the controller (plan 241).
+    notify "$(i18n "Sound recording started")" "$(i18n "Stop it as you started it: PRINT then Space, or the controller's Guide button")"
 
     while alive "$ffmpeg_pid"; do
         wait "$ffmpeg_pid" && rc=0 || rc=$?
     done
     if [[ -s $file ]]; then
-        notify "$(i18n "Sound recording saved")" "${file/#"$HOME"/\~}"
+        notify_saved "$file" "$(i18n "Sound recording saved")" "${file/#"$HOME"/\~}"
     else
         notify -u critical "$(i18n "Sound recording failed")" "$(i18n "ffmpeg exited (%1)" "$rc")"
     fi
