@@ -145,7 +145,10 @@ type_recent() {
         exit 2
     }
     have cliphist || refuse "cliphist is not installed." no_cliphist
-    line="$(cliphist list 2>/dev/null | awk -F'\t' -v id="$id" '$1 == id { print; exit }')"
+    # awk reads to the end rather than exiting at the match: an early exit
+    # would kill cliphist with SIGPIPE on a long history, and pipefail would
+    # end this script without a word (plan 236).
+    line="$(cliphist list 2>/dev/null | awk -F'\t' -v id="$id" '$1 == id && !f { print; f = 1 }')"
     [[ -n $line ]] || refuse "That clipboard entry is gone; open the picker again." pick_gone
     # An image has no text to type.
     [[ ${line#*$'\t'} != '[[ binary data'* ]] || refuse "That clipboard entry is not text." pick_binary
