@@ -72,8 +72,7 @@ Scope {
                 {
                     title: defaultText === "" ? I18n.tr("Reading the menu…") : I18n.tr("No matching command"),
                     subtitle: I18n.tr("Commands: the menu's actions, e.g. /theme, /screenshot, /update"),
-                    glyph: "\uf120",
-                    exec: () => {}
+                    glyph: "\uf120"
                 }
             ];
         return ranked.map(r => ({

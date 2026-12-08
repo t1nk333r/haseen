@@ -3,10 +3,15 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import qs.Haseen
+import "Sheet.js" as Sheet
 
 // haseen.keybinds: the key bindings this session actually has, grouped by the
-// section they were written under. Type to search, Escape or a click outside
-// closes. Open with `haseen shell ipc keybinds toggle` (SUPER + F1).
+// section they were written under. Type to search; Up/Down scroll a row,
+// PageUp/PageDown a page, Ctrl+Home/Ctrl+End to the ends (plain Home and End
+// stay with the search field); Escape or a click outside closes. Open with
+// `haseen shell ipc keybinds toggle` (SUPER + F1). An empty sheet says why:
+// reading, the CLI's error (the rows read before stay), or no match
+// (plan 232).
 //
 // Sheet shape (search over every bind, grouped columns, modal overlay) adapted
 // from DankMaterialShell quickshell/Modals/KeybindsModal.qml and
@@ -24,7 +29,7 @@ Scope {
     readonly property int columns: typeof settings.columns === "number" && settings.columns >= 1 ? Math.round(settings.columns) : 2
     property bool shown: false
     property string query: ""
-    property var binds: []
+    readonly property var binds: reader.binds
 
     // `haseen keybinds` names a bind outside any section "Other", and lists
     // what keyd does with CapsLock under "CapsLock".
@@ -103,9 +108,27 @@ Scope {
         return out;
     }
 
+    // The search field's hint: a failed read's reason while the rows read
+    // before still show (with none, the empty text says it, once), else how
+    // many bindings there are to search.
+    readonly property string hint: reader.error !== "" && rows.length > 0 ? reader.error : I18n.tn("Search %1 binding", "Search %1 bindings", binds.length)
+    // What an empty sheet says, or "" while it has rows (Sheet.emptyState).
+    readonly property string emptyText: {
+        const state = Sheet.emptyState(rows.length, reader.error, reader.reading, query);
+        return state === "error" ? reader.error : state === "reading" ? I18n.tr("Reading key bindings…") : state === "nomatch" ? I18n.tr("No bindings match \"%1\"", query.trim()) : "";
+    }
+    readonly property var scrollKeys: ({
+            up: Qt.Key_Up,
+            down: Qt.Key_Down,
+            pageUp: Qt.Key_PageUp,
+            pageDown: Qt.Key_PageDown,
+            home: Qt.Key_Home,
+            end: Qt.Key_End
+        })
+
     function show(): void {
         query = "";
-        reader.running = true;
+        reader.read();
         shown = true;
     }
 
@@ -120,19 +143,10 @@ Scope {
             show();
     }
 
-    Process {
+    Reader {
         id: reader
 
-        command: [root.cli, "keybinds", "--json"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                try {
-                    root.binds = JSON.parse(text);
-                } catch (e) {
-                    root.binds = [];
-                }
-            }
-        }
+        cli: root.cli
     }
 
     // `open`/`close`, not `show`/`hide`: Quickshell's IPC listing reserves
@@ -168,6 +182,9 @@ Scope {
                 query: root.query,
                 binds: root.binds.length,
                 rows: root.rows.length,
+                reading: reader.reading,
+                error: reader.error,
+                empty: root.emptyText,
                 first: root.rows.length > 0 ? root.rows[0] : null
             });
         }
@@ -241,13 +258,25 @@ Scope {
                         font.pixelSize: Theme.font.body
                         focus: true
                         text: root.query
-                        onTextChanged: root.query = text
+                        onTextChanged: {
+                            root.query = text;
+                            list.contentY = 0;
+                        }
                         Component.onCompleted: forceActiveFocus()
+                        // The sheet overflows the card; the field keeps the
+                        // focus, so it scrolls the list (plan 232).
+                        Keys.onPressed: event => {
+                            const y = Sheet.scrolledY(event.key, (event.modifiers & Qt.ControlModifier) !== 0, list.contentY, list.height, list.contentHeight, Math.round(Theme.fontSize * 1.7), root.scrollKeys);
+                            if (y < 0)
+                                return;
+                            list.contentY = y;
+                            event.accepted = true;
+                        }
 
                         Text {
                             anchors.fill: parent
                             visible: search.text === ""
-                            text: I18n.tn("Search %1 binding", "Search %1 bindings", root.binds.length)
+                            text: root.hint
                             horizontalAlignment: Text.AlignLeft
                             color: Theme.muted
                             font: search.font
@@ -340,6 +369,19 @@ Scope {
                                     }
                                 }
                             }
+                        }
+
+                        Text {
+                            width: list.width
+                            y: Theme.gap * 2
+                            visible: root.emptyText !== ""
+                            text: root.emptyText
+                            horizontalAlignment: Text.AlignHCenter
+                            wrapMode: Text.Wrap
+                            textFormat: Text.PlainText
+                            color: Theme.muted
+                            font.family: Theme.fontFamily
+                            font.pixelSize: Theme.font.body
                         }
                     }
                 }

@@ -4,6 +4,7 @@ import Quickshell.Io
 import qs.Haseen
 import qs.Haseen.Widgets
 import "EmojiSearch.js" as EmojiSearch
+import "../haseen.menu" as Menu
 
 // haseen.emoji on Omarchy's emoji card (shell/plugins/emojis/Emojis.qml,
 // plan 223): centred over the desktop, 400 x 500, a borderless query line
@@ -13,7 +14,8 @@ import "EmojiSearch.js" as EmojiSearch
 // the emoji into the window that had the keyboard, as Omarchy's
 // omarchy-menu-emoji-insert does, and leaves it copied either way; where it
 // cannot type, a notice says how to paste it. Escape clears the query, then
-// closes. Emoji data and
+// closes. Only a pointer that moved takes the cursor, so cells passing under
+// a still one do not (plan 232). Emoji data and
 // search are adapted from Omarchy shell/plugins/emojis (MIT, Copyright (c)
 // David Heinemeier Hansson). Opened with
 // `haseen shell ipc panel toggle haseen.emoji`. The panel is lazy, so the
@@ -27,6 +29,10 @@ Item {
     property var screen: null
 
     property var emojis: []
+    // The list could not be read or held no emoji: say so instead of
+    // "Loading…" for good (plan 232).
+    property bool failed: false
+    property string dataPath: Qt.resolvedUrl("emojis.json").toString().replace("file://", "")
     property string query: ""
     property string lastCopied: ""
     // Every match: the grid builds its tiles lazily, and a cap left the last
@@ -42,6 +48,7 @@ Item {
     readonly property int cardHeight: areaHeight > 0 ? Math.min(MenuMetrics.space(500), areaHeight - gapsOut * 2) : MenuMetrics.space(500)
     readonly property int cell: Math.max(MenuMetrics.space(44), Theme.font.display + Theme.spacing.md)
     readonly property int columns: Math.max(1, Math.floor(grid.width / cell))
+    readonly property string emptyText: failed ? I18n.tr("The emoji list could not be read") : emojis.length === 0 ? I18n.tr("Loading…") : I18n.tr("No matches for \"%1\"", query.trim())
 
     // The emoji goes on the clipboard; then, once the panel has gone and the
     // window under it has the keyboard again (0.15 s), the keys that paste it
@@ -79,6 +86,7 @@ Item {
 
     // One emoji, wrapping at the ends (Emojis.qml:78-87).
     function move(delta: int): void {
+        gate.reset();
         if (results.length === 0)
             return;
         grid.currentIndex = (grid.currentIndex + delta + results.length) % results.length;
@@ -86,9 +94,17 @@ Item {
 
     // A row or a page, held at the ends (Emojis.qml:89-118).
     function moveRows(rows: int): void {
+        gate.reset();
         if (results.length === 0)
             return;
         grid.currentIndex = Math.max(0, Math.min(results.length - 1, grid.currentIndex + rows * columns));
+    }
+
+    // A cell's pointer: only a pointer that moved selects (haseen.menu's
+    // PointerGate).
+    function hover(index: int, item: Item, x: real, y: real): void {
+        if (gate.moved(item, Qt.point(x, y)))
+            grid.currentIndex = index;
     }
 
     function handleKey(event: var): void {
@@ -127,7 +143,10 @@ Item {
         }
     }
 
-    onResultsChanged: grid.currentIndex = 0
+    onResultsChanged: {
+        grid.currentIndex = 0;
+        gate.reset();
+    }
     onQueryChanged: if (input.text !== query)
         input.text = query
 
@@ -137,8 +156,19 @@ Item {
     Component.onCompleted: input.forceActiveFocus()
 
     FileView {
-        path: Qt.resolvedUrl("emojis.json").toString().replace("file://", "")
-        onLoaded: root.emojis = EmojiSearch.parseEmojis(text())
+        path: root.dataPath
+        printErrors: false
+        onLoaded: {
+            root.emojis = EmojiSearch.parseEmojis(text());
+            root.failed = root.emojis.length === 0;
+        }
+        onLoadFailed: root.failed = true
+    }
+
+    Menu.PointerGate {
+        id: gate
+
+        referenceItem: root
     }
 
     // Test hook (settings.debugIpc): drive the open panel without injecting
@@ -164,6 +194,7 @@ Item {
                 query: root.query,
                 loaded: root.emojis.length,
                 count: root.results.length,
+                failed: root.failed,
                 current: grid.currentIndex,
                 first: root.results.slice(0, 5).map(r => r.e),
                 lastCopied: root.lastCopied
@@ -284,7 +315,7 @@ Item {
                             anchors.fill: parent
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onPositionChanged: grid.currentIndex = tile.index
+                            onPositionChanged: mouse => root.hover(tile.index, tile, mouse.x, mouse.y)
                             onClicked: root.accept(tile.index)
                         }
                     }
@@ -294,7 +325,7 @@ Item {
                     anchors.centerIn: parent
                     width: parent.width
                     visible: root.results.length === 0
-                    text: root.emojis.length === 0 ? I18n.tr("Loading…") : I18n.tr("No matches for \"%1\"", root.query.trim())
+                    text: root.emptyText
                 }
             }
         }
