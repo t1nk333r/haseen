@@ -35,6 +35,8 @@ Column {
     property string filter: "all"
     property string query: ""
     readonly property var shown: Model.filterRows(allRows, filter, query)
+    // The keyboard cursor over `shown`; -1 until a key moves it (plan 236).
+    property int cursor: -1
     property var selected: ({})
     readonly property var selectedNames: Object.keys(selected).filter(k => selected[k])
     property string confirmDelete: ""
@@ -50,11 +52,30 @@ Column {
     readonly property var formFields: formRecord ? Model.fields(formRecord.settings, (Config.pluginEntry(formId) || {}).settings) : []
     readonly property bool formDirty: Object.keys(edits).length > 0 || resets.length > 0
 
-    function close(): void {
-        const win = QsWindow.window;
-        if (win && typeof win.closeRequested === "function")
-            win.closeRequested();
+    function moveCursor(dy: int): void {
+        if (shown.length === 0)
+            return;
+        cursor = cursor < 0 ? (dy > 0 ? 0 : shown.length - 1) : Math.max(0, Math.min(shown.length - 1, cursor + dy));
     }
+
+    // Enter opens the cursor row's settings; with `toggle` (Shift+Enter or
+    // Ctrl+Space) it turns the plugin on or off instead.
+    function activateCursor(toggle: bool): void {
+        const row = cursor >= 0 && cursor < shown.length ? shown[cursor] : null;
+        if (!row)
+            return;
+        if (toggle) {
+            if (row.valid && busyId === "")
+                setEnabled(row, !Model.isOn(row));
+        } else if (row.settingKeys.length > 0) {
+            openForm(row.id);
+        }
+    }
+
+    onFilterChanged: cursor = -1
+    onQueryChanged: cursor = -1
+    onShownChanged: if (cursor > shown.length - 1)
+        cursor = shown.length - 1
 
     function setEnabled(row: var, on: bool): void {
         if (cli.running)
@@ -68,10 +89,18 @@ Column {
 
     function openForm(id: string): void {
         formId = id;
+        // The search box is hidden with the list: keys left with it would
+        // edit a query no one sees, and Enter would reopen a form.
+        root.forceActiveFocus();
         edits = {};
         resets = [];
         fieldErrors = {};
         notice = "";
+    }
+
+    function closeForm(): void {
+        formId = "";
+        search.forceActiveFocus();
     }
 
     function stage(field: var, text: string): void {
@@ -100,14 +129,23 @@ Column {
 
     // One write for the whole form, through `haseen plugin settings`, which
     // takes the latest shell.json under its lock and replaces it atomically.
-    // The running shell is told at once, as the plugins' own panels do.
+    // The request goes on its stdin, never in argv (the CLI's own rule), and
+    // the running shell is told only once the write succeeded (plan 236).
     function save(): void {
-        if (!formDirty || saver.running || Object.keys(fieldErrors).length > 0)
+        if (saver.running)
             return;
-        for (const k in edits)
-            Config.setRuntime(["plugins", formId, "settings", k], edits[k]);
+        // What is typed but not yet staged counts: Save takes no focus.
+        for (let i = 0; i < fieldRepeater.count; i++) {
+            const item = fieldRepeater.itemAt(i);
+            if (item)
+                item.commit();
+        }
+        if (!formDirty || Object.keys(fieldErrors).length > 0)
+            return;
+        saver.target = formId;
+        saver.applied = Object.assign({}, edits);
         saver.payload = JSON.stringify(Model.request(formId, edits, resets));
-        saver.command = ["sh", "-c", "printf '%s' \"$2\" | \"$1\" \"$3\" --yes >/dev/null", "sh", root.bin + "/haseen-plugin-settings", saver.payload, formId];
+        saver.command = [root.bin + "/haseen-plugin-settings", formId, "--yes"];
         saver.running = true;
     }
 
@@ -164,14 +202,33 @@ Column {
         id: saver
 
         property string payload: ""
+        property string target: ""
+        property var applied: ({})
 
+        stdinEnabled: true
+        stdout: StdioCollector {}
+        stderr: StdioCollector {
+            id: saveErr
+        }
+        onStarted: {
+            write(payload + "\n");
+            stdinEnabled = false;
+        }
         onExited: code => {
+            stdinEnabled = true;
             if (code === 0) {
-                root.edits = {};
-                root.resets = [];
+                // The file watch reloads shell.json a moment later; until
+                // then the running plugins get the saved values at once.
+                for (const k in applied)
+                    Config.setRuntime(["plugins", target, "settings", k], applied[k]);
+                if (root.formId === target) {
+                    root.edits = {};
+                    root.resets = [];
+                }
                 root.notice = I18n.tr("Saved to shell.json.");
             } else {
-                root.notice = I18n.tr("haseen plugin settings refused the change.");
+                const why = saveErr.text.trim().split("\n").pop().replace(/^Error: /, "");
+                root.notice = why !== "" ? I18n.tr("Could not save: %1", why) : I18n.tr("haseen plugin settings refused the change.");
             }
         }
     }
@@ -208,7 +265,8 @@ Column {
                 form: root.formId,
                 fields: root.formFields.map(f => f.key + "=" + JSON.stringify(f.value) + (f.set ? "*" : "")),
                 edits: root.edits,
-                errors: root.fieldErrors
+                errors: root.fieldErrors,
+                cursor: root.cursor
             });
         }
 
@@ -223,7 +281,7 @@ Column {
         function toggle(id: string): void {
             const row = root.allRows.find(r => r.id === id);
             if (row)
-                root.setEnabled(row, !row.enabled);
+                root.setEnabled(row, !Model.isOn(row));
         }
 
         function form(id: string): void {
@@ -255,6 +313,14 @@ Column {
         function deleteSelected(): void {
             root.requestDelete(root.selectedNames);
         }
+
+        function move(dy: int): void {
+            root.moveCursor(dy);
+        }
+
+        function activate(): void {
+            root.activateCursor(false);
+        }
     }
 
     Item {
@@ -271,23 +337,31 @@ Column {
         }
 
         Text {
+            objectName: "formTitle"
             anchors.left: heroGlyph.right
             anchors.leftMargin: Theme.gap
+            // A long plugin name stops short of Back instead of running under
+            // it (plan 236).
+            anchors.right: back.visible ? back.left : parent.right
+            anchors.rightMargin: Theme.gap
             anchors.verticalCenter: parent.verticalCenter
             text: root.formRecord ? I18n.tr("%1 settings", root.formRecord.name) : I18n.tr("Plugins")
             textFormat: Text.PlainText
+            elide: Text.ElideRight
             color: Theme.accent
             font.family: Theme.fontFamily
             font.pixelSize: Theme.font.title
         }
 
         BarButton {
+            id: back
+
             anchors.right: parent.right
             height: parent.height
             visible: root.formId !== ""
             text: I18n.tr("Back")
             color: Theme.foreground
-            onClicked: root.formId = ""
+            onClicked: root.closeForm()
         }
     }
 
@@ -324,11 +398,20 @@ Column {
             font.pixelSize: Theme.font.subtitle
             clip: true
             onTextChanged: root.query = text
-            Keys.onEscapePressed: {
-                if (text !== "")
-                    text = "";
+            // PanelPopup's window Shortcut takes Escape before any item;
+            // with a query, Escape clears it, and the next one closes
+            // (plan 236).
+            Keys.onShortcutOverride: event => event.accepted = event.key === Qt.Key_Escape && text !== ""
+            Keys.onEscapePressed: text = ""
+            Keys.onUpPressed: root.moveCursor(-1)
+            Keys.onDownPressed: root.moveCursor(1)
+            Keys.onReturnPressed: event => root.activateCursor((event.modifiers & Qt.ShiftModifier) !== 0)
+            Keys.onEnterPressed: event => root.activateCursor((event.modifiers & Qt.ShiftModifier) !== 0)
+            Keys.onSpacePressed: event => {
+                if (event.modifiers & Qt.ControlModifier)
+                    root.activateCursor(true);
                 else
-                    root.close();
+                    event.accepted = false;
             }
 
             Text {
@@ -372,12 +455,18 @@ Column {
         spacing: 2
         boundsBehavior: Flickable.StopAtBounds
         model: root.shown
+        currentIndex: root.cursor
+        highlightMoveDuration: 0
+        onCurrentIndexChanged: if (currentIndex >= 0)
+            positionViewAtIndex(currentIndex, ListView.Contain)
 
         delegate: PluginRow {
             required property var modelData
+            required property int index
 
             width: list.width
             row: modelData
+            current: index === root.cursor
             stateText: I18n.tr(Model.stateLabel(modelData))
             busy: root.busyId === modelData.id
             selected: root.selected[modelData.deleteName] === true
@@ -386,6 +475,19 @@ Column {
             onSelect: root.toggleSelected(modelData)
             onRemove: root.requestDelete([modelData.deleteName])
         }
+    }
+
+    // Nothing matches: say so rather than leave a blank space (plan 236).
+    Text {
+        objectName: "empty"
+        width: parent.width
+        visible: root.formId === "" && root.shown.length === 0
+        wrapMode: Text.WordWrap
+        text: root.query.trim() !== "" ? I18n.tr("No plugin matches \"%1\".", root.query.trim()) : root.filter === "installed" ? I18n.tr("Nothing installed under ~/.config/haseen/plugins.") : I18n.tr("No plugins here.")
+        textFormat: Text.PlainText
+        color: Theme.muted
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.font.body
     }
 
     Item {
@@ -426,6 +528,8 @@ Column {
     }
 
     Repeater {
+        id: fieldRepeater
+
         model: root.formFields
 
         delegate: SettingField {

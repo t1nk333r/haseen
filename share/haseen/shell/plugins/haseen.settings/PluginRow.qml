@@ -1,6 +1,7 @@
 import QtQuick
 import qs.Haseen
 import qs.Haseen.Widgets
+import "Model.js" as Model
 
 // Written for haseen's port (plan 096); no upstream code.
 // One plugin: name, id · origin · state (and why it does not load), the
@@ -13,21 +14,25 @@ Item {
     property string stateText: ""
     property bool busy: false
     property bool selected: false
+    // The panel's keyboard cursor is on this row (plan 236).
+    property bool current: false
 
     signal toggled(bool on)
     signal openSettings
     signal select
     signal remove
 
+    // A panel-only plugin is never listed, so enabled alone is On (plan 236).
+    readonly property bool on: Model.isOn(row)
     readonly property string problem: !row.valid ? (row.errors || []).map(e => e.message || e).join("; ") : (row.unmet || []).join("; ")
 
     height: Math.round(Theme.fontSize * (problem !== "" ? 4.2 : 3))
 
-    Rectangle {
+    CursorSurface {
         anchors.fill: parent
-        radius: Theme.radius
-        color: root.selected ? Theme.selection : Theme.surfaceAlt
-        visible: root.selected || hover.containsMouse
+        current: root.current
+        hasCursor: hover.containsMouse
+        background: root.selected ? Theme.selection : "transparent"
     }
 
     MouseArea {
@@ -109,11 +114,11 @@ Item {
         BarButton {
             height: parent.height
             visible: root.row.valid
-            text: root.busy ? "…" : root.row.enabled && root.row.listed ? I18n.tr("On") : I18n.tr("Off")
-            highlighted: root.row.enabled && root.row.listed
-            color: root.row.enabled && root.row.listed ? Theme.accent : Theme.muted
+            text: root.busy ? "…" : root.on ? I18n.tr("On") : I18n.tr("Off")
+            highlighted: root.on
+            color: root.on ? Theme.accent : Theme.muted
             onClicked: if (!root.busy)
-                root.toggled(!(root.row.enabled && root.row.listed))
+                root.toggled(!root.on)
         }
 
         BarButton {
