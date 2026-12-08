@@ -2,7 +2,8 @@ import QtQuick
 import qs.Haseen
 
 // A labelled on/off row in the gestures panel, with an optional one-line
-// explanation under the label. Theme tokens only.
+// explanation under the label. The whole row takes the click (plan 231), as
+// the display panel's rows do, not only the track. Theme tokens only.
 Item {
     id: root
 
@@ -55,7 +56,7 @@ Item {
         radius: height / 2
         color: root.checked ? Theme.accent : Theme.surfaceAlt
         border.width: Theme.borderWidth
-        border.color: root.checked ? Theme.accent : Theme.border
+        border.color: root.checked || rowMouse.containsMouse ? Theme.accent : Theme.border
 
         Rectangle {
             width: track.height - 6
@@ -65,11 +66,15 @@ Item {
             x: root.checked !== root.mirrored ? track.width - width - 3 : 3
             color: root.checked ? Theme.accentFg : Theme.foreground
         }
+    }
 
-        MouseArea {
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onClicked: root.toggled()
-        }
+    // Last, so it lies over the labels and the track.
+    MouseArea {
+        id: rowMouse
+
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: root.toggled()
     }
 }
