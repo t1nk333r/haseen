@@ -514,6 +514,8 @@
   "Could not enable %1: %2": "تعذّر تفعيل %1: %2",
   "Could not list AmneziaWG profiles": "تعذّر سرد ملفات تعريف AmneziaWG",
   "Could not list NetworkManager connections": "تعذّر سرد اتصالات NetworkManager",
+  "Could not list the agents. r tries again.": "تعذّر سرد الوكلاء. r يحاول مجددًا.",
+  "Could not list what haseen can install. r tries again.": "تعذّر سرد ما يستطيع haseen تثبيته. r يحاول مجددًا.",
   "Could not make the QR code": "تعذّر إنشاء رمز QR",
   "Could not read AmneziaWG status; showing last known connection state": "تعذّرت قراءة حالة AmneziaWG؛ تُعرض آخر حالة اتصال معروفة",
   "Could not read Mullvad status": "تعذّرت قراءة حالة Mullvad",
@@ -1529,6 +1531,7 @@
   "Terminal": "الطرفية",
   "Text or a link to send": "نص أو رابط لإرساله",
   "Text sent": "تم إرسال النص",
+  "That did not work.": "لم ينجح ذلك.",
   "That entry is over the size limit.": "هذا العنصر يتجاوز حد الحجم.",
   "That snippet is over the size limit (%1 bytes).": {
     "few": "هذا المقتطف يتجاوز حد الحجم (%1 بايتات).",

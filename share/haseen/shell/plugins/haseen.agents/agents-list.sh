@@ -17,12 +17,13 @@
 # nothing installed or signed in and answers the cheap question instead:
 # which coding agents are running right now, where, and for how long (the
 # panel's optional usage section reads the records, plan 108). The default
-# list has Omarchy 4.5's grok, agy, kimi and ori (plan 108).
+# list has Omarchy 4.5's grok, agy, kimi and ori (plan 108), and every other
+# agent plan 205's catalogue lists (plan 235).
 set -uo pipefail
 
 proc="${HASEEN_SYSROOT:-}/proc"
 agents=("$@")
-((${#agents[@]} > 0)) || agents=(claude codex grok opencode aider goose crush gemini agy kimi ori cursor-agent)
+((${#agents[@]} > 0)) || agents=(claude codex grok opencode aider goose crush gemini agy kimi ori cursor-agent muse copilot pi omp hermes openclaw)
 
 # A CLI shipped as a script runs under its interpreter: argv[0] is then the
 # interpreter and the first non-flag argument is the agent.

@@ -402,6 +402,8 @@
   "Could not enable %1: %2": "Could not enable %1: %2",
   "Could not list AmneziaWG profiles": "Could not list AmneziaWG profiles",
   "Could not list NetworkManager connections": "Could not list NetworkManager connections",
+  "Could not list the agents. r tries again.": "Could not list the agents. r tries again.",
+  "Could not list what haseen can install. r tries again.": "Could not list what haseen can install. r tries again.",
   "Could not make the QR code": "Could not make the QR code",
   "Could not read AmneziaWG status; showing last known connection state": "Could not read AmneziaWG status; showing last known connection state",
   "Could not read Mullvad status": "Could not read Mullvad status",
@@ -1373,6 +1375,7 @@
   "Terminal": "Terminal",
   "Text or a link to send": "Text or a link to send",
   "Text sent": "Text sent",
+  "That did not work.": "That did not work.",
   "That entry is over the size limit.": "That entry is over the size limit.",
   "That snippet is over the size limit (%1 bytes).": {
     "one": "That snippet is over the size limit (%1 byte).",

@@ -24,8 +24,9 @@ usage() {
     cat <<EOF
 Usage: omarchy-agent-usage-update [--force] [--limits-only] [--except <agent>] [agent...] [--dry-run]
 
-Runs the usage collectors (claude, codex, cpa, fireworks, grok, kimi) in parallel and writes
-each record to $USAGE_DIR/<agent>.json.
+Runs the usage collectors (claude, codex, cpa, fireworks, grok, kimi, and where
+Omarchy is installed the ones that run its own copy) in parallel and writes each
+record to $USAGE_DIR/<agent>.json.
 Exits 1 when a collector failed. Collectors read local session files, ask the
 agent's own usage endpoint with your credentials, or (cpa) read the metrics of
 the exporter beside CLIProxyAPI.
@@ -107,6 +108,13 @@ for collector in "$HASEEN_OMARCHY_DIR"/bin/omarchy-agent-usage-* \
     agent="${agent#usage-}"
     [[ $agent == update ]] && continue
     wanted "$agent" || continue
+    # Plan 204's passthrough collectors only run Omarchy's own copy and refuse
+    # without it, so a run that names no agent leaves them out there (plan
+    # 235); named, one still runs and says why.
+    if ((${#only[@]} == 0)) && grep -q omarchy_passthrough_row "$collector" &&
+        ! omarchy_installed_copy "${collector##*/}" >/dev/null; then
+        continue
+    fi
     if $DRY_RUN; then
         echo "DRYRUN: $collector ${flags[*]} > $USAGE_DIR/$agent.json"
         continue
