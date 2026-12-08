@@ -3,15 +3,19 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import qs.Haseen
+import qs.Haseen.Widgets
 import "Sheet.js" as Sheet
 
 // haseen.keybinds: the key bindings this session actually has, grouped by the
 // section they were written under. Type to search; Up/Down scroll a row,
 // PageUp/PageDown a page, Ctrl+Home/Ctrl+End to the ends (plain Home and End
-// stay with the search field); Escape or a click outside closes. Open with
+// stay with the search field); Escape clears a typed query, then closes, as
+// the menu and launcher do; a click outside closes. Open with
 // `haseen shell ipc keybinds toggle` (SUPER + F1). An empty sheet says why:
 // reading, the CLI's error (the rows read before stay), or no match
-// (plan 232).
+// (plan 232). It draws on the menu's card and [menu] colours with nothing
+// dimming the screen behind it, as the menu, launcher and pickers do (owner,
+// 2026-12-08, plan 240; the no-dim rule of plan 123).
 //
 // Sheet shape (search over every bind, grouped columns, modal overlay) adapted
 // from DankMaterialShell quickshell/Modals/KeybindsModal.qml and
@@ -206,56 +210,56 @@ Scope {
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
 
-            Rectangle {
+            // No dim (owner, 2026-10-25, plan 123; plan 240): a click
+            // outside the card closes the sheet.
+            MouseArea {
                 anchors.fill: parent
-                color: Theme.background
-                opacity: 0.75
-
-                MouseArea {
-                    anchors.fill: parent
-                    onClicked: root.hide()
-                }
+                onClicked: root.hide()
             }
 
-            // A fixed-size card: PanelSurface sizes itself to its content, and
-            // the list inside this one fills the card instead. At 35
-            // characters of the body font a column, the 42% key column holds
-            // 23 characters: CAPSLOCK + BRACKETRIGHT, the longest CapsLock
-            // key (plan 160).
-            Rectangle {
+            // plan 223's card (MenuCard), at a fixed size: the list inside
+            // fills it. At 35 characters of the body font a column, the 42%
+            // key column holds 23 characters: CAPSLOCK + BRACKETRIGHT, the
+            // longest CapsLock key (plan 160).
+            MenuCard {
+                id: card
+
                 anchors.centerIn: parent
-                width: Math.min(parent.width - Theme.gap * 8, Theme.fontSize * 35 * root.columns)
+                width: Math.min(parent.width - Theme.gap * 8, Theme.fontSize * 35 * root.columns + contentLeft + contentRight)
                 height: Math.min(parent.height - Theme.gap * 8, Theme.fontSize * 40)
-                color: Theme.surface
-                radius: Theme.radius
-                border.color: Theme.border
-                border.width: Theme.borderWidth
                 // The sheet's own window, not a PanelPopup: mirror it here in
                 // a right-to-left language (plan 109). Key names stay as is.
                 LayoutMirroring.enabled: I18n.rightToLeft
                 LayoutMirroring.childrenInherit: true
 
                 // Takes the clicks the card's own items leave, so a click on
-                // its margin does not reach the backdrop and close the sheet.
+                // its margin does not reach the window and close the sheet.
                 MouseArea {
                     anchors.fill: parent
                 }
 
                 Column {
                     anchors.fill: parent
-                    anchors.margins: Theme.gap * 2
-                    spacing: Theme.gap
+                    anchors.topMargin: card.contentTop
+                    anchors.rightMargin: card.contentRight
+                    anchors.bottomMargin: card.contentBottom
+                    anchors.leftMargin: card.contentLeft
+                    spacing: MenuMetrics.contentSpacing
 
+                    // The menu's query line: heading-size text flush with the
+                    // card's edge, its hint at 0.58 while empty.
                     TextInput {
                         id: search
 
                         width: parent.width
+                        height: MenuMetrics.headerHeight
+                        verticalAlignment: TextInput.AlignVCenter
                         // Explicit, so a mirrored sheet starts the field and
                         // its hint at the right like the rest of the sheet.
                         horizontalAlignment: TextInput.AlignLeft
-                        color: Theme.foreground
-                        font.family: Theme.fontFamily
-                        font.pixelSize: Theme.font.body
+                        color: Theme.menu.text
+                        font.family: Theme.font.menuFamily
+                        font.pixelSize: MenuMetrics.headingSize
                         focus: true
                         text: root.query
                         onTextChanged: {
@@ -277,23 +281,26 @@ Scope {
                             anchors.fill: parent
                             visible: search.text === ""
                             text: root.hint
+                            verticalAlignment: Text.AlignVCenter
                             horizontalAlignment: Text.AlignLeft
-                            color: Theme.muted
+                            elide: Text.ElideRight
+                            color: Theme.menu.text
+                            opacity: 0.58
                             font: search.font
                         }
                     }
 
                     Rectangle {
                         width: parent.width
-                        height: Math.max(1, Theme.borderWidth)
-                        color: Theme.border
+                        height: Theme.normalBorderWidth
+                        color: Theme.alpha(Theme.menu.border, 0.28)
                     }
 
                     Flickable {
                         id: list
 
                         width: parent.width
-                        height: parent.height - search.height - Theme.gap * 3
+                        height: Math.max(0, parent.height - search.height - Theme.normalBorderWidth - MenuMetrics.contentSpacing * 2)
                         clip: true
                         contentHeight: sheet.height
                         boundsBehavior: Flickable.StopAtBounds
@@ -332,7 +339,7 @@ Scope {
                                                 visible: modelData.header !== ""
                                                 // A section name from the Lua config.
                                                 text: I18n.tr(modelData.header)
-                                                color: Theme.accent
+                                                color: Theme.menu.selectedText
                                                 font.family: Theme.fontFamily
                                                 font.pixelSize: Theme.font.body
                                                 font.bold: true
@@ -347,7 +354,7 @@ Scope {
                                                 width: Math.round(parent.width * 0.42)
                                                 text: modelData.combo
                                                 elide: Text.ElideRight
-                                                color: Theme.foreground
+                                                color: Theme.menu.text
                                                 font.family: Theme.fontMono
                                                 font.pixelSize: Theme.font.body
                                             }
@@ -361,7 +368,8 @@ Scope {
                                                 // collected for the catalog (plan 109).
                                                 text: modelData.described ? root.describe(modelData.text) : modelData.text
                                                 elide: Text.ElideRight
-                                                color: Theme.muted
+                                                color: Theme.menu.text
+                                                opacity: 0.52
                                                 font.family: Theme.fontFamily
                                                 font.pixelSize: Theme.font.body
                                             }
@@ -379,7 +387,8 @@ Scope {
                             horizontalAlignment: Text.AlignHCenter
                             wrapMode: Text.Wrap
                             textFormat: Text.PlainText
-                            color: Theme.muted
+                            color: Theme.menu.text
+                            opacity: 0.52
                             font.family: Theme.fontFamily
                             font.pixelSize: Theme.font.body
                         }
@@ -387,13 +396,19 @@ Scope {
                 }
             }
 
-            // Escape closes the sheet whatever has focus. Keys cannot attach to
-            // a window (only to an Item), and a window shortcut runs before
-            // the search field sees the key (PanelPopup.qml does the same).
+            // Escape clears a typed query, then closes the sheet, whatever
+            // has focus (plan 240). Keys cannot attach to a window (only to
+            // an Item), and a window shortcut runs before the search field
+            // sees the key (PanelPopup.qml does the same).
             Shortcut {
                 sequence: "Escape"
                 context: Qt.WindowShortcut
-                onActivated: root.hide()
+                onActivated: {
+                    if (Sheet.escapeAction(search.text) === "clear")
+                        search.text = "";
+                    else
+                        root.hide();
+                }
             }
         }
     }

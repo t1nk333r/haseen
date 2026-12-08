@@ -6,11 +6,10 @@ import "Emoji.js" as Emoji
 import "../haseen.emoji/EmojiSearch.js" as EmojiSearch
 
 // Launcher provider (plan 081): `:text` searches emoji with haseen.emoji's
-// list (whether or not that panel is enabled); Enter copies the emoji with
-// wl-copy, as the row's subtitle says. The emoji picker types its emoji
-// (plan 223, which superseded plan 018's copy-only rule); whether this row
-// should type too is the owner's to decide (plan 232). The
-// 100 KiB list is read on the first `:` query of a launcher open, not on
+// list (whether or not that panel is enabled); Enter types the emoji into
+// the window under the launcher, as the emoji picker does since plan 223
+// (owner, 2026-12-08, plan 240), and leaves it copied; where it cannot type,
+// one notice says how to paste it. The 100 KiB list is read on the first `:` query of a launcher open, not on
 // every open, and freed with the launcher. The emoji itself fills the
 // row's icon column.
 Scope {
@@ -33,8 +32,13 @@ Scope {
         return rec && rec.dir ? rec.dir : Paths.builtinPlugins + "/haseen.emoji";
     }
 
-    function copy(emoji: string): void {
-        Quickshell.execDetached(Emoji.copyArgv(emoji));
+    // The paste's fallback notice goes through haseen's notification
+    // command, as the emoji picker's does.
+    readonly property string notifyBin: Paths.haseenPath.replace(/\/share\/haseen\/?$/, "") + "/bin/haseen-notification-send"
+
+    // Detached, so it outlives the launcher that closes on the same Enter.
+    function insert(emoji: string): void {
+        Quickshell.execDetached(["sh", "-c", Emoji.insertScript(), "sh", emoji, notifyBin, I18n.tr("Copied: %1", emoji), I18n.tr("Paste it with Ctrl+V, or Ctrl+Shift+V in a terminal.")]);
     }
 
     function query(text: string): var {
@@ -60,9 +64,9 @@ Scope {
             ];
         const rows = Emoji.rank(emojis, text, 50).map(item => ({
                     title: item.k,
-                    subtitle: I18n.tr("Emoji  ·  Enter copies"),
+                    subtitle: I18n.tr("Emoji  ·  Enter types"),
                     glyph: item.e,
-                    exec: () => root.copy(item.e)
+                    exec: () => root.insert(item.e)
                 }));
         if (rows.length === 0)
             return [
