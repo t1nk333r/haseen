@@ -295,6 +295,10 @@ ShellRoot {
                 probe.put("locked", [probe.menu.activeMenu, probe.menu.cursorActive]);
                 probe.key(probe.menu, Qt.Key_Return);
                 probe.put("lockedEnter", probe.menu.activeMenu);
+                // A route under a provider that will not run (haseen.security
+                // is off): no loading state left behind.
+                probe.menu.open("setup.security.vapt.tools.nothing");
+                probe.put("refusedRoute", [probe.menu.activeMenu, probe.menu.loadingRows]);
                 probe.step = 101;
                 quit.start();
             }
@@ -361,6 +365,7 @@ assert_eq "menu: a submenu with nothing to pick shows no cursor" '["lockedsub",f
 assert_eq "menu: and Enter there does nothing" '"lockedsub"' "$(r .lockedEnter)"
 assert_eq "menu: while its provider reads, the empty state waits" '["slowsub",true,false]' "$(r .slowReading)"
 assert_eq "menu: once it answers with nothing, the empty state shows" '[false,true]' "$(r .slowDone)"
+assert_eq "menu: a route under a refused provider leaves no loading state" "false" "$(r '.refusedRoute[1]')"
 assert_eq "the cards load without a warning" "" \
     "$(grep -E 'qml.*(TypeError|ReferenceError|Cannot|Binding loop|Unable to assign)' <<<"$OUTPUT" | grep -vE 'haseen.(launcher|menu)/Panel.qml.*Binding loop detected for property "(results|implicitWidth|implicitHeight)"' || true)"
 

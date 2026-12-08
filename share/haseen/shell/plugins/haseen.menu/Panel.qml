@@ -151,15 +151,16 @@ Item {
     property string waitingRoute: ""
     property string waitingProvider: ""
     property string pendingRoute: ""
-    // Rows still to come: the menu file unread, or a provider of this
-    // submenu (any provider, while a search runs) running or queued. The
-    // empty state waits, so "Nothing here yet" never flashes before them
-    // (plan 232; Omarchy hides its own while its read runs, Menu.qml:1930).
     // From start to exit: Process.running turns true only once the process
     // has started, a frame after startProvider asks.
     property bool providerBusy: false
+    // Rows still to come: the menu file unread, a route waiting for this
+    // submenu's provider, or a provider of this submenu (any provider, while
+    // a search runs) running or queued. The empty state waits, so "Nothing
+    // here yet" never flashes before them (plan 232; Omarchy hides its own
+    // while its read runs, Menu.qml:1930).
     readonly property bool loadingRows: {
-        if (!loaded || waitingProvider !== "")
+        if (!loaded || (waitingProvider !== "" && waitingProvider === activeMenu))
             return true;
         if (filterText.trim() !== "")
             return providerBusy || providerQueue.length > 0;
@@ -864,12 +865,27 @@ Item {
 
     // Providers run when their submenu is entered (fresh: an install may have
     // changed the list) and, for search, once each.
+    // A route waiting for a provider that will not run (refused, unknown)
+    // waits no longer, or its loading state would never end (plan 232).
+    function dropWaiting(id: string): void {
+        if (waitingProvider !== id)
+            return;
+        waitingProvider = "";
+        waitingRoute = "";
+    }
+
     function loadProvider(id: string, fresh: bool): void {
         const e = items[id];
-        if (!e || !e.provider || (!fresh && providersLoaded[id]))
+        if (!e || !e.provider) {
+            dropWaiting(id);
             return;
-        if (!Model.providerAllowed(e.provider, Config.pluginEntry("haseen.security").enabled))
+        }
+        if (!fresh && providersLoaded[id])
             return;
+        if (!Model.providerAllowed(e.provider, Config.pluginEntry("haseen.security").enabled)) {
+            dropWaiting(id);
+            return;
+        }
         const next = Object.assign({}, providersLoaded);
         next[id] = true;
         providersLoaded = next;
@@ -879,6 +895,7 @@ Item {
         }
         if (!providers[e.provider]) {
             Plugins.warnOnce("menu-provider:" + e.provider, "menu: unknown provider '" + e.provider + "' on " + id);
+            dropWaiting(id);
             return;
         }
         if (e.provider.startsWith("security-"))
@@ -895,6 +912,7 @@ Item {
         providerQueue = providerQueue.slice(1);
         const e = items[id];
         if (!e || !providers[e.provider] || !Model.providerAllowed(e.provider, Config.pluginEntry("haseen.security").enabled)) {
+            dropWaiting(id);
             startProvider();
             return;
         }

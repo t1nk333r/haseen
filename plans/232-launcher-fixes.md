@@ -53,6 +53,32 @@ The keybind tests drive `Reader.qml` and `Sheet.js`, not `Overlay.qml`: its
 layer-shell `PanelWindow` cannot load offscreen ("No PanelWindow backend
 loaded"), which is why the read and the key model left it.
 
+## Review follow-up
+
+Sonnet approved the first head and named three nits, folded into one more
+commit:
+
+- **Keybind read that cannot start.** Quickshell emits no `exited` when the
+  CLI fails to start, so `reading` stayed true and the sheet said "Reading key
+  bindings…" for good (the reviewer reproduced it with `/nonexistent/haseen`).
+  `Reader.qml` now ends such a read with "Could not read the key bindings",
+  using the `onRunningChanged`-without-exit check that
+  `Haseen/ClockSettings.qml` uses for its writer.
+- **A route that waits for a refused provider.** `waitingProvider` was cleared
+  only by `applyRows`, so a route under a provider `providerAllowed` refuses
+  (a Security route while haseen.security is off) kept `loadingRows` true and
+  hid the empty state for the rest of the session. `loadProvider` and
+  `startProvider` now drop the wait when they refuse or do not know a
+  provider (`dropWaiting`), and `loadingRows` counts the wait only while its
+  submenu is the one shown.
+- **The reason shown twice.** With a failed read and no rows, the field's
+  hint and the centred text both said the CLI's reason; the hint now shows it
+  only while rows show.
+
+The menu's `providerBusy` keeps the same no-exit gap in theory, but its
+command is `bash`, which always starts; a start check there would race the
+next queued provider's own start, so it was left as is.
+
 ## Rejected options
 
 - Finding 1 by detecting a no-op function in the launcher (its source text):
@@ -91,6 +117,11 @@ Questions 5-11 concern capture and themegen (plan 233).
 - `tests/run.sh --affected origin/main` (24 files): 2175/2176; the one
   failure is `test-menu-back.sh`'s IPC socket path past 108 bytes from the
   long worktree path, and that file passes 34/34 from a short bind mount.
+- Review follow-up: the three new checks fail on the approved head's
+  sources (`test-menu-cards.sh` with `test-keybinds.sh`: 328/331) and pass
+  after; the three files 411/411; `tests/run.sh --affected origin/main`
+  (24 files) 2177/2178, the same `test-menu-back.sh` socket path, 34/34
+  from a short bind mount.
 - `tools/lint.sh`: lint OK. `tools/check-docs.sh`: OK. `tools/i18n.py check`:
   fresh and complete for en, ar. gitleaks 8.30.1 on the branch's range: no
   leaks; the privacy patterns: nothing.

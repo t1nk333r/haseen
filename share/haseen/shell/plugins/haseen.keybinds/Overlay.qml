@@ -109,8 +109,9 @@ Scope {
     }
 
     // The search field's hint: a failed read's reason while the rows read
-    // before still show, else how many bindings there are to search.
-    readonly property string hint: reader.error !== "" ? reader.error : I18n.tn("Search %1 binding", "Search %1 bindings", binds.length)
+    // before still show (with none, the empty text says it, once), else how
+    // many bindings there are to search.
+    readonly property string hint: reader.error !== "" && rows.length > 0 ? reader.error : I18n.tn("Search %1 binding", "Search %1 bindings", binds.length)
     // What an empty sheet says, or "" while it has rows (Sheet.emptyState).
     readonly property string emptyText: {
         const state = Sheet.emptyState(rows.length, reader.error, reader.reading, query);

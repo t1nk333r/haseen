@@ -845,6 +845,7 @@ ShellRoot {
     property var out: ({})
     property int step: 0
     property var reader: null
+    property var missing: null
     readonly property var keys: ({ up: Qt.Key_Up, down: Qt.Key_Down, pageUp: Qt.Key_PageUp, pageDown: Qt.Key_PageDown, home: Qt.Key_Home, end: Qt.Key_End })
 
     function put(key: string, value: var): void {
@@ -869,8 +870,14 @@ ShellRoot {
                 probe.reader.binds = [{ combo: "SUPER + A", description: "Alpha", action: "", category: "Shell" }];
                 probe.reader.read();
                 probe.put("reading", [probe.reader.reading, Sheet.emptyState(0, probe.reader.error, probe.reader.reading, "")]);
+                // A CLI that cannot start at all.
+                probe.missing = readerComponent.createObject(null, { cli: "/nonexistent/haseen" });
+                probe.missing.read();
                 probe.step = 1;
-            } else if (probe.step === 1 && !probe.reader.reading) {
+            } else if (probe.step >= 1 && probe.step < 20 && (probe.reader.reading || probe.missing.reading)) {
+                probe.step++;
+            } else if (probe.step >= 1 && probe.step < 21) {
+                probe.put("missing", [probe.missing.reading, probe.missing.error]);
                 const r = probe.reader;
                 probe.put("failed", [r.error, r.binds.length, Sheet.emptyState(0, r.error, r.reading, ""), Sheet.emptyState(1, r.error, r.reading, "")]);
                 probe.put("states", [Sheet.emptyState(0, "", false, " zzzz "), Sheet.emptyState(0, "", false, ""), Sheet.emptyState(3, "", false, "zzzz")]);
@@ -878,7 +885,7 @@ ShellRoot {
                 // A 100 px view of a 500 px sheet, 20 px rows.
                 probe.put("scroll", [y(Qt.Key_PageDown, false, 0, 500), y(Qt.Key_End, true, 0, 500), y(Qt.Key_Down, false, 390, 500),
                     y(Qt.Key_Up, false, 10, 500), y(Qt.Key_Home, true, 250, 500), y(Qt.Key_Home, false, 250, 500), y(Qt.Key_PageDown, false, 0, 50)]);
-                probe.step = 2;
+                probe.step = 21;
                 quit.start();
             }
         }
@@ -912,7 +919,8 @@ assert_eq "sheet: a search with no match says so; an empty query or rows say not
 assert_eq "sheet: PageDown a page, Ctrl+End the bottom, Down and Up a row held at the ends, Ctrl+Home the top; plain Home stays with the field" \
     "[100,400,400,0,0,-1,0]" "$(r .scroll)"
 overlay="$(cat "$REPO/share/haseen/shell/plugins/haseen.keybinds/Overlay.qml")"
-assert_contains "sheet: a failed read's reason is the field's hint while rows show" "$overlay" 'hint: reader.error !== "" ? reader.error :'
+assert_eq "sheet: a CLI that cannot start ends the read with an error" '[false,"Could not read the key bindings"]' "$(r .missing)"
+assert_contains "sheet: a failed read's reason is the field's hint only while rows show" "$overlay" 'hint: reader.error !== "" && rows.length > 0 ? reader.error :'
 for text in 'I18n.tr("Reading key bindings…")' 'I18n.tr("No bindings match \"%1\"", query.trim())' 'Sheet.scrolledY(event.key'; do
     assert_contains "sheet: Overlay.qml uses $text" "$overlay" "$text"
 done

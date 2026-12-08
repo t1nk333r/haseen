@@ -46,5 +46,18 @@ Scope {
                 root.error = err.text.trim() || I18n.tr("Could not read the key bindings");
             root.reading = false;
         }
+        // A CLI that cannot start never exits: without this the sheet would
+        // say "Reading key bindings…" for good (Haseen/ClockSettings.qml
+        // handles its writer the same way).
+        onRunningChanged: {
+            if (running)
+                return;
+            Qt.callLater(() => {
+                if (!root.reading || proc.running)
+                    return;
+                root.error = I18n.tr("Could not read the key bindings");
+                root.reading = false;
+            });
+        }
     }
 }
