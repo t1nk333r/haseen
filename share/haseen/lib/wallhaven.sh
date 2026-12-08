@@ -134,23 +134,25 @@ wh_prune_thumbs() {
         cut -d' ' -f2- | while IFS= read -r f; do rm -f -- "$f"; done
 }
 
-# wh_thumbs < "ID<TAB>URL" lines — cache each small thumbnail as
-# thumbs/<id>.<ext> in one parallel curl; prints "ID<TAB>PATH" for each one
-# present afterwards. A file that is not an image is deleted.
+# wh_thumbs [SUFFIX] < "ID<TAB>URL" lines — cache each thumbnail as
+# thumbs/<id><SUFFIX>.<ext> in one parallel curl; prints "ID<TAB>PATH" for
+# each one present afterwards. A file that is not an image is deleted. The
+# search's small thumbnails have no suffix; Quick Look's large ones (plan 242,
+# haseen-wallhaven-thumb) are "-lg", in the same cache and under its bounds.
 wh_thumbs() {
-    local id url ext want=() ids=() cfg
+    local suffix="${1:-}" id url ext want=() ids=() cfg
     mkdir -p -- "$WH_THUMBS"
     cfg="$(mktemp)"
     while IFS=$'\t' read -r id url; do
         [[ $id =~ ^[a-z0-9]+$ && $url =~ ^https://th\.wallhaven\.cc/[a-z]+/[a-z0-9]+/[a-z0-9]+\.(jpg|png|webp)$ ]] || continue
         ext="${url##*.}"
-        ids+=("$id"$'\t'"$WH_THUMBS/$id.$ext")
-        if [[ -s $WH_THUMBS/$id.$ext ]]; then
-            touch -- "$WH_THUMBS/$id.$ext"
+        ids+=("$id"$'\t'"$WH_THUMBS/$id$suffix.$ext")
+        if [[ -s $WH_THUMBS/$id$suffix.$ext ]]; then
+            touch -- "$WH_THUMBS/$id$suffix.$ext"
             continue
         fi
         want+=("$id")
-        printf 'url = "%s"\noutput = "%s"\n' "$url" "$WH_THUMBS/.$id.$ext.part" >>"$cfg"
+        printf 'url = "%s"\noutput = "%s"\n' "$url" "$WH_THUMBS/.$id$suffix.$ext.part" >>"$cfg"
     done
     if ((${#want[@]} > 0)); then
         curl --silent --proto '=https' --max-time 30 --connect-timeout 10 --user-agent "$WH_UA" \
@@ -171,4 +173,4 @@ wh_thumbs() {
 
 # The jq filter that keeps the fields haseen uses from a listing entry.
 # shellcheck disable=SC2016 # jq, not shell
-WH_ENTRY='{id, url, purity, category, resolution, file_type, file_size, path, colors, thumb_url: .thumbs.small}'
+WH_ENTRY='{id, url, purity, category, resolution, file_type, file_size, path, colors, thumb_url: .thumbs.small, thumb_large_url: .thumbs.large}'

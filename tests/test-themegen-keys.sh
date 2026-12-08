@@ -110,13 +110,15 @@ assert_eq "the recorded preview is a whole one" "new" "$(jq -r .target "$FIX/pre
 page_json() { # PAGE COUNT LAST
     jq -n --arg thumb "$thumb" --argjson page "$1" --argjson n "$2" --argjson last "$3" \
         '{page: $page, last_page: $last, total: ($n * $last), seed: "",
-          results: [range($n) | {id: ("p\($page)i\(.)"), thumb: $thumb, resolution: "1920x1080", url: ""}]}'
+          results: [range($n) | {id: ("p\($page)i\(.)"), thumb: $thumb, resolution: "1920x1080", url: "",
+                                  thumb_large_url: ("https://th.wallhaven.cc/lg/p\($page)/p\($page)i\(.).jpg")}]}'
 }
 for p in 1 2 3; do page_json "$p" 24 3 >"$FIX/page-$p.json"; done
 page_json 1 6 1 >"$FIX/few.json"
 
-# The CLI: argv to the log; SLOW_GET / SLOW_PAGE / SLOW_PREVIEW (files) hold
-# a reply back.
+# The CLI: argv to the log; SLOW_GET / SLOW_PAGE / SLOW_PREVIEW / SLOW_THUMB
+# (files) hold a reply back. `thumb` caches Quick Look's large thumbnail
+# (plan 242) as lg-<id>.jpg.
 FAKE="$SANDBOX/fake"
 mkdir -p "$FAKE/share/haseen" "$FAKE/bin"
 for entry in "$HASEEN_PATH"/*; do ln -s "$entry" "$FAKE/share/haseen/${entry##*/}"; done
@@ -138,6 +140,10 @@ case "\$1 \$2" in
     cp '$thumb' '$DL'/"\$3".jpg
     echo "progress 100" >&2
     echo '$DL'/"\$3".jpg ;;
+"wallhaven thumb")
+    [ -e '$SANDBOX/SLOW_THUMB' ] && sleep 2
+    cp '$FIXTURES/wallhaven/full-3q797y.jpg' '$DL'/lg-"\$3".jpg
+    echo '$DL'/lg-"\$3".jpg ;;
 "theme generate")
     case "\$*" in *--json*) [ -e '$SANDBOX/SLOW_PREVIEW' ] && sleep 2; cat '$FIX/preview.json' ;; esac ;;
 esac
@@ -262,16 +268,19 @@ until_state "the panel starts on the local images, in the search field" \
     '.count == 6 and .stage == "search" and .preview.ok'
 assert_eq "Quick Look has no image source while closed" '""' "$(s .quickLookSource)"
 
-# h j k l and Space in the search field are text, not moves.
-typed "h jkl"
-assert_eq "search: h j k l and Space land in the field" '["h jkl","search",0]' "$(s '[.query, .stage, .strip]')"
-key Backspace Backspace Backspace Backspace Backspace
+# h j k l, n and Space in the search field are text, not moves.
+typed "h jkln"
+assert_eq "search: h j k l, n and Space land in the field" '["h jkln","search",0]' "$(s '[.query, .stage, .strip]')"
+key Backspace Backspace Backspace Backspace Backspace Backspace
 assert_eq "search: Backspace edits the field" '["","search",6]' "$(s '[.query, .stage, .shown]')"
 
 # The pictures: Down enters them; h/l step by one, j/k by a row (two rows of
 # four here, six images), as in the Wallhaven grid.
 key Down
 assert_eq "images: Down from the field" '"images"' "$(s .stage)"
+# Plan 242: n names the theme only in the palette stage.
+typed "n"
+assert_eq "images: n does nothing here" '["images",false,0]' "$(s '[.stage, .nameFocus, .strip]')"
 assert_contains "images: the key hint offers Quick Look" "$(s .hint)" "Space quick look"
 typed "ll"
 key Right
@@ -416,6 +425,28 @@ until_state "name: back to the picture's name again" '.name == "c" and .ready'
 key Return
 until_state "name: saved, the palette takes the keys again" '.stage == "palette" and (.nameFocus | not)'
 
+# Plan 242: n in the palette puts the keys in the name field with the
+# suggested name selected, and the n itself is not typed. A name typed then
+# replaces it (an n in it stays text), and Enter saves it and gives the keys
+# back to the palette.
+assert_contains "palette: the key hint names n" "$(s .hint)" "n names"
+typed "n"
+assert_eq "palette: n focuses the name field, its name selected, n not typed" '[true,"c","c","palette"]' \
+    "$(s '[.nameFocus, .nameSelected, .name, .stage]')"
+typed "dawn"
+until_state "name: after n, a typed name replaces the suggested one" '.name == "dawn" and .nameFocus and .ready and .previewName == "dawn"'
+: >"$LOG"
+key Return
+until_state "name: Enter saves the name typed after n, the palette takes the keys" '.stage == "palette" and (.nameFocus | not)'
+for ((i = 0; i < 50; i++)); do [[ -n $(applies) ]] && break; sleep 0.1; done
+assert_eq "name: saved under the name typed after n" \
+    "theme generate $PICS/c.jpg --scheme content --mode light --name dawn --no-apply" "$(applies)"
+ipc haseen.themegen setName "" >/dev/null
+until_state "name: back to the picture's name after n" '.name == "c" and .ready and (.nameFocus | not)'
+typed "l"
+assert_eq "palette: the keys are the palette's again" '"expressive"' "$(s .scheme)"
+typed "h"
+
 # Wallhaven: the grid, paging and the download before Apply.
 ipc haseen.themegen setSource wallhaven >/dev/null
 until_state "wallhaven: the first page" '.source == "wallhaven" and .wallhaven.count == 24 and .wallhaven.current == 0'
@@ -458,21 +489,34 @@ key Return
 until_state "grid: a new search starts at the top" \
     '.wallhaven.count == 6 and .wallhaven.page == 1 and .wallhaven.current == 0 and .wallhaven.scrollY == 0'
 
-# Wallhaven Quick Look uses the CLI's cached thumbs.small path; opening and
-# browsing never downloads the full wallpaper.
+# Wallhaven Quick Look (plan 242) shows the CLI's cached thumbs.small at once,
+# then the large thumbnail `haseen wallhaven thumb` caches, the small one
+# beneath until it is drawn. Opening and browsing never download the full
+# wallpaper, and the grid keeps the small thumbnails.
+touch "$SANDBOX/SLOW_THUMB"
+: >"$LOG"
 key Space
-until_state "wallhaven Quick Look shows the cached thumbnail" \
+until_state "wallhaven Quick Look shows the cached small thumbnail first" \
     ".quickLook and .quickLookPath == \"$thumb\" and .wallhaven.current == 0 and .quickLookSource != \"\""
-assert_eq "Wallhaven Quick Look uses the cached small thumbnail" "\"$thumb\"" "$(s .quickLookPath)"
-assert_contains "Wallhaven Quick Look loads its cached image source" "$(s .quickLookSource)" "$thumb"
-assert_eq "Wallhaven Quick Look downloads no full image" "" "$(grep 'wallhaven get' "$LOG" || true)"
+assert_contains "Wallhaven Quick Look loads the small thumbnail meanwhile" "$(s .quickLookSource)" "$thumb"
+assert_eq "and asks the CLI for the large thumbnail" "wallhaven thumb p1i0 https://th.wallhaven.cc/lg/p1/p1i0.jpg" \
+    "$(grep 'wallhaven thumb' "$LOG")"
+until_state "then shows the large thumbnail, the small one beneath it" \
+    ".quickLookPath == \"$DL/lg-p1i0.jpg\" and (.quickLookSource | contains(\"$DL/lg-p1i0.jpg\")) and (.quickLookPlaceholder | contains(\"$thumb\"))"
+rm "$SANDBOX/SLOW_THUMB"
 key Right
-assert_eq "Wallhaven Quick Look: Right moves to the next picture" '1' "$(s .wallhaven.current)"
+until_state "Wallhaven Quick Look: Right moves on, to that picture's large thumbnail" \
+    ".wallhaven.current == 1 and .quickLookPath == \"$DL/lg-p1i1.jpg\""
 typed "h"
-assert_eq "Wallhaven Quick Look: h moves to the previous picture" '0' "$(s .wallhaven.current)"
+assert_eq "Wallhaven Quick Look: h moves back, to the large thumbnail cached already" \
+    "[0,\"$DL/lg-p1i0.jpg\",1]" "[$(s .wallhaven.current),$(s .quickLookPath),$(grep -c 'wallhaven thumb p1i0' "$LOG")]"
+assert_eq "Wallhaven Quick Look downloads no full image" "" "$(grep 'wallhaven get' "$LOG" || true)"
 key Escape
 assert_eq "Wallhaven Quick Look: Escape closes only the preview" '[false,"images",0]' "$(s '[.quickLook,.stage,.wallhaven.current]')"
-assert_eq "Wallhaven Quick Look clears its image source when closed" '""' "$(s .quickLookSource)"
+assert_eq "Wallhaven Quick Look clears its image sources when closed" '["",""]' "$(s '[.quickLookSource, .quickLookPlaceholder]')"
+typed "ll"
+typed "hh"
+assert_eq "closed, moving fetches no large thumbnail" "2" "$(grep -c 'wallhaven thumb' "$LOG")"
 assert_eq "Wallhaven Quick Look Escape does not close the panel" "1" "$(close_requests)"
 
 typed "lljj"

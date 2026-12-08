@@ -5,7 +5,9 @@
 // `haseen agent account list --json` (plan 108) is the one source of what
 // exists. It prints display fields only; nothing here reads a credential,
 // and a row carries what the CLI printed. Pure functions, so
-// tests/test-launcher-providers.sh runs them in the Qt JS engine.
+// tests/test-launcher-providers.sh runs them in the Qt JS engine. Enter on a
+// signed-out account signs it in again, and on the account in use starts a
+// new session as it (plan 246).
 //
 // The provider runs the list once per open of the launcher; this file starts
 // nothing.
@@ -88,8 +90,8 @@ function entries(list) {
 // holds every word, in the interface's language or in English, so `account`
 // finds them under any translation (plan 235). An empty query gives none:
 // the launcher at rest stays the menu's ten app rows (plan 122). A row is
-// {kind, provider, id, title, subtitle, glyph, search}; command() turns
-// `kind` into argv.
+// {kind, provider, id, active, signedIn, title, subtitle, glyph, search};
+// command() turns it into argv.
 function rows(list, text, tx) {
     const q = String(text || "").trim().toLowerCase();
     if (q === "")
@@ -104,6 +106,8 @@ function rows(list, text, tx) {
                 kind: "use",
                 provider: a.provider,
                 id: a.id,
+                active: a.active,
+                signedIn: a.signedIn,
                 title: a.label,
                 subtitle: [t.tr(N_("%1 account"), a.name), a.email, a.plan, state].filter(s => s !== "").join("  ·  "),
                 glyph: GLYPHS[a.provider] || GLYPHS.claude
@@ -140,10 +144,17 @@ function rows(list, text, tx) {
 }
 
 // command(row) — the haseen argv after the binary: the CLI's own verb, so a
-// launcher row and a typed command do exactly the same thing.
+// launcher row and a typed command do exactly the same thing. An account
+// that is signed out signs in again on this machine (the CLI's own login;
+// nothing is copied anywhere), and the account in use starts a new session
+// as it, as the agents panel's terminal button does (plan 246).
 function command(row) {
     switch (row && row.kind) {
     case "use":
+        if (row.signedIn === false)
+            return ["agent", "account", "add", String(row.provider), "--reauth", String(row.id)];
+        if (row.active === true)
+            return ["agent", "start", String(row.provider) + ":" + String(row.id)];
         return ["agent", "account", "use", String(row.provider), String(row.id)];
     case "add":
         return ["agent", "account", "add", String(row.provider)];
@@ -151,4 +162,11 @@ function command(row) {
         return ["agent", "account", "list"];
     }
     return [];
+}
+
+// ownWindow(row) — whether command(row) opens a window of its own (`haseen
+// agent start` opens the agent's terminal), so it needs no floating
+// terminal around it.
+function ownWindow(row) {
+    return !!row && row.kind === "use" && row.signedIn !== false && row.active === true;
 }
