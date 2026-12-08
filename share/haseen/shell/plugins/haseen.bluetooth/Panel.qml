@@ -135,8 +135,11 @@ Column {
         PanelSwitch {
             id: sw
 
+            // Bound to BlueZ, so it follows the adapter when it comes up; the
+            // helper lifts an rfkill block first, as the bar's right click
+            // does (plan 230).
             checked: root.on
-            onToggled: root.adapter.enabled = !root.adapter.enabled
+            onToggled: Quickshell.execDetached([Paths.haseenPath + "/omarchy/bin/omarchy-bluetooth-power", root.on ? "off" : "on"])
 
             PanelToolTip {
                 visible: sw.containsMouse

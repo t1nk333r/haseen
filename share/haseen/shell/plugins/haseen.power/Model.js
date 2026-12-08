@@ -1,8 +1,8 @@
 // haseen.power (plan 095): the bar glyph of the owner's t1nk33r.power, a fork
 // of Omarchy's power panel (Model.js, MIT, Copyright (c) David Heinemeier
 // Hansson). Devices are UPowerDevice-shaped objects and states are
-// UPowerDeviceState numbers (Quickshell 0.3), so tests/test-power.sh runs this
-// under the real Qt JS engine.
+// UPowerDeviceState numbers (Quickshell 0.3), so tests/test-bar-basics.sh runs
+// this under the real Qt JS engine.
 
 const CHARGING = 1, DISCHARGING = 2, FULLY_CHARGED = 4, PENDING_CHARGE = 5;
 
