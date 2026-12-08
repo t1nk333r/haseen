@@ -241,6 +241,7 @@ check_map() { # EXPECTED HASEEN-CALL...
 check_map "dms ipc call launcher toggle" launcher toggle
 check_map "dms ipc call lock lock" lock lock
 check_map "dms ipc call notifications clearAll" notifications clear
+check_map "dms ipc call notifications clearAll" notifications dismissAll
 check_map "dms ipc call notifications toggleDoNotDisturb" notifications toggleDnd
 check_map "dms ipc call launcher toggle" panel toggle haseen.launcher
 check_map "dms ipc call notifications toggle" panel toggle haseen.notifications
@@ -258,6 +259,7 @@ check_unmapped panel close
 check_unmapped shell plugins
 check_unmapped launcher toggle extra-arg
 check_unmapped bar toggle
+check_unmapped notifications showHistory
 capture "$TRANSLATE" panel toggle haseen.ai
 assert_contains "unmapped message names the call" "$OUTPUT" '"panel toggle haseen.ai" has no DMS equivalent'
 
