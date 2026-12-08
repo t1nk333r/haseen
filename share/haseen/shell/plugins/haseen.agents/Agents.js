@@ -341,6 +341,39 @@ function pickCommand(cli, id) {
     return [String(cli), "config", "terminal", "--", String(cli), "agent", "add", String(id)];
 }
 
+// pickEntries(offers) — "Add an agent"'s entries in the order the page draws
+// them (subscription, pay as you go, then local), for the keyboard's cursor
+// (plan 235). A local model the memory free now cannot start, or one that
+// cannot be set up here, is listed but cannot be chosen, as with the mouse.
+function pickEntries(offers) {
+    const o = offers || {};
+    const out = [];
+    for (const kind of ["subscription", "payg", "local"])
+        for (const e of Array.isArray(o[kind]) ? o[kind] : [])
+            out.push({id: String(e.id), kind: kind, choosable: kind !== "local" || (String(e.reason || "") === "" && !e.short)});
+    return out;
+}
+
+// pickStep(entries, cursor, delta) — the cursor delta entries on, skipping
+// the ones that cannot be chosen; it stays put at either end.
+function pickStep(entries, cursor, delta) {
+    const list = Array.isArray(entries) ? entries : [];
+    for (let i = cursor + delta; i >= 0 && i < list.length; i += delta)
+        if (list[i].choosable)
+            return i;
+    return cursor;
+}
+
+// enterCommand(cli, row) — Enter on a line: the agent's terminal
+// (startCommand), but haseen's add for the default agent whose CLI is gone
+// ("not installed"), in the floating terminal, which says why when haseen
+// cannot add it (plan 235).
+function enterCommand(cli, row) {
+    if (row && !row.installed && String(row.account || "") === "" && row.kind !== "local")
+        return pickCommand(cli, row.id);
+    return startCommand(cli, row);
+}
+
 // renameCommand(cli, row, name) — the rename a typed name asks for, or []
 // when it asks for nothing (blank, the label it already has, or a row that
 // is not an account).

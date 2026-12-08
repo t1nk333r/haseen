@@ -54,13 +54,17 @@ Scope {
     }
 
     function query(text: string): var {
-        if (!asked) {
-            asked = true;
+        // The launcher reads this inside its results binding: `asked` is
+        // written later, as haseen.emojisearch writes `wanted`, or that
+        // binding would loop on its own dependency (plan 235).
+        if (!asked)
             Qt.callLater(() => {
+                if (asked)
+                    return;
+                asked = true;
                 if (!listProc.running)
                     listProc.running = true;
             });
-        }
         if (!listed)
             return [];
         return rowsFor(json, text);

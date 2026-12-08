@@ -30,7 +30,8 @@ import "Agents.js" as Agents
 //   Add an agent the + swaps the page for the agents haseen can install
 //                from a binary repo and sign in to (`haseen agent add`), in
 //                the floating terminal, then the local models that fit this
-//                computer (plan 206);
+//                computer (plan 206); the arrows and Enter pick one, and r
+//                asks again (plan 235);
 //   local models a line per coding model the omarchy-local-ai engine has set
 //                up here (plan 206), keyed local:<recipe>: its download,
 //                loading or error, read from the engine's status.json while
@@ -48,7 +49,8 @@ import "Agents.js" as Agents
 // Nothing runs until the panel opens, and nothing polls: one list and one
 // scan when it opens, one more per `r` or change (a list that a later change
 // overtook is dropped and runs again), and one when the set of local models
-// changes; the picker lists once each time it opens.
+// changes; the picker lists once each time it opens, and once per `r` there.
+// A refused change shows the CLI's reason under the head (plan 235).
 Column {
     id: root
 
@@ -74,6 +76,11 @@ Column {
     // The agents list, from `haseen agent list --json`.
     property var agents: []
     property bool listed: false
+    // The last list failed: say so instead of "No coding agent yet".
+    property bool listFailed: false
+    // Why the last star, reorder, switch or rename was refused: the CLI's own
+    // last line, cleared by the next change or r (plan 235).
+    property string failure: ""
     // Every change bumps the generation. A list started before the latest
     // change answers for the old order or star, so it is dropped and the
     // list runs again; so is one that a refresh asked for while it ran.
@@ -92,6 +99,12 @@ Column {
             local: []
         })
     property bool offered: false
+    property bool offerFailed: false
+    // How many times the picker has asked, for the test hook.
+    property int offerRuns: 0
+    // The keyboard's entry in "Add an agent" (Agents.pickEntries), -1 for none.
+    property int pickCursor: -1
+    readonly property var pickList: Agents.pickEntries(offers)
     // The local models, as the engine's status.json last said (the last
     // whole copy), which set of coding models that is, and the button just
     // pressed on each ("start", "stop", "update") until the engine answers.
@@ -130,6 +143,7 @@ Column {
         if (!argv || argv.length === 0 || changeProc.running)
             return;
         root.generation++;
+        root.failure = "";
         changeProc.command = argv;
         changeProc.running = true;
     }
@@ -162,10 +176,16 @@ Column {
     function openPicker(): void {
         root.picking = true;
         root.renaming = "";
+        root.pickCursor = -1;
+        root.listOffers();
+        root.forceActiveFocus();
+    }
+
+    // What "Add an agent" can offer, asked again: on opening, and on r there.
+    function listOffers(): void {
         root.offered = false;
         if (!offerProc.running)
             offerProc.running = true;
-        root.forceActiveFocus();
     }
 
     // A local model's play, pause or update: in its own scope, so it carries
@@ -230,36 +250,56 @@ Column {
     // Escape steps back out of "Add an agent" instead of closing the panel.
     Keys.onShortcutOverride: event => event.accepted = root.picking && event.key === Qt.Key_Escape
     Keys.onEscapePressed: root.closePicker()
-    Keys.onPressed: event => {
-        const ctrl = (event.modifiers & Qt.ControlModifier) !== 0;
+    Keys.onPressed: event => event.accepted = root.press(event.key, event.modifiers)
+
+    // One key: true when the panel used it. A function of its own so the test
+    // hook can press keys without injecting them into the session.
+    function press(key, modifiers): bool {
+        const ctrl = (modifiers & Qt.ControlModifier) !== 0;
+        const enter = key === Qt.Key_Return || key === Qt.Key_Enter;
         const row = root.cursor >= 0 && root.cursor < root.agents.length ? root.agents[root.cursor] : null;
-        if (event.key === Qt.Key_R) {
+        if (key === Qt.Key_R && root.picking) {
+            root.failure = "";
+            root.listOffers();
+        } else if (key === Qt.Key_R) {
+            root.failure = "";
             root.refresh();
         } else if (root.picking) {
-            return;
-        } else if (event.key === Qt.Key_Plus || event.key === Qt.Key_A) {
+            // "Add an agent": every arrow steps through the entries in the
+            // page's order, as with the agents; Enter adds the one it is on.
+            const entry = root.pickCursor >= 0 && root.pickCursor < root.pickList.length ? root.pickList[root.pickCursor] : null;
+            if (key === Qt.Key_Down || key === Qt.Key_J || key === Qt.Key_Right || key === Qt.Key_L)
+                root.pickCursor = Agents.pickStep(root.pickList, root.pickCursor, 1);
+            else if (key === Qt.Key_Up || key === Qt.Key_K || key === Qt.Key_Left || key === Qt.Key_H)
+                root.pickCursor = Agents.pickStep(root.pickList, root.pickCursor, -1);
+            else if (entry && entry.choosable && enter)
+                root.launch(Agents.pickCommand(root.cli, entry.id));
+            else
+                return false;
+        } else if (key === Qt.Key_Plus || key === Qt.Key_A) {
             root.openPicker();
-        } else if (ctrl && (event.key === Qt.Key_Up || event.key === Qt.Key_Down)) {
-            root.move(root.cursor, event.key === Qt.Key_Up ? -1 : 1);
-        } else if (event.key === Qt.Key_Down || event.key === Qt.Key_J) {
+        } else if (ctrl && (key === Qt.Key_Up || key === Qt.Key_Down)) {
+            root.move(root.cursor, key === Qt.Key_Up ? -1 : 1);
+        } else if (key === Qt.Key_Down || key === Qt.Key_J) {
             root.cursor = Math.min(root.agents.length - 1, root.cursor + 1);
-        } else if (event.key === Qt.Key_Up || event.key === Qt.Key_K) {
+        } else if (key === Qt.Key_Up || key === Qt.Key_K) {
             root.cursor = Math.max(root.agents.length > 0 ? 0 : -1, root.cursor - 1);
-        } else if (row && (event.key === Qt.Key_S || event.key === Qt.Key_Space)) {
+        } else if (row && (key === Qt.Key_S || key === Qt.Key_Space)) {
             root.change(Agents.starCommand(root.cli, row));
-        } else if (row && row.kind === "local" && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
+        } else if (row && row.kind === "local" && enter) {
             // A stopped model starts first; one running opens in Pi.
             const buttons = Agents.localButtons(Agents.localModel(root.localStatus, row.recipe), root.pending[row.recipe]);
             if (buttons.open)
                 root.launch(Agents.startCommand(root.cli, row));
             else if (buttons.play)
                 root.act(row.recipe, "start");
-        } else if (row && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter)) {
-            root.launch(Agents.startCommand(root.cli, row));
+        } else if (row && enter) {
+            // A default agent whose CLI is gone is added again.
+            root.launch(Agents.enterCommand(root.cli, row));
         } else {
-            return;
+            return false;
         }
-        event.accepted = true;
+        return true;
     }
 
     Component.onCompleted: {
@@ -286,11 +326,36 @@ Column {
             root.move(index, delta);
         }
 
+        function press(key: int): bool {
+            return root.press(key, Qt.NoModifier);
+        }
+
+        // The star on a key, listed or not (a line a later change removed).
+        function star(key: string): void {
+            root.change(Agents.starCommand(root.cli, {
+                key: key,
+                default: false
+            }));
+        }
+
+        function rename(key: string): void {
+            root.renaming = key;
+        }
+
         function state(): string {
+            const focused = root.Window.activeFocusItem;
             return JSON.stringify({
                 scanned: root.scanned,
                 listed: root.listed,
+                listFailed: root.listFailed,
+                failure: root.failure,
                 picking: root.picking,
+                offerRuns: root.offerRuns,
+                offerFailed: root.offerFailed,
+                pickCursor: root.pickCursor >= 0 && root.pickCursor < root.pickList.length ? root.pickList[root.pickCursor].id : "",
+                renaming: root.renaming,
+                renameFocused: root.renaming !== "" && !!focused && String(focused).startsWith("QQuickTextInput"),
+                rootFocused: root.activeFocus,
                 count: root.rows.length,
                 agents: root.agents.map(a => a.key + (a.default ? ":default" : "")),
                 running: root.rows.map(r => r.name + ":" + r.pid + ":" + r.project),
@@ -343,8 +408,16 @@ Column {
                 return;
             }
             root.agents = code === 0 ? Agents.agents(listOut.text) : [];
+            root.listFailed = code !== 0;
             root.cursor = Math.min(root.cursor, root.agents.length - 1);
             root.listed = true;
+            // A rename whose line went (renamed or removed elsewhere) ends;
+            // without one, the keys come back to the list, whose focused
+            // field the redraw may have taken.
+            if (root.renaming !== "" && !root.agents.some(a => a.key === root.renaming))
+                root.renaming = "";
+            if (root.renaming === "")
+                root.forceActiveFocus();
         }
         onRunningChanged: {
             if (!running)
@@ -352,13 +425,20 @@ Column {
         }
     }
 
-    // A star, a reorder, a switch or a rename; then list again.
+    // A star, a reorder, a switch or a rename; then list again. A refusal
+    // shows the CLI's last line under the head.
     Process {
         id: changeProc
 
         stdout: StdioCollector {}
-        stderr: StdioCollector {}
-        onExited: root.refresh()
+        stderr: StdioCollector {
+            id: changeErr
+        }
+        onExited: code => {
+            const lines = changeErr.text.split("\n").filter(l => l.trim() !== "");
+            root.failure = code === 0 ? "" : (lines.length > 0 ? lines[lines.length - 1].trim() : I18n.tr("That did not work."));
+            root.refresh();
+        }
     }
 
     // What "Add an agent" can offer here: read-only.
@@ -370,12 +450,15 @@ Column {
             id: offerOut
         }
         stderr: StdioCollector {}
+        onStarted: root.offerRuns++
         onExited: code => {
             root.offers = code === 0 ? Agents.offers(offerOut.text) : {
                 subscription: [],
                 payg: [],
                 local: []
             };
+            root.offerFailed = code !== 0;
+            root.pickCursor = Math.min(root.pickCursor, root.pickList.length - 1);
             root.offered = true;
         }
         onRunningChanged: {
@@ -447,6 +530,20 @@ Column {
         trailingControl: heroButtons
     }
 
+    // Why the last change was refused (plan 235).
+    Text {
+        width: parent.width
+        visible: root.failure !== ""
+        text: root.failure
+        color: Theme.urgent
+        wrapMode: Text.Wrap
+        maximumLineCount: 3
+        elide: Text.ElideRight
+        textFormat: Text.PlainText
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.font.caption
+    }
+
     Component {
         id: heroButtons
 
@@ -477,7 +574,7 @@ Column {
         Text {
             width: parent.width
             visible: !root.picking && root.agents.length === 0
-            text: root.listed ? I18n.tr("No coding agent yet. + adds one.") : I18n.tr("Looking…")
+            text: !root.listed ? I18n.tr("Looking…") : root.listFailed ? I18n.tr("Could not list the agents. r tries again.") : I18n.tr("No coding agent yet. + adds one.")
             color: Theme.dim(Theme.foreground)
             wrapMode: Text.Wrap
             font.family: Theme.fontFamily
@@ -707,6 +804,12 @@ Column {
                         selectAll();
                         forceActiveFocus();
                     }
+                    // A redraw mid-rename (a list, a reorder) makes this field
+                    // anew, already visible: it takes the keys from the start.
+                    Component.onCompleted: if (agentRow.editing) {
+                        selectAll();
+                        forceActiveFocus();
+                    }
                     onAccepted: root.renameAccount(agentRow.modelData, text)
                     onActiveFocusChanged: if (!activeFocus && agentRow.editing)
                         root.renaming = ""
@@ -759,7 +862,7 @@ Column {
     Text {
         width: parent.width
         visible: root.picking && root.offers.subscription.length + root.offers.payg.length + root.offers.local.length === 0
-        text: root.offered ? I18n.tr("No agent haseen can install here: none is in an enabled repository.") : I18n.tr("Looking…")
+        text: !root.offered ? I18n.tr("Looking…") : root.offerFailed ? I18n.tr("Could not list what haseen can install. r tries again.") : I18n.tr("No agent haseen can install here: none is in an enabled repository.")
         color: Theme.dim(Theme.foreground)
         wrapMode: Text.Wrap
         font.family: Theme.fontFamily
@@ -804,10 +907,16 @@ Column {
                         id: tile
 
                         required property var modelData
+                        required property int index
+                        // Its place in Agents.pickEntries: the pay-as-you-go
+                        // block follows the subscriptions.
+                        readonly property int entry: (block.modelData.kind === "payg" ? root.offers.subscription.length : 0) + index
 
                         width: (root.width - Theme.space(6) * 3) / 4
                         height: Theme.fontSize * 4
-                        hasCursor: tileHover.containsMouse
+                        // The pointer's highlight follows the pointer; the
+                        // keys' entry moves only with the keys.
+                        hasCursor: tileHover.containsMouse || root.pickCursor === entry
 
                         Column {
                             anchors.centerIn: parent
@@ -869,11 +978,13 @@ Column {
                 id: offer
 
                 required property var modelData
+                required property int index
                 readonly property bool choosable: modelData.reason === "" && !modelData.short
+                readonly property int entry: root.offers.subscription.length + root.offers.payg.length + index
 
                 width: root.width
                 height: root.agentHeight
-                hasCursor: offerHover.containsMouse && choosable
+                hasCursor: (offerHover.containsMouse || root.pickCursor === entry) && choosable
 
                 Glyph {
                     id: offerMark

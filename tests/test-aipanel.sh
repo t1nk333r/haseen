@@ -60,6 +60,180 @@ assert_contains "wrapper passes --messages-file /dev/fd/3" "$OUTPUT" "args:ai ch
 assert_contains "history readable on fd 3" "$OUTPUT" 'history:[{"role":"user","content":"hi"}]'
 assert_contains "temp file unlinked before chat runs" "$OUTPUT" "tmp-left:0"
 
+# --- the panel in the real engine (plan 235) ----------------------------------
+# Two panels offscreen against this sandbox's ai.json, driven through their
+# own functions: no keystroke is injected. curl is a stub that answers the
+# model list after 3 s, so a click lands while the list is still on its way.
+QS_BIN=${QS_BIN:-/usr/bin/qs}
+if [[ ! -x $QS_BIN ]] || ! command -v dbus-run-session >/dev/null; then
+    if [[ ${HASEEN_REQUIRE_ENGINE:-} == 1 ]]; then
+        _fail "the AI panel in the real engine" "qs or dbus-run-session missing"
+    else
+        echo "  skip: qs or dbus-run-session missing; the AI panel was not run" >&2
+    fi
+else
+    sandbox aipanel-engine
+    stub curl 'sleep 3; printf "%s\n" "{\"data\":[{\"id\":\"m1\"},{\"id\":\"m2\"}]}"'
+    harness="$SANDBOX/shell"
+    mkdir -p "$harness"
+    for module in Haseen Compat Ui Commons; do
+        ln -s "$HASEEN_PATH/shell/$module" "$harness/$module"
+    done
+    ln -s "$HASEEN_PATH/shell/plugins" "$harness/plugins"
+    cat >"$harness/shell.qml" <<'QML'
+import QtQuick
+import Quickshell
+import qs.Haseen
+import "plugins/haseen.ai" as Ai
+ShellRoot {
+    id: shell
+
+    property int step: 0
+    property int ticks: 0
+    property var out: ({})
+
+    function find(item, pred): var {
+        if (pred(item))
+            return item;
+        for (const child of item.children) {
+            const hit = find(child, pred);
+            if (hit)
+                return hit;
+        }
+        return null;
+    }
+    function field(panel): var {
+        return find(panel, o => String(o).startsWith("QQuickTextEdit"));
+    }
+    function rows(panel): int {
+        return find(panel, o => String(o).startsWith("QQuickListView")).count;
+    }
+
+    FloatingWindow {
+        implicitWidth: 480
+        implicitHeight: 700
+        visible: true
+
+        // ai.json defines no endpoint by this name.
+        Ai.Panel {
+            id: unknown
+
+            anchors.fill: parent
+            pluginId: "haseen.ai"
+            settings: ({endpoint: "nope"})
+        }
+    }
+
+    FloatingWindow {
+        implicitWidth: 480
+        implicitHeight: 700
+        visible: true
+
+        Ai.Panel {
+            id: good
+
+            anchors.fill: parent
+            pluginId: "haseen.ai"
+        }
+    }
+
+    // A send while the clicked-for list is on its way drops the wish, and so
+    // does a second click.
+    FloatingWindow {
+        implicitWidth: 480
+        implicitHeight: 700
+        visible: true
+
+        Ai.Panel {
+            id: sent
+
+            anchors.fill: parent
+            pluginId: "haseen.ai"
+        }
+    }
+
+    FloatingWindow {
+        implicitWidth: 480
+        implicitHeight: 700
+        visible: true
+
+        Ai.Panel {
+            id: twice
+
+            anchors.fill: parent
+            pluginId: "haseen.ai"
+        }
+    }
+
+    Timer {
+        interval: 500
+        repeat: true
+        running: true
+        onTriggered: {
+            shell.ticks++;
+            if (shell.ticks > 60) {
+                console.warn("RESULT timeout " + JSON.stringify(shell.out));
+                Qt.quit();
+                return;
+            }
+            if (shell.step === 0 && unknown.notice !== "" && good.endpoint !== "" && sent.endpoint !== "" && twice.endpoint !== "") {
+                // Enter after the config named no endpoint: nothing is sent.
+                shell.field(unknown).text = "hello";
+                unknown.send();
+                // The first click on the model button, before the list.
+                shell.out.modelsRunning = good.models.length === 0;
+                shell.find(good, o => o.maxTextWidth > 0).clicked(Qt.LeftButton);
+                shell.out.pickingAtClick = good.picking;
+                shell.find(sent, o => o.maxTextWidth > 0).clicked(Qt.LeftButton);
+                shell.field(sent).text = "hello";
+                sent.send();
+                shell.find(twice, o => o.maxTextWidth > 0).clicked(Qt.LeftButton);
+                shell.find(twice, o => o.maxTextWidth > 0).clicked(Qt.LeftButton);
+                shell.step = 1;
+            } else if (shell.step === 1 && good.models.length > 0 && sent.models.length > 0 && twice.models.length > 0) {
+                shell.out.sentPicking = sent.picking;
+                shell.out.twicePicking = twice.picking;
+                shell.out.unknownReady = unknown.ready;
+                shell.out.unknownRows = shell.rows(unknown);
+                shell.out.unknownBusy = unknown.busy;
+                shell.out.unknownDraft = shell.field(unknown).text;
+                shell.out.unknownNotice = unknown.notice;
+                shell.out.models = good.models;
+                shell.out.pickingAfter = good.picking;
+                console.warn("RESULT " + JSON.stringify(shell.out));
+                Qt.quit();
+            }
+        }
+    }
+}
+QML
+    run="$(mktemp -d "$SANDBOX/run.XXXXXX")"
+    chmod 700 "$run"
+    setsid env XDG_RUNTIME_DIR="$run" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' \
+        QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
+        timeout -k 5 60 dbus-run-session --config-file="$REPO/tools/smoke-session.conf" -- "$QS_BIN" -p "$harness" \
+        >"$SANDBOX/qs.out" 2>&1 &
+    group=$!
+    STATUS=0
+    wait "$group" || STATUS=$?
+    kill -- -"$group" 2>/dev/null || true
+    OUTPUT="$(cat "$SANDBOX/qs.out")"
+    assert_status "the AI panel runs in the real engine" 0 "$STATUS"
+    RESULT="$(sed -n 's/^.*RESULT //p' <<<"$OUTPUT" | head -1)"
+    r() { jq -r "$1" <<<"${RESULT:-null}" 2>/dev/null; }
+    assert_eq "an endpoint ai.json lacks leaves the panel not ready" "false" "$(r .unknownReady)"
+    assert_eq "and Enter then sends nothing" "0 false" "$(r '"\(.unknownRows) \(.unknownBusy)"')"
+    assert_eq "the draft stays in the field" "hello" "$(r .unknownDraft)"
+    assert_eq "under the notice that says why" "ai.json has no endpoint 'nope'" "$(r .unknownNotice)"
+    assert_eq "the model button was clicked before the list came" "true false" "$(r '"\(.modelsRunning) \(.pickingAtClick)"')"
+    assert_eq "the list came" "m1 m2" "$(r '.models | join(" ")')"
+    assert_eq "and the picker opened by itself, without a second click" "true" "$(r .pickingAfter)"
+    assert_eq "a send while the list is coming keeps the picker off the chat" "false" "$(r .sentPicking)"
+    assert_eq "a second click while it is coming takes the first back" "false" "$(r .twicePicking)"
+    assert_eq "no QML error or warning from the panel" "" \
+        "$(grep -E 'haseen\.ai/|TypeError|ReferenceError|Cannot anchor|Unable to assign|is not a type' <<<"$OUTPUT" || true)"
+fi
+
 # --- the skill ----------------------------------------------------------------
 assert_eq "SKILL.md front matter name" "name: haseen" "$(sed -n '2p' "$SKILL/SKILL.md")"
 assert_contains "SKILL.md has a description" "$(sed -n '1,12p' "$SKILL/SKILL.md")" "description:"

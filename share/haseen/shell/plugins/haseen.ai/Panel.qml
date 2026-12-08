@@ -34,7 +34,14 @@ Item {
     property string model: ""
     property string savedModel: ""
     property string notice: ""
+    // The endpoint `haseen ai config` named and ai.json defines. Until then a
+    // send would only reach the CLI's usage error, so it waits instead.
+    property bool ready: false
     property bool picking: false
+    // A click on the model button before the list arrived: the picker opens
+    // when it does, instead of asking for a second click. A send or a
+    // second click drops the wish.
+    property bool wantPicker: false
     property bool stopping: false
     property string errText: ""
     readonly property bool busy: chat.running
@@ -83,9 +90,11 @@ Item {
 
     function send(): void {
         const text = input.text.trim();
-        if (text === "" || busy)
+        if (text === "" || busy || !ready)
             return;
         picking = false;
+        // A list still on its way must not pop the picker over the reply.
+        wantPicker = false;
         messages.append({
             role: "user",
             content: text,
@@ -241,6 +250,7 @@ Item {
                 return;
             }
             root.endpointModel = ep.model || "";
+            root.ready = true;
             root.pickModel();
             modelsProc.running = true;
         }
@@ -263,6 +273,9 @@ Item {
             const info = lines.filter(l => l.startsWith("[*] ")).map(l => l.slice(4));
             root.notice = code !== 0 ? (modelsErr.text.trim() || I18n.tr("haseen ai models failed")) : info.join("\n");
             root.pickModel();
+            if (root.wantPicker && root.models.length > 0)
+                root.picking = true;
+            root.wantPicker = false;
         }
     }
 
@@ -334,8 +347,11 @@ Item {
                 color: root.model ? Theme.foreground : Theme.muted
                 highlighted: root.picking
                 onClicked: {
-                    if (root.models.length === 0 && !modelsProc.running && root.endpoint !== "")
+                    if (root.models.length === 0 && !modelsProc.running && root.ready)
                         modelsProc.running = true;
+                    // A second click while the list is coming takes the
+                    // first one back.
+                    root.wantPicker = !root.picking && !root.wantPicker && modelsProc.running;
                     root.picking = !root.picking && root.models.length > 0;
                 }
             }
@@ -487,7 +503,7 @@ Item {
             anchors.bottom: parent.bottom
             height: Theme.fontSize + Theme.gap * 2
             glyph: root.busy ? "\uf04d" : "\uf1d8"
-            color: root.busy ? Theme.urgent : input.text.trim() !== "" ? Theme.accent : Theme.muted
+            color: root.busy ? Theme.urgent : input.text.trim() !== "" && root.ready ? Theme.accent : Theme.muted
             onClicked: root.busy ? root.stop() : root.send()
         }
     }
