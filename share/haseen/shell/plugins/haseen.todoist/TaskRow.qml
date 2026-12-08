@@ -4,7 +4,8 @@ import "Model.js" as Model
 
 // One task in the haseen.todoist panel: a complete button, the content
 // (struck through while it completes, an inline field while it is edited) and
-// the due label, red when overdue. The colour of the content and the button
+// the due label, red when overdue, and, when Settings turns it on, the
+// "#Project  @label" line (upstream 1.15, plan 228). The colour of the content and the button
 // is the task's priority as a Theme role (Model.priorityTone). A click on the
 // row opens the task on todoist.com.
 //
@@ -22,6 +23,8 @@ Item {
     property bool completing: false
     property bool editing: false
     property string sectionTitle: ""
+    // Model.taskMetaLabel's line, or "" for none.
+    property string metaLabel: ""
 
     signal hovered
     signal completeRequested
@@ -41,13 +44,22 @@ Item {
 
     implicitHeight: header.height + body.height
 
-    TodoistSection {
+    // The label keeps its own height inside: an elided Text whose height is
+    // set from its implicit height loops when the panel hides and shows the
+    // list (plan 228).
+    Item {
         id: header
 
+        width: parent.width
         visible: row.sectionTitle !== ""
-        height: visible ? implicitHeight + Theme.gap : 0
-        verticalAlignment: Text.AlignBottom
-        text: row.sectionTitle
+        height: visible ? sectionLabel.implicitHeight + Theme.gap : 0
+
+        TodoistSection {
+            id: sectionLabel
+
+            anchors.bottom: parent.bottom
+            text: row.sectionTitle
+        }
     }
 
     Item {
@@ -144,6 +156,18 @@ Item {
                 horizontalAlignment: Text.AlignLeft
                 text: row.dueLabel
                 color: row.overdue ? Theme.urgent : Theme.muted
+                wrapMode: Text.Wrap
+                font.family: Theme.fontFamily
+                font.pixelSize: Theme.font.caption
+            }
+
+            Text {
+                visible: row.metaLabel !== "" && !row.editing
+                width: parent.width
+                textFormat: Text.PlainText
+                horizontalAlignment: Text.AlignLeft
+                text: row.metaLabel
+                color: Theme.muted
                 wrapMode: Text.Wrap
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.font.caption

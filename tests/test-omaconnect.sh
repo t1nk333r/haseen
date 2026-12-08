@@ -273,4 +273,64 @@ kdeconnect-cli -d abc123 --ping-msg hello" "$(grep '^kdeconnect-cli' "$LOG")"
     assert_contains "engine: a request while no panel was open is one notification" "$(grep -c 'notify-send' "$LOG")" "1"
     assert_contains "engine: naming the device" "$(grep 'notify-send' "$LOG")" "Tab S9 wants to pair"
     assert_eq "engine: dbus-monitor watches only the KDE Connect daemon" "dbus-monitor --session type='signal',sender='org.kde.kdeconnect'" "$(grep '^dbus-monitor' "$LOG" | head -1)"
+
+    # A device that asks to pair again, after a request it stopped making
+    # (rejected, timed out, or paired then unpaired), is announced again; the
+    # notification's button opens the panel it points to (plan 237). The
+    # fake notify-send answers a toast with a button as clicked, and the
+    # click's `haseen shell ipc` reaches a logging qs.
+    : >"$LOG"
+    stub notify-send "echo \"notify-send \$*\" >>'$LOG'
+case \" \$* \" in *' -A exec=Open '*) echo 5; echo exec ;; esac"
+    stub qs "echo \"qs \$*\" >>'$LOG'"
+    harness2="$SANDBOX/shell-repeat"
+    mkdir -p "$harness2"
+    for module in Haseen Compat Ui Commons plugins; do
+        ln -s "$SHELL_DIR/$module" "$harness2/$module"
+    done
+    cat >"$harness2/shell.qml" <<'QML'
+import QtQuick
+import Quickshell
+import "plugins/haseen.omaconnect" as O
+ShellRoot {
+    id: shell
+
+    function fold(asking: bool): string {
+        return "DEVICE\tghi789\tPixel Fold\tphone\tfalse\ttrue\t-1\tfalse\tkdeconnect_ping\t\t-1\tfalse\t" + asking + "\tAABBCCDD\n";
+    }
+
+    O.Service {
+        id: svc
+
+        pluginId: "haseen.omaconnect"
+        settings: ({})
+    }
+
+    Timer {
+        interval: 2500
+        running: true
+        onTriggered: {
+            // All three in one turn, so no scan of the fake daemon falls between.
+            svc.applyScan(shell.fold(true), 0);
+            svc.applyScan(shell.fold(false), 0);
+            svc.applyScan(shell.fold(true), 0);
+            done.running = true;
+        }
+    }
+
+    Timer {
+        id: done
+
+        interval: 2000
+        onTriggered: Qt.quit()
+    }
+}
+QML
+    capture env QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
+        timeout 60 dbus-run-session --config-file="$REPO/tools/smoke-session.conf" -- "$QS_BIN" -p "$harness2"
+    if [[ $STATUS == 0 ]]; then _pass; else _fail "engine: the repeat-request harness completes (exit $STATUS)" "$(tail -n 20 <<<"$OUTPUT")"; fi
+    assert_eq "engine: a second request from the same device is announced again" 2 "$(grep -c 'Pixel Fold wants to pair' "$LOG")"
+    assert_contains "engine: the notification has an Open button" "$(grep 'Pixel Fold wants to pair' "$LOG" | head -1)" "-A exec=Open"
+    assert_contains "engine: which opens the KDE Connect panel" "$(grep '^qs ' "$LOG")" "ipc call panel toggle haseen.omaconnect"
+    assert_not_contains "engine: no QML errors in the repeat-request harness" "$OUTPUT" "plugins/haseen.omaconnect/"
 fi

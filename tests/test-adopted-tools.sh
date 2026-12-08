@@ -104,6 +104,14 @@ for id in "${IDS[@]}"; do
     assert_eq "$id: no privilege escalation" "" "$(grep -rnE '"(sudo|pkexec|run0|doas)"' "$dir" --include='*.qml' --include='*.js' || true)"
     assert_eq "$id: outside text is never rich text" "" "$(grep -rn 'Text.RichText\|Text.StyledText' "$dir" --include='*.qml' || true)"
 done
+# Plan 236: PanelPopup's window Shortcut takes Escape before any item, so a
+# field that clears on Escape must claim it first (haseen.omaconnect/Field.qml).
+assert_eq "typist: Escape clears a filter, in the list and in the field, before it closes" "2" \
+    "$(grep -cF 'Keys.onShortcutOverride: event => event.accepted = event.key === Qt.Key_Escape && root.filterText !== ""' "$PLUGINS/haseen.typist/Panel.qml")"
+assert_contains "settings: Escape clears the search box before it closes" "$(cat "$PLUGINS/haseen.settings/Panel.qml")" \
+    'Keys.onShortcutOverride: event => event.accepted = event.key === Qt.Key_Escape && text !== ""'
+assert_contains "settings: the settings request goes on stdin, never in argv" "$(cat "$PLUGINS/haseen.settings/Panel.qml")" \
+    'saver.command = [root.bin + "/haseen-plugin-settings", formId, "--yes"]'
 for f in bin/haseen-typist bin/haseen-browser-picker bin/haseen-browser-scan bin/haseen-vpn-openconnect; do
     capture "$REPO/$f" --help
     assert_status "$f --help" 0 "$STATUS"
@@ -119,7 +127,7 @@ if command -v node >/dev/null; then
     assert_contains "browser-picker model suite count" "$OUTPUT" "49 passed"
     capture node "$PLUGINS/haseen.vpn/tests/run.js"
     assert_status "VPN model suite (the fork's)" 0 "$STATUS"
-    assert_contains "VPN model suite count" "$OUTPUT" "113 passed, 0 failed"
+    assert_contains "VPN model suite count" "$OUTPUT" "176 passed, 0 failed"
 else
     engine_skip "node not installed; the forks' JS suites"
 fi
@@ -163,6 +171,24 @@ work 'z@' --layout de
 assert_status "worker on de" 0 "$STATUS"
 assert_eq "an AltGr character is skipped, not sent as Alt" "key -d 5 21:1 21:0" "$(cat "$KEYLOG")"
 assert_contains "and the skip is reported" "$(cat "$SANDBOX/notify.log")" "skipped 1 character(s) this layout needs AltGr for"
+# Plan 236: the layout variant decides the keys; Dvorak's s is on the
+# semicolon key (39), so a keymap without the variant would type the wrong
+# characters.
+work 's' --layout us --variant dvorak
+assert_status "worker on us dvorak" 0 "$STATUS"
+assert_eq "the variant decides the key: Dvorak s is the semicolon key" "key -d 5 39:1 39:0" "$(cat "$KEYLOG")"
+stub hyprctl "echo '{\"keyboards\":[{\"main\":true,\"layout\":\"us,ara\",\"variant\":\"dvorak,\"}]}'"
+work 's'
+assert_eq "without --layout, Hyprland's first variant is used with its layout" "key -d 5 39:1 39:0" "$(cat "$KEYLOG")"
+work $'a\r\nb' --layout us
+assert_status "a CRLF text" 0 "$STATUS"
+assert_eq "the CR presses nothing, the LF is Enter" "key -d 5 30:1 30:0
+key -d 5 28:1 28:0
+key -d 5 48:1 48:0" "$(cat "$KEYLOG")"
+assert_eq "and a CR is not reported as skipped" "" "$(cat "$SANDBOX/notify.log")"
+work $'a\tb' --layout us
+assert_contains "a tab is reported as a control character" "$(cat "$SANDBOX/notify.log")" "skipped 1 tab or control character(s)"
+assert_not_contains "not as a character the layout needs AltGr for" "$(cat "$SANDBOX/notify.log")" "AltGr"
 work "$(printf 'x%.0s' {1..40})" --layout us --max-bytes 10
 assert_status "over the size limit" 1 "$STATUS"
 assert_eq "nothing typed over the limit" "" "$(cat "$KEYLOG")"
@@ -211,6 +237,12 @@ assert_status "an image entry is refused" 1 "$STATUS"
 assert_contains "as not text" "$OUTPUT" '"error":"pick_binary"'
 capture haseen typist type recent 5 --dry-run
 assert_status "a vanished entry is refused" 1 "$STATUS"
+# Plan 236: a history past the pipe buffer after the picked line; an awk that
+# exited at the match would kill cliphist with SIGPIPE, and pipefail the pick.
+stub cliphist 'case $1 in list) printf "9\ttext entry\n"; i=0; while [ $i -lt 6000 ]; do printf "%d\tfiller entry padding the history past the pipe buffer\n" $((i + 100)); i=$((i + 1)); done;; esac'
+capture haseen typist type recent 9 --dry-run
+assert_status "a long clipboard history does not end the pick" 0 "$STATUS"
+assert_contains "the entry is still decoded" "$OUTPUT" "cliphist decode"
 capture haseen typist type recent nine
 assert_status "a malformed pick is a usage error" 2 "$STATUS"
 unset HYPRLAND_INSTANCE_SIGNATURE
@@ -315,6 +347,13 @@ Item {
         out("fields", S.fields({ b: { type: "boolean", default: true }, a: { type: "integer", default: 3 }, debugIpc: { type: "boolean" } }, { a: 5 }));
         out("request", S.request("me.demo", { a: 1 }, ["b", "a"]));
         out("summary", S.deleteSummary("ok me.a\nfail me.b me.b is not installed\nnoise\n"));
+        // Plan 236: a file with text that does not parse, or whose snippets is
+        // not an array, is unreadable; a missing or blank one is empty.
+        out("unreadable", ['{"snippets":[{"text":"a"},]}', "", " \n", '{"snippets":{}}', "{}", "[1]"].map(t => T.parseSnippets(t).unreadable === true));
+        const r = (enabled, listed, kinds, valid) => ({ valid: valid !== false, unmet: [], enabled: enabled, listed: listed, kinds: kinds });
+        out("isOn", [S.isOn(r(true, false, ["panel"])), S.isOn(r(true, false, ["launcher-provider"])), S.isOn(r(true, false, ["bar-widget"])),
+            S.isOn(r(true, false, ["overlay"])), S.isOn(r(false, false, ["panel"])), S.isOn(r(true, false, ["panel"], false)), S.isOn(r(true, true, ["bar-widget", "panel"]))]);
+        out("overlayState", S.stateLabel(r(true, false, ["overlay"])));
         Qt.quit();
     }
 }
@@ -341,6 +380,9 @@ EOF
     assert_eq "Settings: one request, an edit beats a reset of the same key" \
         '{"changes":[{"path":["plugins","me.demo","settings","a"],"value":1},{"path":["plugins","me.demo","settings","b"],"remove":true}]}' "$(result request)"
     assert_eq "Settings: the delete summary" '{"ok":["me.a"],"failed":[{"name":"me.b","reason":"me.b is not installed"}]}' "$(result summary)"
+    assert_eq "Picker: a file that does not parse is unreadable, a missing or blank one is not" '[true,false,false,true,false,true]' "$(result unreadable)"
+    assert_eq "Settings: On is enabled, and listed only for the kinds that are ever listed" '[true,true,false,false,false,false,true]' "$(result isOn)"
+    assert_eq "Settings: an unlisted overlay is available, like a service" '"available"' "$(result overlayState)"
 else
     engine_skip "$QML_BIN missing; Picker.js and the settings model"
 fi
@@ -367,6 +409,11 @@ ShellRoot {
         T.Panel { id: p; pluginId: "haseen.typist"; settings: ({ recentCount: 5 }) }
     }
     function rows() { return p.rows.map(r => r.kind + ":" + (r.id || r.index || "")); }
+    function find(item, name) {
+        if (item.objectName === name) return item;
+        for (const c of item.children) { const f = find(c, name); if (f) return f; }
+        return null;
+    }
     Timer {
         interval: 1500; running: true
         onTriggered: {
@@ -388,8 +435,16 @@ ShellRoot {
             console.warn("RESULT typeRecent " + JSON.stringify(p.lastCommand));
             p.cursorIndex = 3; p.armDelete(); p.armDelete();
             console.warn("RESULT deleteRecent " + JSON.stringify(p.notice));
+            const n = find(p, "notice");
+            console.warn("RESULT noticeFits " + JSON.stringify(n ? { shown: n.text, truncated: n.truncated } : null));
             p.cursorIndex = 2; p.armDelete(); p.armDelete();
             console.warn("RESULT deleteSnippet " + JSON.stringify(p.snippetConfig.snippets.map(s => s.text)));
+            // A typed filter puts the cursor on its first match: Enter types
+            // that, not the clipboard row (plan 236).
+            p.lastCommand = []; p.cursorActive = false; p.cursorIndex = 0;
+            p.filterText = "FULL";
+            p.activate();
+            console.warn("RESULT filterEnter " + JSON.stringify({ cursor: p.cursorIndex, command: p.lastCommand }));
             Qt.quit();
         }
     }
@@ -405,6 +460,50 @@ QML
     assert_eq "typist: the clipboard history is not typist's to delete" '"Only Snippets rows can be deleted."' "$(result deleteRecent)"
     assert_eq "typist: dd deletes the cursor snippet" '["FULL TEXT of 12"]' "$(result deleteSnippet)"
     assert_eq "typist: the snippets file holds what the panel shows" '["FULL TEXT of 12"]' "$(jq -c '[.snippets[].text]' "$XDG_CONFIG_HOME/haseen/typist.json")"
+    assert_eq "typist: a notice is shown whole, on its own line" '{"shown":"Only Snippets rows can be deleted.","truncated":false}' "$(result noticeFits)"
+    assert_eq "typist: a typed filter and Enter type the first match" \
+        "{\"cursor\":1,\"command\":[\"type\",\"snippet\",\"0\",\"$(printf 'FULL TEXT of 12' | md5sum | cut -c1-32)\"]}" "$(result filterEnter)"
+
+    # typist: a typist.json that does not parse is never written over by a
+    # pin or a delete (plan 236).
+    sandbox adopted-engine-typist-bad
+    h="$SANDBOX/shell"
+    harness "$h"
+    mkdir -p "$SANDBOX/bin" "$XDG_CONFIG_HOME/haseen"
+    printf '#!/bin/sh\ncase $1 in list) printf "12\\thello world\\n";; decode) read l; printf "FULL TEXT of %%s" "${l%%%%\t*}";; esac\n' >"$SANDBOX/bin/cliphist"
+    chmod +x "$SANDBOX/bin/cliphist"
+    printf '{"version":1,"snippets":[{"name":"sig","text":"Best,\\nMe"},]}\n' >"$XDG_CONFIG_HOME/haseen/typist.json"
+    bad_before="$(sha256sum <"$XDG_CONFIG_HOME/haseen/typist.json")"
+    cat >"$h/shell.qml" <<'QML'
+import QtQuick
+import Quickshell
+import "plugins/haseen.typist" as T
+ShellRoot {
+    FloatingWindow {
+        visible: true; implicitWidth: 600; implicitHeight: 600
+        T.Panel { id: p; pluginId: "haseen.typist"; settings: ({ recentCount: 5 }) }
+    }
+    Timer {
+        interval: 1500; running: true
+        onTriggered: {
+            const rows = p.rows.map(r => r.kind);
+            p.cursorActive = true; p.cursorIndex = 1; p.pin();
+            const pinned = p.notice;
+            p.notice = "";
+            p.writeSnippets({ version: 1, snippets: [] }, "Snippet removed.");
+            console.warn("RESULT bad " + JSON.stringify({ rows: rows, pin: pinned, write: p.notice }));
+            done.running = true;
+        }
+    }
+    Timer { id: done; interval: 1000; onTriggered: Qt.quit() }
+}
+QML
+    engine "$h" PATH="$SANDBOX/bin:$PATH"
+    if [[ $STATUS == 0 ]]; then _pass; else _fail "typist: bad-file harness completes in the real engine (exit $STATUS)" "$(tail -n 20 <<<"$OUTPUT")"; fi
+    refusal="typist.json is not valid JSON: fix it first (right click the bar button)."
+    assert_eq "typist: an unreadable file shows no snippets and refuses a pin and a write" \
+        "{\"rows\":[\"clipboard\",\"recent\"],\"pin\":\"$refusal\",\"write\":\"$refusal\"}" "$(result bad)"
+    assert_eq "typist: the unreadable file is byte for byte untouched" "$bad_before" "$(sha256sum <"$XDG_CONFIG_HOME/haseen/typist.json")"
 
     # browser picker: a rule answers without the card, a pick answers through
     # the done file, Ctrl+Enter learns a rule, rankings persist.
@@ -531,12 +630,150 @@ QML
     U="$XDG_CONFIG_HOME/haseen/plugins/me.demo"
     O="$XDG_CONFIG_HOME/omarchy/plugins/ro.thing"
     mkdir -p "$U" "$O"
-    printf '{"schemaVersion":1,"id":"me.demo","name":"Demo","version":"1.0.0","kinds":["panel"],"entry":{"panel":"P.qml"},"settings":{"count":{"type":"integer","default":3},"tags":{"type":"array","default":[]},"mode":{"type":"string","default":"a"}}}\n' >"$U/manifest.json"
+    # A long name: the form title must stop short of Back (plan 236).
+    printf '{"schemaVersion":1,"id":"me.demo","name":"Demo plugin with a name long enough to reach the Back button","version":"1.0.0","kinds":["panel"],"entry":{"panel":"P.qml"},"settings":{"count":{"type":"integer","default":3},"tags":{"type":"array","default":[]},"mode":{"type":"string","default":"a"}}}\n' >"$U/manifest.json"
     echo 'import QtQuick; Item {}' >"$U/P.qml"
+    # The shell lists it, but haseen plugin settings refuses it: its entry
+    # file is missing (plan 236).
+    B="$XDG_CONFIG_HOME/haseen/plugins/me.broken"
+    mkdir -p "$B"
+    printf '{"schemaVersion":1,"id":"me.broken","name":"Broken","version":"1.0.0","kinds":["panel"],"entry":{"panel":"Missing.qml"},"settings":{"n":{"type":"integer","default":1}}}\n' >"$B/manifest.json"
     printf '{"schemaVersion":1,"id":"ro.thing","name":"RO","version":"1.0.0","kinds":["bar-widget"],"entryPoints":{"barWidget":"W.qml"}}\n' >"$O/manifest.json"
     echo 'import QtQuick; Item {}' >"$O/W.qml"
     printf '{"plugins":{"me.demo":{"settings":{"mode":"b"}}}}\n' >"$XDG_CONFIG_HOME/haseen/shell.json"
     before="$(cd "$O" && find . -type f -print0 | sort -z | xargs -0 sha256sum)"
+    cat >"$h/shell.qml" <<'QML'
+import QtQuick
+import Quickshell
+import "plugins/haseen.settings" as S
+import qs.Haseen
+ShellRoot {
+    FloatingWindow {
+        visible: true; implicitWidth: 600; implicitHeight: 700
+        S.Panel { id: p; pluginId: "haseen.settings"; settings: ({}) }
+    }
+    function ids() { return p.shown.map(r => r.id + ":" + r.deleteName); }
+    function find(item, name) {
+        if (item.objectName === name) return item;
+        for (const c of item.children) { const f = find(c, name); if (f) return f; }
+        return null;
+    }
+    function all(item, name) {
+        let out = item.objectName === name ? [item] : [];
+        for (const c of item.children) out = out.concat(all(c, name));
+        return out;
+    }
+    Timer {
+        interval: 3000; running: true
+        onTriggered: {
+            p.query = "zzzz";
+            const e = find(p, "empty");
+            console.warn("RESULT empty " + JSON.stringify(e ? { visible: e.visible, text: e.text } : null));
+            p.query = "";
+            p.filter = "enabled";
+            const on = p.shown.some(r => r.id === "me.demo");
+            p.filter = "installed";
+            const installed = ids();
+            p.moveCursor(1); p.moveCursor(1); p.activateCursor(false);
+            console.warn("RESULT keys " + JSON.stringify({ on: on, cursor: p.cursor, form: p.formId }));
+            p.formId = "";
+            p.filter = "readonly";
+            console.warn("RESULT lists " + JSON.stringify({ installed: installed, readonly: ids() }));
+            p.requestDelete([""]);
+            p.requestDelete(["../omarchy/plugins/ro.thing"]);
+            p.openForm("me.demo");
+            const title = find(p, "formTitle");
+            console.warn("RESULT title " + JSON.stringify(title ? title.truncated : null));
+            const f = p.formFields;
+            console.warn("RESULT form " + JSON.stringify(f.map(x => x.key + "=" + JSON.stringify(x.value) + (x.set ? "*" : ""))));
+            p.stage(f[2], "[oops");
+            const errors = p.fieldErrors;
+            p.stage(f[2], "[\"x\"]");
+            p.reset(f[1]);
+            // Typed but never staged (no Enter, no focus change): Save still
+            // takes it (plan 236).
+            const count = find(p, "setting-count");
+            if (count) count.text = "9";
+            p.save();
+            console.warn("RESULT staged " + JSON.stringify({ errors: errors, edits: p.edits, resets: p.resets, live: p.formFields.map(x => x.key + "=" + JSON.stringify(x.value)) }));
+            next.running = true;
+        }
+    }
+    Timer {
+        id: next; interval: 2500
+        onTriggered: {
+            console.warn("RESULT saved " + JSON.stringify({ notice: p.notice, live: p.formFields.map(x => x.key + "=" + JSON.stringify(x.value)) }));
+            p.formId = "";
+            p.toggleSelected(p.allRows.find(r => r.id === "me.demo"));
+            // The selected row under the keyboard cursor keeps its tint.
+            p.filter = "installed";
+            p.moveCursor(1); p.moveCursor(1);
+            tint.running = true;
+        }
+    }
+    Timer {
+        id: tint; interval: 500
+        onTriggered: {
+            const tints = all(p, "selectionTint").filter(t => t.visible);
+            console.warn("RESULT tint " + JSON.stringify({ shown: tints.length, opacity: tints.length ? tints[0].opacity : null }));
+            p.filter = "all";
+            p.requestDelete(p.selectedNames);
+            console.warn("RESULT armed " + JSON.stringify(p.notice));
+            p.requestDelete(p.selectedNames);
+            last.running = true;
+        }
+    }
+    Timer {
+        id: last; interval: 4000
+        onTriggered: {
+            console.warn("RESULT deleted " + JSON.stringify(p.notice));
+            p.openForm("me.broken");
+            p.stage(p.formFields[0], "5");
+            p.save();
+            fin.running = true;
+        }
+    }
+    Timer {
+        id: fin; interval: 2500
+        onTriggered: {
+            const kept = (Config.pluginEntry("me.broken").settings || {}).n;
+            console.warn("RESULT refused " + JSON.stringify({ notice: p.notice, live: kept === undefined ? null : kept, edits: p.edits }));
+            Qt.quit();
+        }
+    }
+}
+QML
+    engine "$h"
+    if [[ $STATUS == 0 ]]; then _pass; else _fail "settings: harness completes in the real engine (exit $STATUS)" "$(tail -n 20 <<<"$OUTPUT")"; fi
+    assert_eq "settings: installed is haseen's dir, Omarchy's is listed but kept" \
+        '{"installed":["me.broken:me.broken","me.demo:me.demo"],"readonly":["ro.thing:"]}' "$(result lists)"
+    assert_eq "settings: a search with no match says so" '{"visible":true,"text":"No plugin matches \"zzzz\"."}' "$(result empty)"
+    assert_eq "settings: an enabled panel-only plugin is On; the keys move to a row and Enter opens its form" \
+        '{"on":true,"cursor":1,"form":"me.demo"}' "$(result keys)"
+    assert_eq "settings: a long form title is elided before Back" "true" "$(result title)"
+    assert_eq "settings: fields with effective values, set ones marked" '["count=3","mode=\"b\"*","tags=[]"]' "$(result form)"
+    assert_eq "settings: a value that does not parse is refused; Save stages what is typed, applies nothing yet" \
+        '{"errors":{"tags":"expects a JSON array"},"edits":{"tags":["x"],"count":9},"resets":["mode"],"live":["count=3","mode=\"b\"","tags=[]"]}' "$(result staged)"
+    assert_eq "settings: the form was saved and the saved values are live" \
+        '{"notice":"Saved to shell.json.","live":["count=9","mode=\"a\"","tags=[\"x\"]"]}' "$(result saved)"
+    assert_eq "settings: shell.json through haseen plugin settings (reset drops a key)" '{"count":9,"tags":["x"]}' "$(jq -c '.plugins["me.demo"].settings' "$XDG_CONFIG_HOME/haseen/shell.json")"
+    assert_contains "settings: the first press only arms the delete" "$(result armed)" "Press again to delete me.demo"
+    assert_eq "settings: the selection is deleted and reported" '"Deleted me.demo."' "$(result deleted)"
+    assert_eq "settings: the user plugin is gone" "absent" "$([[ -e $U ]] && echo present || echo absent)"
+    assert_eq "settings: the Omarchy plugin is byte for byte untouched" "$before" "$(cd "$O" && find . -type f -print0 | sort -z | xargs -0 sha256sum)"
+    assert_eq "settings: a refused save says why, keeps the edit unsaved and applies nothing" \
+        '{"notice":"Could not save: refusing settings for invalid plugin me.broken","live":null,"edits":{"n":5}}' "$(result refused)"
+    assert_eq "settings: a row picked for deletion keeps its tint, lighter, under the keyboard cursor" '{"shown":1,"opacity":0.6}' "$(result tint)"
+
+    # settings: a haseen plugin settings that cannot start still gets a word
+    # (plan 236): a tree whose bin/ lacks the command.
+    sandbox adopted-engine-settings-nobin
+    h="$SANDBOX/shell"
+    harness "$h"
+    mkdir -p "$SANDBOX/root/share" "$XDG_CONFIG_HOME/haseen/plugins/me.demo"
+    ln -s "$HASEEN_PATH" "$SANDBOX/root/share/haseen"
+    printf '{"schemaVersion":1,"id":"me.demo","name":"Demo","version":"1.0.0","kinds":["panel"],"entry":{"panel":"P.qml"},"settings":{"count":{"type":"integer","default":3}}}\n' >"$XDG_CONFIG_HOME/haseen/plugins/me.demo/manifest.json"
+    echo 'import QtQuick; Item {}' >"$XDG_CONFIG_HOME/haseen/plugins/me.demo/P.qml"
     cat >"$h/shell.qml" <<'QML'
 import QtQuick
 import Quickshell
@@ -546,58 +783,20 @@ ShellRoot {
         visible: true; implicitWidth: 600; implicitHeight: 700
         S.Panel { id: p; pluginId: "haseen.settings"; settings: ({}) }
     }
-    function ids() { return p.shown.map(r => r.id + ":" + r.deleteName); }
     Timer {
         interval: 3000; running: true
-        onTriggered: {
-            p.filter = "installed";
-            const installed = ids();
-            p.filter = "readonly";
-            console.warn("RESULT lists " + JSON.stringify({ installed: installed, readonly: ids() }));
-            p.requestDelete([""]);
-            p.requestDelete(["../omarchy/plugins/ro.thing"]);
-            p.openForm("me.demo");
-            const f = p.formFields;
-            console.warn("RESULT form " + JSON.stringify(f.map(x => x.key + "=" + JSON.stringify(x.value) + (x.set ? "*" : ""))));
-            p.stage(f[2], "[oops");
-            const errors = p.fieldErrors;
-            p.stage(f[2], "[\"x\"]");
-            p.stage(f[0], "9");
-            p.reset(f[1]);
-            p.save();
-            console.warn("RESULT staged " + JSON.stringify({ errors: errors, live: p.formFields.map(x => x.key + "=" + JSON.stringify(x.value)) }));
-            next.running = true;
-        }
+        onTriggered: { p.openForm("me.demo"); p.stage(p.formFields[0], "4"); p.save(); done.running = true; }
     }
     Timer {
-        id: next; interval: 2500
-        onTriggered: {
-            console.warn("RESULT saved " + JSON.stringify(p.notice));
-            p.formId = "";
-            p.filter = "all";
-            p.toggleSelected(p.allRows.find(r => r.id === "me.demo"));
-            p.requestDelete(p.selectedNames);
-            console.warn("RESULT armed " + JSON.stringify(p.notice));
-            p.requestDelete(p.selectedNames);
-            last.running = true;
-        }
+        id: done; interval: 1500
+        onTriggered: { console.warn("RESULT nobin " + JSON.stringify({ notice: p.notice, edits: p.edits })); Qt.quit(); }
     }
-    Timer { id: last; interval: 4000; onTriggered: { console.warn("RESULT deleted " + JSON.stringify(p.notice)); Qt.quit(); } }
 }
 QML
-    engine "$h"
-    if [[ $STATUS == 0 ]]; then _pass; else _fail "settings: harness completes in the real engine (exit $STATUS)" "$(tail -n 20 <<<"$OUTPUT")"; fi
-    assert_eq "settings: installed is haseen's dir, Omarchy's is listed but kept" \
-        '{"installed":["me.demo:me.demo"],"readonly":["ro.thing:"]}' "$(result lists)"
-    assert_eq "settings: fields with effective values, set ones marked" '["count=3","mode=\"b\"*","tags=[]"]' "$(result form)"
-    assert_eq "settings: a value that does not parse is refused, typed values apply live" \
-        '{"errors":{"tags":"expects a JSON array"},"live":["count=9","mode=\"b\"","tags=[\"x\"]"]}' "$(result staged)"
-    assert_eq "settings: the form was saved" '"Saved to shell.json."' "$(result saved)"
-    assert_eq "settings: shell.json through haseen plugin settings (reset drops a key)" '{"count":9,"tags":["x"]}' "$(jq -c '.plugins["me.demo"].settings' "$XDG_CONFIG_HOME/haseen/shell.json")"
-    assert_contains "settings: the first press only arms the delete" "$(result armed)" "Press again to delete me.demo"
-    assert_eq "settings: the selection is deleted and reported" '"Deleted me.demo."' "$(result deleted)"
-    assert_eq "settings: the user plugin is gone" "absent" "$([[ -e $U ]] && echo present || echo absent)"
-    assert_eq "settings: the Omarchy plugin is byte for byte untouched" "$before" "$(cd "$O" && find . -type f -print0 | sort -z | xargs -0 sha256sum)"
+    engine "$h" HASEEN_PATH="$SANDBOX/root/share/haseen"
+    if [[ $STATUS == 0 ]]; then _pass; else _fail "settings: no-command harness completes in the real engine (exit $STATUS)" "$(tail -n 20 <<<"$OUTPUT")"; fi
+    assert_eq "settings: a save whose command cannot start says so and keeps the edit" \
+        '{"notice":"Could not start haseen plugin settings.","edits":{"count":4}}' "$(result nobin)"
 fi
 
 # --- the migration ------------------------------------------------------------------------------

@@ -48,13 +48,17 @@ def handle_sigterm(signum, frame):
 
 
 def detect_layout():
+    """(layout, variant) of the first layout group. The variant matters: us
+    with dvorak puts letters on other keys, and a keymap built without it
+    would send QWERTY codes that the session reads as Dvorak (plan 236)."""
     try:
         out = subprocess.run(["hyprctl", "devices", "-j"], check=False, capture_output=True, text=True).stdout
         data = json.loads(out)
         keyboards = data.get("keyboards", [])
         main_kb = next((k for k in keyboards if k.get("main")), keyboards[0] if keyboards else None)
         if main_kb and main_kb.get("layout"):
-            return str(main_kb["layout"]).split(",")[0]
+            return (str(main_kb["layout"]).split(",")[0],
+                    str(main_kb.get("variant") or "").split(",")[0])
     except Exception:
         pass
 
@@ -62,11 +66,12 @@ def detect_layout():
         out = subprocess.run(["setxkbmap", "-query"], check=False, capture_output=True, text=True).stdout
         m = re.search(r"^layout:\s*(\S+)", out, re.MULTILINE)
         if m:
-            return m.group(1).split(",")[0]
+            v = re.search(r"^variant:\s*(\S+)", out, re.MULTILINE)
+            return m.group(1).split(",")[0], v.group(1).split(",")[0] if v else ""
     except Exception:
         pass
 
-    return "us"
+    return "us", ""
 
 
 def key_sequence_for_char(ch, keymap):
@@ -135,7 +140,7 @@ def mask_codes(mask, mod_names):
     return None
 
 
-def build_keymap(layout):
+def build_keymap(layout, variant=""):
     """Map every printable character the layout reaches with no modifier or
     Shift alone to key actions.
 
@@ -150,7 +155,8 @@ def build_keymap(layout):
 
     keymap_ptr = None
     try:
-        names = _RuleNames(b"evdev", b"pc105", layout.encode("utf-8"), None, None)
+        names = _RuleNames(b"evdev", b"pc105", layout.encode("utf-8"),
+                           variant.encode("utf-8") if variant else None, None)
         keymap_ptr = lib.xkb_keymap_new_from_names(context, ctypes.byref(names), 0)
         if not keymap_ptr:
             raise RuntimeError("could not compile keymap for layout " + layout)
@@ -213,15 +219,24 @@ def build_keymap(layout):
         lib.xkb_context_unref(context)
 
 
-def type_text(text, keys, delay, newline_delay, punctuation_delay, layout=None):
-    """Types TEXT; returns (completed, skipped)."""
-    layout = layout or detect_layout()
-    keymap = build_keymap(layout)
+def type_text(text, keys, delay, newline_delay, punctuation_delay, layout=None, variant=""):
+    """Types TEXT; returns (completed, skipped, controls): characters the
+    layout needs AltGr for (or lacks), and tabs or other control characters,
+    which are left out on purpose (see build_keymap)."""
+    if not layout:
+        layout, variant = detect_layout()
+    keymap = build_keymap(layout, variant)
     skipped = 0
+    controls = 0
 
     for ch in text:
         if STOP_REQUESTED:
-            return False, skipped
+            return False, skipped, controls
+
+        # The "\n" of a CRLF pair carries the line break; the "\r" is not a
+        # miss (plan 236).
+        if ch == "\r":
+            continue
 
         if ch == "\n":
             current_delay = newline_delay
@@ -232,6 +247,9 @@ def type_text(text, keys, delay, newline_delay, punctuation_delay, layout=None):
         current_delay = max(current_delay, 5)
 
         seq = key_sequence_for_char(ch, keymap)
+        if seq is None and (ord(ch) < 0x20 or ord(ch) == 0x7F):
+            controls += 1
+            continue
         if seq is None:
             # Not reachable on this layout without AltGr, or not at all. The
             # shim has no AltGr mod name, and the character is never handed
@@ -251,7 +269,7 @@ def type_text(text, keys, delay, newline_delay, punctuation_delay, layout=None):
 
         time.sleep(max(current_delay / 1000.0, 0.01))
 
-    return True, skipped
+    return True, skipped, controls
 
 
 def read_text_from_stdin(max_bytes):
@@ -305,6 +323,9 @@ def main():
                         help="a command taking `--app-name NAME HEADLINE BODY`")
     parser.add_argument("--layout", default="",
                         help="XKB layout; default: Hyprland's main keyboard")
+    parser.add_argument("--variant", default="",
+                        help="XKB variant of --layout (dvorak, colemak …); default: none, "
+                             "or Hyprland's when --layout is not given")
     args = parser.parse_args()
 
     if args.max_bytes < 1:
@@ -328,8 +349,8 @@ def main():
     if STOP_REQUESTED:
         return 0
     try:
-        _, skipped = type_text(text, args.keys, args.delay, args.newline_delay,
-                               args.punctuation_delay, args.layout or None)
+        _, skipped, controls = type_text(text, args.keys, args.delay, args.newline_delay,
+                                         args.punctuation_delay, args.layout or None, args.variant)
     except TypingFailed as exc:
         report(args.notify, "Typing failed.", str(exc))
         return 1
@@ -341,8 +362,13 @@ def main():
         # successful run from the outside.
         report(args.notify, "Could not read the keyboard layout.", str(exc))
         return 1
+    missed = []
     if skipped:
-        report(args.notify, f"Typed, but skipped {skipped} character(s) this layout needs AltGr for.")
+        missed.append(f"{skipped} character(s) this layout needs AltGr for")
+    if controls:
+        missed.append(f"{controls} tab or control character(s)")
+    if missed:
+        report(args.notify, "Typed, but skipped " + " and ".join(missed) + ".")
     return 0
 
 

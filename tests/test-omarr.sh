@@ -764,4 +764,158 @@ EOF
     assert_eq "engine: and notifies the grab that follows, once" "1" "$(r '.later.grabs | length')"
     assert_contains "engine: naming it" "$(r '.later.grabs[0]')" "Sonarr grabbed New Show"
     assert_eq "engine: no QML warnings with a refused login" "" "$(grep -E 'ReferenceError|TypeError|is not defined|Cannot read property|Unable to assign|Binding loop|Cannot anchor|Cannot open|haseen.omarr/.*(error|warning)' <<<"$OUTPUT" || true)"
+
+    # The fleet keys and the idle tick (plan 237). With no service the 5 s
+    # tick does not run; the first service starts it. The keys walk the
+    # fleet as it is drawn (groups by name, ungrouped last), not in settings
+    # order, and scroll the cursor's row (and a group's heading with its
+    # first row) into view on a long fleet. Seerr's
+    # SEARCH tab gives its field the keys.
+    harness4="$SANDBOX/shell-keys"
+    mkdir -p "$harness4"
+    for module in Haseen Compat Ui Commons plugins; do
+        ln -s "$harness/$module" "$harness4/$module"
+    done
+    cat >"$harness4/shell.qml" <<EOF
+import QtQuick
+import Quickshell
+import qs.Haseen
+
+ShellRoot {
+    id: probe
+
+    property var svc: null
+    property var panel: null
+    property int step: 0
+    property int ticks: 0
+    property var seen: ({})
+    property var cfg: ({ pollSeconds: 60, services: [] })
+
+    function byName(item: var, name: string): var {
+        if (item.objectName === name)
+            return item;
+        for (let i = 0; i < item.children.length; i++) {
+            const hit = probe.byName(item.children[i], name);
+            if (hit)
+                return hit;
+        }
+        return null;
+    }
+
+    function find(item: var, prop: string): var {
+        if (item[prop] !== undefined)
+            return item;
+        for (let i = 0; i < item.children.length; i++) {
+            const hit = probe.find(item.children[i], prop);
+            if (hit)
+                return hit;
+        }
+        return null;
+    }
+
+    function down(): void {
+        probe.panel.handleKey({ key: Qt.Key_Down, text: "", modifiers: 0, accepted: false });
+    }
+
+    FloatingWindow {
+        id: win
+
+        visible: true
+        implicitWidth: 900
+        implicitHeight: 720
+    }
+
+    // haseen:ui-timeout
+    Timer {
+        interval: 100
+        repeat: true
+        running: true
+        onTriggered: {
+            if (++probe.ticks > 300) {
+                console.log("RESULT " + JSON.stringify({ error: "timeout at step " + probe.step, seen: probe.seen }));
+                Qt.quit();
+                return;
+            }
+            if (!probe.svc) {
+                if (!Plugins.registry["haseen.omarr"])
+                    return;
+                const c = Qt.createComponent("file://$P/Service.qml");
+                probe.svc = c.createObject(probe, { pluginId: "haseen.omarr", settings: Qt.binding(() => probe.cfg) });
+                return;
+            }
+            const s = probe.svc;
+            if (probe.step === 0 && s.ready) {
+                probe.seen.empty = { configured: s.configured, tick: s.pollTicking };
+                const list = [
+                    { id: "k-1", kind: "sonarr", name: "Sonarr", group: "Media", url: "http://127.0.0.1:8989" },
+                    { id: "k-2", kind: "sabnzbd", name: "SABnzbd", group: "", url: "http://127.0.0.1:8080" },
+                    { id: "k-3", kind: "radarr", name: "Radarr", group: "Media", url: "http://127.0.0.1:7878" },
+                    { id: "k-4", kind: "seerr", name: "Seerr", group: "", url: "http://127.0.0.1:5055" }
+                ];
+                for (let i = 0; i < 14; i++)
+                    list.push({ id: "f-" + (i < 10 ? "0" : "") + i, kind: "sabnzbd", name: "Filler " + i, group: i < 2 ? "Mid" : "Zed", url: "http://127.0.0.1:" + (9100 + i) });
+                probe.cfg = { pollSeconds: 60, services: list };
+                probe.step = 1;
+            } else if (probe.step === 1 && s.snapshots.length === 18) {
+                probe.seen.configured = { configured: s.configured, tick: s.pollTicking };
+                Plugins.registerRole("omarr", "haseen.omarr", s);
+                const c = Qt.createComponent("file://$P/Panel.qml");
+                probe.panel = c.createObject(win.contentItem, { pluginId: "haseen.omarr", width: 880 });
+                probe.step = 2;
+            } else if (probe.step === 2) {
+                const flick = probe.byName(probe.panel, "fleetFlick");
+                probe.down();
+                const first = probe.panel.selectedSnap ? probe.panel.selectedSnap.id : "";
+                probe.down();
+                const second = probe.panel.selectedSnap ? probe.panel.selectedSnap.id : "";
+                probe.down();
+                const third = probe.panel.selectedSnap ? probe.panel.selectedSnap.id : "";
+                probe.seen.order = [first, second, third].join(",");
+                probe.seen.scroll = { overflows: !!flick && flick.contentHeight > flick.height, before: flick ? flick.contentY : -1 };
+                for (let i = 0; i < 20; i++)
+                    probe.down();
+                probe.seen.scroll.last = probe.panel.selectedSnap ? probe.panel.selectedSnap.id : "";
+                probe.seen.scroll.after = flick ? flick.contentY : -1;
+                probe.seen.scroll.bottom = flick ? Math.round(flick.contentY + flick.height) >= Math.round(flick.contentHeight) : false;
+                // k back from the end to Mid's first row, above the view:
+                // its heading comes into view with it.
+                for (let i = 0; i < 15; i++)
+                    probe.panel.handleKey({ key: Qt.Key_Up, text: "", modifiers: 0, accepted: false });
+                const heading = probe.byName(probe.panel, "fleetHeading:Mid");
+                probe.seen.heading = { at: probe.panel.selectedSnap ? probe.panel.selectedSnap.id : "", scrolled: flick ? flick.contentY > 0 : false,
+                    shown: !!heading && !!flick && heading.mapToItem(flick.contentItem, 0, 0).y >= flick.contentY };
+                for (let i = 0; i < 20; i++)
+                    probe.panel.handleKey({ key: Qt.Key_Up, text: "", modifiers: 0, accepted: false });
+                probe.seen.scroll.top = flick ? flick.contentY : -1;
+                probe.panel.detailId = "k-4";
+                probe.step = 3;
+            } else if (probe.step === 3) {
+                const d = probe.find(probe.panel, "declineRequest");
+                const field = d ? probe.find(d, "placeholderText") : null;
+                if (!d || !field)
+                    return;
+                d.showTab("search");
+                probe.seen.search = { tab: d.tab, focus: field.activeFocus };
+                console.log("RESULT " + JSON.stringify(probe.seen));
+                Qt.quit();
+            }
+        }
+    }
+}
+EOF
+    capture env QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
+        timeout 60 dbus-run-session --config-file="$REPO/tools/smoke-session.conf" -- "$QS_BIN" -p "$harness4"
+    result="$(sed -n 's/^.*RESULT //p' <<<"$OUTPUT" | tail -n1)"
+    [[ -n $result ]] || _fail "omarr keys engine produced no result" "$OUTPUT"
+    assert_eq "engine: no error in the keys scenario" "null" "$(r .error)"
+    assert_eq "engine: with no service the poll tick does not run" "false|false" "$(r '[.empty.configured, .empty.tick] | map(tostring) | join("|")')"
+    assert_eq "engine: the first service starts it" "true|true" "$(r '[.configured.configured, .configured.tick] | map(tostring) | join("|")')"
+    assert_eq "engine: j walks the fleet as drawn: Media's two, then the next group" "k-1,k-3,f-00" "$(r .order)"
+    assert_eq "engine: the long fleet overflows its view" "true|0" "$(r '[.scroll.overflows, .scroll.before] | map(tostring) | join("|")')"
+    assert_eq "engine: the cursor reaches the last drawn row, ungrouped Seerr" "k-4" "$(r .scroll.last)"
+    assert_eq "engine: and the view scrolled down to show it" "true|true" "$(r '[(.scroll.after > 0), .scroll.bottom] | map(tostring) | join("|")')"
+    assert_eq "engine: k up to a group's first row brings its heading into view" "f-00|true|true" "$(r '[.heading.at, .heading.scrolled, .heading.shown] | map(tostring) | join("|")')"
+    assert_eq "engine: k back past the first row scrolls to the top" "0" "$(r .scroll.top)"
+    assert_eq "engine: Seerr's SEARCH tab gives its field the keys" "search|true" "$(r '[.search.tab, .search.focus] | map(tostring) | join("|")')"
+    assert_eq "engine: no QML warnings in the keys scenario" "" "$(grep -E 'ReferenceError|TypeError|is not defined|Cannot read property|Unable to assign|Binding loop|Cannot anchor|Cannot open|haseen.omarr/.*(error|warning)' <<<"$OUTPUT" || true)"
 fi

@@ -4,8 +4,10 @@
 //
 // Adapted from Model.js in omarchy-todoist (MIT, Copyright (c) 2026
 // aryan-techie), as the owner's fork t1nk33r.todoist 1.14.0; see LICENSE and
-// UPSTREAM.md beside this file. haseen adds the request paths, the settings
-// reader, the priority tones and the state-directory choice at the end.
+// UPSTREAM.md beside this file; taskMetaLabel and resolveQuickAddLabels are
+// upstream's 1.15 and 1.16 additions (Aryan-Techie/omarchy-todoist@6077410
+// and 83d044d, plan 228). haseen adds the request paths, the settings reader,
+// the priority tones and the state-directory choice at the end.
 
 // Interface strings stay English here and are translated where QML shows
 // them (I18n.tr); N_ marks them for tools/i18n.py (plan 109). The helpers
@@ -71,6 +73,19 @@ function taskDueLabel(task) {
   return task.due.string || isoDatePrefix(task.due.date)
 }
 
+// "#Project  @label1 @label2" line shown under the due date. projectName is
+// looked up by the caller (task only carries project_id) and omitted when
+// unknown; labels come straight off the task, Todoist's API already gives
+// them as name strings rather than ids.
+function taskMetaLabel(task, projectName) {
+  if (!task) return ""
+  var parts = []
+  if (projectName) parts.push("#" + projectName)
+  var labels = task.labels || []
+  for (var i = 0; i < labels.length; i++) parts.push("@" + labels[i])
+  return parts.join("  ")
+}
+
 function taskIsOverdue(task) {
   if (!task || !task.due || !task.due.date) return false
   return isoDatePrefix(task.due.date) < todayIsoDate()
@@ -109,6 +124,35 @@ var DUE_HINT_RE = /\b(today|tonight|tomorrow|tmrw|tom|next|mon|tue|wed|thu|fri|s
 
 function quickAddHasDueHint(text) {
   return DUE_HINT_RE.test(text)
+}
+
+// /tasks/quick only applies a label when "@word" is its whole name, and stops
+// reading at the first space, so labels like "PM 🇿🇦" can't be typed at all.
+// Matches each "@word" the way the app's autocomplete does: case-insensitive,
+// an exact name first, then the first label whose name starts with the word.
+// Matched words are taken out of the text so the caller can set the labels
+// on the created task; unmatched ones stay for Todoist to handle as before.
+function resolveQuickAddLabels(text, labelNames) {
+  var names = labelNames || []
+  var kept = []
+  var labels = []
+  var words = String(text || "").split(" ")
+  for (var i = 0; i < words.length; i++) {
+    var word = words[i]
+    var query = word.charAt(0) === "@" ? word.substring(1).toLowerCase() : ""
+    var match = ""
+    for (var j = 0; query !== "" && match === "" && j < names.length; j++)
+      if (names[j].toLowerCase() === query) match = names[j]
+    for (var k = 0; query !== "" && match === "" && k < names.length; k++)
+      if (names[k].toLowerCase().indexOf(query) === 0) match = names[k]
+    if (match === "") { kept.push(word); continue }
+    if (labels.indexOf(match) === -1) labels.push(match)
+    // The full name typed out ("@PM 🇿🇦") spans several words; drop them all.
+    var extra = match.split(" ").length - 1
+    if (extra > 0 && words.slice(i, i + extra + 1).join(" ").substring(1).toLowerCase() === match.toLowerCase())
+      i += extra
+  }
+  return { text: kept.join(" ").replace(/\s+/g, " ").trim(), labels: labels }
 }
 
 // Relative time for the header's SYNCED stat. `epochMs` is 0 before the
@@ -373,7 +417,10 @@ function readSettings(text) {
     quickView: QUICK_VIEWS.indexOf(data.quickView) !== -1 ? data.quickView : "today",
     barCountMode: BAR_COUNT_MODES.indexOf(data.barCountMode) !== -1 ? data.barCountMode : "hide",
     panelWidth: typeof data.panelWidth === "number" ? clampPanelWidth(data.panelWidth) : 340,
-    panelHeight: typeof data.panelHeight === "number" ? clampPanelHeight(data.panelHeight) : 480
+    panelHeight: typeof data.panelHeight === "number" ? clampPanelHeight(data.panelHeight) : 480,
+    // Upstream 1.15's "#project & @labels" line defaults on; here it stays
+    // off until Settings turns it on, so rows look as they did (plan 228).
+    showTaskMeta: data.showTaskMeta === true
   }
 }
 
@@ -400,4 +447,46 @@ function sectionTitle(tasks, index, view, i18n) {
   for (var i = 0; i < list.length; i++) if (taskIsOverdue(list[i])) overdueCount++
   return overdue ? trText(i18n, N_("OVERDUE · %1"), [overdueCount])
     : trText(i18n, N_("TODAY · %1"), [list.length - overdueCount])
+}
+
+// ---- haseen additions (plan 228) -------------------------------------------
+
+// Project names by id from one /projects page, for taskMetaLabel: a task
+// carries only project_id. A row without a name is left out, so its tasks show
+// their labels alone, as an unknown project does upstream.
+function projectNamesById(results) {
+  var list = results || []
+  var byId = {}
+  for (var i = 0; i < list.length; i++) {
+    var project = list[i]
+    if (project && project.id !== undefined && project.id !== null && typeof project.name === "string")
+      byId[project.id] = project.name
+  }
+  return byId
+}
+
+// Label names from one /labels page, for resolveQuickAddLabels.
+function labelNames(results) {
+  var list = results || []
+  var names = []
+  for (var i = 0; i < list.length; i++)
+    if (list[i] && typeof list[i].name === "string") names.push(list[i].name)
+  return names
+}
+
+// Whether a quick add names a label ("@" starting a word, upstream's test), so
+// the label list is worth asking for first. An address (me@example.org) is not.
+function quickAddMentionsLabel(text) {
+  return /(^|\s)@\S/.test(String(text || ""))
+}
+
+// The labels to set on a task quick add just created: the ones Todoist's own
+// parser already gave it, then each matched one it lacks.
+function mergeLabels(existing, matched) {
+  var labels = []
+  var own = existing || []
+  for (var i = 0; i < own.length; i++) labels.push(own[i])
+  var add = matched || []
+  for (var j = 0; j < add.length; j++) if (labels.indexOf(add[j]) === -1) labels.push(add[j])
+  return labels
 }
