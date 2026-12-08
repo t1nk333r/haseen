@@ -157,11 +157,13 @@ Scope {
     onBacklightDirChanged: _lastBrightness = -1
 
     // A level a command reports (plan 231): "keyboard" for a keyboard
-    // backlight, anything else for screen brightness. Omarchy's
+    // backlight, "brightness" for the screen. Omarchy's
     // omarchy-brightness-keyboard and -display show theirs the same way.
+    // Any other kind is a caller's mistake, so it draws nothing.
     function showLevel(kind: string, percent: int): void {
-        if (brightnessEnabled)
-            show(kind === "keyboard" ? Osd.KEYBOARD : Osd.BRIGHTNESS, percent / 100, false);
+        if (!brightnessEnabled || (kind !== "keyboard" && kind !== "brightness"))
+            return;
+        show(kind === "keyboard" ? Osd.KEYBOARD : Osd.BRIGHTNESS, percent / 100, false);
     }
 
     // Lists the backlight devices once (and on hotplug). A missing

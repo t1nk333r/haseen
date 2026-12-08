@@ -524,6 +524,9 @@ ShellRoot {
         r.keyboard = { shown: osd.shown, card: osd.card };
         osd.showLevel("brightness", 250);
         r.brightness = { shown: osd.shown, card: osd.card };
+        osd.shown = false;
+        osd.showLevel("volume", 30);
+        r.unknown = { shown: osd.shown };
         console.warn("RESULT " + JSON.stringify(r));
         Qt.quit();
     }
@@ -538,6 +541,7 @@ QML
         "[true,[$((0xF030C))],0.4,false]" "$(jq -c '.keyboard | [.shown, (.card.glyph | explode), .card.value, .card.dim]' <<<"$RESULT")"
     assert_eq "osd level brightness: the brightness glyph, clamped to full" \
         "[[$((0xF0379))],1]" "$(jq -c '.brightness.card | [(.glyph | explode), .value]' <<<"$RESULT")"
+    assert_eq "osd level with an unknown kind draws nothing" 'false' "$(jq -c '.unknown.shown' <<<"$RESULT")"
     osd_level_run off '{"brightness": false}'
     assert_eq "with the brightness kind off, no card" '[false,false]' "$(jq -c '[.keyboard.shown, .brightness.shown]' <<<"$RESULT")"
     assert_contains "the osd IPC target answers level" "$(cat "$OSD/Service.qml")" "function level(kind: string, percent: int): void"
