@@ -570,5 +570,29 @@ ShellRoot {
         function toggleDnd(): void {
             shell.routeRole("notifications", "toggleDnd");
         }
+
+        // Omarchy 4.6's verbs, under its names, so its keys and
+        // `omarchy-shell notifications <verb>` reach the provider (plan 244).
+        // "unavailable" when it has no such role function.
+        function act(): string {
+            return shell.routeRole("notifications", "invokeLast") ? "ok" : "unavailable";
+        }
+
+        function invokeLast(): string {
+            return shell.routeRole("notifications", "invokeLast") ? "ok" : "unavailable";
+        }
+
+        // Every card shown, every stack; Recent and history are kept.
+        function dismissAll(): string {
+            return shell.routeRole("notifications", "dismissShown") ? "ok" : "unavailable";
+        }
+
+        function dismissOne(): string {
+            return shell.routeRole("notifications", "dismissOne") ? "ok" : "unavailable";
+        }
+
+        function showHistory(): string {
+            return shell.routeRole("notifications", "showHistory") ? "ok" : "unavailable";
+        }
     }
 }

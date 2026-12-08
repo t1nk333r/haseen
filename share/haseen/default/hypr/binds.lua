@@ -34,8 +34,17 @@ b("SUPER + A", "AI panel", ipc("panel", "toggle", "haseen.ai"))
 -- menu when none is set yet. Free in haseen: SUPER + SHIFT + CTRL takes only
 -- the arrows (window to monitor), and HYPER is the four-modifier chord.
 b("SUPER + SHIFT + CTRL + A", "Default agent", "haseen agent start --pick")
-b("SUPER + SHIFT + comma", "Clear notifications", ipc("notifications", "clear"))
+-- Omarchy 4.6's notification keys (default/hypr/bindings/utilities.lua:26-31;
+-- owner, 2026-12-08, plan 244). SUPER + CTRL + comma stays haseen's Do Not
+-- Disturb, so Omarchy's keyboard mode there is not bound (the pager has none);
+-- Omarchy's own Do Not Disturb chord is bound as well. SUPER + SHIFT + comma
+-- dismisses what is shown and keeps Recent, as Omarchy's does.
+b("SUPER + comma", "Open the newest notification", ipc("notifications", "act"))
+b("SUPER + SHIFT + comma", "Dismiss all notifications", ipc("notifications", "dismissAll"))
 b("SUPER + CTRL + comma", "Do not disturb", "haseen toggle dnd")
+b("SUPER + ALT + comma", "Dismiss the newest notification", ipc("notifications", "dismissOne"))
+b("SUPER + SHIFT + ALT + comma", "Show recent notifications again", ipc("notifications", "showHistory"))
+b("SUPER + CTRL + ALT + comma", "Do not disturb", "haseen toggle dnd")
 b("SUPER + CTRL + ESCAPE", "Close panel", ipc("panel", "close"))
 b("SUPER + ALT + SPACE", "Toggle bar", "haseen bar toggle")
 -- SUPER + F1 and ALT + V replace Omarchy's SUPER + SLASH and SUPER + CTRL + V.
