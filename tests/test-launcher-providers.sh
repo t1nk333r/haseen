@@ -24,6 +24,9 @@
 # haseen.accounts (plan 132) is the fifth, on unless turned off: it has no
 # prefix, so the launcher asks it beside the apps, and its rows are the agent
 # account workflow (add, use, list) run in a floating terminal.
+# Plan 232: a hint or error row has no action, so Enter on it keeps the
+# launcher open with the query; and the `>` clipboard provider reads cliphist
+# only on its first `>` query, with a row while it loads and when it is empty.
 
 PLUGINS="$HASEEN_PATH/shell/plugins"
 IDS=(haseen.windows haseen.emojisearch haseen.commands haseen.websearch)
@@ -305,6 +308,8 @@ else
     for name in hyprctl wl-copy systemd-run qs fakeapp; do
         stub "$name" "l='$name'; for a; do l=\"\$l|\$a\"; done; printf '%s\n' \"\$l\" >>'$LOG'"
     done
+    # One entry in the history.
+    stub cliphist "printf 'cliphist|%s\n' \"\$*\" >>'$LOG'; [ \"\$1\" = list ] && printf '1\tfirst entry\n'; exit 0"
     cat >"$XDG_CONFIG_HOME/haseen/shell.json" <<'JSON'
 {"bar":{"left":[],"center":[],"right":[]},"services":[],
  "plugins":{"haseen.windows":{"enabled":true},"haseen.emojisearch":{"enabled":true},
@@ -397,6 +402,7 @@ ShellRoot {
                 probe.launcher.query = "@";
                 probe.put("windowsEmpty", probe.titles());
                 probe.put("windowGlyph", probe.launcher.results[0].glyph);
+                probe.put("inertWindows", probe.launcher.launch(0));
                 const rows = probe.provider("haseen.windows").rowsFor([
                     { address: "0xab12", title: "Fixture window", wmClass: "fakeapp", workspace: "3", focus: 0 }
                 ], "fix");
@@ -415,6 +421,13 @@ ShellRoot {
                     return s === "" || s.startsWith("image://icon/");
                 }));
                 rows[0].exec();
+                // The calculator's error row for an incomplete expression.
+                probe.launcher.query = "=12*(";
+                probe.put("inertCalc", [probe.titles(), probe.launcher.launch(0)]);
+                // Nothing read for `>` until a `>` query asks.
+                probe.put("clipUnread", !probe.provider("haseen.clipboard").wanted);
+                probe.launcher.query = ">";
+                probe.put("clipLoading", probe.titles());
                 // Nothing read for emoji until a `:` query asks.
                 probe.put("emojiUnread", probe.provider("haseen.emojisearch").emojis.length === 0 && !probe.provider("haseen.emojisearch").wanted);
                 probe.launcher.query = ":";
@@ -456,6 +469,10 @@ ShellRoot {
                 probe.pick("Fixture Go");
                 probe.pick("Fixture Guarded");
                 probe.pick("Fixture Panel");
+                probe.launcher.query = ">";
+                probe.put("clipRows", probe.titles());
+                probe.launcher.query = ">zzz";
+                probe.put("clipNoMatch", probe.titles());
                 probe.launcher.query = ":red heart";
                 probe.put("newQueryIndex", probe.list(probe.launcher).currentIndex);
                 probe.put("emoji", probe.titles().slice(0, 2));
@@ -540,5 +557,14 @@ QML
     assert_not_contains "no binding loop from a provider's first query (plan 235)" "$OUTPUT" "Binding loop detected"
     assert_contains "accounts: Enter runs the CLI's use in a floating terminal, through Apps.launch" "$ARGV" \
         "|--|$REPO/bin/haseen|config|terminal|--|$REPO/bin/haseen|agent|account|use|claude|work"
+    assert_eq "launcher: Enter on a hint row runs nothing and keeps the launcher open" "false" "$(r .inertWindows)"
+    assert_eq "launcher: Enter on an incomplete expression keeps it open with the query" '[["12*("],false]' "$(r .inertCalc)"
+    assert_eq "no provider gives a row an action that does nothing" "" \
+        "$(grep -rn 'exec: () => {}' "$PLUGINS"/*/Provider.qml || true)"
+    assert_eq "clipboard: nothing is read before the first > query" true "$(r .clipUnread)"
+    assert_eq "clipboard: while cliphist answers, > says so" '["Loading clipboard history…"]' "$(r .clipLoading)"
+    assert_eq "clipboard: then > lists the history" '["first entry"]' "$(r .clipRows)"
+    assert_eq "clipboard: a query with no match says so" '["No matching entry"]' "$(r .clipNoMatch)"
+    assert_eq "clipboard: two launcher opens, one > query: cliphist list ran once" "1" "$(grep -c '^cliphist|list' <<<"$ARGV")"
     assert_not_contains "nothing reached a stubbed binary" "$OUTPUT" "STUB-CALLED"
 fi

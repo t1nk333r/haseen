@@ -33,8 +33,7 @@ Scope {
                     title: I18n.tr("Web search is off: the URL template is not http(s)"),
                     subtitle: I18n.tr("plugins.haseen.websearch.settings.url needs https://…%s"),
                     icon: "dialog-warning",
-                    glyph: "\uf071",
-                    exec: () => {}
+                    glyph: "\uf071"
                 }
             ];
         const target = WebSearch.url(template, text);
@@ -44,8 +43,7 @@ Scope {
                     title: I18n.tr("Web search"),
                     subtitle: I18n.tr("Type what to search for on %1", WebSearch.host(template)),
                     icon: "web-browser",
-                    glyph: "\uf002",
-                    exec: () => {}
+                    glyph: "\uf002"
                 }
             ];
         return [
