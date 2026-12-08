@@ -152,7 +152,8 @@ assert_contains "the agents come from haseen's list" "$ag" \
 assert_contains "the picker lists what haseen can add" "$ag" 'command: [root.cli, "agent", "add", "--list", "--json"]'
 assert_contains "the star runs haseen agent default" "$ag" "root.change(Agents.starCommand(root.cli, row));"
 assert_contains "a reorder saves the order" "$ag" "root.change(Agents.orderCommand(root.cli, keys));"
-assert_contains "a click on an account switches through haseen's use" "$ag" "root.change(Agents.useCommand(root.cli, agentRow.modelData))"
+assert_contains "a click on an account switches through haseen's use" "$ag" "root.change(Agents.useCommand(root.cli, row));"
+assert_contains "or opens the sign-in again or a new session (plan 246)" "$ag" "const argv = Agents.openCommand(root.cli, row);"
 assert_contains "a rename runs the argv Agents.js builds" "$ag" "root.change(Agents.renameCommand(root.cli, row, name));"
 assert_contains "the terminal button starts that agent" "$ag" "root.launch(Agents.startCommand(root.cli, row));"
 assert_contains "a picker entry runs haseen agent add" "$ag" "root.launch(Agents.pickCommand(root.cli, tile.modelData.id))"
@@ -170,10 +171,12 @@ assert_eq "both sections are off by default" "false false" \
 assert_contains "account lines are asked for only when their section is on" "$ag" 'root.showAccounts ? ["--accounts"] : []'
 assert_contains "usage records are read as files, in haseen's state" "$ag" 'Paths.userState + "/agents/usage/"'
 # Every collector haseen ships writes a record the panel draws (plan 198:
-# plan 124's cpa.json was written but never read).
-usage_model="$(grep -F 'model: root.showUsage' <<<"$ag")"
+# plan 124's cpa.json was written but never read). Since plan 246 the panel
+# lists every record; the ones haseen ships keep their place first.
+assert_contains "the panel lists every record in the usage directory" "$ag" "model: root.usageRecords"
+usage_model="$(grep -F 'const USAGE_FIRST' "$PLUGINS/haseen.agents/Agents.js")"
 for collector in "$HASEEN_PATH"/libexec/agent-usage-*; do
-    assert_contains "the panel reads ${collector##*/agent-usage-}'s usage record" "$usage_model" "\"${collector##*/agent-usage-}\""
+    assert_contains "the panel draws ${collector##*/agent-usage-}'s usage record first" "$usage_model" "\"${collector##*/agent-usage-}\""
 done
 assert_eq "the panel never runs a usage collector" "" \
     "$(grep -nHE 'agent-usage|omarchy-' "$PLUGINS/haseen.agents"/*.qml | grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' || true)"
