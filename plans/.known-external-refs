@@ -25,3 +25,12 @@ de754a6b36148a9f54074a060b62070146e7d57b	ShayBox/Wooting-Profile-Switcher master
 247a784869e30bb6cb89406fa9726db63f899ebf	clemenscodes/wootswitch main, read for facts only by plan 099
 03ff1eff3812933f7088484533784d2f63eaf19a	Omarchy v4.5.0-rc1, the theme asset pin since plan 106
 4029a069189e5542e86ebceaac9d95e8b95e885e	OpenKeyboard-Pr0ject/openkeyboard main, wootingd's profile-settings fact pin (plan 153)
+0b090c6	Aryan-Techie/omarchy-todoist v1.15.0 release commit, plan 228
+2488cad	Aryan-Techie/omarchy-todoist rotating-phrases switch (not ported), plan 228
+367fd54	Aryan-Techie/omarchy-todoist focus fix, haseen.todoist upstream base, plan 228
+52ecb0e	Aryan-Techie/omarchy-todoist v1.16.0 release commit, plan 228
+6077410	Aryan-Techie/omarchy-todoist tags and projects, plan 228
+83d044d	Aryan-Techie/omarchy-todoist quick-add label matching, plan 228
+ed25e87	Aryan-Techie/omarchy-todoist bar-pill width fix, plan 228
+f391bf4	Aryan-Techie/omarchy-todoist closest commit to the fork 1.14.0, plan 228
+44fee4e	Aryan-Techie/omarchy-todoist stats grid width fix (already equivalent), plan 228

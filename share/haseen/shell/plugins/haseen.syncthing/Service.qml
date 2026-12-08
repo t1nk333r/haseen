@@ -134,6 +134,13 @@ Scope {
             Apps.launch(["xdg-open", root.info.guiUrl]);
     }
 
+    // Syncthing stopped or crashed outside the panel: read the unit again so
+    // the panel's button names what it will do (Start, not Restart).
+    onOnlineChanged: {
+        if (!online)
+            serviceProc.running = true;
+    }
+
     Component.onCompleted: {
         refresh();
         serviceProc.running = true;

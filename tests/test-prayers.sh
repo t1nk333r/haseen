@@ -42,7 +42,8 @@ assert_contains "prayers notify app name" "$(cat "$P/haseen-prayers-notify.sh")"
 # --- upstream suites under node ---------------------------------------------------
 NODE=$(command -v node || true)
 if [[ -n $NODE ]]; then
-    for t in Engine Model Riyadh Aladhan; do
+    # Nojumi and NotificationLead: upstream 2.4.0 and 2.5.0 (plan 229).
+    for t in Engine Model Riyadh Aladhan Nojumi NotificationLead; do
         capture "$NODE" "$P/tests/$t.test.js"
         assert_status "prayers $t.test.js" 0 "$STATUS"
         ((STATUS == 0)) || printf '%s\n' "$OUTPUT" | tail -20 >&2

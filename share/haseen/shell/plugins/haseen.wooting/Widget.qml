@@ -32,6 +32,8 @@ BarButton {
     visible: shown
     implicitWidth: shown ? contentWidth : 0
     glyph: "\u{F030C}"
+    // Kept with hideWhenAbsent off, an unplugged board dims as its siblings do.
+    color: keyboard.present ? Theme.barForeground : Theme.muted
     text: showName ? Model.barLabel(keyboard, true, nameMaxChars) : ""
 
     onClicked: button => {

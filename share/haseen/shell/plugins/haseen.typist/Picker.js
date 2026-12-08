@@ -7,8 +7,8 @@
 //
 // Pure list logic for the typist picker: the cliphist listing and a snippets
 // file in, rows out. No Qt, no I/O, no state; the panel owns the processes,
-// the file view and the command it runs. tests/test-typist.sh loads it in
-// the Qt JS engine.
+// the file view and the command it runs. tests/test-adopted-tools.sh loads
+// it in the Qt JS engine.
 //
 // Every function is total (never throws, never returns undefined), so a
 // half-written file cannot turn into a QML warning storm.
@@ -147,10 +147,23 @@ function namedSnippet(snippet) {
 // blank text) as it was written: `haseen typist type snippet` reads the
 // file's own index, and a pin or delete must not drop what the user wrote
 // there (plan 198). Only snippetRows leaves the unusable ones out.
+//
+// A file that has text but does not parse (a trailing comma left by a hand
+// edit), or whose `snippets` is not an array, comes back empty and marked
+// `unreadable`: the panel refuses to pin or delete then, because writing the
+// config back would replace everything the user wrote with one entry (plan
+// 236). A missing or blank file is simply empty, and writable.
 function parseSnippets(raw) {
   var config = { version: 1, snippets: [] }
   var parsed = parseJson(raw)
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return config
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    if (str(raw).trim() !== "") config.unreadable = true
+    return config
+  }
+  if (parsed.snippets !== undefined && !Array.isArray(parsed.snippets)) {
+    config.unreadable = true
+    return config
+  }
   var snippets = Array.isArray(parsed.snippets) ? parsed.snippets : []
   for (var i = 0; i < snippets.length; i++) {
     var snippet = snippets[i]
