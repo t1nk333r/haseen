@@ -64,6 +64,10 @@ dir="$HASEEN_SYSROOT/sys/class/$c/$d"
 printf "%s\n" "$v" >"$dir/brightness"
 [ -e "$dir/actual_brightness" ] && printf "%s\n" "$v" >"$dir/actual_brightness"
 exit 0'
+# The shell's IPC (haseen shell ipc runs qs): logged apart from the device
+# calls, so the OSD calls (plan 231) never shift last_call.
+export IPC_LOG="$SANDBOX/ipc.log"
+stub qs 'printf "%s\n" "$*" >>"$IPC_LOG"'
 stub ddcutil 'printf "ddcutil %s\n" "$*" >>"$LOG"
 case "$*" in
 "detect --brief") [ -e "$DDC_DETECT.fail" ] && exit 1; cat "$DDC_DETECT" ;;
@@ -329,6 +333,44 @@ assert_eq "no i2c devices: keyboard only, ddcutil never runs" "tpacpi::kbd_backl
 HASEEN_SYSROOT="$ROOT3" capture haseen brightness up
 assert_status "nothing to move is an error" 1 "$STATUS"
 assert_contains "that says what is missing" "$OUTPUT" "no backlight and no DDC monitor found"
+
+# The OSD for what it cannot watch (plan 231): haseen.osd watches the
+# backlight's actual_brightness, but a keyboard backlight's LED file sends no
+# change and a DDC monitor has no file at all, so up/down tell the shell the
+# new level. set (the panels' sliders) and a backlight do not, so nothing
+# shows twice or flashes under a drag.
+ipc_calls() { cat "$IPC_LOG" 2>/dev/null; }
+: >"$IPC_LOG"
+capture haseen brightness set kbd 1
+capture haseen brightness up kbd
+assert_eq "up kbd shows the keyboard level" "-p $HASEEN_PATH/shell ipc call osd level keyboard 100" "$(ipc_calls)"
+: >"$IPC_LOG"
+capture haseen brightness down kbd
+assert_eq "down kbd too" "osd level keyboard 50" "$(ipc_calls | sed 's/.* ipc call //')"
+: >"$IPC_LOG"
+capture haseen brightness up kbd
+capture haseen brightness up kbd
+assert_eq "at the top it still answers the key" "osd level keyboard 100
+osd level keyboard 100" "$(ipc_calls | sed 's/.* ipc call //')"
+: >"$IPC_LOG"
+printf '40\n' >"$DDC_VALUE"
+HASEEN_SYSROOT="$ROOT2" capture haseen brightness up
+assert_eq "no backlight: the DDC level shows as brightness" "0|osd level brightness 45" "$STATUS|$(ipc_calls | sed 's/.* ipc call //')"
+: >"$IPC_LOG"
+setb 24000
+capture haseen brightness up
+assert_eq "a backlight is left to the shell's own watch" "" "$(ipc_calls)"
+capture haseen brightness set kbd 0%
+capture haseen brightness set ddc:DP-1 50%
+assert_eq "set shows nothing" "" "$(ipc_calls)"
+capture haseen brightness up kbd --dry-run
+capture haseen brightness up ddc --dry-run
+assert_eq "a dry run shows nothing" "" "$(ipc_calls)"
+stub qs 'printf "%s\n" "$*" >>"$IPC_LOG"; echo "no running instances" >&2; exit 1'
+capture haseen brightness up kbd
+assert_eq "no shell to tell: the step still succeeds, quietly" "0|tpacpi::kbd_backlight${T}keyboard${T}50" "$STATUS|$(cut -f1-3 <<<"$OUTPUT")"
+stub qs 'printf "%s\n" "$*" >>"$IPC_LOG"'
+capture haseen brightness set kbd 1
 
 # --- usage errors ------------------------------------------------------------------------
 for bad in "" "sideways" "set" "set a b c" "set foo" "set +5" "up --step 0" "list --kind lamp" "list x" "get a b" "up --bogus"; do

@@ -6,7 +6,9 @@ import qs.Haseen.Widgets
 // haseen.monitor-settings bar widget (plan 098): a monitor glyph and nothing
 // else, so it costs no polling. Left click opens the monitor panel, right
 // click the brightness panel (haseen.display), and the wheel steps the
-// backlight through `haseen brightness` (haseen.osd shows the level).
+// backlight, or the DDC monitors where there is none, through `haseen
+// brightness`. haseen.osd shows the level: it watches a backlight, and the
+// command reports a DDC monitor's (plan 231).
 BarButton {
     id: root
 

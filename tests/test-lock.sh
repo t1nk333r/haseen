@@ -416,6 +416,69 @@ QML
     assert_eq "a reset to 0 stops the shake" false "$(jq -r .reset <<<"$RESULT")"
     assert_eq "nothing shakes with the animations off" false "$(jq -r .reduced <<<"$RESULT")"
 
+    # The field takes the keyboard back (plan 231, as Omarchy's lock does): a
+    # VT switch around a suspend moves the window's focus away, and before,
+    # only a click on the screen gave the field its keys again. Another item
+    # taking focus stands in for the switch.
+    lock_harness refocus "$(
+        cat <<QML
+import QtQuick
+import Quickshell
+ShellRoot {
+    id: probe
+    property var v: null
+    property var input: null
+    property int tick: 0
+    property var r: ({})
+    function find(it) {
+        if (it.echoMode === TextInput.Password)
+            return it;
+        for (const c of it.children) {
+            const f = find(c);
+            if (f)
+                return f;
+        }
+        return null;
+    }
+    FloatingWindow {
+        id: win
+        implicitWidth: 800
+        implicitHeight: 600
+        visible: true
+        TextInput {
+            id: other
+            width: 10
+            height: 10
+        }
+        Component.onCompleted: {
+            probe.v = Qt.createComponent("file://$PLUGIN/LockView.qml").createObject(win.contentItem, { width: 800, height: 600 });
+            probe.input = probe.find(probe.v);
+        }
+    }
+    Timer {
+        interval: 100
+        repeat: true
+        running: true
+        onTriggered: {
+            probe.tick += 1;
+            if (probe.tick === 5) {
+                probe.r.first = probe.input.activeFocus;
+                other.forceActiveFocus();
+                probe.r.taken = other.activeFocus;
+            } else if (probe.tick === 8) {
+                probe.r.back = probe.input.activeFocus;
+                console.log("RESULT " + JSON.stringify(probe.r));
+                Qt.quit();
+            }
+        }
+    }
+}
+QML
+    )"
+    assert_eq "the field has the keyboard when the lock shows" true "$(jq -r .first <<<"$RESULT")"
+    assert_eq "the stand-in switch takes it away" true "$(jq -r .taken <<<"$RESULT")"
+    assert_eq "and the field takes it back without a click" true "$(jq -r .back <<<"$RESULT")"
+
     # The wiring between the two (plan 210): a wrong password that PAM
     # refuses reaches the view the service builds, and shakes it. Neither the
     # lock surface nor the preview window exists offscreen, so the test

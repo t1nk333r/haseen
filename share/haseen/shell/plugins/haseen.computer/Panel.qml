@@ -267,7 +267,10 @@ Column {
         width: parent.width
         visible: !root.available
         wrapMode: Text.WordWrap
-        text: I18n.tr("No readings: haseen-sidecar is not running. Start it with: haseen sidecar start")
+        // Opening the panel starts a daemon that is not running
+        // (Sidecar.ensure at completion): while it starts, say so instead
+        // of how to start it.
+        text: Sidecar.starting ? I18n.tr("Starting haseen-sidecar…") : I18n.tr("No readings: haseen-sidecar is not running. Start it with: haseen sidecar start")
         color: root.subtle
         font.family: Theme.fontFamily
         font.pixelSize: Theme.font.body

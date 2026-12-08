@@ -496,4 +496,53 @@ QML
     kb_run tajik devices-tajik.json '{}'
     FX="$FX_SAVE"
     assert_eq "us,tj: the bar shows TJ, the list's code" '["TJ",1]' "$(jq -c '.[0] | [.text, .index]' <<<"$RESULT")"
+
+    # The level a command reports (plan 231): `haseen brightness up kbd` and
+    # a DDC step call `osd level`, since the OSD cannot watch either.
+    osd_level_run() { # NAME OSD_SETTINGS
+        sandbox "keyboard-osd-level-$1"
+        local harness="$SANDBOX/shell"
+        mkdir -p "$harness"
+        for module in Haseen Compat Ui Commons; do
+            ln -s "$HASEEN_PATH/shell/$module" "$harness/$module"
+        done
+        ln -s "$HASEEN_PATH/shell/plugins" "$harness/plugins"
+        stub hyprctl 'exit 0'
+        cat >"$harness/shell.qml" <<QML
+import QtQuick
+import Quickshell
+import "plugins/haseen.osd" as Osd
+ShellRoot {
+    Osd.Service {
+        id: osd
+        pluginId: "haseen.osd"
+        settings: JSON.parse(Quickshell.env("OSD_SETTINGS"))
+    }
+    Component.onCompleted: {
+        const r = {};
+        osd.showLevel("keyboard", 40);
+        r.keyboard = { shown: osd.shown, card: osd.card };
+        osd.showLevel("brightness", 250);
+        r.brightness = { shown: osd.shown, card: osd.card };
+        osd.shown = false;
+        osd.showLevel("volume", 30);
+        r.unknown = { shown: osd.shown };
+        console.warn("RESULT " + JSON.stringify(r));
+        Qt.quit();
+    }
+}
+QML
+        capture env QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
+            OSD_SETTINGS="$2" timeout 60 "$QS_BIN" -p "$harness"
+        RESULT="$(sed -n 's/^.*RESULT //p' <<<"$OUTPUT" | head -1)"
+    }
+    osd_level_run on '{}'
+    assert_eq "osd level keyboard 40: the keyboard card at 0.4" \
+        "[true,[$((0xF030C))],0.4,false]" "$(jq -c '.keyboard | [.shown, (.card.glyph | explode), .card.value, .card.dim]' <<<"$RESULT")"
+    assert_eq "osd level brightness: the brightness glyph, clamped to full" \
+        "[[$((0xF0379))],1]" "$(jq -c '.brightness.card | [(.glyph | explode), .value]' <<<"$RESULT")"
+    assert_eq "osd level with an unknown kind draws nothing" 'false' "$(jq -c '.unknown.shown' <<<"$RESULT")"
+    osd_level_run off '{"brightness": false}'
+    assert_eq "with the brightness kind off, no card" '[false,false]' "$(jq -c '[.keyboard.shown, .brightness.shown]' <<<"$RESULT")"
+    assert_contains "the osd IPC target answers level" "$(cat "$OSD/Service.qml")" "function level(kind: string, percent: int): void"
 fi

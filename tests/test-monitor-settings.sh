@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# haseen:covers bin/haseen-hardware-mirror-display bin/haseen-hardware-monitor
+# haseen:covers bin/haseen-brightness bin/haseen-hardware-mirror-display bin/haseen-hardware-monitor
 # haseen:covers bin/haseen-plugin-validate share/haseen/VERSION share/haseen/default/shell.json
 # haseen:covers share/haseen/shell/Compat/** share/haseen/shell/Haseen/**
 # haseen:covers share/haseen/shell/{Common,Commons,Modules,Services,Ui,Widgets}
@@ -232,4 +232,71 @@ QML
     assert_eq "panel: it applied" 'hyprctl eval hl.monitor({ output = "DP-1", mode = "3440x1440@165", position = "1536x0", scale = 1.25, transform = 0 }) hl.monitor({ output = "eDP-1", mode = "1920x1200@60", position = "0x0", scale = 1.25, transform = 0 })' "$(grep eval "$LOG" | tail -1)"
     assert_eq "panel: no error" '""' "$(jq -c .error <<<"$RESULT")"
     assert_eq "widget: the monitor glyph" "$(printf '\U000F0379')" "$(jq -r .first.glyph <<<"$RESULT")"
+
+    # A brightness write the device refuses (plan 231): the slider goes back
+    # to the level the device has and the panel says so, as the display
+    # panel does; the next write that lands clears the line. brightnessctl
+    # refuses while $SANDBOX/refuse exists.
+    mkdir -p "$SANDBOX/root/sys/class/backlight/intel_backlight"
+    printf '100\n' >"$SANDBOX/root/sys/class/backlight/intel_backlight/max_brightness"
+    printf '50\n' | tee "$SANDBOX/root/sys/class/backlight/intel_backlight/brightness" >"$SANDBOX/root/sys/class/backlight/intel_backlight/actual_brightness"
+    : >"$SANDBOX/refuse"
+    stub brightnessctl "[ -e '$SANDBOX/refuse' ] && exit 1
+for a; do v=\$a; done
+printf '%s\\n' \"\$v\" | tee '$SANDBOX/root/sys/class/backlight/intel_backlight/brightness' >'$SANDBOX/root/sys/class/backlight/intel_backlight/actual_brightness'"
+    cat >"$harness/shell.qml" <<QML
+import QtQuick
+import Quickshell
+import "plugins/haseen.monitor-settings" as M
+ShellRoot {
+    id: shell
+
+    property var r: ({})
+    property int step: 0
+
+    function level(): int {
+        const d = panel.devices.find(v => v.id === "intel_backlight");
+        return d ? d.percent : -1;
+    }
+
+    M.Panel {
+        id: panel
+
+        pluginId: "haseen.monitor-settings"
+        settings: ({ debugIpc: true })
+    }
+
+    Timer {
+        interval: 1500
+        repeat: true
+        running: true
+        onTriggered: {
+            shell.step += 1;
+            if (shell.step === 1) {
+                shell.r.listed = shell.level();
+                panel.setBrightness("intel_backlight", 30);
+                shell.r.shown = shell.level();
+            } else if (shell.step === 2) {
+                shell.r.refusedLevel = shell.level();
+                shell.r.refusedError = panel.error;
+                Quickshell.execDetached(["rm", "-f", "$SANDBOX/refuse"]);
+            } else if (shell.step === 3) {
+                panel.setBrightness("intel_backlight", 40);
+            } else {
+                shell.r.landedLevel = shell.level();
+                shell.r.landedError = panel.error;
+                console.warn("RESULT " + JSON.stringify(shell.r));
+                Qt.quit();
+            }
+        }
+    }
+}
+QML
+    capture env QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
+        timeout 60 dbus-run-session --config-file="$REPO/tools/smoke-session.conf" -- "$QS_BIN" -p "$harness"
+    RESULT="$(sed -n 's/^.*RESULT //p' <<<"$OUTPUT" | head -1)"
+    assert_eq "brightness: the listed level, then the dragged one at once" '[50,30]' "$(jq -c '[.listed, .shown]' <<<"$RESULT")"
+    assert_eq "brightness: a refused write puts the slider back" 50 "$(jq -r .refusedLevel <<<"$RESULT")"
+    assert_eq "brightness: and says which monitor refused" "Built-in display did not accept the change" "$(jq -r .refusedError <<<"$RESULT")"
+    assert_eq "brightness: a write that lands clears the line" '[40,""]' "$(jq -c '[.landedLevel, .landedError]' <<<"$RESULT")"
 fi

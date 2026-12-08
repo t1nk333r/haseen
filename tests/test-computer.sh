@@ -375,6 +375,7 @@ assert_eq "it asks the sidecar for system samples every 3 s while open" \
     '[{"stream":"sysusage","params":{"intervalMs":3000,"gpu":"off","system":true}}]' "$(state 0 '.consumers | tojson')"
 assert_contains "no daemon: it says so" "$(state 0 '.texts | join("|")')" "haseen-sidecar is not running"
 assert_eq "no daemon: no cards" "false" "$(state 0 .usage.visible)"
+assert_not_contains "no daemon: it is not starting one" "$(state 0 '.texts | join("|")')" "Starting haseen-sidecar"
 assert_eq "the header, the readings and the notes" \
     "Your computer|UPTIME 17 H 58 MIN|Processor|7 %|load 1.35 · 8 threads|last 90 s|50 %|Memory|42 %|6.5 of 15.4 GiB|50 %|Temperature|Cool|40 °C|Storage|76 %|49.6 GiB free of 176.1" \
     "$(state 1 '.texts | join("|")')"
@@ -411,6 +412,22 @@ assert_eq "Arabic: the processor card is on the right" "true" "$(state 1 '.usage
 if command -v magick >/dev/null; then
     assert_eq "Arabic: the processor line still crosses its graph" 10 "$(strips "$SANDBOX/panel-ar.png" "$(state 1 .cpuGraph)" 1 "$accent")"
 fi
+
+# A daemon the panel started and that has not answered yet (plan 231): the
+# panel says it is starting it, not that it is not running and how to start
+# it. The stand-in daemon never prints `ready`.
+starting_hp="$SANDBOX/haseen-starting"
+mkdir -p "$starting_hp/sidecar"
+for e in "$hp"/*; do
+    ln -s "$(readlink "$e")" "$starting_hp/$(basename "$e")"
+done
+printf '#!/bin/sh
+exec sleep 10
+' >"$starting_hp/sidecar/haseen-sidecar"
+chmod +x "$starting_hp/sidecar/haseen-sidecar"
+hp="$starting_hp" panel_run 1 ""
+assert_contains "starting: it says the panel is starting the daemon" "$(state 0 '.texts | join("|")')" "Starting haseen-sidecar"
+assert_not_contains "and not that it is not running" "$(state 0 '.texts | join("|")')" "haseen-sidecar is not running"
 
 # --- the service keeps the history while the panel is closed (plan 165) ------
 # The service runs from the start, the panel closed: 29 samples on a fake

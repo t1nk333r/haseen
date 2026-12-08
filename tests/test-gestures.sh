@@ -581,6 +581,67 @@ QML
     assert_eq "and leaves gestures on" true "$(jq -r .onAfterRightClick <<<"$result")"
     assert_eq "nothing is saved for it" false "$(jq '.plugins["haseen.gestures"].settings | has("enabled")' "$XDG_CONFIG_HOME/haseen/shell.json" 2>/dev/null)"
     assert_eq "and nothing announced" no "$([[ -e $SANDBOX/notify.log ]] && echo yes || echo no)"
+
+    # The whole row toggles (plan 231): a click on a switch's label or its
+    # description, not only on the 36 x 18 track, as the display panel's
+    # rows take theirs. A real click through QtTest's TestEvent.
+    sandbox gestures-switch
+    harness="$SANDBOX/shell"
+    mkdir -p "$harness" "$SANDBOX/run"
+    chmod 700 "$SANDBOX/run"
+    for module in Haseen Compat Ui Commons plugins; do
+        ln -s "$HASEEN_PATH/shell/$module" "$harness/$module"
+    done
+    cat >"$harness/shell.qml" <<QML
+import QtQuick
+import QtTest
+import Quickshell
+ShellRoot {
+    id: probe
+    property var sw: null
+    property var r: ({ label: 0, description: 0, track: 0 })
+    property string at: ""
+    property int tick: 0
+    FloatingWindow {
+        id: win
+        implicitWidth: 400
+        implicitHeight: 120
+        visible: true
+        Component.onCompleted: {
+            probe.sw = Qt.createComponent("file://$PLUGIN/GestureSwitch.qml").createObject(win.contentItem, { width: 400, label: "Natural scrolling", description: "Content follows the fingers, as on a phone. Applies to every touchpad." });
+            probe.sw.toggled.connect(() => probe.r[probe.at] += 1);
+        }
+    }
+    TestEvent {
+        id: ev
+    }
+    Timer {
+        interval: 100
+        repeat: true
+        running: true
+        onTriggered: {
+            probe.tick += 1;
+            if (probe.tick === 5) {
+                probe.at = "label";
+                ev.mouseClick(probe.sw, 10, 6, Qt.LeftButton, Qt.NoModifier, -1);
+                probe.at = "description";
+                ev.mouseClick(probe.sw, 10, probe.sw.height - 4, Qt.LeftButton, Qt.NoModifier, -1);
+                probe.at = "track";
+                ev.mouseClick(probe.sw, probe.sw.width - 5, probe.sw.height / 2, Qt.LeftButton, Qt.NoModifier, -1);
+                console.log("RESULT " + JSON.stringify(probe.r));
+                Qt.quit();
+            }
+        }
+    }
+}
+QML
+    capture env XDG_RUNTIME_DIR="$SANDBOX/run" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
+        timeout 40 dbus-run-session --config-file="$REPO/tools/smoke-session.conf" -- "$QS_BIN" -p "$harness"
+    result="$(sed -n 's/^.*RESULT //p' <<<"$OUTPUT" | tail -n 1)"
+    [[ -n $result ]] || result='{"error":"no result"}'
+    assert_eq "a click on a switch's label toggles it once" 1 "$(jq -r .label <<<"$result")"
+    assert_eq "so does one on its description" 1 "$(jq -r .description <<<"$result")"
+    assert_eq "and the track still does" 1 "$(jq -r .track <<<"$result")"
 else
     echo "  skip: quickshell not installed; the panel is not loaded" >&2
 fi

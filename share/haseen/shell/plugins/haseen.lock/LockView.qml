@@ -191,6 +191,20 @@ Rectangle {
         smooth: true
     }
 
+    // The field takes the keyboard back whenever the window's focus moves:
+    // a VT switch (the NVIDIA driver makes one around every suspend, and
+    // so does any Ctrl+Alt+Fn round trip) takes the keyboard from the lock
+    // surface, and Qt drops the field's active focus with it, so after a
+    // resume the password went nowhere until a click (plan 231; Omarchy's
+    // shell/plugins/lock/LockView.qml at v4.6.0-rc2, MIT, Copyright (c)
+    // David Heinemeier Hansson, does the same).
+    function restoreFocus(): void {
+        if (!input.activeFocus)
+            input.forceActiveFocus();
+    }
+
+    Window.onActiveFocusItemChanged: Qt.callLater(root.restoreFocus)
+
     // A click anywhere gives the field its keyboard back.
     MouseArea {
         anchors.fill: parent
@@ -396,6 +410,6 @@ Rectangle {
 
     Component.onCompleted: {
         _viewReady = true;
-        input.forceActiveFocus();
+        Qt.callLater(root.restoreFocus);
     }
 }

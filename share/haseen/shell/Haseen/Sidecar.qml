@@ -27,6 +27,9 @@ Singleton {
     readonly property string binary: Paths.haseenPath + "/sidecar/haseen-sidecar"
 
     readonly property bool connected: socket.connected
+    // A daemon was launched and has not said `ready` yet, so a consumer can
+    // say it is starting rather than missing (plan 231).
+    readonly property bool starting: _starting
     property var capabilities: []
     property string version: ""
     property int daemonPid: 0
