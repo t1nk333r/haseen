@@ -22,7 +22,9 @@ import "Model.js" as Model
 // instead of qs.Ui; state in the service; a fixed card the host places; the
 // keyboard-shortcut recorder, the rotating header phrases and the Settings
 // Tab focus chain are gone; Escape always closes (it backed out of an edit
-// or Settings first).
+// or Settings first). From upstream 1.15-1.16 (plan 228): the "#Project
+// @label" line under each task, and the keys handed back whenever the key
+// list or Settings opens or closes (Aryan-Techie/omarchy-todoist@367fd54).
 FocusScope {
     id: root
 
@@ -65,6 +67,12 @@ FocusScope {
         if (!hasToken)
             settingsView = true;
     }
+    // A field that had focus (quick add, a Settings field) is hidden when the
+    // key list or Settings opens or closes, and takes the keys with it: give
+    // them back, so j/k, ?, p and the rest keep working (upstream 367fd54
+    // fixed the same loss for its help overlay and delete dialog).
+    onHelpOpenChanged: Qt.callLater(() => keys.forceActiveFocus())
+    onSettingsViewChanged: Qt.callLater(() => keys.forceActiveFocus())
 
     Component.onCompleted: {
         if (ready) {
@@ -162,6 +170,7 @@ FocusScope {
     Item {
         id: keys
 
+        objectName: "todoistKeys"
         focus: true
         Keys.onPressed: event => {
             if (!root.ready)
@@ -178,8 +187,7 @@ FocusScope {
             if (t === "?") {
                 root.helpOpen = !root.helpOpen;
             } else if (t === "r" || t === "R") {
-                root.service.refresh();
-                root.service.refreshBarCount();
+                root.service.userRefresh();
             } else if (t === "p" || t === "P") {
                 root.settingsView = !root.settingsView;
             } else if (root.settingsView) {
@@ -541,6 +549,7 @@ FocusScope {
                 task: modelData
                 rowIndex: index
                 sectionTitle: Model.sectionTitle(root.tasks, index, root.service.quickView, I18n)
+                metaLabel: root.service.showTaskMeta ? Model.taskMetaLabel(modelData, root.service.projectsById[modelData.project_id]) : ""
                 selected: root.cursorActive && root.selectedIndex === index
                 completing: root.service.completingTaskIds.indexOf(modelData.id) !== -1
                 editing: root.editingIndex === index

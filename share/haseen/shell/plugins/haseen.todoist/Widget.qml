@@ -12,7 +12,10 @@ import qs.Haseen.Widgets
 // Adapted from BarWidget.qml and TodoistIcon.qml in omarchy-todoist (MIT,
 // Copyright (c) 2026 aryan-techie), as the owner's fork t1nk33r.todoist
 // 1.14.0; see LICENSE and UPSTREAM.md beside this file. haseen changes: a
-// BarButton on Theme tokens, the state read from the service.
+// BarButton on Theme tokens, the state read from the service. While a count
+// shows, the cell keeps the width of a three-digit count, so it (and the
+// panel placed under it) does not move as the count gains or loses a digit
+// (upstream ed25e87, plan 228).
 BarButton {
     id: root
 
@@ -33,11 +36,19 @@ BarButton {
     color: Theme.barForeground
     opacity: connected ? 1 : 0.6
     visible: service !== null
-    implicitWidth: visible ? contentWidth : 0
+    implicitWidth: !visible ? 0 : inBar && !vertical && text !== "" ? Math.max(contentWidth, slotSize + Math.round(countReserve.width + labelGap)) : contentWidth
+
+    TextMetrics {
+        id: countReserve
+
+        font.family: Theme.fontFamily
+        font.pixelSize: Theme.font.body
+        text: "999"
+    }
 
     onClicked: button => {
         if (button === Qt.MiddleButton)
-            root.service.refresh();
+            root.service.userRefresh();
         else
             Quickshell.execDetached(["qs", "ipc", "--pid", String(Quickshell.processId), "call", "panel", "toggle", root.pluginId]);
     }
