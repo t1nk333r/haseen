@@ -13,7 +13,10 @@ import "Model.js" as Model
 // (MIT, Copyright (c) 2026 Julius Getz Mørk); one monitor at a time, its own
 // brightness and the resolution row follow Omarchy 4.6's display panel
 // (shell/plugins/panels/monitor/Panel.qml@v4.6.0-rc2, MIT, Copyright (c)
-// David Heinemeier Hansson).
+// David Heinemeier Hansson). The panel's keyboard cursor (plan 245) sits on
+// row `cursorRow` ("" when it is elsewhere), pill `cursorIndex`; the card
+// lists its rows in cursorRows and acts for the panel's keys in activate()
+// and step(), as a click and a drag would.
 Column {
     id: card
 
@@ -24,15 +27,69 @@ Column {
     property bool mirroring: false
     // Its backlight or DDC device ({ id, kind, percent }), or null.
     property var device: null
+    property string cursorRow: ""
+    property int cursorIndex: -1
 
     signal request(var argv)
     signal brightness(string id, int percent)
+    // The pointer on row `row`, pill `index`: the cursor follows.
+    signal pointed(string row, int index)
 
     readonly property bool settable: !monitor.disabled && !mirroring
     readonly property var resolutions: Model.resolutionOptions(monitor.modes, monitor.width, monitor.height)
     readonly property var rates: Model.refreshOptions(monitor.modes, monitor.width, monitor.height)
     readonly property var scales: Model.scalesFor(monitor.width, monitor.height)
     readonly property color subtle: Theme.subtle(Theme.surface)
+    readonly property bool canPower: monitor.disabled || (canTurnOff && !mirroring)
+    readonly property string currentResolution: monitor.width + "x" + monitor.height
+    readonly property real currentRate: Model.nearest(rates.map(r => r.rate), monitor.refreshRate)
+    readonly property real currentScale: Model.nearest(scales, monitor.scale)
+    // The card's rows for the panel's cursor (Model.cursorRows), top to
+    // bottom, shown as the rows below are.
+    readonly property var cursorRows: [
+        { id: "power", visible: true, values: ["power"], current: null },
+        { id: "brightness", visible: !monitor.disabled && device !== null, values: null },
+        { id: "resolution", visible: settable && resolutions.length > 1, values: resolutions, current: currentResolution },
+        { id: "refresh", visible: settable && rates.length > 1, values: rates.map(r => r.rate), current: currentRate },
+        { id: "scale", visible: settable && scales.length > 0, values: scales, current: currentScale },
+        { id: "rotation", visible: settable, values: Model.ROTATIONS.map(r => r.value), current: monitor.transform }
+    ]
+
+    // The change a pick on row `row` asks for.
+    function pick(row: string, value: var): void {
+        const name = monitor.name;
+        if (row === "power") {
+            if (!canPower)
+                return;
+            if (monitor.internal)
+                request(["hardware", "laptop-display", monitor.disabled ? "on" : "off"]);
+            else
+                request(["hardware", "monitor", "set", name, monitor.disabled ? "--on" : "--off"]);
+        } else if (row === "resolution") {
+            request(["hardware", "monitor", "set", name, "--mode", value]);
+        } else if (row === "refresh") {
+            request(["hardware", "monitor", "set", name, "--mode", Model.modeArg(monitor, value)]);
+        } else if (row === "scale") {
+            request(["hardware", "monitor", "set", name, "--scale", String(value)]);
+        } else if (row === "rotation") {
+            request(["hardware", "monitor", "set", name, "--transform", String(value)]);
+        }
+    }
+
+    // Enter on pill `index` of row `row` (a cursorRows entry): what a click
+    // on it does; the value in force asks for nothing.
+    function activate(row: var, index: int): void {
+        if (index < 0 || index >= row.count)
+            return;
+        if (row.id === "power" || row.values[index] !== row.current)
+            pick(row.id, row.values[index]);
+    }
+
+    // Left (-1) or Right (+1) on the brightness: 5 %, as Omarchy's h/l.
+    function step(delta: int): void {
+        if (device)
+            brightness(device.id, Math.max(0, Math.min(100, device.percent + delta * 5)));
+    }
 
     spacing: Math.round(Theme.gap / 2)
 
@@ -85,13 +142,13 @@ Column {
             anchors.verticalCenter: parent.verticalCenter
             text: card.monitor.disabled ? I18n.tr("Turn on") : I18n.tr("Turn off")
             busy: card.busy
-            enabled: card.monitor.disabled || (card.canTurnOff && !card.mirroring)
-            onClicked: {
-                if (card.monitor.internal)
-                    card.request(["hardware", "laptop-display", card.monitor.disabled ? "on" : "off"]);
-                else
-                    card.request(["hardware", "monitor", "set", card.monitor.name, card.monitor.disabled ? "--on" : "--off"]);
+            enabled: card.canPower
+            hasCursor: card.cursorRow === "power"
+            onHovered: isHovered => {
+                if (isHovered)
+                    card.pointed("power", 0);
             }
+            onClicked: card.pick("power", null)
         }
     }
 
@@ -121,13 +178,29 @@ Column {
             font.pixelSize: Theme.font.bodySmall
         }
 
-        TrackBar {
+        // The cursor's row chrome, as the display panel's slider rows.
+        CursorSurface {
             width: parent.width
-            live: card.device !== null && card.device.kind !== "ddc"
-            value: card.device ? card.device.percent / 100 : 0
-            onMoved: v => {
-                if (card.device)
-                    card.brightness(card.device.id, Math.round(v * 100));
+            height: slider.implicitHeight + Theme.spacing.controlGap
+            hasCursor: card.cursorRow === "brightness"
+
+            HoverHandler {
+                onHoveredChanged: if (hovered)
+                    card.pointed("brightness", -1)
+            }
+
+            TrackBar {
+                id: slider
+
+                anchors.fill: parent
+                anchors.leftMargin: Theme.space(6)
+                anchors.rightMargin: Theme.space(6)
+                live: card.device !== null && card.device.kind !== "ddc"
+                value: card.device ? card.device.percent / 100 : 0
+                onMoved: v => {
+                    if (card.device)
+                        card.brightness(card.device.id, Math.round(v * 100));
+                }
             }
         }
     }
@@ -137,9 +210,11 @@ Column {
         visible: card.settable && card.resolutions.length > 1
         title: I18n.tr("Resolution")
         options: card.resolutions.map(r => ({ value: r, label: Model.resolutionLabel(r) }))
-        current: card.monitor.width + "x" + card.monitor.height
+        current: card.currentResolution
         busy: card.busy
-        onPicked: value => card.request(["hardware", "monitor", "set", card.monitor.name, "--mode", value])
+        cursorIndex: card.cursorRow === "resolution" ? card.cursorIndex : -1
+        onPointed: index => card.pointed("resolution", index)
+        onPicked: value => card.pick("resolution", value)
     }
 
     PillRow {
@@ -147,9 +222,11 @@ Column {
         visible: card.settable && card.rates.length > 1
         title: I18n.tr("Refresh rate")
         options: card.rates.map(r => ({ value: r.rate, label: r.label }))
-        current: Model.nearest(card.rates.map(r => r.rate), card.monitor.refreshRate)
+        current: card.currentRate
         busy: card.busy
-        onPicked: value => card.request(["hardware", "monitor", "set", card.monitor.name, "--mode", Model.modeArg(card.monitor, value)])
+        cursorIndex: card.cursorRow === "refresh" ? card.cursorIndex : -1
+        onPointed: index => card.pointed("refresh", index)
+        onPicked: value => card.pick("refresh", value)
     }
 
     PillRow {
@@ -157,9 +234,11 @@ Column {
         visible: card.settable && card.scales.length > 0
         title: I18n.tr("Scale")
         options: card.scales.map(s => ({ value: s, label: s + "×" }))
-        current: Model.nearest(card.scales, card.monitor.scale)
+        current: card.currentScale
         busy: card.busy
-        onPicked: value => card.request(["hardware", "monitor", "set", card.monitor.name, "--scale", String(value)])
+        cursorIndex: card.cursorRow === "scale" ? card.cursorIndex : -1
+        onPointed: index => card.pointed("scale", index)
+        onPicked: value => card.pick("scale", value)
     }
 
     // `haseen hardware monitor` keeps the corner and moves the neighbours
@@ -171,6 +250,8 @@ Column {
         options: Model.ROTATIONS
         current: card.monitor.transform
         busy: card.busy
-        onPicked: value => card.request(["hardware", "monitor", "set", card.monitor.name, "--transform", String(value)])
+        cursorIndex: card.cursorRow === "rotation" ? card.cursorIndex : -1
+        onPointed: index => card.pointed("rotation", index)
+        onPicked: value => card.pick("rotation", value)
     }
 }

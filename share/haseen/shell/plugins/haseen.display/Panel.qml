@@ -21,7 +21,12 @@ import "Model.js" as Model
 // waiting one replacing older ones. A write the device refuses puts its
 // slider back where it was and says so under the row. Rows are keyed by
 // device id, so the DDC list landing late keeps the backlight row (and a
-// drag on it). Off by default; open it with
+// drag on it). The panel takes the keyboard when it opens (plan 245), as
+// Omarchy's does: the first key shows a cursor on the first row, Up/Down or
+// k/j move it over the sliders and the night light, Left/Right or h/l step
+// a slider 5 % (a keyboard backlight one level), and Enter or Space flips
+// the night light. The pointer on a row takes the cursor too, so one row is
+// lit at a time. Off by default; open it with
 // `haseen shell ipc panel toggle haseen.display` or Setup › Display.
 Column {
     id: root
@@ -54,6 +59,15 @@ Column {
     property var errors: ({})
     // The writes run, for the debugIpc test hook only.
     property var sent: []
+    // The keyboard cursor (plan 245): its row, the night light after the
+    // sliders, and whether a key or the pointer has shown it yet.
+    property int cursor: -1
+    property bool cursorActive: false
+    readonly property int rows: devices.length + (nightlightShown ? 1 : 0)
+    // The percent a key last asked for, by id, until its writes have landed:
+    // keys come faster than a write and its watch, and each steps from the
+    // one before.
+    property var stepping: ({})
     readonly property color subtle: Qt.darker(Theme.foreground, 1.5)
 
     readonly property bool nightlightShown: Plugins.componentUrl("haseen.nightlight", "service") !== "" && Config.isListed("haseen.nightlight") && Config.isEnabled("haseen.nightlight")
@@ -62,6 +76,52 @@ Column {
     // (monitor/Panel.qml:854,906).
     width: Theme.panelWidth(380)
     spacing: Theme.space(14)
+    focus: true
+
+    Component.onCompleted: forceActiveFocus()
+    onRowsChanged: if (cursor >= rows)
+        cursor = Model.cursorStep(cursor, 0, rows)
+    Keys.onPressed: event => event.accepted = key(event.key, event.text)
+
+    // The pointer on row `i`: the cursor goes there.
+    function pointAt(i: int): void {
+        cursorActive = true;
+        cursor = i;
+    }
+
+    // One key; true when taken. Escape is the panel window's (PanelPopup).
+    function key(k: int, text: string): bool {
+        const down = k === Qt.Key_Down || text === "j";
+        const up = k === Qt.Key_Up || text === "k";
+        // Mirrored for a right-to-left language (plan 109), Left moves
+        // forward along a row and a slider, as in Omarchy's PanelKeyCatcher.
+        const forward = LayoutMirroring.enabled ? Qt.Key_Left : Qt.Key_Right;
+        const right = k === forward || text === (LayoutMirroring.enabled ? "h" : "l");
+        const left = k === (LayoutMirroring.enabled ? Qt.Key_Right : Qt.Key_Left) || text === (LayoutMirroring.enabled ? "l" : "h");
+        const enter = k === Qt.Key_Return || k === Qt.Key_Enter || k === Qt.Key_Space;
+        if (!down && !up && !right && !left && !enter)
+            return false;
+        if (!cursorActive || cursor < 0) {
+            pointAt(Model.cursorStep(-1, 0, rows));
+            return true;
+        }
+        if (down || up) {
+            cursor = Model.cursorStep(cursor, down ? 1 : -1, rows);
+        } else if (cursor < devices.length) {
+            if (right || left)
+                step(devices[cursor], right ? 1 : -1);
+        } else if (enter) {
+            Flags.set("nightlight", !Flags.nightlight);
+        }
+        return true;
+    }
+
+    function step(device: var, delta: int): void {
+        const from = stepping[device.id] !== undefined ? Model.valueFor(device, stepping[device.id]) : valueOf(device);
+        const pct = Model.stepPercent(from, device.max, delta);
+        stepping = setEntry(stepping, device.id, pct);
+        send(device, pct);
+    }
 
     function noteValue(id: string, value: int): void {
         if (value < 0 || live[id] === value)
@@ -112,6 +172,8 @@ Column {
         const device = find(id);
         if (!device)
             return;
+        if (!pending.some(p => p.id === id))
+            stepping = setEntry(stepping, id, undefined);
         if (ok) {
             confirmed = setEntry(confirmed, id, Model.valueFor(device, pct));
             errors = setEntry(errors, id, undefined);
@@ -213,6 +275,7 @@ Column {
             id: row
 
             required property var modelData
+            required property int index
             readonly property var device: modelData
             readonly property int value: root.valueOf(device)
             readonly property int shownPercent: slider.dragging ? Math.round(slider.dragValue * 100) : Model.percent(value, device.max)
@@ -281,10 +344,11 @@ Column {
                 CursorSurface {
                     width: parent.width
                     height: slider.implicitHeight + Theme.spacing.controlGap
-                    hasCursor: sliderHover.hovered
+                    hasCursor: root.cursorActive && root.cursor === row.index
 
                     HoverHandler {
-                        id: sliderHover
+                        onHoveredChanged: if (hovered)
+                            root.pointAt(row.index)
                     }
 
                     // Backlights send while dragged (each new level once), a
@@ -337,7 +401,7 @@ Column {
         width: parent.width
         height: nightRow.implicitHeight + Theme.spacing.md
         visible: root.nightlightShown
-        hasCursor: nightMouse.containsMouse
+        hasCursor: root.cursorActive && root.cursor === root.devices.length
 
         Item {
             id: nightRow
@@ -382,7 +446,7 @@ Column {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
                 interactive: false
-                hasCursor: nightMouse.containsMouse
+                hasCursor: root.cursorActive && root.cursor === root.devices.length
                 checked: Flags.nightlight
             }
         }
@@ -393,6 +457,8 @@ Column {
             anchors.fill: parent
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
+            onContainsMouseChanged: if (containsMouse)
+                root.pointAt(root.devices.length)
             onClicked: Flags.set("nightlight", !Flags.nightlight)
         }
     }
