@@ -345,6 +345,68 @@ test("an entry with no exec array still launches by bin", () => {
   )
 })
 
+// Upstream 60270bf (plan 226): a newWindow setting. Without a window flag a
+// profile opens the URL as a tab in its most recent window, often on another
+// workspace.
+test("the newWindow setting adds --new-window for both families", () => {
+  const settings = M.parseSettings({ newWindow: true })
+  assert.deepEqual(
+    M.launchArgs(ENTRIES[0], ["https://x.test"], [], settings),
+    ["--profile-directory=Default", "--new-window", "https://x.test"]
+  )
+  assert.deepEqual(
+    M.launchArgs(ENTRIES[3], ["https://x.test"], [], settings),
+    ["-P", "dev", "--new-window", "https://x.test"]
+  )
+  assert.deepEqual(
+    M.launchArgv(FLATPAK_ZEN, ["https://x.test"], [], settings),
+    ["/usr/bin/flatpak", "run", "--branch=stable", "app.zen_browser.zen",
+     "--new-window", "https://x.test"]
+  )
+})
+
+test("an explicit window flag from the caller beats the setting", () => {
+  const settings = M.parseSettings({ newWindow: true })
+  assert.deepEqual(
+    M.launchArgs(ENTRIES[0], ["https://x.test"], ["--new-tab"], settings),
+    ["--profile-directory=Default", "--new-tab", "https://x.test"]
+  )
+  assert.deepEqual(
+    M.launchArgs(ENTRIES[0], ["https://x.test"], ["--new-window"], settings),
+    ["--profile-directory=Default", "--new-window", "https://x.test"]
+  )
+})
+
+test("newWindow is off unless set, and old callers are unaffected", () => {
+  assert.equal(M.parseSettings({}).newWindow, false)
+  assert.equal(M.parseSettings({ newWindow: "yes" }).newWindow, false)
+  assert.deepEqual(
+    M.launchArgs(ENTRIES[0], ["https://x.test"], []),
+    ["--profile-directory=Default", "https://x.test"]
+  )
+})
+
+test("newWindow adds no flag a browser of unknown family may not take", () => {
+  assert.deepEqual(
+    M.launchArgv(UNKNOWN, ["https://x.test"], [], M.parseSettings({ newWindow: true })),
+    ["nomad-browser", "https://x.test"]
+  )
+})
+
+// Upstream 44b2ae6 (plan 226): the default browser handler is fed strings by
+// every application, so only the launch-mode flags reach the browser.
+test("only known launch-mode flags reach the browser", () => {
+  assert.deepEqual(
+    M.launchArgs(ENTRIES[0], ["https://x.test"],
+      ["--load-extension=/tmp/evil", "--new-tab", "--remote-debugging-port=9222", "-P"]),
+    ["--profile-directory=Default", "--new-tab", "https://x.test"]
+  )
+  assert.deepEqual(
+    M.launchArgs(ENTRIES[3], [], ["--inprivate", "--new-window", "--headless"]),
+    ["-P", "dev", "--private-window", "--new-window"]
+  )
+})
+
 // --------------------------------------------------------------- migration
 
 test("the v2 bash rules file imports by label substring", () => {

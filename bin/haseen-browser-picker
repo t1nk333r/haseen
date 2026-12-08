@@ -14,6 +14,11 @@
 # argv starts in its own scope (uwsm-app, else systemd-run, as Apps.launch);
 # --default goes through `haseen setup default browser browser-picker`;
 # --help prints usage (nothing in haseen probes the browser with it).
+# Plan 226 ports upstream's fixes since 680ad11: only launch-mode flags reach
+# the browser (44b2ae6); --default records the browser it replaces and
+# reports a desktop-specific list that keeps links away (7dcd7ab, 377a275);
+# while the plugin is off, links go back to that browser (7dcd7ab); the
+# fallback honours the newWindow setting (60270bf).
 set -Eeuo pipefail
 # shellcheck source=../share/haseen/lib/common.sh
 source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
@@ -21,6 +26,14 @@ source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/com
 BIN_DIR="$(dirname "$(readlink -f "$0")")"
 SCAN="$BIN_DIR/haseen-browser-scan"
 TARGET="haseen.browser-picker"
+DESKTOP_ID="haseen-browser-picker.desktop"
+# The browser that was the default before --default took it.
+FALLBACK_FILE="$HASEEN_USER_STATE/browser-picker-fallback"
+# Set on the xdg-open this hands a link back through: a second pass means a
+# desktop-specific list still sends links here. Read once and dropped, so a
+# browser started from here does not carry it into the links it opens.
+SECOND_PASS=${HASEEN_BROWSER_PICKER_FALLBACK:-}
+unset HASEEN_BROWSER_PICKER_FALLBACK
 
 usage() {
     cat <<EOF
@@ -38,6 +51,10 @@ first browser found opens the link.
               browser-picker; back with: haseen setup default browser helium)
   --list      print the browsers and profiles it would offer
   --private   a private window, translated per browser family
+
+Of other flags only --incognito, --inprivate, --private-window, --new-window
+and --new-tab reach the browser. While the plugin is off, links go back to
+the browser that was the default before --default.
 EOF
 }
 
@@ -52,12 +69,84 @@ for argument in "$@"; do
     --default) action=default ;;
     --list) action=list ;;
     --private) flags+=("--incognito") ;;
-    -*) flags+=("$argument") ;;
+    # The default browser handler is fed strings by every application on the
+    # system: an arbitrary --flag would hand whoever crafted one the browser's
+    # whole command line, --load-extension included (upstream 44b2ae6).
+    --incognito | --inprivate | --private-window | --new-window | --new-tab) flags+=("$argument") ;;
+    -*) warn "ignoring unrecognized flag: $argument" ;;
     *) urls+=("$argument") ;;
     esac
 done
 
 require_cmds jq
+
+# set_default NAME [--dry-run] — haseen setup default browser NAME. haseen's
+# slot is ~/.config/mimeapps.list (haseen-setup-default writes it with
+# xdg-settings and xdg-mime). xdg-settings refuses while BROWSER is set, which
+# haseen's own session exports, and with XDG_CURRENT_DESKTOP set it reads the
+# desktop-specific list back after writing and undoes the write when that
+# list names another browser (upstream 377a275).
+set_default() {
+    env -u BROWSER XDG_CURRENT_DESKTOP= "$BIN_DIR/haseen-setup-default" browser "$@"
+}
+
+# live_default — the default browser's desktop id as mimeapps.list has it,
+# haseen's slot. Not `haseen setup default browser`, which answers from the
+# env file it wrote last and would miss a default set any other way.
+live_default() {
+    env -u BROWSER XDG_CURRENT_DESKTOP= xdg-settings get default-web-browser 2>/dev/null || true
+}
+
+# browser_name ID — the `haseen setup default browser` name whose dry run
+# sets desktop ID, or nothing: only a browser that command can set back is
+# worth recording. The names are its --help's browser line; should that
+# line's format change, nothing matches and nothing is recorded, the safe
+# side (tests/test-browser-picker.sh pins the parse).
+browser_name() {
+    local id=$1 names name plan
+    names="$("$BIN_DIR/haseen-setup-default" --help 2>/dev/null | sed -n 's/^  browser  *//p')"
+    for name in $names; do
+        # Captured first: grep -q stopping early under pipefail would fail
+        # the pipe with the writer's SIGPIPE.
+        plan="$(set_default "$name" --dry-run 2>/dev/null || true)"
+        if grep -qxF "DRYRUN: xdg-settings set default-web-browser $id" <<<"$plan"; then
+            printf '%s\n' "$name"
+            return 0
+        fi
+    done
+}
+
+# record_fallback — remember the browser --default replaces, for the links
+# that arrive while the plugin is off. Never the picker itself, never
+# Omarchy's omarchy-browser.desktop, which only routes links on, and never a
+# browser haseen cannot set back.
+record_fallback() {
+    local previous name
+    previous="$(live_default)"
+    case "$previous" in
+    "" | "$DESKTOP_ID" | omarchy-browser.desktop) return 0 ;;
+    esac
+    name="$(browser_name "$previous")"
+    [[ -n $name ]] || return 0
+    printf '%s\n' "$name" | write_user_file "$FALLBACK_FILE"
+}
+
+# check_effective — a desktop-specific list (~/.config/hyprland-mimeapps.list,
+# left by an Omarchy install) outranks mimeapps.list when a link is opened.
+# Omarchy's router hands links on to mimeapps.list's browser, so it is fine;
+# any other browser there means links never reach the picker.
+check_effective() {
+    local effective desktop list="" config="${XDG_CONFIG_HOME:-$HOME/.config}"
+    effective="$(xdg-mime query default x-scheme-handler/https 2>/dev/null || true)"
+    case "$effective" in
+    "$DESKTOP_ID" | omarchy-browser.desktop | "") return 0 ;;
+    esac
+    for desktop in ${XDG_CURRENT_DESKTOP//:/ }; do
+        [[ -f $config/${desktop,,}-mimeapps.list ]] && list="$config/${desktop,,}-mimeapps.list" && break
+    done
+    # The browser first: the panel shows this line, and it may be cut short.
+    die "links still go to $effective: ${list:-a desktop-specific mimeapps list} outranks the default; point its x-scheme-handler/http and https at $DESKTOP_ID"
+}
 
 case "$action" in
 list)
@@ -65,9 +154,12 @@ list)
     exit 0
     ;;
 default)
+    record_fallback
     dry=()
     $DRY_RUN && dry=(--dry-run)
-    exec "$BIN_DIR/haseen-setup-default" browser browser-picker "${dry[@]+"${dry[@]}"}"
+    set_default browser-picker "${dry[@]+"${dry[@]}"}"
+    $DRY_RUN || check_effective
+    exit 0
     ;;
 esac
 
@@ -111,7 +203,7 @@ ask_shell() {
 # down still gets every link somewhere: fzf in a terminal, else the first
 # browser found. No ranking, no rules, no learning.
 fallback() {
-    local scan entry id family profile prefix=() argv=() flag term
+    local scan entry id family profile prefix=() argv=() flag term window=false
     scan="$("$SCAN")" || die "could not list browsers"
     [[ $(jq '.entries | length' <<<"$scan") -gt 0 ]] || die "no browser found"
     id="$(jq -r '.entries[0].id' <<<"$scan")"
@@ -135,6 +227,7 @@ fallback() {
         if [[ $family == firefox ]]; then argv+=(-P "$profile"); else argv+=("--profile-directory=$profile"); fi
     fi
     for flag in "${flags[@]+"${flags[@]}"}"; do
+        [[ $flag == --new-window || $flag == --new-tab ]] && window=true
         case "$family:$flag" in
         firefox:--incognito | firefox:--inprivate | firefox:--private) argv+=(--private-window) ;;
         chromium:--private-window | chromium:--private | chromium:--inprivate) argv+=(--incognito) ;;
@@ -144,12 +237,95 @@ fallback() {
         *) argv+=("$flag") ;;
         esac
     done
+    # The one setting the fallback honours: rules and ranking need the shell,
+    # but where the window opens is launch mechanics (upstream 60270bf).
+    if ! $window && [[ $family == firefox || $family == chromium ]] &&
+        load_picker_config && [[ $(jq -r '.settings.newWindow // false' <<<"$PICKER_CONFIG") == true ]]; then
+        argv+=(--new-window)
+    fi
     launch "${argv[@]}" "${urls[@]+"${urls[@]}"}"
+}
+
+# load_picker_config — PICKER_CONFIG: the plugin's entry in the merged
+# shell.json ({} when it is unreadable), its settings and whether it is on.
+# Read once; called directly, never in $(...), or the value would stay in
+# the subshell.
+PICKER_CONFIG=""
+load_picker_config() {
+    if [[ -z $PICKER_CONFIG ]]; then
+        PICKER_CONFIG="$(
+            # shellcheck source=../share/haseen/shell/lib/plugin.sh
+            source "$HASEEN_PATH/shell/lib/plugin.sh" && shell_merged_json 2>/dev/null |
+                jq -c --arg id "$TARGET" '(.plugins[$id] // {}) + {listed: ((.services // []) | index([$id]) != null)}'
+        )" || true
+        [[ -n $PICKER_CONFIG ]] || PICKER_CONFIG="{}"
+    fi
+}
+
+# picker_off — the plugin is turned off in shell.json: not a shell that is
+# slow or down, which keeps the default and gets the fallback.
+picker_off() {
+    load_picker_config
+    [[ $(jq -r 'if .enabled == false or .listed == false then "off" else "on" end' <<<"$PICKER_CONFIG") == off ]]
+}
+
+# notify HEADLINE BODY — best effort: no notification server is no reason to
+# lose the link.
+notify() {
+    run "$BIN_DIR/haseen-notification-send" "$1" "$2" >/dev/null 2>&1 || true
+}
+
+# hand_back — with the picker off, a link must not land on a handler that
+# can only show a terminal list (upstream 7dcd7ab): the browser --default
+# replaced gets the default back, once, and the links open there. 1 when no
+# browser was recorded or it cannot be set.
+hand_back() {
+    local previous="" dry=() url current
+    ((${#urls[@]} > 0)) || return 1
+    [[ -r $FALLBACK_FILE ]] && previous="$(head -n1 "$FALLBACK_FILE")"
+    [[ -n $previous ]] || return 1
+    # Only while the picker still is the default. Once it moved on (another
+    # `haseen setup default browser`, a settings app, xdg-mime), a stray call
+    # here (a file manager's "Open with", a stale association) must not take
+    # it back for a browser chosen long ago; the record is stale.
+    # No answer at all (xdg-settings missing or failing) says nothing about
+    # the default: keep the record for a later link.
+    current="$(live_default)"
+    [[ -n $current ]] || return 1
+    if [[ $current != "$DESKTOP_ID" ]]; then
+        run rm -f -- "$FALLBACK_FILE"
+        return 1
+    fi
+    $DRY_RUN && dry=(--dry-run)
+    set_default "$previous" "${dry[@]+"${dry[@]}"}" >/dev/null 2>&1 || return 1
+    run rm -f -- "$FALLBACK_FILE"
+    notify "Browser Picker is off" "Links open in $previous again, the default browser before the picker."
+    for url in "${urls[@]}"; do
+        run env HASEEN_BROWSER_PICKER_FALLBACK=1 xdg-open "$url"
+    done
+    exit 0
+}
+
+# off_notice — once a session: links take the fallback because the picker is
+# off and no earlier browser is known.
+off_notice() {
+    local marker="${XDG_RUNTIME_DIR:-/tmp}/haseen-browser-picker-off"
+    [[ -e $marker ]] && return 0
+    run touch -- "$marker"
+    notify "Browser Picker is off" "Choose a default browser: haseen setup default browser <name>"
 }
 
 dir="$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/haseen-browser.XXXXXX")"
 trap 'rm -rf "$dir"' EXIT
 
+if [[ -n $SECOND_PASS ]]; then
+    # A link handed back came straight here again: open it, never loop.
+    fallback
+fi
+if picker_off; then
+    hand_back || off_notice
+    fallback
+fi
 if ask_shell; then
     argv=()
     [[ -s $dir/selection ]] && mapfile -t -d '' argv <"$dir/selection"

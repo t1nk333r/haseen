@@ -124,7 +124,7 @@ done
 if command -v node >/dev/null; then
     capture node "$PLUGINS/haseen.browser-picker/tests/model.test.js"
     assert_status "browser-picker model suite (the fork's)" 0 "$STATUS"
-    assert_contains "browser-picker model suite count" "$OUTPUT" "44 passed"
+    assert_contains "browser-picker model suite count" "$OUTPUT" "49 passed"
     capture node "$PLUGINS/haseen.vpn/tests/run.js"
     assert_status "VPN model suite (the fork's)" 0 "$STATUS"
     assert_contains "VPN model suite count" "$OUTPUT" "176 passed, 0 failed"
@@ -133,7 +133,7 @@ else
 fi
 capture bash "$PLUGINS/haseen.browser-picker/tests/scan.test.sh"
 assert_status "browser scanner suite (the fork's, on fixtures)" 0 "$STATUS"
-assert_contains "browser scanner suite count" "$OUTPUT" "27 passed"
+assert_contains "browser scanner suite count" "$OUTPUT" "29 passed"
 
 # --- typist: the worker -------------------------------------------------------------
 sandbox adopted-typist
@@ -263,6 +263,11 @@ cp "$HASEEN_PATH/default/applications/haseen-browser-picker.desktop" "$apps/"
 export HASEEN_BROWSER_DESKTOP_DIRS="$apps"
 # The fallback asks in a terminal when it has one; this machine may.
 export TERMINAL=no-such-terminal
+# The shim asks the shell only while the plugin is on (plan 226); off, links
+# go back to the browser before the picker (tests/test-browser-picker.sh).
+capture haseen plugin enable haseen.browser-picker
+# --default reads the current default; never the machine's own.
+stub xdg-settings 'exit 1'
 capture haseen browser picker --list
 assert_eq "the shim lists every browser, never itself" "Alpha
 Beta" "$OUTPUT"

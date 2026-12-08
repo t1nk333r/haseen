@@ -520,6 +520,43 @@ flagged=$(ff_flagged "$(ff_scan "$root")")
   || fail "a stale last_used did not fall back to the Default directory" "$flagged"
 ok
 
+# --- Zen keeps profiles in ~/.zen or, XDG-following, ~/.config/zen ----------
+# Upstream 93f9136 (plan 226): the first home with a readable profiles.ini
+# wins, so a leftover ~/.zen from before the move cannot hide the profiles in
+# use. Readable, not merely present: a profiles.ini nobody can read is no
+# record of anything.
+root=$(ff_store zen-xdg <<'INI'
+[Profile0]
+Name=Work
+IsRelative=1
+Path=bxx3i60i.Work
+
+[Profile1]
+Name=Admin
+IsRelative=1
+Path=bsvg76f9.Admin
+INI
+)
+mkdir -p "$root/home/.zen"
+zout=$(ff_scan "$root")
+[[ $(jq -r '[.entries[].profile] | sort | join(",")' <<<"$zout") == "Admin,Work" ]] \
+  || fail "an empty ~/.zen hid the profiles under ~/.config/zen" "$zout"
+ok
+
+printf '[Profile0]\nName=Gone\nIsRelative=1\nPath=x.Gone\n' >"$root/home/.zen/profiles.ini"
+chmod 000 "$root/home/.zen/profiles.ini"
+if [[ -r $root/home/.zen/profiles.ini ]]; then
+  ok # root reads anything; the case cannot be built here
+else
+  zout=$(ff_scan "$root")
+  [[ $(jq -r '[.entries[].profile] | sort | join(",")' <<<"$zout") == "Admin,Work" ]] \
+    || fail "an unreadable ~/.zen/profiles.ini hid the profiles under ~/.config/zen" "$zout"
+  jq -e '[.entries[] | select(.generic)] | length == 0' >/dev/null <<<"$zout" \
+    || fail "a Zen with two profiles was listed as one generic row" "$zout"
+  ok
+fi
+chmod 600 "$root/home/.zen/profiles.ini"
+
 if (( failed )); then
   echo "$failed failed, $((passed - failed)) passed"
   exit 1

@@ -11,7 +11,8 @@
 # only supplies labels, icons, config-dir hints and family overrides.
 # haseen changes: the picker's own entry is haseen-browser-picker (and the
 # fork's browser-picker is skipped too, so neither can be offered as a
-# browser); the test seam is HASEEN_BROWSER_DESKTOP_DIRS; --help.
+# browser); the test seam is HASEEN_BROWSER_DESKTOP_DIRS; --help; a
+# profiles.ini must be readable to count (upstream 93f9136, plan 226).
 #
 #   { "entries": [ { "id", "label", "browser", "family", "bin", "exec",
 #                    "profile", "icon", "generic", "default" }, ... ] }
@@ -256,7 +257,10 @@ runnable() { # a TryExec or Exec program name
 family_of_dir() {
   local dir=$1 candidate
   [[ -d $dir ]] || { printf ''; return 0; }
-  if [[ -e "$dir/profiles.ini" ]]; then printf 'firefox'; return 0; fi
+  # Readable, not merely present (upstream 93f9136): Zen's XDG builds moved
+  # their profiles from ~/.zen to ~/.config/zen, and a profiles.ini left in
+  # the old home that cannot be read must not claim the browser.
+  if [[ -r "$dir/profiles.ini" ]]; then printf 'firefox'; return 0; fi
   if [[ -e "$dir/Local State" ]]; then printf 'chromium'; return 0; fi
   for candidate in "$dir"/Profile\ *; do
     [[ -d $candidate ]] && { printf 'chromium'; return 0; }

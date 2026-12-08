@@ -2,7 +2,7 @@
 // 2026 K53N0), via the owner's fork t1nk33r.browser-picker 1.0.0-t1nk33r.1;
 // see LICENSE and UPSTREAM.md beside this file.
 // haseen change: the routing file (~/.config/haseen/browser-picker.json)
-// holds the rules only; the four settings are the plugin's own settings in
+// holds the rules only; the settings are the plugin's own settings in
 // shell.json, so serializeConfig writes no `settings` and the service merges
 // parseSettings(plugin settings) into the config it ranks with.
 //
@@ -93,7 +93,12 @@ var DEFAULT_SETTINGS = {
   // Keep browsers that have no separate profiles at the top of the list. They
   // are otherwise scattered alphabetically among dozens of named profiles,
   // which buries the simplest choice — "just open Firefox" — the deepest.
-  genericFirst: true
+  genericFirst: true,
+  // Open every link in a new window rather than a tab. A tab lands in that
+  // profile's most recent window, which is routinely on another workspace,
+  // so the click pulls focus somewhere else entirely. Off by default because
+  // tab-hoarders feel exactly the opposite way about it (upstream 60270bf).
+  newWindow: false
 }
 
 function parseSettings(raw) {
@@ -103,7 +108,8 @@ function parseSettings(raw) {
     autoOpenRules: given.autoOpenRules !== false,
     learnRules: given.learnRules !== false,
     promptAfter: isFinite(after) ? Math.max(2, Math.min(20, after)) : DEFAULT_SETTINGS.promptAfter,
-    genericFirst: given.genericFirst !== false
+    genericFirst: given.genericFirst !== false,
+    newWindow: given.newWindow === true
   }
 }
 
@@ -403,6 +409,19 @@ function isPrivateFlag(flag) {
   return PRIVATE_FLAGS.indexOf(flag) >= 0
 }
 
+// The launch-mode flags the picker understands, and nothing else rides
+// through: the default browser handler is fed strings by every application on
+// the system, and forwarding an arbitrary --flag hands whoever crafted one the
+// browser's whole command line, --load-extension included (upstream 44b2ae6).
+// The shim drops the rest too; this is the same rule for a request that
+// reached the service some other way.
+var WINDOW_FLAGS = ["--new-window", "--new-tab"]
+var LAUNCH_FLAGS = PRIVATE_FLAGS.concat(WINDOW_FLAGS)
+
+function isLaunchFlag(flag) {
+  return LAUNCH_FLAGS.indexOf(flag) >= 0
+}
+
 // argv for one launch, without the binary. Kept here rather than in the shim
 // so the same rules are visible to the tests.
 //
@@ -410,7 +429,11 @@ function isPrivateFlag(flag) {
 // private flag by grepping the default browser's --help for MOZ_LOG and this
 // picker answers that probe with silence. Translating it for the Firefox family
 // is therefore not an edge case, it is the normal path.
-function launchArgs(entry, urls, flags) {
+//
+// settings.newWindow adds --new-window, which both families understand, unless
+// the caller passed --new-window or --new-tab itself: whoever passed --new-tab
+// meant it. A browser of unknown family gets no flag it did not ask for.
+function launchArgs(entry, urls, flags, settings) {
   var args = []
   if (!entry) return args
 
@@ -420,8 +443,11 @@ function launchArgs(entry, urls, flags) {
   }
 
   var list = flags || []
+  var windowFlagGiven = false
   for (var i = 0; i < list.length; i++) {
     var flag = list[i]
+    if (!isLaunchFlag(flag)) continue
+    if (WINDOW_FLAGS.indexOf(flag) >= 0) windowFlagGiven = true
     if (entry.family === "firefox" && (flag === "--incognito" || flag === "--inprivate")) {
       args.push("--private-window")
     } else if (entry.family === "chromium" && (flag === "--private-window" || flag === "--private")) {
@@ -434,6 +460,11 @@ function launchArgs(entry, urls, flags) {
     } else {
       args.push(flag)
     }
+  }
+
+  var knownFamily = entry.family === "firefox" || entry.family === "chromium"
+  if (settings && settings.newWindow === true && !windowFlagGiven && knownFamily) {
+    args.push("--new-window")
   }
 
   var targets = urls || []
@@ -451,8 +482,8 @@ function launchPrefix(entry) {
 }
 
 // The complete, ready-to-run argv for one choice.
-function launchArgv(entry, urls, flags) {
-  return launchPrefix(entry).concat(launchArgs(entry, urls, flags))
+function launchArgv(entry, urls, flags, settings) {
+  return launchPrefix(entry).concat(launchArgs(entry, urls, flags, settings))
 }
 
 // ----------------------------------------------------------------- migration
@@ -603,6 +634,7 @@ if (typeof module !== "undefined" && module.exports) {
     launchPrefix: launchPrefix,
     launchArgv: launchArgv,
     isPrivateFlag: isPrivateFlag,
+    isLaunchFlag: isLaunchFlag,
     legacyLabel: legacyLabel,
     migrateLegacyRules: migrateLegacyRules,
     adoptRenamedEntries: adoptRenamedEntries
