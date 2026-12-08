@@ -44,7 +44,7 @@ findings reproduced; none was dropped.
 | 6 | Themegen: back on My wallpapers the old filter still applies under an empty field (`P/haseen.themegen/Panel.qml:363-374`: `input.text = ""` changes nothing when the field was already empty on Wallhaven, so `onTextChanged` never resets `query`) | `setSource` clears `query` next to the field | `tests/test-themegen-keys.sh`: filter, switch to Wallhaven and back; the filter is empty and all six pictures show | themegen |
 | 7 | Themegen: a Wallhaven download that lands after switching to My wallpapers replaces the local pick, and the local pick's Save/Apply stay disabled for the whole download (`Panel.qml:112`, `:260-266`, `:391-409`) | `useDownload` and `downloadFailed` return when the source is local (`awaitDownload` too, though `started` only comes from `select()`, `P/haseen.themegen/WallhavenGrid.qml:115-127`); `ready` and `confirm` count the download only on Wallhaven; a download's notes are not shown while the local images are | `tests/test-themegen-keys.sh` with `SLOW_GET`: Enter on a cell, switch to My wallpapers; the local pick is ready during the download and stays after it lands | themegen |
 | 8 | Themegen: AVIF images are listed though `haseen theme generate` refuses them (`Panel.qml:536-543` used `Images.EXTENSIONS`; `bin/haseen-theme-generate:31` lists jpg jpeg png webp gif bmp) | the scan asks `find` for `Images.extensionsFor(false)`, the background list plan 197 added for haseen.imagepicker | `tests/test-themegen-keys.sh`: a `0.avif` beside the six JPEGs; the panel's first state still counts six (seven on `main`) | themegen |
-| 9 | Themegen: the name note and Save/Apply speak for the name previewed last, not the one typed: `onTextEdited` only set `name` (`Panel.qml:854-873`), and the Save/Apply pills take no focus, so `editingFinished` never ran before a click | `previewName` records the name each preview was made for (as `previewImage` does the image) and `ready` needs it to be `name`; a valid name typed is previewed at once (`previewQueued` folds a burst of keys into one more run); `write()` says "previewing %1…" instead of returning silently | `tests/test-themegen-keys.sh` with a new `SLOW_PREVIEW`: a key typed in the name field leaves nothing ready, Enter says "previewing cx…" and keeps the field, then the preview lands and Enter saves under the typed name | themegen |
+| 9 | Themegen: the name note and Save/Apply speak for the name previewed last, not the one typed: `onTextEdited` only set `name` (`Panel.qml:854-873`), and the Save/Apply pills take no focus, so `editingFinished` never ran before a click | `previewName` records the name each preview was made for (as `previewImage` does the image) and `ready` needs it to be `name`; a valid name typed is previewed at once (`previewQueued` folds a burst of keys into one more run), and `refresh()` runs nothing for an invalid name and drops a run queued while the name was still valid (review): typing `ab!` during a preview otherwise ran the queued preview without `--name` (`Themegen.js` `baseArgv` passes only a valid one), so its note spoke for the picture's own name; `write()` says "previewing %1…" instead of returning silently | `tests/test-themegen-keys.sh` with a new `SLOW_PREVIEW`: a key typed in the name field leaves nothing ready, Enter says "previewing cx…" and keeps the field, then the preview lands and Enter saves under the typed name; `xy!` typed during a slow preview runs only the preview of `cx` | themegen |
 | 10 | Themegen: a filter with no match leaves a blank grid, the previous palette without its picture and a red name field (`Panel.qml:215-225`, `:851`) | `pick()` drops the palette with the picture; the name field turns urgent only while a picture is picked; a subtle line over the empty strip says "Loading…" during the scan or `No matches for "%1"` (both strings existed), as a plain Text, not MenuEmptyState, which carries the `[menu]` card colours | `tests/test-themegen-keys.sh`: `setQuery zzz` shows no picture, no palette, nothing ready and the no-match line; clearing it previews a picture again | themegen |
 | 11 | Themegen: after a mouse click the keyboard stays in the search or name field: a local card click only moved `strip.currentIndex` (`Panel.qml:762`), a Wallhaven click left the stage at search, and Enter in the name field kept the focus there (`:872`) | a local card click sets the images stage; `awaitDownload` (a Wallhaven pick, by key or click) sets the palette stage; Enter in the name field moves to the palette once it saved, deferred with `Qt.callLater` so the same Return does not reach the panel, and keeps the field while a preview is still to land | `tests/test-themegen-keys.sh`: a real mouse click (the harness's new `clickCard`) on the second card, then `l` moves the selection (not the filter); a click on a Wallhaven card ends on the palette with the picture downloaded; Enter in the name field ends on the palette | themegen |
 
@@ -67,6 +67,11 @@ test harness, which clicks the Nth visible picture card through QtTest.
 - **A failed download's error while My wallpapers shows.** Dropped with the
   download's other notes: it is about a pick the user left, and the
   Wallhaven grid shows its own state when they return.
+- **Re-placing the pill when its monitor goes away.** The pill keeps the
+  screen focused when the recording started (finding 2); if that monitor is
+  unplugged mid-recording, the pill is not moved to another one (review
+  note). The recording itself is unaffected, and the toolbar and the
+  controller's Guide button still stop it.
 - **Quick Look's doubled key line** (the audit's "also seen, not filed"): the
   header hint and Quick Look's footer both show it. Not a filed finding;
   left for a later cleanup.
@@ -112,9 +117,11 @@ Each finding's checks were run against `main`'s code (a detached worktree of
 - `tests/test-trigger.sh` 249/249 (244/249 on `main`: the two new fallback
   cases and the window-recording notice);
 - `tests/test-omasnap.sh` 260/260 (259/260 on `main`: the notice);
-- `tests/test-themegen-keys.sh` 107/107 (78/107 on `main`, where the AVIF
-  makes the first state count seven and the later checks cascade; 90/107 on
-  `main` without the AVIF, every plan 233 check failing on its own).
+- `tests/test-themegen-keys.sh` 112/112 (of the first 107, 78 pass on
+  `main`, where the AVIF makes the first state count seven and the later
+  checks cascade, and 90 on `main` without the AVIF, every plan 233 check
+  failing on its own; the review's invalid-name check, 111/112 on the first
+  head of this branch).
 
 The affected selection, lint, docs and secrets results are in the pull
 request.

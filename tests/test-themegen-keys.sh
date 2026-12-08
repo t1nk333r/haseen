@@ -390,6 +390,22 @@ assert_eq "name: saved under the name typed" \
     "theme generate $PICS/c.jpg --scheme content --mode light --name cx --no-apply" "$(applies)"
 ipc haseen.themegen setName "" >/dev/null
 until_state "name: back to the picture's name" '.name == "c" and .ready'
+# A preview queued while the name was valid is dropped when the name turns
+# invalid before it runs: `x` starts a run, `y` queues one, `!` makes the name
+# one the CLI refuses. The panel never passes an invalid --name, so before the
+# fix the queued run previewed the picture's own name instead.
+touch "$SANDBOX/SLOW_PREVIEW"
+: >"$LOG"
+ipc haseen.themegen focusName >/dev/null
+typed "xy!"
+until_state "name: the run for the valid name ends" '.name == "cxy!" and (.busy | not)'
+assert_eq "name: only the valid name was previewed" "theme generate $PICS/c.jpg --scheme content --mode light --name cx --json" "$(grep -e '--json' "$LOG" || true)"
+assert_eq "name: and no error for it" '[false,""]' "$(s '[.ready, .notice]')"
+rm "$SANDBOX/SLOW_PREVIEW"
+ipc haseen.themegen setName "" >/dev/null
+until_state "name: back to the picture's name again" '.name == "c" and .ready'
+key Return
+until_state "name: saved, the palette takes the keys again" '.stage == "palette" and (.nameFocus | not)'
 
 # Wallhaven: the grid, paging and the download before Apply.
 ipc haseen.themegen setSource wallhaven >/dev/null

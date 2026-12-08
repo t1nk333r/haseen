@@ -216,6 +216,13 @@ Column {
     function refresh(): void {
         if (image === "")
             return;
+        // A name the CLI would refuse (the field shows it in red): no run,
+        // and a run queued while it was still valid is dropped, so typing
+        // `ab!` never flashes the CLI's error mid-word (plan 233).
+        if (!Model.validName(name)) {
+            previewQueued = false;
+            return;
+        }
         if (previewProc.running) {
             previewQueued = true;
             return;
