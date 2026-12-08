@@ -292,6 +292,7 @@ ShellRoot {
             visible: widget.visible,
             width: widget.implicitWidth,
             text: widget.text,
+            tip: widget.barTooltip,
             main: Keyboard.mainKeyboard,
             idInks: shellRoot.idInks(panel.item),
             layouts: Keyboard.layouts.length,
@@ -449,6 +450,10 @@ QML
     assert_status "the harness completes in the real engine" 0 "$STATUS"
     assert_eq "us,ara: the widget shows EN" '"EN"' "$(s 0 .text)"
     assert_eq "us,ara: the widget takes room" "true" "$(jq '.[0] | .visible and .width > 0' <<<"$RESULT")"
+    # Hover text (plan 243): the layout's name and the fcitx5 switch key, as
+    # Omarchy's KeyboardLayoutModel.inputTooltip writes it.
+    assert_eq "us,ara: the hover text names the layout and the switch key" '"English (US) · Super + I"' "$(s 0 .tip)"
+    assert_eq "an activelayout switch: the hover text follows" '"Arabic · Super + I"' "$(s 1 .tip)"
     assert_eq "the main keyboard and its layouts come from one devices read" '["at-translated-set-2-keyboard",2]' \
         "$(jq -c '.[0] | [.main, .layouts]' <<<"$RESULT")"
     assert_eq "startup flashes no OSD (the lock read is only the baseline)" "false" "$(s 0 .shown)"

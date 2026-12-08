@@ -14,7 +14,10 @@ import "Title.js" as Title
 // long title keeps its head and tail around a middle ellipsis within
 // `maxChars` characters; `maxWidth` (pixels, 0 = none) is an optional clamp
 // for a narrow bar, with an end ellipsis as its backstop. No window, or a
-// vertical bar (a title does not read sideways), takes no room.
+// vertical bar (a title does not read sideways), takes no room. A title the
+// bar shows short, by characters, by the pixel clamp or by dropping the app's
+// name, has the whole title as its hover text, as Omarchy's widget shows it
+// (ActiveWindow.qml:63; plan 243).
 //
 // A left click focuses the window; a middle or right click closes it, as in
 // the owner's fork. Off by default.
@@ -30,10 +33,13 @@ BarButton {
     property var toplevel: ToplevelManager.activeToplevel
     readonly property string title: Title.titleOf(toplevel)
     readonly property bool active: title !== "" && !vertical
+    readonly property string shown: Title.withoutAppName(title, toplevel ? toplevel.appId : "")
+    readonly property bool cut: active && (text !== title || (maxTextWidth > 0 && labelWidth >= maxTextWidth))
+    readonly property string barTooltip: cut ? title : ""
 
     visible: active
     implicitWidth: active ? contentWidth : 0
-    text: Title.label(Title.withoutAppName(title, toplevel ? toplevel.appId : ""), settings.maxChars)
+    text: Title.label(shown, settings.maxChars)
     maxTextWidth: Math.max(0, Number(settings.maxWidth) || 0)
 
     onClicked: button => {

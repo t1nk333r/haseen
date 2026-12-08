@@ -329,12 +329,22 @@ ShellRoot {
 
     function snap(): var {
         return {
-            aw: { visible: aw.visible, width: aw.implicitWidth, text: aw.text, activated: fake.activated, closed: fake.closed },
+            aw: { visible: aw.visible, width: aw.implicitWidth, text: aw.text, tip: aw.barTooltip, activated: fake.activated, closed: fake.closed },
+            awWhole: { text: awWhole.text, tip: awWhole.barTooltip },
+            awPlain: { text: awPlain.text, tip: awPlain.barTooltip },
+            awClamped: { tip: awClamped.barTooltip },
             up: { visible: up.visible, width: up.implicitWidth, text: up.text, glyph: up.glyph, failed: up.failed },
             panel: { lines: panel.result ? panel.result.lines.length : -1, repo: panel.result ? panel.result.repo : -1 },
             nook: { visible: nook.visible, width: nook.implicitWidth, glyph: nook.glyph, highlighted: nook.highlighted, registered: host.nookItem === nook, calls: host.calls },
             inert: { hosted: inert.hosted, visible: inert.visible }
         };
+    }
+
+    QtObject {
+        id: plain
+
+        property string title: "Notes"
+        property string appId: "foot"
     }
 
     QtObject {
@@ -361,6 +371,27 @@ ShellRoot {
                 id: aw
                 pluginId: "haseen.active-window"
                 settings: ({ maxChars: 9 })
+                toplevel: fake
+            }
+
+            // The same window with room for its title, and with room by
+            // characters but a 40 px clamp (plan 243's hover text).
+            Aw.Widget {
+                id: awWhole
+                pluginId: "haseen.active-window"
+                toplevel: fake
+            }
+
+            Aw.Widget {
+                id: awPlain
+                pluginId: "haseen.active-window"
+                toplevel: plain
+            }
+
+            Aw.Widget {
+                id: awClamped
+                pluginId: "haseen.active-window"
+                settings: ({ maxWidth: 40 })
                 toplevel: fake
             }
 
@@ -483,6 +514,13 @@ QML
     assert_eq "active-window: takes room with a window" "true" "$(jq '.[0].aw | .visible and .width > 0' <<<"$RESULT")"
     assert_eq "active-window: left focuses, middle and right close" '[1,2]' "$(jq -c '.[1].aw | [.activated, .closed]' <<<"$RESULT")"
     assert_eq "active-window: no window takes no room" '[false,0]' "$(jq -c '.[2].aw | [.visible, .width]' <<<"$RESULT")"
+    # Hover text (plan 243): the whole title only when the bar cut it.
+    assert_eq "active-window: a cut title's hover text is the whole title" '"A rather long window title, really - foot"' "$(s 0 .aw.tip)"
+    assert_eq "active-window: a title shown without its app's name has the whole title as hover text" \
+        '["A rather long window title, really","A rather long window title, really - foot"]' "$(jq -c '.[0].awWhole | [.text, .tip]' <<<"$RESULT")"
+    assert_eq "active-window: a title shown whole has no hover text" '["Notes",""]' "$(jq -c '.[0].awPlain | [.text, .tip]' <<<"$RESULT")"
+    assert_eq "active-window: a title the pixel clamp elides has hover text" '"A rather long window title, really - foot"' "$(s 0 .awClamped.tip)"
+    assert_eq "active-window: no window, no hover text" '""' "$(s 2 .aw.tip)"
     assert_eq "updates: the split count from the check" '"2+1"' "$(s 0 .up.text)"
     assert_eq "updates: shown while updates wait" "true" "$(jq '.[0].up | .visible and .width > 0 and (.failed | not)' <<<"$RESULT")"
     assert_contains "updates: a left click runs haseen update in its own scope" "$CALLS" "systemd-run --user --scope --slice=app-graphical.slice --collect --quiet --unit=app-haseen-haseen_update-"

@@ -17,13 +17,21 @@ function pickIndex(players) {
     return i < 0 ? 0 : i;
 }
 
-// "Artist - Title", or the title alone; the player identity when untitled.
+// "Artist - Title", or the title alone; the artist alone when untitled, the
+// player identity when neither is shown.
 function label(title, artist, identity, showArtist) {
     const t = String(title || "").trim();
     const a = String(artist || "").trim();
     if (t === "")
-        return String(identity || "").trim();
+        return showArtist && a !== "" ? a : String(identity || "").trim();
     return showArtist && a !== "" ? a + " - " + t : t;
+}
+
+// Whether a player has a track to show: a title or an artist. A player with
+// neither (a browser after its video ended) is hidden from the bar, as
+// Omarchy's media BarWidget.qml:14,27 hides it (plan 243).
+function hasTrack(title, artist) {
+    return String(title || "").trim() !== "" || String(artist || "").trim() !== "";
 }
 
 // Cut to max characters with "…". Counted by code point (surrogate pairs
