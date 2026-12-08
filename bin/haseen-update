@@ -156,11 +156,22 @@ reboot_hint() {
     fi
 }
 
+# recount — the bar's count comes from haseen update check's cache, last
+# written before anything was upgraded; counting again once the packages are
+# done drops it to what is left within the bar's minute, not its 30-minute
+# check (plan 230). The check reads a private copy of the databases and
+# changes nothing, and a failed one leaves the update's own result alone.
+recount() {
+    $DRY_RUN && return 0
+    "$HASEEN_EXE" update check --force >/dev/null 2>&1 || true
+}
+
 update_system() {
     update_pacman
     update_aur
     update_flatpak
     run_post_update_hooks
+    recount
     reboot_hint
 }
 
@@ -270,6 +281,7 @@ update_rest() {
     run_post_update_hooks
     sudo_keep_warm_stop
     update_aur
+    recount
     if [[ ${HASEEN_UPDATE_TREE_CHANGED:-0} == 1 ]]; then
         info "reloading the desktop"
         self_update_reload_desktop

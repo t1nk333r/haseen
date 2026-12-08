@@ -3,7 +3,7 @@
   "id": "haseen.battery",
   "name": "Battery",
   "version": "2.0.0",
-  "description": "Battery level via UPower (hidden without a battery), low and critical battery notifications with an optional critical action, and a power panel: charge, time left, power draw, health, the last 24 hours and the last sleep, power profile and charge limit",
+  "description": "Battery level via UPower (hidden without a battery; a right click shows or hides the charge), low and critical battery notifications with an optional critical action, and a power panel: charge, time left, power draw, health, the last 24 hours and the last sleep, power profile and charge limit",
   "kinds": [
     "bar-widget",
     "service",
@@ -18,7 +18,7 @@
     "showPercentage": {
       "type": "boolean",
       "default": false,
-      "description": "Show the charge left of the icon in the bar"
+      "description": "Show the charge left of the icon in the bar (a right click on the widget toggles and saves it)"
     },
     "warnAt": {
       "type": "integer",
@@ -42,6 +42,7 @@
     }
   },
   "permissions": [
-    "exec"
+    "exec",
+    "files:write"
   ]
 }

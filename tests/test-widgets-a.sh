@@ -83,7 +83,20 @@ assert_eq "privacy, media's bar label, workspaces, calendar never poll (no Timer
 assert_eq "flags come from qs.Haseen Flags, never an own watcher" "" \
     "$(grep -rn 'flags/' "${dirs[@]}" --include='*.qml' || true)"
 assert_contains "privacy red dot reads Flags.recording" "$(cat "$PLUGINS/haseen.privacy/Widget.qml")" "Flags.recording"
-assert_contains "clock click toggles the calendar panel" "$(cat "$PLUGINS/haseen.clock/Widget.qml")" '"ipc", "call", "panel", "toggle", calendar'
+assert_contains "clock click toggles the calendar panel in its own shell" "$(cat "$PLUGINS/haseen.clock/Widget.qml")" \
+    '["qs", "ipc", "--pid", String(Quickshell.processId), "call", "panel", "toggle", calendar]'
+# By pid, not by config path: `qs -p` reaches the newest instance of the
+# tree, which a second shell from it (a test, an overlapping reload) can be
+# (plan 230).
+assert_eq "no bar widget addresses IPC by config path" "" \
+    "$(grep -rn '"-p", Quickshell.shellDir' "$PLUGINS"/*/Widget.qml || true)"
+# A process's command line is anyone's text: rich text would draw its tags
+# and fetch an <img> (plan 230).
+sysusage_panel="$(cat "$PLUGINS/haseen.sysusage/Panel.qml")"
+assert_eq "every Text in the sysusage panel is plain text" \
+    "$(grep -cE '^ *Text \{' <<<"$sysusage_panel")" "$(grep -c 'textFormat: Text.PlainText' <<<"$sysusage_panel")"
+assert_contains "the process name is plain text" "$(grep -A4 'id: name' <<<"$sysusage_panel")" "textFormat: Text.PlainText"
+assert_not_contains "the panel comment no longer names top" "$sysusage_panel" "top -b -n 2"
 assert_eq "clock opens haseen.calendar by default" "haseen.calendar" "$(jq -r '.settings.calendar.default' "$PLUGINS/haseen.clock/manifest.json")"
 assert_contains "workspaces keeps the Omarchy MIT notice" "$(cat "$PLUGINS/haseen.workspaces/Widget.qml")" "MIT, Copyright (c) David"
 

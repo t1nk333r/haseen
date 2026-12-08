@@ -28,11 +28,13 @@ BarButton {
     implicitWidth: adapter ? contentWidth : 0
 
     // Left click opens the panel; right click toggles power (the owner's
-    // tailscale widget convention).
+    // tailscale widget convention, Omarchy's Panel.qml:638-661) through the
+    // rfkill helper: BlueZ refuses Powered while rfkill blocks the radio,
+    // which is how the helper and an airplane key turn it off (plan 230).
     onClicked: button => {
         if (button === Qt.RightButton) {
             if (adapter)
-                adapter.enabled = !adapter.enabled;
+                Quickshell.execDetached([Paths.haseenPath + "/omarchy/bin/omarchy-bluetooth-power", root.on ? "off" : "on"]);
             return;
         }
         Quickshell.execDetached(["qs", "ipc", "--pid", String(Quickshell.processId), "call", "panel", "toggle", root.pluginId]);
