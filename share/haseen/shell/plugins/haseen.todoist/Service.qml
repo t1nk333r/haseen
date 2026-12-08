@@ -20,6 +20,9 @@ import "Model.js" as Model
 // haseen-todoist.sh instead of curl with a header file the shell kept in sync;
 // the keyboard-shortcut recorder is gone (it edited the user's Hyprland
 // bindings); the rotating header phrases are gone (a 2.8 s cosmetic timer).
+// Upstream 1.15-1.16 (Aryan-Techie/omarchy-todoist@367fd54, plan 228): the
+// project names behind each row's "#Project @label" line, and quick add's
+// "@word" matched to a label the way the app's autocomplete does.
 Scope {
     id: root
 
@@ -41,6 +44,9 @@ Scope {
     property string barCountMode: "hide"
     property int panelWidth: 340
     property int panelHeight: 480
+    // The "#Project  @label" line under each task (upstream 1.15); off until
+    // Settings turns it on.
+    property bool showTaskMeta: false
 
     property bool panelOpen: false
 
@@ -84,6 +90,10 @@ Scope {
     property bool quickAddSubmitting: false
     // Bumped when a quick add went through, so the panel can clear its field.
     property int quickAddDone: 0
+
+    // Project names by id for that line, from one /projects page. Fetched
+    // while it is empty and the line is on, kept until the token changes.
+    property var projectsById: ({})
 
     readonly property int overdueCount: {
         let n = 0;
@@ -167,6 +177,8 @@ Scope {
         root.hasToken = true;
         root.tokenInvalid = false;
         root.failure = null;
+        // Another token may be another account, with other projects.
+        root.projectsById = {};
         root.saveSettings({ apiToken: value });
         // The first request reads the file the write above creates.
         root.refreshAfterWrite = true;
@@ -177,6 +189,7 @@ Scope {
         // removed: stop it and reset everything that describes that account.
         listProc.running = false;
         barCountProc.running = false;
+        projectsProc.running = false;
         root.listFetch = null;
         root.barCountFetch = null;
         root.barCountPending = false;
@@ -188,6 +201,7 @@ Scope {
         root.lastSyncedAt = 0;
         root.hasToken = false;
         root.tasks = [];
+        root.projectsById = {};
         root.failure = null;
         root.tokenInvalid = false;
         root.writes = root.writes.concat([{ verb: "clear-token" }]);
@@ -225,6 +239,14 @@ Scope {
         root.saveSettings({ panelWidth: root.panelWidth, panelHeight: root.panelHeight });
     }
 
+    function setShowTaskMeta(value: bool): void {
+        if (value === root.showTaskMeta)
+            return;
+        root.showTaskMeta = value;
+        root.saveSettings({ showTaskMeta: value });
+        root.fetchProjects();
+    }
+
     function loadSettings(text: string): void {
         // A reload between two queued writes holds the older of them; the
         // reload after the last write is the one to show.
@@ -237,6 +259,7 @@ Scope {
         root.barCountMode = s.barCountMode;
         root.panelWidth = s.panelWidth;
         root.panelHeight = s.panelHeight;
+        root.showTaskMeta = s.showTaskMeta;
         const first = !root.settingsLoaded;
         root.settingsLoaded = true;
         if (first && root.hasToken) {
@@ -261,6 +284,7 @@ Scope {
         root.failure = null;
         root.listFetch = Model.emptyFetch();
         root.fetchListPage("");
+        root.fetchProjects();
         openRefreshTimer.restart();
         backgroundRefreshTimer.restart();
     }
@@ -321,6 +345,29 @@ Scope {
         root.failure = null;
         root.lastSyncedAt = Date.now();
         root.refreshBarCount();
+    }
+
+    // ---- Project names for the meta line: tasks carry only project_id. Asked
+    // for while the line is on and no names are known, so a failed fetch is
+    // tried again with the next refresh; a renamed project shows once the
+    // token changes or the shell restarts, as upstream's cache does.
+    function fetchProjects(): void {
+        if (!root.showTaskMeta || !root.hasToken || root.stateDir === "" || projectsProc.running || Object.keys(root.projectsById).length > 0)
+            return;
+        root.api(projectsProc, "GET", "projects?limit=" + Model.TASK_PAGE_LIMIT, null);
+    }
+
+    function projectsExited(exitCode: int): void {
+        if (!root.hasToken)
+            return;
+        const response = Model.parseCurlResponse(String(projectsOut.text || ""));
+        // Best effort: a failure leaves the names unknown and the rows show
+        // their labels alone; the list's own request reports the error.
+        if (root.responseFailure(response, exitCode, String(projectsErr.text || "")) !== null)
+            return;
+        try {
+            root.projectsById = Model.projectNamesById(Model.parseTaskPage(response.body).results);
+        } catch (e) {}
     }
 
     // ---- The bar count, independent of the panel's tab. When the mode is the
@@ -397,14 +444,53 @@ Scope {
     }
 
     // ---- Quick add, through Todoist's own parser (/tasks/quick): p1-p4,
-    // #Project, @label and natural dates work as in Todoist itself.
+    // #Project, @label and natural dates work as in Todoist itself. An
+    // "@word" first asks for the label list (fresh each time, so a label made
+    // a moment ago is found) and is matched to a label here, which is set on
+    // the task once it exists (Model.resolveQuickAddLabels, upstream 1.16).
     function submitQuickAdd(content: string): void {
-        const text = Model.quickAddText(content);
+        const text = Model.safeTrim(content);
         if (text === "" || root.quickAddSubmitting || !root.hasToken)
             return;
         root.quickAddSubmitting = true;
         root.failure = null;
-        root.api(createProc, "POST", "tasks/quick", { text: text });
+        if (Model.quickAddMentionsLabel(text)) {
+            labelsProc.pendingContent = text;
+            root.api(labelsProc, "GET", "labels?limit=" + Model.TASK_PAGE_LIMIT, null);
+        } else {
+            root.sendQuickAdd(text, []);
+        }
+    }
+
+    function sendQuickAdd(content: string, names: var): void {
+        let resolved = Model.resolveQuickAddLabels(content, names);
+        // Only labels typed: send it as typed rather than an empty task.
+        if (resolved.text === "")
+            resolved = { text: content, labels: [] };
+        createProc.pendingLabels = resolved.labels;
+        root.api(createProc, "POST", "tasks/quick", { text: Model.quickAddText(resolved.text) });
+    }
+
+    function createExited(exitCode: int): void {
+        const response = Model.parseCurlResponse(String(createOut.text || ""));
+        const failed = root.responseFailure(response, exitCode, String(createErr.text || ""));
+        if (failed !== null) {
+            root.quickAddSubmitting = false;
+            root.failure = failed;
+            return;
+        }
+        root.quickAddDone++;
+        const labels = createProc.pendingLabels;
+        createProc.pendingLabels = [];
+        const task = labels.length > 0 ? Model.parseJsonOrNull(response.body) : null;
+        if (labels.length > 0 && task && task.id) {
+            root.api(labelTaskProc, "POST", "tasks/" + encodeURIComponent(task.id), { labels: Model.mergeLabels(task.labels, labels) });
+            return;
+        }
+        root.quickAddSubmitting = false;
+        if (labels.length > 0)
+            root.failure = Model.failure(I18n.mark("Added the task, but couldn't set its labels."));
+        root.refresh();
     }
 
     // ---- Complete: struck through at once, removed 700 ms later, closed on
@@ -604,16 +690,75 @@ Scope {
             id: createErr
             waitForEnd: true
         }
+        // Labels matched from "@word"s, set on the new task once it exists.
+        property var pendingLabels: []
+
+        onExited: code => root.createExited(code)
+    }
+
+    // Label names for quick add's "@word" matching. Best effort: a failed
+    // fetch sends the text as typed, as before label matching.
+    Process {
+        id: labelsProc
+
+        property string pendingContent: ""
+
+        stdout: StdioCollector {
+            id: labelsOut
+            waitForEnd: true
+        }
+        stderr: StdioCollector {
+            id: labelsErr
+            waitForEnd: true
+        }
         onExited: code => {
-            root.quickAddSubmitting = false;
-            const failed = root.responseFailure(Model.parseCurlResponse(String(createOut.text || "")), code, String(createErr.text || ""));
-            if (failed !== null) {
-                root.failure = failed;
+            const response = Model.parseCurlResponse(String(labelsOut.text || ""));
+            let names = [];
+            if (root.responseFailure(response, code, String(labelsErr.text || "")) === null) {
+                try {
+                    names = Model.labelNames(Model.parseTaskPage(response.body).results);
+                } catch (e) {}
+            }
+            if (!root.hasToken) {
+                root.quickAddSubmitting = false;
                 return;
             }
-            root.quickAddDone++;
+            root.sendQuickAdd(labelsProc.pendingContent, names);
+        }
+    }
+
+    Process {
+        id: labelTaskProc
+
+        stdout: StdioCollector {
+            id: labelTaskOut
+            waitForEnd: true
+        }
+        stderr: StdioCollector {
+            id: labelTaskErr
+            waitForEnd: true
+        }
+        onExited: code => {
+            root.quickAddSubmitting = false;
+            const failed = root.responseFailure(Model.parseCurlResponse(String(labelTaskOut.text || "")), code, String(labelTaskErr.text || ""));
+            if (failed !== null)
+                root.failure = Model.failure(I18n.mark("Added the task, but couldn't set its labels: %1"), [Model.failureText(failed, I18n)]);
             root.refresh();
         }
+    }
+
+    Process {
+        id: projectsProc
+
+        stdout: StdioCollector {
+            id: projectsOut
+            waitForEnd: true
+        }
+        stderr: StdioCollector {
+            id: projectsErr
+            waitForEnd: true
+        }
+        onExited: code => root.projectsExited(code)
     }
 
     Process {
@@ -727,6 +872,8 @@ Scope {
                 barCountMode: root.barCountMode,
                 barCountValue: root.barCountValue,
                 tasks: root.taskCount,
+                showTaskMeta: root.showTaskMeta,
+                projects: Object.keys(root.projectsById).length,
                 truncated: root.listTruncated,
                 tokenInvalid: root.tokenInvalid,
                 errorText: root.errorText,
