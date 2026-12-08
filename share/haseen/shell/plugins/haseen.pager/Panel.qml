@@ -143,7 +143,9 @@ Column {
             service.unsnooze(service.globalKey);
     }
 
-    width: Math.max(300, Number(settings.width) || 380)
+    // The card width (240-800, scaled with the font), less what PanelSurface
+    // adds around it, as its sibling panels are sized (plan 234).
+    width: Theme.panelWidth(root.service ? root.service.widthSetting : Math.max(240, Math.min(800, Number(settings.width) || 380)))
     spacing: Theme.gap
 
     Component.onCompleted: {
@@ -262,6 +264,14 @@ Column {
                 glyph: root.codesLetThrough ? "\u{f0306}" : "\u{f0308}"
                 color: root.codesLetThrough ? Theme.foreground : Theme.muted
                 onClicked: root.service.setCodesBypassQuiet(!root.codesLetThrough)
+
+                HoverHandler {
+                    id: codesHover
+                }
+                PanelToolTip {
+                    visible: codesHover.hovered
+                    text: root.codesLetThrough ? I18n.tr("Hold verification codes too") : I18n.tr("Let verification codes through")
+                }
             }
 
             // Snooze everything (the lengths appear below), or end it.
@@ -276,6 +286,14 @@ Column {
                     else
                         root.globalChoosing = !root.globalChoosing;
                 }
+
+                HoverHandler {
+                    id: snoozeAllHover
+                }
+                PanelToolTip {
+                    visible: snoozeAllHover.hovered
+                    text: root.globalSnoozed ? I18n.tr("Wake everything") : I18n.tr("Snooze everything")
+                }
             }
 
             // On means notifications are coming through.
@@ -284,6 +302,14 @@ Column {
                 glyph: root.quiet ? "\u{f0522}" : "\u{f0521}"
                 color: root.quiet ? Theme.muted : Theme.accent
                 onClicked: root.quiet ? root.letEverythingThrough() : Flags.set("dnd", true)
+
+                HoverHandler {
+                    id: quietHover
+                }
+                PanelToolTip {
+                    visible: quietHover.hovered
+                    text: root.quiet ? I18n.tr("Let everything through") : I18n.tr("Turn notifications off")
+                }
             }
         }
     }
@@ -417,6 +443,7 @@ Column {
                 title: I18n.tr("RECENT · %1", root.recent.length)
                 folded: !root.recentExpanded
                 canClear: root.recent.length > 0
+                clearTip: I18n.tr("Clear recent")
                 onToggled: root.recentExpanded = !root.recentExpanded
                 onCleared: root.service.clearRecent()
             }
@@ -453,6 +480,7 @@ Column {
                 title: root.quiet ? I18n.tr("HELD BACK") : I18n.tr("SNOOZED SOURCES")
                 foldable: false
                 canClear: root.heldCount > 0
+                clearTip: I18n.tr("Clear held back")
                 onCleared: root.service.clearHeld()
             }
 
@@ -552,6 +580,14 @@ Column {
                                 glyph: line.expanded ? "\u{f0143}" : "\u{f0140}"
                                 color: Theme.foreground
                                 onClicked: root.expandedKey = line.expanded ? "" : line.modelData.key
+
+                                HoverHandler {
+                                    id: heldHover
+                                }
+                                PanelToolTip {
+                                    visible: heldHover.hovered
+                                    text: line.expanded ? I18n.tr("Hide held") : I18n.tr("Show held")
+                                }
                             }
 
                             BarButton {
@@ -559,6 +595,14 @@ Column {
                                 glyph: line.choosing ? "\u2715" : "\u{f0150}"
                                 color: Theme.foreground
                                 onClicked: line.choosing = !line.choosing
+
+                                HoverHandler {
+                                    id: snoozeSourceHover
+                                }
+                                PanelToolTip {
+                                    visible: snoozeSourceHover.hovered
+                                    text: line.choosing ? I18n.tr("Cancel") : I18n.tr("Snooze source")
+                                }
                             }
 
                             BarButton {
@@ -567,6 +611,14 @@ Column {
                                 glyph: root.bell
                                 color: Theme.foreground
                                 onClicked: root.service.unsnooze(line.modelData.key)
+
+                                HoverHandler {
+                                    id: wakeSourceHover
+                                }
+                                PanelToolTip {
+                                    visible: wakeSourceHover.hovered
+                                    text: I18n.tr("Wake source")
+                                }
                             }
                         }
                     }
@@ -590,7 +642,7 @@ Column {
                                 width: parent.width
                                 textFormat: Text.PlainText
                                 text: {
-                                    const when = Qt.formatDateTime(new Date(Number(modelData.ts) * 1000), "HH:mm");
+                                    const when = root.clockTime(new Date(Number(modelData.ts) * 1000));
                                     const head = root.sent(modelData.summary);
                                     const rest = root.sent(modelData.bodyLine);
                                     return when + "  " + (head && rest ? head + " · " + rest : (head || rest));
@@ -613,6 +665,7 @@ Column {
                 title: I18n.tr("HISTORY · %1", root.history.length)
                 folded: !root.historyExpanded
                 canClear: root.history.length > 0
+                clearTip: I18n.tr("Forget history")
                 onToggled: root.historyExpanded = !root.historyExpanded
                 onCleared: root.service.forgetHistory()
             }

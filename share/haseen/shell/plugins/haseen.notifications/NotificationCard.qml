@@ -29,6 +29,12 @@ Rectangle {
     property int timeout: 0
     // When it arrived (Date.now()), for the time in its headline.
     property double arrived: 0
+    // The clock ago() reads, moved on while the card shows (plan 234).
+    property double now: Date.now()
+    onVisibleChanged: {
+        if (visible)
+            now = Date.now();
+    }
 
     signal expired
     signal activated
@@ -83,7 +89,7 @@ Rectangle {
     function ago(): string {
         if (!arrived)
             return "";
-        const s = Math.max(0, (Date.now() - arrived) / 1000);
+        const s = Math.max(0, (now - arrived) / 1000);
         if (s < 50)
             return I18n.tr("now");
         if (s < 3600)
@@ -134,6 +140,15 @@ Rectangle {
         }
     }
 
+    // A minute is the stamp's finest step.
+    // haseen:sample
+    Timer {
+        interval: 60000
+        repeat: true
+        running: card.visible && card.arrived > 0
+        onTriggered: card.now = Date.now()
+    }
+
     // haseen:ui-timeout
     Timer {
         id: hideTimer
@@ -159,13 +174,24 @@ Rectangle {
         }
     }
 
+    // Left opens it; right or middle dismisses it, as Omarchy's toast does
+    // (shell/plugins/notifications/Toast.qml:630-641, v4.6.0-rc2; plan 234).
+    function clickedWith(button: int): void {
+        if (button === Qt.LeftButton)
+            card.activated();
+        else
+            card.closeClicked();
+    }
+
     // Below the content, so the close mark and the buttons take their own
     // clicks.
     MouseArea {
+        objectName: "cardClick"
         anchors.fill: parent
         z: -1
+        acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
         cursorShape: Qt.PointingHandCursor
-        onClicked: card.activated()
+        onClicked: mouse => card.clickedWith(mouse.button)
     }
 
     Row {

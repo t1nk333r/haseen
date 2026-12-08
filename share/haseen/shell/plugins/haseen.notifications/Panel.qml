@@ -19,7 +19,9 @@ Column {
     }
     readonly property var items: service ? service.history.slice().reverse() : []
 
-    width: typeof settings.width === "number" && settings.width >= 200 ? settings.width : 360
+    // As wide as a popup, scaled with the font, less what PanelSurface adds
+    // around it, as its sibling panels are sized (plan 234).
+    width: Theme.panelWidth(typeof settings.width === "number" && settings.width >= 200 ? settings.width : 380)
     spacing: Theme.gap
 
     Item {

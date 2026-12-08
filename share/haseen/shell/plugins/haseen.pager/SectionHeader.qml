@@ -13,6 +13,8 @@ Item {
     property bool folded: false
     property bool foldable: true
     property bool canClear: false
+    // What the Clear button clears, as its hover text (plan 234).
+    property string clearTip: ""
 
     signal toggled
     signal cleared
@@ -56,6 +58,14 @@ Item {
             glyph: "\u{f0a79}"
             color: Theme.foreground
             onClicked: root.cleared()
+
+            HoverHandler {
+                id: clearHover
+            }
+            PanelToolTip {
+                visible: clearHover.hovered && text !== ""
+                text: root.clearTip
+            }
         }
 
         BarButton {
@@ -64,6 +74,14 @@ Item {
             glyph: root.folded ? "\u{f0140}" : "\u{f0143}"
             color: Theme.foreground
             onClicked: root.toggled()
+
+            HoverHandler {
+                id: foldHover
+            }
+            PanelToolTip {
+                visible: foldHover.hovered
+                text: root.folded ? I18n.tr("Expand") : I18n.tr("Collapse")
+            }
         }
     }
 }

@@ -158,8 +158,9 @@ assert_status "dismiss succeeds" 0 "$STATUS"
 assert_eq "dismiss calls the pager with the summary" \
     "qs: -p $HASEEN_PATH/shell ipc call pager dismiss Pending haseen migrations" "$OUTPUT"
 
+# Every card shown, across decks, not only the open one (plan 234).
 capture haseen notification dismiss --all
-assert_eq "--all clears the deck" "qs: -p $HASEEN_PATH/shell ipc call pager dismissAll" "$OUTPUT"
+assert_eq "--all dismisses every card shown" "qs: -p $HASEEN_PATH/shell ipc call pager dismissShown" "$OUTPUT"
 
 capture haseen notification dismiss
 assert_status "dismiss needs a summary" 2 "$STATUS"
@@ -177,4 +178,4 @@ assert_eq "dismiss dry run prints the IPC call" \
 # The verbs the CLI sends exist in the daemon.
 pager_qml="$REPO/share/haseen/shell/plugins/haseen.pager/Service.qml"
 assert_eq "pager.dismiss(summary) exists" 1 "$(grep -c 'function dismiss(summary: string): string' "$pager_qml")"
-assert_eq "pager.dismissAll() exists" 1 "$(grep -c 'function dismissAll(): string' "$pager_qml")"
+assert_eq "pager.dismissShown() exists" 1 "$(grep -c 'function dismissShown(): string' "$pager_qml")"
