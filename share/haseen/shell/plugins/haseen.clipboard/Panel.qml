@@ -4,6 +4,7 @@ import Quickshell.Io
 import qs.Haseen
 import qs.Haseen.Widgets
 import "Cliphist.js" as Cliphist
+import "../haseen.menu" as Menu
 
 // Clipboard history (cliphist), newest first, on Omarchy's clipboard card
 // (shell/plugins/clipboard/Clipboard.qml, plan 223): centred over the
@@ -14,7 +15,8 @@ import "Cliphist.js" as Cliphist
 // entry is copied and a notice says how to paste it); Shift+Enter only
 // copies; Delete removes the
 // entry, Shift+Delete clears the whole history after a confirm; Escape
-// clears the query, then closes. A click pastes. Image entries show a
+// clears the query, then closes. A click pastes; only a pointer that moved
+// takes the selection, so rows passing under a still one do not. Image entries show a
 // thumbnail decoded on demand into $XDG_RUNTIME_DIR/haseen-clipboard/, a
 // private (0700) cache removed when the panel closes; without
 // XDG_RUNTIME_DIR no image is decoded (Cliphist.imageCommand). ALT + V opens
@@ -47,6 +49,11 @@ Item {
     readonly property var results: Cliphist.filter(history.entries, query)
     // Shift+Delete asks first; Enter clears, anything else keeps.
     property bool confirmingClear: false
+    // The row the keys, the pointer or a Delete left the cursor on: a new
+    // list (a delete, cliphist's refresh after it) puts it back there, or on
+    // the new last row, as Omarchy's removeDisplayIndex does (plan 232). A
+    // query change starts at the top.
+    property int keptIndex: 0
 
     // The whole screen to draw on (placement "overlay"); otherwise the card's
     // rows inside the panel host's card.
@@ -92,8 +99,11 @@ Item {
 
     function remove(index: int): void {
         const entry = results[index];
-        if (entry)
-            history.remove(entry);
+        if (!entry)
+            return;
+        gate.reset();
+        keptIndex = index;
+        history.remove(entry);
     }
 
     function clearAll(): void {
@@ -101,14 +111,28 @@ Item {
         history.clear();
     }
 
+    function select(index: int): void {
+        list.currentIndex = index;
+        keptIndex = index;
+    }
+
     function shift(delta: int): void {
+        gate.reset();
         if (results.length > 0)
-            list.currentIndex = (list.currentIndex + delta + results.length) % results.length;
+            select((list.currentIndex + delta + results.length) % results.length);
     }
 
     function jump(index: int): void {
+        gate.reset();
         if (results.length > 0)
-            list.currentIndex = Math.max(0, Math.min(index, results.length - 1));
+            select(Math.max(0, Math.min(index, results.length - 1)));
+    }
+
+    // A row's pointer: only a pointer that moved selects (Omarchy's
+    // Clipboard.qml selectFromPointer, haseen.menu's PointerGate).
+    function hover(index: int, item: Item, x: real, y: real): void {
+        if (gate.moved(item, Qt.point(x, y)) && index !== list.currentIndex)
+            select(index);
     }
 
     // The runtime layer repaints the panel on the key itself; `haseen plugin
@@ -181,9 +205,11 @@ Item {
         }
     }
 
-    onResultsChanged: list.currentIndex = Math.min(Math.max(list.currentIndex, 0), results.length - 1)
-    onQueryChanged: if (input.text !== query)
-        input.text = query
+    onQueryChanged: {
+        if (input.text !== query)
+            input.text = query;
+        gate.reset();
+    }
 
     implicitWidth: overlay ? MenuMetrics.space(designWidth) : card.width
     implicitHeight: overlay ? MenuMetrics.space(designHeight) : card.height
@@ -198,6 +224,12 @@ Item {
         id: history
     }
 
+    Menu.PointerGate {
+        id: gate
+
+        referenceItem: root
+    }
+
     // Test hook (settings.debugIpc): drive the open panel without a keyboard.
     IpcHandler {
         target: "haseen.clipboard"
@@ -208,7 +240,7 @@ Item {
         }
 
         function select(index: int): void {
-            list.currentIndex = Math.max(0, Math.min(index, root.results.length - 1));
+            root.jump(index);
         }
 
         function copy(): void {
@@ -335,7 +367,12 @@ Item {
                     color: Theme.menu.text
                     font.family: Theme.font.menuFamily
                     font.pixelSize: MenuMetrics.headingSize
-                    onTextChanged: root.query = text
+                    // The top row for a new query, set before the list
+                    // rebuilds for it.
+                    onTextChanged: {
+                        root.keptIndex = 0;
+                        root.query = text;
+                    }
                 }
 
                 Text {
@@ -389,6 +426,10 @@ Item {
                         model: root.results
                         currentIndex: 0
                         highlightMoveDuration: 0
+                        // A new model resets currentIndex to 0 after every
+                        // resultsChanged handler has run (the launcher's
+                        // note), so the kept row is placed here.
+                        onModelChanged: currentIndex = Math.max(0, Math.min(root.keptIndex, root.results.length - 1))
 
                         delegate: Rectangle {
                             id: row
@@ -413,7 +454,7 @@ Item {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onPositionChanged: list.currentIndex = row.index
+                                onPositionChanged: mouse => root.hover(row.index, row, mouse.x, mouse.y)
                                 onClicked: root.paste(row.index)
                             }
 

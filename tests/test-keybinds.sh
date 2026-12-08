@@ -2,12 +2,18 @@
 # haseen:covers bin/haseen-* share/haseen/default/hypr/** share/haseen/lib/keybinds-scan.lua
 # haseen:covers share/haseen/default/fcitx5/config share/haseen/default/keyd/**
 # haseen:covers share/haseen/shell/plugins/*/manifest.json share/haseen/lib/*
+# haseen:covers share/haseen/shell/plugins/haseen.keybinds/**
 # Run through tests/run.sh: it sources tests/lib.sh, whose sandbox moves HOME
 # off the live machine. Run directly, the fixtures land in the real ~/.config.
 [[ -v TESTS_RUN ]] || { echo "run it as: tests/run.sh ${BASH_SOURCE[0]}" >&2; return 2 2>/dev/null || exit 2; }
 # The keybind sheet reads the running compositor, and takes only its categories
 # from the Lua sources. The shipped binds.lua puts the three menus on
 # Omarchy's keys and binds no key twice.
+# The sheet itself (plan 232) says why it is empty: a failed read keeps the
+# last rows and shows the CLI's reason, a first read says it is reading, and a
+# search with no match says so; and the keyboard scrolls it. Its reader and
+# key model run in the engine; Overlay.qml's layer-shell window cannot load
+# offscreen.
 sandbox keybinds
 
 tree="$SANDBOX/tree"
@@ -810,3 +816,104 @@ stub systemctl 'printf "%s\n" "$*" >>"'"$SANDBOX"'/systemctl.log"; exit 3'
 capture haseen keybinds --json
 assert_contains "the live machine asks systemd whether keyd runs" "$(cat "$SANDBOX/systemctl.log")" "is-active --quiet keyd.service"
 assert_eq "keyd not running: no CapsLock rows" 0 "$(jq '[.[] | select(.category == "CapsLock")] | length' <<<"$OUTPUT")"
+
+# --- the sheet: empty states and keyboard scrolling (plan 232) ----------------
+QS_BIN=${QS_BIN:-/usr/bin/qs}
+if [[ ! -x $QS_BIN ]]; then
+    echo "  skip: qs missing; the sheet's engine scenario not run" >&2
+    return 0
+fi
+sandbox keybinds-sheet
+mkdir -p "$SANDBOX/run" "$XDG_CONFIG_HOME/haseen"
+chmod 700 "$SANDBOX/run"
+printf '#!/bin/sh\necho "Hyprland is not answering (hyprctl binds)" >&2\nexit 1\n' >"$SANDBOX/fake-haseen"
+chmod +x "$SANDBOX/fake-haseen"
+harness="$SANDBOX/shell"
+mkdir -p "$harness"
+for entry in "$REPO"/share/haseen/shell/*; do
+    [[ $(basename "$entry") == shell.qml ]] || ln -s "$entry" "$harness/$(basename "$entry")"
+done
+cat >"$harness/shell.qml" <<'QML'
+import QtQuick
+import Quickshell
+import qs.Haseen
+import "plugins/haseen.keybinds" as Keybinds
+import "plugins/haseen.keybinds/Sheet.js" as Sheet
+ShellRoot {
+    id: probe
+
+    property var out: ({})
+    property int step: 0
+    property var reader: null
+    readonly property var keys: ({ up: Qt.Key_Up, down: Qt.Key_Down, pageUp: Qt.Key_PageUp, pageDown: Qt.Key_PageDown, home: Qt.Key_Home, end: Qt.Key_End })
+
+    function put(key: string, value: var): void {
+        const next = Object.assign({}, probe.out);
+        next[key] = value;
+        probe.out = next;
+    }
+
+    Component {
+        id: readerComponent
+        Keybinds.Reader {}
+    }
+
+    Timer {
+        interval: 200
+        repeat: true
+        running: true
+        onTriggered: {
+            if (probe.step === 0) {
+                probe.reader = readerComponent.createObject(null, { cli: Quickshell.env("FAKE_HASEEN") });
+                // Rows an earlier read left.
+                probe.reader.binds = [{ combo: "SUPER + A", description: "Alpha", action: "", category: "Shell" }];
+                probe.reader.read();
+                probe.put("reading", [probe.reader.reading, Sheet.emptyState(0, probe.reader.error, probe.reader.reading, "")]);
+                probe.step = 1;
+            } else if (probe.step === 1 && !probe.reader.reading) {
+                const r = probe.reader;
+                probe.put("failed", [r.error, r.binds.length, Sheet.emptyState(0, r.error, r.reading, ""), Sheet.emptyState(1, r.error, r.reading, "")]);
+                probe.put("states", [Sheet.emptyState(0, "", false, " zzzz "), Sheet.emptyState(0, "", false, ""), Sheet.emptyState(3, "", false, "zzzz")]);
+                const y = (key, ctrl, at, content) => Sheet.scrolledY(key, ctrl, at, 100, content, 20, probe.keys);
+                // A 100 px view of a 500 px sheet, 20 px rows.
+                probe.put("scroll", [y(Qt.Key_PageDown, false, 0, 500), y(Qt.Key_End, true, 0, 500), y(Qt.Key_Down, false, 390, 500),
+                    y(Qt.Key_Up, false, 10, 500), y(Qt.Key_Home, true, 250, 500), y(Qt.Key_Home, false, 250, 500), y(Qt.Key_PageDown, false, 0, 50)]);
+                probe.step = 2;
+                quit.start();
+            }
+        }
+    }
+
+    Timer {
+        id: quit
+        interval: 500
+        onTriggered: {
+            console.warn("RESULT " + JSON.stringify(probe.out));
+            Qt.quit();
+        }
+    }
+}
+QML
+setsid env HOME="$HOME" HASEEN_PATH="$REPO/share/haseen" FAKE_HASEEN="$SANDBOX/fake-haseen" XDG_RUNTIME_DIR="$SANDBOX/run" \
+    QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
+    timeout -k 5 60 "$QS_BIN" -p "$harness" >"$SANDBOX/sheet.out" 2>&1 &
+group=$!
+STATUS=0
+wait "$group" || STATUS=$?
+kill -- -"$group" 2>/dev/null || true
+OUTPUT="$(cat "$SANDBOX/sheet.out")"
+assert_status "the sheet runs in the real engine" 0 "$STATUS"
+RESULT="$(sed -n 's/^.*RESULT //p' <<<"$OUTPUT" | head -1)"
+r() { jq -c "$1" <<<"${RESULT:-null}"; }
+assert_eq "sheet: a read in progress says so" '[true,"reading"]' "$(r .reading)"
+assert_eq "sheet: a failed read keeps the rows it had and the CLI's reason, the sheet's text when no row shows" \
+    '["Hyprland is not answering (hyprctl binds)",1,"error",""]' "$(r .failed)"
+assert_eq "sheet: a search with no match says so; an empty query or rows say nothing" '["nomatch","",""]' "$(r .states)"
+assert_eq "sheet: PageDown a page, Ctrl+End the bottom, Down and Up a row held at the ends, Ctrl+Home the top; plain Home stays with the field" \
+    "[100,400,400,0,0,-1,0]" "$(r .scroll)"
+overlay="$(cat "$REPO/share/haseen/shell/plugins/haseen.keybinds/Overlay.qml")"
+assert_contains "sheet: a failed read's reason is the field's hint while rows show" "$overlay" 'hint: reader.error !== "" ? reader.error :'
+for text in 'I18n.tr("Reading key bindings…")' 'I18n.tr("No bindings match \"%1\"", query.trim())' 'Sheet.scrolledY(event.key'; do
+    assert_contains "sheet: Overlay.qml uses $text" "$overlay" "$text"
+done
+assert_eq "the sheet loads without a warning" "" "$(grep -E 'qml.*(TypeError|ReferenceError|Cannot|Binding loop|Unable to assign)' <<<"$OUTPUT" || true)"

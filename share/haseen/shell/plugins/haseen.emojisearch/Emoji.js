@@ -33,7 +33,7 @@ function rank(emojis, query, limit) {
                 })).sort((a, b) => a.t - b.t || a.i - b.i).slice(0, max).map(x => x.item);
 }
 
-// Copy, never type: no key injection (plan 018).
+// The `:` launcher row copies; the emoji picker types (plan 223).
 function copyArgv(emoji) {
     return ["wl-copy", "--", String(emoji)];
 }

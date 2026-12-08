@@ -20,7 +20,11 @@
 # JSON, no key is pressed, the text is copied and one notice says how to
 # paste it; and a hostile entry is data, never code. Settings an
 # older shell.json still sets (columns, rows, maxRows, previewHeight) load
-# without a warning.
+# without a warning. Plan 232's fixes: Delete keeps the clipboard's cursor
+# where it was, a still pointer never takes the selection in the launcher,
+# clipboard or emoji grid, the launcher pages six rows, an unreadable emoji
+# list says so, a submenu with nothing to pick shows no cursor and no empty
+# state while its provider reads, and About draws on the [menu] colours.
 
 PLUGINS="$HASEEN_PATH/shell/plugins"
 W="$HASEEN_PATH/shell/Haseen/Widgets"
@@ -55,6 +59,11 @@ assert_contains "and shows the arrow cursor" "$row" "cursorShape: row.disabled ?
 assert_contains "descriptions are the foreground at 0.52 on every row" "$row" "opacity: Style.DETAIL"
 assert_contains "MenuCard draws a gradient border as a ring" "$(cat "$W/MenuCard.qml")" "sourceComponent: BorderRing {"
 root_order="$(sed -n '/^  \/\/ Root Menu/,/^$/p' "$HASEEN_PATH/default/menu.jsonc" | sed -n 's/^  "\([a-z]*\)".*/\1/p' | paste -sd' ')"
+about="$(cat "$PLUGINS/haseen.menu/About.qml")"
+assert_eq "About draws on the [menu] colours, not the bar's" "" "$(grep -nE 'Theme\.(accent|foreground)\b' <<<"$about" || true)"
+assert_contains "About reads about.txt only when entered" "$(sed -n '/id: textFile/,/}/p' <<<"$about")" "preload: false"
+assert_contains "a right-click or the mouse Back button goes back" "$menu" "Qt.LeftButton | Qt.RightButton | Qt.BackButton"
+assert_contains "the empty state waits while rows load" "$menu" "visible: displayModel.count === 0 && !root.loadingRows"
 assert_eq "Omarchy's root order: Appearance third" "apps learn style trigger setup install remove update about system" "$root_order"
 assert_eq "its label is Omarchy's, and Omarchy's route name finds it" "Appearance appearance" \
     "$(grep '^  "style": ' "$HASEEN_PATH/default/menu.jsonc" | sed -E 's/.*"label":"([^"]*)","aliases":\["([^"]*)"\].*/\1 \2/')"
@@ -78,11 +87,25 @@ cat >"$XDG_CONFIG_HOME/haseen/menu.jsonc" <<'JSONC'
 {
   // A disabled row and an enabled one that both match "fixture".
   "fixture-on": {"label":"Fixture On","action":"true"},
-  "fixture-off": {"label":"Fixture Off","action":"true","disabled":"true"}
+  "fixture-off": {"label":"Fixture Off","action":"true","disabled":"true"},
+  // A submenu with nothing to pick, and one whose provider reads slowly.
+  "lockedsub": {"label":"Locked Sub"},
+  "lockedsub.row": {"label":"Locked Row","action":"true","disabled":"true"},
+  "slowsub": {"label":"Slow Sub","provider":"fonts"}
 }
 JSONC
 LOG="$SANDBOX/argv.log"
-stub cliphist "case \$1 in list) printf '2\tsecond entry\n1\tfirst entry\n' ;; *) printf '%s\n' \"cliphist|\$*\" >>'$LOG' ;; esac"
+# Four entries, newest first; a delete removes its line, as cliphist does.
+DB="$SANDBOX/clip.db"
+printf '4\tfourth entry\n3\tthird entry\n2\tsecond entry\n1\tfirst entry\n' >"$DB"
+stub cliphist "case \$1 in
+list) cat '$DB' ;;
+delete) l=\$(cat); grep -vxF -- \"\$l\" '$DB' >'$DB.new'; mv '$DB.new' '$DB'; printf 'cliphist|delete|%s\n' \"\$l\" >>'$LOG' ;;
+*) printf '%s\n' \"cliphist|\$*\" >>'$LOG' ;;
+esac"
+# The fonts provider's read, slow and empty.
+stub fc-list "sleep 2"
+printf '{' >"$SANDBOX/bad-emojis.json"
 stub wl-copy "cat >/dev/null; printf 'wl-copy\n' >>'$LOG'"
 stub wtype "l=wtype; for a; do l=\"\$l|\$a\"; done; printf '%s\n' \"\$l\" >>'$LOG'"
 # Never the live compositor's answer: a Wayland window.
@@ -106,6 +129,7 @@ ShellRoot {
     property var emoji: null
     property var clip: null
     property var menu: null
+    property var badEmoji: null
 
     function put(key: string, value: var): void {
         const next = Object.assign({}, probe.out);
@@ -160,11 +184,28 @@ ShellRoot {
                 probe.launcher.query = "fixture";
                 probe.put("queryRow", probe.launcher.rowHeightFor({ subtitle: "x" }));
                 probe.put("escFirst", [probe.key(probe.launcher, Qt.Key_Escape), probe.launcher.query]);
+                // Four clipboard rows through the `>` provider.
+                probe.launcher.query = ">";
+                probe.step = 1;
+            } else if (probe.step === 1 && probe.launcher.results.length === 4) {
+                const L = probe.launcher;
+                const llist = probe.find(L, c => c.highlightMoveDuration !== undefined);
+                L.hover(3, L, 10, 10);
+                L.hover(3, L, 20, 20);
+                probe.put("launcherArmed", llist.currentIndex);
+                // A narrowing query moves rows under the still pointer.
+                L.query = ">e";
+                L.hover(3, L, 20, 20);
+                probe.put("launcherStill", llist.currentIndex);
+                probe.put("pageDown", [probe.key(L, Qt.Key_PageDown), llist.currentIndex]);
+                probe.put("pageUp", [probe.key(L, Qt.Key_PageUp), llist.currentIndex]);
                 probe.launcher.destroy();
 
                 probe.emoji = probe.make("haseen.emoji");
-                probe.step = 1;
-            } else if (probe.step === 1 && probe.emoji.results.length > 0) {
+                const bad = Qt.createComponent(Plugins.entryUrl("haseen.emoji", "panel"));
+                probe.badEmoji = bad.createObject(host, { pluginId: "haseen.emoji", settings: Plugins.settingsFor("haseen.emoji"), dataPath: Quickshell.env("BAD_EMOJIS") });
+                probe.step = 2;
+            } else if (probe.step === 2 && probe.emoji.results.length > 0) {
                 const grid = probe.find(probe.emoji, c => c.cellWidth !== undefined);
                 probe.key(probe.emoji, Qt.Key_Left);
                 probe.put("wrapLeft", [grid.currentIndex, probe.emoji.results.length - 1]);
@@ -175,12 +216,39 @@ ShellRoot {
                 probe.put("pasteScript", Cliphist.pasteScript());
                 probe.put("pasteTail", Cliphist.pasteTail());
                 probe.put("staleEmoji", [probe.emoji.settings.columns, probe.emoji.columns > 0]);
+                grid.currentIndex = 0;
+                probe.emoji.hover(5, probe.emoji, 10, 10);
+                probe.emoji.hover(5, probe.emoji, 20, 20);
+                probe.put("emojiArmed", grid.currentIndex);
+                probe.key(probe.emoji, Qt.Key_Right);
+                probe.emoji.hover(5, probe.emoji, 20, 20);
+                probe.put("emojiStill", grid.currentIndex);
                 probe.emoji.accept(0);
                 probe.emoji.destroy();
+                probe.put("badEmoji", [probe.badEmoji.failed, probe.badEmoji.emptyText]);
+                probe.badEmoji.destroy();
 
                 probe.clip = probe.make("haseen.clipboard");
-                probe.step = 2;
-            } else if (probe.step === 2 && probe.clip.results.length === 2) {
+                probe.step = 3;
+            } else if (probe.step === 3 && probe.clip.results.length === 4) {
+                const clist = probe.find(probe.clip, c => c.highlightMoveDuration !== undefined);
+                probe.clip.hover(1, probe.clip, 10, 10);
+                probe.clip.hover(1, probe.clip, 20, 20);
+                probe.put("clipArmed", clist.currentIndex);
+                probe.key(probe.clip, Qt.Key_Down);
+                probe.clip.hover(1, probe.clip, 20, 20);
+                probe.put("clipStill", clist.currentIndex);
+                probe.clip.hover(1, probe.clip, 30, 30);
+                probe.put("clipMoved", clist.currentIndex);
+                // Delete the third entry; the cursor stays on the third row.
+                probe.key(probe.clip, Qt.Key_Down);
+                probe.key(probe.clip, Qt.Key_Delete);
+                probe.step = 4;
+            } else if (probe.step >= 4 && probe.step < 8) {
+                probe.step++;
+            } else if (probe.step === 8) {
+                const clist = probe.find(probe.clip, c => c.highlightMoveDuration !== undefined);
+                probe.put("afterDelete", [clist.currentIndex, probe.clip.results.length]);
                 probe.key(probe.clip, Qt.Key_Delete, Qt.ShiftModifier);
                 probe.put("askFirst", probe.clip.confirmingClear);
                 probe.key(probe.clip, Qt.Key_Escape);
@@ -192,17 +260,29 @@ ShellRoot {
                 probe.key(probe.clip, Qt.Key_Delete, Qt.ShiftModifier);
                 probe.put("confirmed", probe.key(probe.clip, Qt.Key_Return));
                 probe.put("wiped", probe.clip.results.length);
-                probe.step = 3;
-            } else if (probe.step >= 3 && probe.step < 10) {
+                probe.step = 9;
+            } else if (probe.step >= 9 && probe.step < 15) {
                 probe.step++;
-            } else if (probe.step === 10) {
+            } else if (probe.step === 15) {
                 probe.clip.destroy();
                 probe.menu = probe.make("haseen.menu");
                 probe.menu.anchors.fill = host;
-                probe.step = 11;
-            } else if (probe.step >= 11 && probe.step < 20) {
+                probe.step = 16;
+            } else if (probe.step >= 16 && probe.step < 25) {
                 probe.step++;
-            } else if (probe.step === 20) {
+            } else if (probe.step === 25) {
+                // First, before any search queues every provider: a submenu
+                // whose provider reads slowly.
+                probe.menu.open("slowsub");
+                const reading = probe.find(probe.menu, c => c.glyph !== undefined && c.text === I18n.tr("Nothing here yet"));
+                probe.put("slowReading", [probe.menu.activeMenu, probe.menu.loadingRows, reading ? reading.visible : null]);
+                probe.step = 26;
+            } else if (probe.step >= 26 && probe.step < 100 && probe.menu.loadingRows) {
+                probe.step++;
+            } else if (probe.step >= 26 && probe.step < 101) {
+                const es = probe.find(probe.menu, c => c.glyph !== undefined && c.text === I18n.tr("Nothing here yet"));
+                probe.put("slowDone", [probe.menu.loadingRows, es ? es.visible : null]);
+                probe.menu.goBack();
                 probe.menu.setFilter("fixture");
                 const rows = [];
                 const list = probe.find(probe.menu, c => c.section !== undefined && c.model !== undefined);
@@ -210,7 +290,12 @@ ShellRoot {
                     rows.push(list.model.get(i).label);
                 probe.put("search", rows);
                 probe.put("radius", [probe.menu.cornerRadius, Theme.radius]);
-                probe.step = 21;
+                probe.menu.setFilter("");
+                probe.menu.open("lockedsub");
+                probe.put("locked", [probe.menu.activeMenu, probe.menu.cursorActive]);
+                probe.key(probe.menu, Qt.Key_Return);
+                probe.put("lockedEnter", probe.menu.activeMenu);
+                probe.step = 101;
                 quit.start();
             }
         }
@@ -226,8 +311,8 @@ ShellRoot {
     }
 }
 QML
-setsid env HOME="$HOME" XDG_RUNTIME_DIR="$SANDBOX/run" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software \
-    QT_NO_XDG_DESKTOP_PORTAL=1 timeout -k 5 60 "$QS_BIN" -p "$harness" >"$SANDBOX/cards.out" 2>&1 &
+setsid env HOME="$HOME" BAD_EMOJIS="$SANDBOX/bad-emojis.json" XDG_RUNTIME_DIR="$SANDBOX/run" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software \
+    QT_NO_XDG_DESKTOP_PORTAL=1 timeout -k 5 90 "$QS_BIN" -p "$harness" >"$SANDBOX/cards.out" 2>&1 &
 group=$!
 STATUS=0
 wait "$group" || STATUS=$?
@@ -245,9 +330,21 @@ assert_eq "launcher: Escape clears the query first" '[true,""]' "$(r .escFirst)"
 assert_eq "emoji: Left from the first wraps to the last" "true" "$(r '.wrapLeft[0] == .wrapLeft[1]')"
 assert_eq "emoji: Right from the last wraps to the first" "0" "$(r .wrapRight)"
 assert_eq "emoji: Omarchy's 44 px cells" "44" "$(r .cell)"
+assert_eq "launcher: a pointer that moved takes the selection" "3" "$(r .launcherArmed)"
+assert_eq "launcher: a narrowing query under the still pointer keeps the top row" "0" "$(r .launcherStill)"
+assert_eq "launcher: PageDown moves six rows, wrapping" "[true,2]" "$(r .pageDown)"
+assert_eq "launcher: PageUp moves six rows back, wrapping" "[true,0]" "$(r .pageUp)"
+assert_eq "emoji: a pointer that moved takes the cursor" "5" "$(r .emojiArmed)"
+assert_eq "emoji: a key move under the still pointer keeps the key's cell" "6" "$(r .emojiStill)"
+assert_eq "emoji: an unreadable list says so instead of loading forever" '[true,"The emoji list could not be read"]' "$(r .badEmoji)"
+assert_eq "clipboard: a pointer that moved takes the cursor" "1" "$(r .clipArmed)"
+assert_eq "clipboard: a key move under the still pointer keeps the key's row" "2" "$(r .clipStill)"
+assert_eq "clipboard: a pointer move then takes it" "1" "$(r .clipMoved)"
+assert_eq "clipboard: Delete keeps the cursor on the same row, one entry fewer" "[2,3]" "$(r .afterDelete)"
+assert_eq "clipboard: and deletes only the entry it was on" "cliphist|delete|2	second entry" "$(grep '^cliphist|delete' "$LOG" || true)"
 assert_eq "clipboard: Shift+Delete asks first" "true" "$(r .askFirst)"
-assert_eq "clipboard: any other key keeps the history" "[false,2]" "$(r .keptOnEscape)"
-assert_eq "clipboard: End jumps to the last entry" "1" "$(r .end)"
+assert_eq "clipboard: any other key keeps the history" "[false,3]" "$(r .keptOnEscape)"
+assert_eq "clipboard: End jumps to the last entry" "2" "$(r .end)"
 ARGV="$(cat "$LOG" 2>/dev/null || true)"
 assert_contains "emoji: Enter types the emoji with Shift+Insert" "$ARGV" "wtype|-M|shift|-k|Insert|-m|shift"
 assert_contains "clipboard: Enter decodes the entry back" "$ARGV" "cliphist|decode"
@@ -260,6 +357,10 @@ assert_eq "the emoji insert's tail is the clipboard paste's, word for word" "tru
     "$(r '.pasteTail as $t | .insertScript | endswith($t)')"
 assert_eq "menu: search leaves the disabled row out" '["Fixture On"]' "$(r .search)"
 assert_eq "menu: rounds at Theme.radius" "true" "$(r '.radius[0] == .radius[1]')"
+assert_eq "menu: a submenu with nothing to pick shows no cursor" '["lockedsub",false]' "$(r .locked)"
+assert_eq "menu: and Enter there does nothing" '"lockedsub"' "$(r .lockedEnter)"
+assert_eq "menu: while its provider reads, the empty state waits" '["slowsub",true,false]' "$(r .slowReading)"
+assert_eq "menu: once it answers with nothing, the empty state shows" '[false,true]' "$(r .slowDone)"
 assert_eq "the cards load without a warning" "" \
     "$(grep -E 'qml.*(TypeError|ReferenceError|Cannot|Binding loop|Unable to assign)' <<<"$OUTPUT" | grep -vE 'haseen.(launcher|menu)/Panel.qml.*Binding loop detected for property "(results|implicitWidth|implicitHeight)"' || true)"
 

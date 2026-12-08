@@ -151,6 +151,20 @@ Item {
     property string waitingRoute: ""
     property string waitingProvider: ""
     property string pendingRoute: ""
+    // Rows still to come: the menu file unread, or a provider of this
+    // submenu (any provider, while a search runs) running or queued. The
+    // empty state waits, so "Nothing here yet" never flashes before them
+    // (plan 232; Omarchy hides its own while its read runs, Menu.qml:1930).
+    // From start to exit: Process.running turns true only once the process
+    // has started, a frame after startProvider asks.
+    property bool providerBusy: false
+    readonly property bool loadingRows: {
+        if (!loaded || waitingProvider !== "")
+            return true;
+        if (filterText.trim() !== "")
+            return providerBusy || providerQueue.length > 0;
+        return (providerBusy && providerProc.menuId === activeMenu) || providerQueue.indexOf(activeMenu) >= 0;
+    }
 
     // pick(): the open `haseen menu select` request.
     property bool picking: false
@@ -378,7 +392,11 @@ Item {
         }
         Model.syncRows(displayModel, rows);
         layoutSerial += 1;
-        selectedIndex = settle(Model.selectionAfter(rows, keepId, selectedIndex), 1);
+        // No row to pick shows no cursor at all, and grows one the moment a
+        // row can take it (Omarchy's settleCursor, plan 232).
+        const settled = settle(Model.selectionAfter(rows, keepId, selectedIndex), 1);
+        selectedIndex = Math.max(0, settled);
+        cursorActive = settled >= 0;
         syncSelectedId();
         if (!keep)
             pointerGate.reset();
@@ -399,18 +417,17 @@ Item {
         selectedId = selectedIndex >= 0 && selectedIndex < displayModel.count ? displayModel.get(selectedIndex).itemId : "";
     }
 
-    // The nearest selectable row from index on, moving in direction dir.
+    // The nearest selectable row from index on, moving in direction dir;
+    // -1 when no row can be picked.
     function settle(index: int, dir: int): int {
         const n = displayModel.count;
-        if (n === 0)
-            return 0;
         let i = Math.max(0, Math.min(index, n - 1));
         for (let k = 0; k < n; k++) {
             if (!displayModel.get(i).disabled)
                 return i;
             i = (i + dir + n) % n;
         }
-        return Math.max(0, Math.min(index, n - 1));
+        return -1;
     }
 
     function select(delta: int): void {
@@ -418,13 +435,11 @@ Item {
         if (n === 0)
             return;
         pointerGate.reset();
-        if (!cursorActive) {
-            cursorActive = true;
-            selectedIndex = settle(delta < 0 ? n - 1 : 0, delta < 0 ? -1 : 1);
-        } else {
-            const step = ((selectedIndex + delta) % n + n) % n;
-            selectedIndex = settle(step, delta < 0 ? -1 : 1);
-        }
+        const next = cursorActive ? settle(((selectedIndex + delta) % n + n) % n, delta < 0 ? -1 : 1) : settle(delta < 0 ? n - 1 : 0, delta < 0 ? -1 : 1);
+        if (next < 0)
+            return;
+        cursorActive = true;
+        selectedIndex = next;
         revealCursor();
     }
 
@@ -672,10 +687,16 @@ Item {
         } else if (k === Qt.Key_PageDown) {
             select(6);
         } else if (k === Qt.Key_Return || k === Qt.Key_Enter || k === (I18n.rightToLeft ? Qt.Key_Left : Qt.Key_Right)) {
-            if (cursorActive)
+            if (cursorActive) {
                 activateIndex(selectedIndex, false);
-            else if (displayModel.count > 0)
-                cursorActive = true;
+            } else {
+                const found = settle(selectedIndex, 1);
+                if (found >= 0) {
+                    cursorActive = true;
+                    selectedIndex = found;
+                    activateIndex(found, false);
+                }
+            }
         } else {
             // Printable keys and an input method's text go on to the
             // FilterInput, which types them (onTextChanged sets the filter).
@@ -879,6 +900,7 @@ Item {
         }
         providerProc.menuId = id;
         providerProc.kind = e.provider;
+        providerBusy = true;
         providerProc.command = ["bash", "-c", "PATH=\"$1:$PATH\"; export HASEEN_PATH=\"$2\"; eval \"$3\"", "bash", binDir, Paths.haseenPath, providers[e.provider].script];
         providerProc.running = true;
     }
@@ -985,6 +1007,7 @@ Item {
                     : spec.parse(menuId, providerOut.text);
                 root.applyRows(menuId, rows, true);
             }
+            root.providerBusy = false;
             Qt.callLater(root.startProvider);
         }
     }
@@ -1047,7 +1070,11 @@ Item {
         enabled: root.settings.debugIpc === true
 
         function select(index: int): void {
-            root.selectedIndex = root.settle(index, 1);
+            const found = root.settle(index, 1);
+            if (found < 0)
+                return;
+            root.cursorActive = true;
+            root.selectedIndex = found;
             root.revealCursor();
         }
 
@@ -1075,6 +1102,8 @@ Item {
                 picking: root.picking,
                 query: root.filterText,
                 current: root.selectedIndex,
+                cursorActive: root.cursorActive,
+                loadingRows: root.loadingRows,
                 rows: rows
             });
         }
@@ -1113,8 +1142,15 @@ Item {
         color: root.overlay ? root.background : "transparent"
         borderSpec: root.overlay ? Theme.menu.borderSpec : ({ color: "transparent", width: 0 })
 
+        // A right-click or the mouse Back button goes back, as Omarchy's do
+        // (Menu.qml:1507-1514); goBack refuses while picking and at the root.
         MouseArea {
             anchors.fill: parent
+            acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.BackButton
+            onClicked: mouse => {
+                if (mouse.button === Qt.RightButton || mouse.button === Qt.BackButton)
+                    root.goBack();
+            }
         }
 
         // The FilterInput hands it every key first (Menu.qml:1320-1330).
@@ -1292,7 +1328,7 @@ Item {
                 MenuEmptyState {
                     anchors.centerIn: parent
                     width: Math.min(root.space(320), parent.width)
-                    visible: displayModel.count === 0
+                    visible: displayModel.count === 0 && !root.loadingRows
                     text: root.filterText ? I18n.tr("No matches for \"%1\"", root.filterText) : I18n.tr("Nothing here yet")
                 }
             }
