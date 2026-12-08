@@ -21,8 +21,10 @@ Usage: haseen notification dismiss <summary> [--dry-run]
        haseen notification dismiss --all [--dry-run]
 
 Takes every notification whose summary contains <summary> off the screen, or
-with --all every notification that is showing. Dismissed cards stay in Recent
-and in history; "haseen shell ipc notifications clear" is what forgets them.
+with --all every notification that is showing, except while a reply is
+being typed into one, when --all leaves them all up. Dismissed cards stay in
+Recent and in history; "haseen shell ipc notifications clear" is what forgets
+them.
 Prints the daemon's answer: ok, or none when nothing matched.
 EOF
 }

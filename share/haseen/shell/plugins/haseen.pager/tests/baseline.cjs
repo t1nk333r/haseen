@@ -18,4 +18,9 @@ assert.equal(S.snapshot({hints:{transient:true}}, 't', {Normal:1}).transient, tr
 assert.equal(S.snapshot({hints:{transient:1}}, 't', {Normal:1}).transient, true);
 assert.equal(S.snapshot({}, 't', {Normal:1}).transient, false);
 assert.equal(S.normalise({key:'old'}).transient, false);
+// A transient row is never written to the live set, and takes an older
+// entry with its key out with it.
+assert.equal(S.putLive([], {key:'k', transient:true}).length, 0);
+assert.equal(S.putLive(S.putLive([], {key:'k'}), {key:'k', transient:true}).length, 0);
+assert.equal(S.putLive([], {key:'k'}).length, 1);
 console.log('baseline: passed');

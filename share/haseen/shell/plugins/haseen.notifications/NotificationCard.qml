@@ -31,6 +31,10 @@ Rectangle {
     property double arrived: 0
     // The clock ago() reads, moved on while the card shows (plan 234).
     property double now: Date.now()
+    onVisibleChanged: {
+        if (visible)
+            now = Date.now();
+    }
 
     signal expired
     signal activated

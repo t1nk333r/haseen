@@ -266,7 +266,9 @@ Item {
     onArrivalChanged: {
         remaining = duration;
         _since = ticking ? Date.now() : 0;
-        if (expiry.running)
+        // Restarted even when it has fired: a card revived from its expiry
+        // fade-out (Service.showRow) must expire again (plan 234).
+        if (ticking && remaining > 0)
             expiry.restart();
         thumb.pick = 0;
         reloading = true;

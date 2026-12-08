@@ -322,6 +322,8 @@ function putLive(live, row) {
   var key = String(row && row.key || "")
   if (!/^[A-Za-z0-9_-]{1,120}$/.test(key)) return live || []
   var out = (live || []).filter(function(e) { return e.key !== key })
+  // haseen (plan 234): a transient notification is never kept, whoever asks.
+  if (row.transient === true) return out
   out.push(forDisk(row))
   return out.slice(Math.max(0, out.length - LIVE_MAX))
 }

@@ -621,6 +621,16 @@ QML
                 if ("now" in tc)
                     tc.now = Date.now() + 120000;
                 r.stampAfter = tc.ago();
+                // Shown again, it reads the clock at once (plan 234).
+                // In a window: an item outside any is never effectively visible.
+                const win = Qt.createQmlObject("import QtQuick; Window { width: 400; height: 200; visible: true }", probe);
+                const holder = Qt.createQmlObject("import QtQuick; Item {}", win.contentItem);
+                tc.parent = holder;
+                tc.now = 1;
+                holder.visible = false;
+                holder.visible = true;
+                r.nowOnShow = tc.now > 1;
+                win.close();
                 // While the launcher places the terminals, focus moves by design.
                 ss._windowEvent("openwindow", "abc1,special:screensaver-DP-1,org.haseen.screensaver,ttfx");
                 ss._windowEvent("activewindow", "firefox,Mozilla Firefox");
@@ -668,6 +678,7 @@ QML
         assert_eq "card: right and middle dismiss, left opens" '{"closed":2,"opened":1}' "$(jq -cS .clicks <<<"$result")"
         assert_eq "card: a new card says now" '"now"' "$(get .stampBefore)"
         assert_eq "card: and two minutes on, 2m (plan 234)" '"2m"' "$(get .stampAfter)"
+        assert_eq "card: shown again, it reads the clock" true "$(get .nowOnShow)"
         sleep 0.3
         log="$(cat "$SANDBOX/screensaver.log" 2>/dev/null || true)"
         assert_eq "screensaver: focus elsewhere, once the launcher is done and while it shows, asks once to close" \

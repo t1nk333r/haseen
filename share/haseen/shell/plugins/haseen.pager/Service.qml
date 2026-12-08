@@ -2024,7 +2024,6 @@ Scope {
     }
 
     function sendReply(key, text) {
-        replyError = "";
         const index = rowIndexFor(key);
         if (index < 0)
             return;
@@ -2032,6 +2031,8 @@ Scope {
         const path = String(row.replyPath || "");
         if (!path || !String(text).trim() || String(text).length > 4096 || replyProc.running)
             return;
+        // Only once it is really sent: a refused send keeps the last error.
+        replyError = "";
         replyProc.replyKey = key;
         replyProc.command = [kdeBin, "reply", path, String(text), String(row.source), String(row.bodyLine)];
         replyProc.running = true;
