@@ -25,10 +25,12 @@ test("taskListPath: a path under /api/v1, one per view, paged at 200", () => {
 })
 
 test("readSettings: preferences with bounds, and only whether a token exists", () => {
-  const s = plain(M.readSettings(JSON.stringify({ apiToken: "secret", filter: "#Work", quickView: "inbox", barCountMode: "all", panelWidth: 9000, panelHeight: 10, keybind: "SUPER + Y" })))
-  assert.deepEqual(s, { hasToken: true, filterQuery: "#Work", quickView: "inbox", barCountMode: "all", panelWidth: 700, panelHeight: 240 })
+  const s = plain(M.readSettings(JSON.stringify({ apiToken: "secret", filter: "#Work", quickView: "inbox", barCountMode: "all", panelWidth: 9000, panelHeight: 10, showTaskMeta: true, keybind: "SUPER + Y" })))
+  assert.deepEqual(s, { hasToken: true, filterQuery: "#Work", quickView: "inbox", barCountMode: "all", panelWidth: 700, panelHeight: 240, showTaskMeta: true })
   assert.ok(!JSON.stringify(s).includes("secret"), "the token itself is never returned")
-  assert.deepEqual(plain(M.readSettings("")), { hasToken: false, filterQuery: "today | overdue", quickView: "today", barCountMode: "hide", panelWidth: 340, panelHeight: 480 })
+  assert.deepEqual(plain(M.readSettings("")), { hasToken: false, filterQuery: "today | overdue", quickView: "today", barCountMode: "hide", panelWidth: 340, panelHeight: 480, showTaskMeta: false })
+  // Off unless the file says true (plan 228): rows look as they did before.
+  assert.equal(M.readSettings('{"showTaskMeta":"yes"}').showTaskMeta, false)
   assert.equal(M.readSettings('{"apiToken":"   "}').hasToken, false, "a blank token is no token")
   assert.equal(M.readSettings('{"quickView":"bogus","barCountMode":7}').quickView, "today")
   assert.equal(M.readSettings("{not json").hasToken, false)
@@ -57,4 +59,49 @@ test("sectionTitle: OVERDUE and TODAY headers on the Today view only", () => {
   assert.equal(M.sectionTitle(tasks, 2, "today"), "TODAY · 1")
   assert.equal(M.sectionTitle(tasks, 0, "all"), "")
   assert.equal(M.sectionTitle(tasks, 5, "today"), "")
+})
+
+// ---- Upstream 1.15-1.16 (plan 228) ------------------------------------------
+
+test("taskMetaLabel: #Project then @labels, either part may be missing", () => {
+  assert.equal(M.taskMetaLabel({ labels: ["errand", "PM 🇿🇦"] }, "Home"), "#Home  @errand  @PM 🇿🇦")
+  assert.equal(M.taskMetaLabel({ labels: [] }, "Home"), "#Home")
+  assert.equal(M.taskMetaLabel({ labels: ["errand"] }, ""), "@errand")
+  assert.equal(M.taskMetaLabel({}, undefined), "")
+  assert.equal(M.taskMetaLabel(null, "Home"), "")
+})
+
+test("projectNamesById: id to name from a /projects page, nameless rows skipped", () => {
+  assert.deepEqual(plain(M.projectNamesById([{ id: "p1", name: "Home" }, { id: "p2", name: "Work" }, { id: "p3" }, null])), { p1: "Home", p2: "Work" })
+  assert.deepEqual(plain(M.projectNamesById(undefined)), {})
+})
+
+test("labelNames: names from a /labels page", () => {
+  assert.deepEqual(plain(M.labelNames([{ name: "errand" }, { id: "x" }, { name: "PM 🇿🇦" }])), ["errand", "PM 🇿🇦"])
+  assert.deepEqual(plain(M.labelNames(null)), [])
+})
+
+test("quickAddMentionsLabel: only an @ that starts a word", () => {
+  assert.equal(M.quickAddMentionsLabel("pay rent @err"), true)
+  assert.equal(M.quickAddMentionsLabel("@home sweep"), true)
+  assert.equal(M.quickAddMentionsLabel("mail me@example.org"), false)
+  assert.equal(M.quickAddMentionsLabel("a lone @ sign"), false)
+})
+
+test("resolveQuickAddLabels: exact name first, then a prefix, case-insensitive", () => {
+  const names = ["errands", "Errand", "PM 🇿🇦", "work"]
+  assert.deepEqual(plain(M.resolveQuickAddLabels("pay rent @errand", names)), { text: "pay rent", labels: ["Errand"] })
+  assert.deepEqual(plain(M.resolveQuickAddLabels("pay rent @err", names)), { text: "pay rent", labels: ["errands"] })
+  // A name with a space: the prefix finds it, and the whole name typed out is
+  // taken out of the text word by word.
+  assert.deepEqual(plain(M.resolveQuickAddLabels("call @pm tomorrow", names)), { text: "call tomorrow", labels: ["PM 🇿🇦"] })
+  assert.deepEqual(plain(M.resolveQuickAddLabels("call @PM 🇿🇦 tomorrow", names)), { text: "call tomorrow", labels: ["PM 🇿🇦"] })
+  // Unmatched words stay for Todoist's own parser; a label named twice is set once.
+  assert.deepEqual(plain(M.resolveQuickAddLabels("x @nope @work @WORK p1", names)), { text: "x @nope p1", labels: ["work"] })
+  assert.deepEqual(plain(M.resolveQuickAddLabels("x @work", [])), { text: "x @work", labels: [] })
+})
+
+test("mergeLabels: the task's own labels, then the matched ones not already set", () => {
+  assert.deepEqual(plain(M.mergeLabels(["a"], ["b", "a"])), ["a", "b"])
+  assert.deepEqual(plain(M.mergeLabels(undefined, ["b"])), ["b"])
 })
