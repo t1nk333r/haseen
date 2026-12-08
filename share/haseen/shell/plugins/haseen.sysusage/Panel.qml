@@ -5,8 +5,10 @@ import qs.Haseen.Widgets
 import "Usage.js" as Usage
 
 // System usage details: CPU, memory, swap and GPU with meters, and the top
-// processes by CPU from a `top -b -n 2` snapshot. Samples every 3 s only
-// while open (the panel is a LazyLoader, so nothing runs when closed).
+// processes by CPU, which haseen-sidecar reads from /proc. Samples every 3 s
+// only while open (the panel is a LazyLoader, so nothing runs when closed).
+// Every Text is plain text: a process's command line is anyone's, and rich
+// text would draw its tags and fetch an <img> (plan 230).
 // Open with `haseen shell ipc panel toggle haseen.sysusage` or a click on the
 // bar widget.
 Column {
@@ -52,6 +54,7 @@ Column {
                 id: labelText
                 anchors.left: parent.left
                 text: meter.label
+                textFormat: Text.PlainText
                 color: Theme.foreground
                 font.family: Theme.fontFamily
                 font.pixelSize: Theme.font.body
@@ -61,6 +64,7 @@ Column {
             Text {
                 anchors.right: parent.right
                 text: (meter.detail !== "" ? meter.detail + "  " : "") + (meter.value < 0 ? "--" : Math.round(meter.value) + "%")
+                textFormat: Text.PlainText
                 color: Theme.muted
                 font.family: Theme.fontMono
                 font.pixelSize: Theme.font.body
@@ -113,6 +117,7 @@ Column {
         width: root.panelWidth
         topPadding: Theme.gap
         text: I18n.tr("Top processes")
+        textFormat: Text.PlainText
         color: Theme.foreground
         font.family: Theme.fontFamily
         font.pixelSize: Theme.font.body
@@ -123,6 +128,7 @@ Column {
         width: root.panelWidth
         visible: sampler.processes.length === 0
         text: I18n.tr("Sampling…")
+        textFormat: Text.PlainText
         color: Theme.muted
         font.family: Theme.fontFamily
         font.pixelSize: Theme.font.body
@@ -142,6 +148,7 @@ Column {
                 anchors.left: parent.left
                 width: parent.width - stats.implicitWidth - Theme.gap
                 text: modelData.command
+                textFormat: Text.PlainText
                 elide: Text.ElideRight
                 color: Theme.foreground
                 font.family: Theme.fontFamily
@@ -152,6 +159,7 @@ Column {
                 id: stats
                 anchors.right: parent.right
                 text: I18n.tr("%1% cpu %2% mem", modelData.cpu.toFixed(1).padStart(5), modelData.mem.toFixed(1).padStart(4))
+                textFormat: Text.PlainText
                 color: Theme.muted
                 font.family: Theme.fontMono
                 font.pixelSize: Theme.font.bodySmall

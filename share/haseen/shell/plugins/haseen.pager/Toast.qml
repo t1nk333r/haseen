@@ -266,7 +266,9 @@ Item {
     onArrivalChanged: {
         remaining = duration;
         _since = ticking ? Date.now() : 0;
-        if (expiry.running)
+        // Restarted even when it has fired: a card revived from its expiry
+        // fade-out (Service.showRow) must expire again (plan 234).
+        if (ticking && remaining > 0)
             expiry.restart();
         thumb.pick = 0;
         reloading = true;
@@ -315,6 +317,12 @@ Item {
     onExpandedChanged: {
         if (!expanded)
             menuOpen = false;
+    }
+    // Sent, cancelled or closed with the card: only then is the typed
+    // reply let go of (plan 234).
+    onReplyingChanged: {
+        if (!replying)
+            replyInput.text = "";
     }
 
     // Position, size and opacity all come from the scene clock. The scene's y
@@ -846,7 +854,9 @@ Item {
                     implicitHeight: replyInput.implicitHeight + Theme.space(10)
                     radius: Theme.radius
                     color: Theme.normalFillFor(card.textColor, Theme.accent, Theme.urgent)
-                    border.color: replyInput.activeFocus ? Theme.notifications.countdown : card.dimColor
+                    // The error is the placeholder, hidden once there is
+                    // text: kept text that failed to send shows it here.
+                    border.color: card.replyError ? Theme.urgent : replyInput.activeFocus ? Theme.notifications.countdown : card.dimColor
                     border.width: 1
 
                     Text {
@@ -861,6 +871,8 @@ Item {
 
                     TextInput {
                         id: replyInput
+
+                        objectName: "replyInput"
 
                         // Trailing edge is left for right-to-left text.
                         readonly property bool isRtl: {
@@ -887,10 +899,9 @@ Item {
                         font.family: Theme.fontFamily
                         font.pixelSize: card.bodySize
                         clip: true
-                        onAccepted: {
-                            card.replySent(text);
-                            text = "";
-                        }
+                        // The text stays until the field closes, so a reply that
+                        // fails can be sent again (plan 234).
+                        onAccepted: card.replySent(text)
                         Keys.onEscapePressed: {
                             text = "";
                             card.replyCancelled();
@@ -907,10 +918,7 @@ Item {
                         bordered: false
                         trackHover: true
                         fontSize: card.bodySize
-                        onClicked: {
-                            card.replySent(replyInput.text);
-                            replyInput.text = "";
-                        }
+                        onClicked: card.replySent(replyInput.text)
                     }
                 }
             }

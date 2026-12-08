@@ -148,6 +148,34 @@ assert_not_contains "it installs no haseen" "$(calls)" "install:"
 assert_contains "the packages are still upgraded" "$(calls)" "pacman -Syu"
 assert_not_contains "and an unchanged tree is not reloaded" "$(calls)" "hyprctl reload"
 
+# --- the bar's count after the update --------------------------------------------
+# The bar reads the count from haseen update check's cache. The preview wrote
+# it before anything was upgraded; the update counts again when it is done,
+# so the bar drops to 0 within its minute instead of its 30-minute check
+# (plan 230). This checkupdates has one upgrade until pacman has run.
+cp "$tools/checkupdates" "$SANDBOX/checkupdates.plain"
+printf '#!/bin/sh\ngrep -q "pacman -Syu" "$LOG" && exit 2\necho "mesa 1-1 -> 1-2"\n' >"$tools/checkupdates"
+cache="$XDG_RUNTIME_DIR/haseen/updates.json"
+: >"$LOG"
+capture hu --yes
+assert_status "an update that upgrades a package runs" 0 "$STATUS"
+assert_contains "the preview counted the package" "$OUTPUT" "packages   1 from the repositories, 0 from the AUR"
+assert_eq "the count is taken again when it is done" '0 0' "$(jq -r '"\(.repo) \(.aur)"' "$cache" 2>/dev/null)"
+assert_contains "after the AUR step" "$(sed -n '/^paru .*-Sua/,$p' "$LOG")" "paru -Qua"
+
+printf '%s\n' '{"repo":1,"aur":0,"lines":["mesa 1-1 -> 1-2"],"errors":[],"cached":false}' >"$cache"
+: >"$LOG"
+capture hu system --yes
+assert_status "haseen update system runs" 0 "$STATUS"
+assert_eq "it counts again too" '0' "$(jq -r .repo "$cache" 2>/dev/null)"
+
+printf '%s\n' '{"repo":1,"aur":0,"lines":["mesa 1-1 -> 1-2"],"errors":[],"cached":false}' >"$cache"
+: >"$LOG"
+capture hu system --dry-run
+assert_eq "a dry run leaves the count alone" '1' "$(jq -r .repo "$cache" 2>/dev/null)"
+assert_eq "and runs no check" "" "$(calls)"
+cp "$SANDBOX/checkupdates.plain" "$tools/checkupdates"
+
 # --- sudo refused -----------------------------------------------------------------
 : >"$LOG"
 capture env SUDO_FAIL=1 PATH="$REAL_PATH" HASEEN_INLINE=1 XDG_DATA_HOME="$data" HASEEN_UPDATE_REMOTE="$origin" \
