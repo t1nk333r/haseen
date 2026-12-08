@@ -47,10 +47,13 @@ handshake of plan 096, the queue of plan 198), never by copying files.
    `configLoaded` (`:178`), and the legacy import waits for it (`:207`); the
    rules FileView sets `configLoaded` on load and on a missing file, then
    retries the import. Upstream treats every load failure as an empty file;
-   haseen counts only `FileViewError.FileNotFound` as loaded (`:285`, `:308`),
+   haseen counts only `FileViewError.FileNotFound` as loaded (`:292`, `:319`),
    so a rules or rankings file that exists but cannot be read (permissions,
    a directory) stays unloaded and no pick replaces it (review of pull
-   request #187).
+   request #187). Both files recover once readable, without a shell
+   restart: both are watched (`:277`, `:307`), and since a watch cannot
+   attach to a file this user could not read, a refused pick also retries
+   the load (`:154`, `:187`), so the pick after the fix is saved.
 2. **Only launch-mode flags** (upstream `44b2ae6`, `bin/browser-picker:40`).
    On `main` the shim forwarded every `-*` argument (`bin/haseen-browser-picker:55`)
    and `Model.launchArgs` pushed it to the browser. The shim now keeps
@@ -84,7 +87,7 @@ handshake of plan 096, the queue of plan 198), never by copying files.
    Omarchy's router (which hands links on through haseen's
    `omarchy-launch-browser` to `mimeapps.list`) or nothing pass; any other
    handler fails `--default`, naming the browser first and then the list
-   (`check_effective`, `:136`). The panel reads the default from the same
+   (`check_effective`, `:138`). The panel reads the default from the same
    slot (`Panel.qml:91`; upstream's bar asks `omarchy-cmd-default-browser`,
    which a native plugin may not call, `tests/test-adopted-tools.sh:102`) and
    shows `--default`'s error in place of the status line.
@@ -100,28 +103,31 @@ handshake of plan 096, the queue of plan 198), never by copying files.
    `main` a link then met a shell that does not answer and fell to the fzf
    list in a terminal, or to the first browser found: never dead, but every
    link asked again. Ported intent: `--default` records the browser it
-   replaces (`record_fallback`, `bin/haseen-browser-picker:121`) in
+   replaces (`record_fallback`, `bin/haseen-browser-picker:123`) in
    `~/.local/state/haseen/browser-picker-fallback`. The record is what
    `mimeapps.list` says (`live_default`, `:96`), not `haseen setup default
    browser`'s answer, which prefers the env file it wrote last
    (`bin/haseen-setup-default:232-238`); it is stored as the name `haseen
    setup default browser` takes, found by matching each name's dry run
-   (`browser_name`, `:103`), so a browser that command cannot set back, the
+   (`browser_name`, `:105`; its names come from that command's `--help`, a
+   parse the tests pin and that records nothing if the format changes), so
+   a browser that command cannot set back, the
    picker and Omarchy's router are never recorded. While `shell.json` has
-   the plugin off (`picker_off`, `:265`; a shell that is merely slow or down
+   the plugin off (`picker_off`, `:267`; a shell that is merely slow or down
    keeps the default), and only while the picker is still the default in
-   `mimeapps.list` (`:289`), the shim gives that browser the default back
+   `mimeapps.list` (`:293`), the shim gives that browser the default back
    through `haseen setup default`, says so in a notification and reopens the
    links with `xdg-open`, marked by `HASEEN_BROWSER_PICKER_FALLBACK`
-   (`hand_back`, `:280`). Once the default has moved on, a stray call to the
+   (`hand_back`, `:282`). Once the default has moved on, a stray call to the
    shim (a file manager's "Open with", a stale association) drops the
    record and takes the fallback list: the review of pull request #187
    showed the first version resetting a later choice to the recorded
-   browser. A link that comes straight back (a desktop list still names the
-   picker) takes the fallback list instead of looping (`:315`), and the
+   browser. No answer at all (xdg-settings missing or failing) keeps the
+   record and takes the fallback list. A link that comes straight back (a desktop list still names the
+   picker) takes the fallback list instead of looping (`:321`), and the
    mark is dropped before any browser starts. With nothing recorded, the
    fallback list opens the link and one notice a session says how to choose
-   a browser (`off_notice`, `:305`).
+   a browser (`off_notice`, `:311`).
 5. **Zen profiles in the XDG config dir** (upstream `93f9136`,
    `bin/browser-picker-scan:135`, `:153`). haseen's scanner already tried
    `.zen` and `.config/zen` (`bin/haseen-browser-scan:136` on `main`), and an
@@ -137,7 +143,7 @@ handshake of plan 096, the queue of plan 198), never by copying files.
    Chromium and Firefox families (`Model.js:465`); a browser of unknown family
    gets no flag it did not ask for, the rule the port already applies to
    private flags. The shim's fallback honours it from `shell.json`
-   (`bin/haseen-browser-picker:241`). The panel has a row for it among the
+   (`bin/haseen-browser-picker:243`). The panel has a row for it among the
    other settings (`Panel.qml:245`), not a new on-screen element.
 
 `UPSTREAM.md` records the new base `377a275f61bc2a0f19c5e810ddbc9779d51a66eb`
@@ -219,6 +225,15 @@ replaced is recorded for the day the plugin is turned off.
   batch's test lane 6950/6956, the same six failures as below (socket paths
   pass under a short bind, 374/374; three host checks fail on `origin/main`
   too).
+- Second review round (pull request #187, Sonnet at the second head): the
+  rankings file is watched and a refused pick retries both loads, so an
+  unreadable file recovers without a restart; `hand_back` keeps the record
+  when `xdg-settings` gives no answer; the `--help` parse is pinned by a
+  test. Six new checks; 3 fail on the second head (the rankings never
+  recovered, the empty answer dropped the record).
+  `tests/test-browser-picker.sh` 60/60; the affected selection through the
+  test lane 6956/6962, the same six failures (socket paths 374/374 under a
+  short bind; three host checks fail on `origin/main` too).
 - `tools/lint.sh`: lint OK. `tools/check-docs.sh`: OK (upstream's hashes
   listed in `plans/.known-external-refs`). gitleaks on the range: no leaks;
   the privacy grep prints nothing.

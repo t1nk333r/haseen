@@ -147,6 +147,11 @@ Scope {
             const now = Date.now() / 1000;
             pickerState = Model.recordChoice(pickerState, entry.id, host, now);
             stateFile.setText(Model.serializeState(pickerState));
+        } else if (entry && doneFile !== "") {
+            // Unreadable at the last try: try again, so a file that became
+            // readable counts the next pick (the watch cannot attach to a
+            // file this user could not read).
+            stateFile.reload();
         }
         if (entry && doneFile !== "" && alsoMakeRule && host)
             writeRules(Model.upsertRule(rules, host, entry.id, true));
@@ -178,6 +183,8 @@ Scope {
     function writeRules(next: var): void {
         if (!configLoaded) {
             console.warn(root.pluginId + ": the rules file has not loaded yet; the change is not saved");
+            // As the rankings: a file that became readable takes the next one.
+            configFile.reload();
             return;
         }
         rules = next;
@@ -295,8 +302,12 @@ Scope {
         id: stateFile
 
         path: root.statePath
+        // Watched like the rules file, so one fixed outside the shell is read
+        // again without a restart.
+        watchChanges: true
         atomicWrites: true
         printErrors: false
+        onFileChanged: reload()
         onLoaded: {
             root.pickerState = Model.parseState(text());
             root.stateLoaded = true;

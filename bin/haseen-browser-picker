@@ -99,7 +99,9 @@ live_default() {
 
 # browser_name ID — the `haseen setup default browser` name whose dry run
 # sets desktop ID, or nothing: only a browser that command can set back is
-# worth recording. The names are its --help's browser line.
+# worth recording. The names are its --help's browser line; should that
+# line's format change, nothing matches and nothing is recorded, the safe
+# side (tests/test-browser-picker.sh pins the parse).
 browser_name() {
     local id=$1 names name plan
     names="$("$BIN_DIR/haseen-setup-default" --help 2>/dev/null | sed -n 's/^  browser  *//p')"
@@ -278,7 +280,7 @@ notify() {
 # replaced gets the default back, once, and the links open there. 1 when no
 # browser was recorded or it cannot be set.
 hand_back() {
-    local previous="" dry=() url
+    local previous="" dry=() url current
     ((${#urls[@]} > 0)) || return 1
     [[ -r $FALLBACK_FILE ]] && previous="$(head -n1 "$FALLBACK_FILE")"
     [[ -n $previous ]] || return 1
@@ -286,7 +288,11 @@ hand_back() {
     # `haseen setup default browser`, a settings app, xdg-mime), a stray call
     # here (a file manager's "Open with", a stale association) must not take
     # it back for a browser chosen long ago; the record is stale.
-    if [[ $(live_default) != "$DESKTOP_ID" ]]; then
+    # No answer at all (xdg-settings missing or failing) says nothing about
+    # the default: keep the record for a later link.
+    current="$(live_default)"
+    [[ -n $current ]] || return 1
+    if [[ $current != "$DESKTOP_ID" ]]; then
         run rm -f -- "$FALLBACK_FILE"
         return 1
     fi

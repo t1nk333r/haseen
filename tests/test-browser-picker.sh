@@ -145,6 +145,10 @@ echo haseen-browser-picker.desktop >"$SANDBOX/effective"
 command rm -f "$FALLBACK" "$XDG_CONFIG_HOME/hyprland-mimeapps.list"
 capture haseen browser picker --default
 assert_eq "the record is the browser mimeapps.list names, not the env file's" "helium" "$(cat "$FALLBACK" 2>/dev/null)"
+# browser_name reads the names from this line of `haseen setup default
+# --help`; a change to it would record nothing (safe, but silent).
+assert_contains "the browser names are where browser_name reads them" \
+    "$(haseen setup default --help | sed -n 's/^  browser  *//p')" "zen chromium helium"
 # Only a browser `haseen setup default browser` can set back: a record it
 # refuses would fail every link while the picker is off.
 no_env_file
@@ -195,6 +199,15 @@ capture haseen browser picker https://example.com
 assert_eq "another default, plugin off: the default is left alone" "" "$(calls xdg-settings | grep ' set ' || true)"
 assert_eq "the stale record is dropped" "absent" "$(exists "$FALLBACK")"
 assert_contains "and the link opens from the list" "$(calls systemd-run)" "$SANDBOX/bin/chromium --profile-directory=Default https://example.com"
+# No answer at all (xdg-settings missing or failing) is not another default:
+# the record stays for a later link.
+: >"$SHIM_LOG"
+echo helium >"$FALLBACK"
+: >"$SANDBOX/default"
+capture haseen browser picker https://example.com
+assert_eq "no answer for the default: nothing is set" "" "$(calls xdg-settings | grep ' set ' || true)"
+assert_eq "and the record is kept" "helium" "$(cat "$FALLBACK" 2>/dev/null)"
+assert_contains "while the link opens from the list" "$(calls systemd-run)" "$SANDBOX/bin/chromium --profile-directory=Default https://example.com"
 echo haseen-browser-picker.desktop >"$SANDBOX/default"
 : >"$SHIM_LOG"
 echo helium >"$FALLBACK"
@@ -266,30 +279,52 @@ QML
     assert_eq "and is counted on top of the history" "40 1" "$(jq -r '[.entries["plain:"].count, .entries["chromium:Default"].count] | join(" ")' "$XDG_STATE_HOME/haseen/browser-picker.json")"
 
     # A file that exists but cannot be read is not an empty one: only a
-    # missing file counts as loaded, so a pick cannot replace it.
+    # missing file counts as loaded, so a pick cannot replace it. Once it is
+    # readable again, both files are read without a restart: the next pick
+    # retries the load, since a watch cannot attach to a file this user could
+    # not read.
     rules_file="$XDG_CONFIG_HOME/haseen/browser-picker.json"
     state_file="$XDG_STATE_HOME/haseen/browser-picker.json"
-    before="$(cat "$rules_file" "$state_file")"
     chmod 000 "$rules_file" "$state_file"
     if [[ -r $rules_file ]]; then
         _pass # root reads anything; the case cannot be built here
     else
-        sed "s|@S@|$SANDBOX|g" >"$h/shell.qml" <<'QML'
+        sed -e "s|@S@|$SANDBOX|g" -e "s|@R@|$rules_file|g" -e "s|@T@|$state_file|g" >"$h/shell.qml" <<'QML'
 import QtQuick
 import Quickshell
 import "plugins/haseen.browser-picker" as B
 ShellRoot {
     B.Service { id: s; pluginId: "haseen.browser-picker"; settings: ({}) }
+    function pickLate(): void {
+        s.doneFile = "@S@/late-done";
+        s.host = "late.example";
+        s.urls = ["https://late.example/"];
+        s.finish({ id: "plain:", family: "other", bin: "@S@/bin/plain", exec: ["@S@/bin/plain"], profile: "" }, true);
+    }
     Timer {
         interval: 1500; running: true
         onTriggered: {
-            s.doneFile = "@S@/late-done";
-            s.host = "late.example";
-            s.urls = ["https://late.example/"];
-            s.finish({ id: "plain:", family: "other", bin: "@S@/bin/plain", exec: ["@S@/bin/plain"], profile: "" }, true);
+            pickLate();
             console.warn("RESULT unreadable " + JSON.stringify({ state: s.stateLoaded, config: s.configLoaded, answer: s.lastAnswer }));
-            Qt.quit();
+            Quickshell.execDetached(["chmod", "600", "@R@", "@T@"]);
+            t2.running = true;
         }
+    }
+    Timer {
+        id: t2; interval: 1000
+        onTriggered: { pickLate(); t3.running = true; }
+    }
+    Timer {
+        id: t3; interval: 1000
+        onTriggered: {
+            console.warn("RESULT recovered " + JSON.stringify({ state: s.stateLoaded, config: s.configLoaded }));
+            pickLate();
+            t4.running = true;
+        }
+    }
+    Timer {
+        id: t4; interval: 600
+        onTriggered: Qt.quit()
     }
 }
 QML
@@ -298,8 +333,12 @@ QML
             HASEEN_BROWSER_DESKTOP_DIRS="$SANDBOX/apps" "$QS_BIN" -p "$h"
         assert_eq "unreadable files are not loaded, and the pick is still answered" \
             "{\"state\":false,\"config\":false,\"answer\":[\"$SANDBOX/bin/plain\",\"https://late.example/\"]}" "$(result unreadable)"
+        assert_eq "readable again: both files load without a restart" '{"state":true,"config":true}' "$(result recovered)"
         chmod 600 "$rules_file" "$state_file"
-        assert_eq "neither unreadable file was replaced" "$before" "$(cat "$rules_file" "$state_file")"
+        assert_eq "the rules the refused pick could not replace are kept, the new one added" \
+            '["late.example","other.example","work.example"]' "$(jq -c '[.rules[].pattern]' "$rules_file")"
+        assert_eq "the history the refused pick could not replace is kept and counted on" "true" \
+            "$(jq '.entries["plain:"].count > 40 and .entries["chromium:Default"].count == 1' "$state_file")"
     fi
     chmod 600 "$rules_file" "$state_file"
     unset HASEEN_BROWSER_DESKTOP_DIRS TERMINAL

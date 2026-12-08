@@ -38,7 +38,9 @@ as files:
 - `1cdbbb1` (no write before the files load): `Service.qml` writes the
   rankings only once `stateLoaded`, the rules only once `configLoaded`, and
   imports the old chooser's rules only after the rules file has loaded. Only
-  a missing file counts as loaded; one that cannot be read stays unloaded.
+  a missing file counts as loaded; one that cannot be read stays unloaded,
+  and both files are read again once readable (a watch, and a retry on the
+  next pick), without a shell restart.
 - `44b2ae6` (only launch-mode flags): the shim drops any flag but
   `--incognito`, `--inprivate`, `--private-window`, `--new-window` and
   `--new-tab` (and turns `--private` into `--incognito`), and
