@@ -159,6 +159,8 @@ Scope {
     readonly property string density: pluginSettings.density
     readonly property bool showProgressToast: pluginSettings.showProgressToast !== false
     readonly property bool configured: services.length > 0
+    // Whether the poll tick runs: only while ready and with a service.
+    readonly property bool pollTicking: pollTick.running
     // A client reported an active download at the last poll.
     readonly property bool downloadsActive: Model.downloaderBusy(snapshots)
 
@@ -1916,10 +1918,15 @@ Scope {
     // The poll at the configured cadence (pollSeconds, at least 5 s): a
     // fixed 5 s tick counts towards it, because the timer rule wants a
     // literal interval (a cadence that is not a multiple of 5 rounds up).
+    // With no service there is nothing to poll, and each poll would rewrite
+    // an empty feed.json every FEED_MAX_WRITE_MS (architecture 6: no work
+    // while idle); addService polls the first one at once.
     // haseen:sample
     Timer {
+        id: pollTick
+
         interval: 5000
-        running: root.ready
+        running: root.ready && root.configured
         repeat: true
         onTriggered: {
             root.pollElapsed += 5;
@@ -1977,6 +1984,7 @@ Scope {
                 dirsReady: root.dirsReady,
                 credsState: root.credsState,
                 configured: root.configured,
+                pollTicking: root.pollTicking,
                 services: root.services.length,
                 badgeCount: root.badgeCount,
                 badgeUrgent: root.badgeUrgent,
