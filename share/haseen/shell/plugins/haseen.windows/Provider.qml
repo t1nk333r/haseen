@@ -90,8 +90,7 @@ Scope {
                     title: text.trim() === "" ? I18n.tr("No open windows") : I18n.tr("No matching window"),
                     subtitle: I18n.tr("Windows: type part of a title or class"),
                     icon: "preferences-system-windows",
-                    glyph: "\uf2d0",
-                    exec: () => {}
+                    glyph: "\uf2d0"
                 }
             ];
         return rows;

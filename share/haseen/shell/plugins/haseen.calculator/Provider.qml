@@ -23,8 +23,7 @@ Scope {
                     title: I18n.tr("Calculator"),
                     subtitle: I18n.tr("Type an expression: 12*(3+4), sqrt(2), 200 + 10%, 2^10"),
                     icon: "accessories-calculator",
-                    glyph: "\u{F00EC}",
-                    exec: () => {}
+                    glyph: "\u{F00EC}"
                 }
             ];
         const r = Calc.evaluate(text);
@@ -34,8 +33,7 @@ Scope {
                     title: text.trim(),
                     subtitle: I18n.tr(r.message, ...r.args),
                     icon: "accessories-calculator",
-                    glyph: "\u{F00EC}",
-                    exec: () => {}
+                    glyph: "\u{F00EC}"
                 }
             ];
         const shown = Calc.format(r.value);
