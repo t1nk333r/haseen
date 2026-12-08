@@ -413,8 +413,8 @@ ShellRoot {
         repeat: true
         running: true
         onTriggered: {
-            if (++probe.ticks > 150) {
-                console.log("RESULT " + JSON.stringify({ error: "timeout at step " + probe.step, seen: probe.seen }));
+            if (++probe.ticks > 250) {
+                console.log("RESULT " + JSON.stringify(Object.assign({ error: "timeout at step " + probe.step }, probe.seen)));
                 Qt.quit();
                 return;
             }
@@ -457,6 +457,17 @@ ShellRoot {
                 probe.step = 3;
             } else if (probe.step === 3) {
                 probe.seen.pending = { pending: s.pending, command: s.pendingCommand };
+                // Plan 233: the toolbar closes during the delay and PRINT
+                // opens it again; reopening cancels the waiting capture, so
+                // the toolbar never lands in it.
+                probe.panel.destroy();
+                probe.step = 31;
+            } else if (probe.step === 31) {
+                probe.seen.closedPending = { pending: s.pending, panelOpen: s.panelOpen };
+                probe.panel = probe.make("Panel.qml", { pluginId: "haseen.capture", x: 80, y: 80, settings: Qt.binding(() => Plugins.settingsFor("haseen.capture")) });
+                probe.step = 32;
+            } else if (probe.step === 32) {
+                probe.seen.reopened = { pending: s.pending, command: s.pendingCommand, panelOpen: s.panelOpen };
                 s.cancel();
                 // Sound with no source cannot record.
                 s.change("mode", "audio");
@@ -467,7 +478,8 @@ ShellRoot {
                 probe.step = 4;
             } else if (probe.step === 4 && s.recording) {
                 probe.seen.recording = { kind: s.recordingKind, since: s.recordingSince, elapsedOk: /^1:00:0[0-9]/.test(s.elapsed),
-                    rows: probe.panel.rows, stop: probe.shown("captureStop"), ticking: s.ticking };
+                    rows: probe.panel.rows, stop: probe.shown("captureStop"), ticking: s.ticking,
+                    pillScreen: s.pillScreen !== null && s.pillScreen === Quickshell.screens[0] };
                 // Closed toolbar: only Guide stops, through the real CLI.
                 probe.panel.destroy();
                 probe.step = 5;
@@ -477,7 +489,19 @@ ShellRoot {
                 s.padLine("press guide");
                 probe.step = 6;
             } else if (probe.step === 6 && !s.recording) {
-                probe.seen.stopped = true;
+                probe.seen.stopped = { pillScreen: s.pillScreen };
+                // Plan 233: the controller listener (a stub python3 on PATH)
+                // reports a node it may not open; ending the listener ends
+                // the error with it.
+                probe.panel = probe.make("Panel.qml", { pluginId: "haseen.capture", x: 80, y: 80, settings: Qt.binding(() => Plugins.settingsFor("haseen.capture")) });
+                s.settings = Object.assign({}, s.settings, { controller: true });
+                probe.step = 7;
+            } else if (probe.step === 7 && s.controllerError !== "") {
+                probe.seen.padError = s.controllerError;
+                s.settings = Object.assign({}, s.settings, { controller: false });
+                probe.step = 8;
+            } else if (probe.step === 8 && s.controllerError === "") {
+                probe.seen.padCleared = true;
                 console.log("RESULT " + JSON.stringify(probe.seen));
                 Qt.quit();
             }
@@ -485,7 +509,23 @@ ShellRoot {
     }
 }
 EOF
-capture env QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
+# The controller listener's python3: a node it may not open, then it waits to
+# be stopped. Anything else goes to the real python3.
+pybin="$SANDBOX/pybin"
+mkdir -p "$pybin"
+real_python=$(command -v python3)
+cat >"$pybin/python3" <<EOF
+#!/bin/sh
+case "\$1" in
+*/haseen.capture/gamepad.py)
+    echo "connected 0"
+    echo "error cannot read event3: Permission denied"
+    exec sleep 60 ;;
+esac
+exec "$real_python" "\$@"
+EOF
+chmod +x "$pybin/python3"
+capture env PATH="$pybin:$PATH" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
     timeout 60 dbus-run-session --config-file="$REPO/tools/smoke-session.conf" -- "$QS_BIN" -p "$harness"
 result="$(sed -n 's/^.*RESULT //p' <<<"$OUTPUT" | tail -n1)"
 [[ -n $result ]] || _fail "capture engine produced no result" "$OUTPUT"
@@ -503,7 +543,15 @@ assert_eq "engine: a running recording, its start from the flag" "video|$started
     "$(r '[.recording.kind, .recording.since, .recording.elapsedOk, .recording.stop, .recording.ticking] | map(tostring) | join("|")')"
 assert_eq "engine: the bar is stop and close" '[["stop","close"]]' "$(r '.recording.rows | tojson')"
 assert_eq "engine: closed, the service knows and the clock stops (no pill)" "false|false" "$(r '[.closed.panelOpen, .closed.ticking] | map(tostring) | join("|")')"
-assert_eq "engine: the Guide button stops it" "true" "$(r .stopped)"
+assert_eq "engine: the Guide button stops it" "true" "$(r '.stopped != null')"
+assert_eq "engine: the toolbar closed, the capture still waits its delay" "true|false" "$(r '[.closedPending.pending, .closedPending.panelOpen] | map(tostring) | join("|")')"
+assert_eq "engine: reopening the toolbar during the delay cancels the capture" "false|0|true" \
+    "$(r '[.reopened.pending, (.reopened.command | length), .reopened.panelOpen] | map(tostring) | join("|")')"
+assert_eq "engine: the pill's screen is set when the recording starts" "true" "$(r .recording.pillScreen)"
+assert_eq "engine: and dropped when it stops" "null" "$(r .stopped.pillScreen)"
+assert_eq "engine: the pill does not follow the focus" "" "$(grep -n 'focusedScreen()' "$PLUGIN/PillWindow.qml" || true)"
+assert_eq "engine: the listener's error shows" "cannot read event3: Permission denied" "$(r .padError)"
+assert_eq "engine: and ends with the listener" "true" "$(r .padCleared)"
 # Offscreen has no layer-shell backend, so the pill's window type is missing
 # there (as the OSD's is); every other warning naming the plugin fails.
 assert_eq "engine: no QML warnings" "" "$(grep 'haseen.capture/' <<<"$OUTPUT" | grep -v 'PillWindow.qml:[0-9]*:[0-9]*: No PanelWindow backend loaded' || true)"

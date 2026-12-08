@@ -20,8 +20,9 @@ PanelWindow {
     property var service: null
     readonly property bool top: Config.barPosition !== "bottom"
 
-    // Placed once: following the focus would move the pill under the pointer.
-    screen: service ? service.focusedScreen() : null
+    // Placed once, by the service when the recording starts: following the
+    // focus would move the pill under the pointer.
+    screen: service ? service.pillScreen : null
     anchors.top: win.top
     anchors.bottom: !win.top
     // Normal: the pill sits next to the bar, outside its exclusive zone.

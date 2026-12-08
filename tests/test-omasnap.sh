@@ -170,6 +170,20 @@ assert_eq "--stdout writes the picture" PNG "$OUTPUT"
 capture haseen capture screenshot scroll --upload
 assert_status "a scrolling capture takes none of haseen's own options" 1 "$STATUS"
 assert_contains "and says why" "$OUTPUT" "a scrolling screenshot is the snap tool's"
+# An empty workspace: Hyprland answers {} for the active window. PRINT and
+# the toolbar start the capture detached, so the refusal must reach a notice,
+# not only stderr; --no-notify stays silent (plan 233).
+stub hyprctl 'case "$*" in "activewindow -j") echo "{}" ;; *) echo "STUB-CALLED: hyprctl $*" >&2; exit 97 ;; esac'
+: >"$CALLS"
+capture haseen capture screenshot window
+assert_status "no focused window: the window screenshot fails" 1 "$STATUS"
+assert_contains "no focused window: says why on stderr" "$OUTPUT" "no focused window"
+assert_contains "no focused window: and in a notice" "$(calls)" "notify-send -a haseen -u critical No window to capture Focus a window first"
+assert_not_contains "no focused window: nothing captured" "$(calls)" "grim "
+: >"$CALLS"
+capture haseen capture screenshot window --no-notify
+assert_status "no focused window, --no-notify: still fails" 1 "$STATUS"
+assert_eq "no focused window, --no-notify: no notice" "" "$(calls)"
 
 # --- HASEEN_SCREENSHOT_TOOL ----------------------------------------------------------
 snap_sandbox p107-tool
