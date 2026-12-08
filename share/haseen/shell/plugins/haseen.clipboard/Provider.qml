@@ -5,7 +5,10 @@ import "Cliphist.js" as Cliphist
 
 // Launcher provider: `>text` in the launcher searches clipboard history;
 // Enter copies the entry back. Created when the launcher opens and destroyed
-// with it, so `cliphist list` runs once per open.
+// with it; `cliphist list` runs on the first `>` query of an open, not on
+// every open, as haseen.emojisearch reads its list (plan 232). A row with no
+// action says what is happening while it loads, when cliphist is missing and
+// when nothing matches.
 Scope {
     id: root
 
@@ -15,9 +18,38 @@ Scope {
     property var screen: null
 
     readonly property string prefix: ">"
+    property bool wanted: false
+
+    function note(title: string): var {
+        return [
+            {
+                title: title,
+                subtitle: I18n.tr("Clipboard"),
+                icon: "edit-paste",
+                glyph: "\uf0ea"
+            }
+        ];
+    }
 
     function query(text: string): var {
-        return Cliphist.filter(history.entries, text).slice(0, 50).map(e => ({
+        // Later, not here: the launcher's results binding is what calls this.
+        if (!wanted)
+            Qt.callLater(() => {
+                if (root.wanted)
+                    return;
+                root.wanted = true;
+                history.refresh();
+            });
+        if (!history.loaded)
+            return note(I18n.tr("Loading clipboard history…"));
+        if (!history.available)
+            return note(I18n.tr("cliphist is not installed."));
+        if (history.entries.length === 0)
+            return note(I18n.tr("Nothing copied yet."));
+        const rows = Cliphist.filter(history.entries, text).slice(0, 50);
+        if (rows.length === 0)
+            return note(I18n.tr("No matching entry"));
+        return rows.map(e => ({
                     title: e.preview.replace(/\s+/g, " ").trim(),
                     subtitle: e.image ? I18n.tr("Image") : I18n.tr("Clipboard"),
                     icon: e.image ? "image-x-generic" : "edit-paste",
@@ -28,5 +60,7 @@ Scope {
 
     History {
         id: history
+
+        autoRefresh: false
     }
 }
