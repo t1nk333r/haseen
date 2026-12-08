@@ -50,8 +50,12 @@ notify_saved() {
     local file=$1
     shift
     have notify-send || return 0
-    "$(dirname "$SELF")/haseen-notification-send" --action-label "$(i18n "Open")" "$@" \
-        --exec xdg-open "$file" </dev/null >/dev/null 2>&1 &
+    # Its own session, not a background job: a job starts with SIGINT
+    # ignored, so the helper could not close its notify-send, and a toast
+    # whose close never comes (held under quiet, a shell reload) would keep
+    # both alive. The timeout bounds that wait; the notice is in history.
+    setsid -f timeout 120 "$(dirname "$SELF")/haseen-notification-send" --action-label "$(i18n "Open")" "$@" \
+        --exec xdg-open "$file" </dev/null >/dev/null 2>&1
 }
 
 music_dir() {

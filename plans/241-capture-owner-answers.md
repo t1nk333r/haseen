@@ -211,3 +211,17 @@ replaced by a FloatingWindow there, since offscreen has no layer-shell backend.
 
 None. haseen.capture stays off until `haseen plugin enable haseen.capture`;
 the notices change for everyone after `haseen update`.
+
+## Review follow-up
+
+Sonnet's review asked for two changes, made by the coordinator in one commit:
+
+- The saved notice with its Open action was started as a background job
+  (`&`). A job starts with SIGINT ignored, so `haseen-notification-send`
+  could not close its `notify-send`, and a toast whose close never comes (held
+  under quiet, a shell reload) kept both processes alive. All three scripts
+  now start it with `setsid -f timeout 120`, in its own session and bounded.
+- The kept branch "reopening with no countdown showing cancels the capture"
+  (`Service.qml` `onPanelOpenChanged`) had no test. `tests/test-capture-toolbar.sh`
+  now starts a capture with no delay, reopens, and expects it cancelled; the
+  check fails with that branch removed (73/74) and passes with it.

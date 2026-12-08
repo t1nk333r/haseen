@@ -509,6 +509,15 @@ ShellRoot {
             } else if (probe.step === 33 && probe.closes > 0) {
                 probe.seen.countedOut = { pending: s.pending, countdown: s.countdown, left: s.pendingUntil - Date.now() };
                 s.cancel();
+                // With no countdown to show (no delay, or its last 300 ms),
+                // reopening cancels, so the toolbar never lands in the capture.
+                s.change("delay", 0);
+                s.panelOpen = false;
+                const zeroStarted = s.capture(false);
+                s.panelOpen = true;
+                probe.seen.zeroReopen = { started: zeroStarted, pending: s.pending, countdown: s.countdown };
+                if (s.pending)
+                    s.cancel();
                 // Sound with no source cannot record.
                 s.change("mode", "audio");
                 s.change("mic", false);
@@ -603,6 +612,8 @@ assert_eq "engine: Escape cancels the capture and leaves the toolbar on its bar"
     "$(r '[.escaped.pending, .escaped.command, .escaped.countdown, .escaped.panelOpen, .escaped.closes, .escaped.modes, .escaped.shown] | map(tostring) | join("|")')"
 assert_eq "engine: an open toolbar closes as the countdown leaves the screen, before the capture" "true|0|true" \
     "$(r '[.countedOut.pending, .countedOut.countdown, (.countedOut.left > 0)] | map(tostring) | join("|")')"
+assert_eq "engine: with no countdown showing, reopening the toolbar still cancels the capture" "true|false|0" \
+    "$(r '[.zeroReopen.started, .zeroReopen.pending, .zeroReopen.countdown] | map(tostring) | join("|")')"
 assert_eq "engine: stopping from the toolbar closes it" "1" "$(r .stopCloses)"
 assert_eq "engine: the pill's screen is set when the recording starts" "true" "$(r .recording.pillScreen)"
 assert_eq "engine: and dropped when it stops" "null" "$(r .stopped.pillScreen)"
