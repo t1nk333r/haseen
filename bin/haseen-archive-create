@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# haseen:summary Pack files and folders into an archive whose format follows its name
+# haseen:args NAME.EXT FILE... [--dry-run]
+#
+# Plan 258. The idea is the owner's waydots `archiver` (own code): one entry
+# point for archives. Here every format is written by bsdtar (libarchive,
+# which pacman itself depends on), so creating an archive never needs a
+# package installed: tar in zstd, gzip, xz or bzip2, zip, and 7z (libarchive's
+# 7-Zip writer, LZMA2).
+#
+# Each FILE is stored under its own name, not its path: `-C its-folder name`,
+# so ~/Documents/notes is stored as notes/, as a file manager's
+# "compress" does. A FILE that is a symbolic link is followed (bsdtar -H):
+# what it points to is stored under the link's name; links inside a folder
+# stay links. An existing NAME.EXT is never replaced: the name is reserved
+# with noclobber before bsdtar writes it.
+set -Eeuo pipefail
+
+# shellcheck source=../share/haseen/lib/common.sh
+source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
+
+usage() {
+    cat <<EOF
+Usage: haseen archive create NAME.EXT FILE... [--dry-run]
+
+Packs each FILE (a file or a folder) into NAME.EXT. The format follows EXT:
+
+  .tar.zst  .tzst   tar compressed with zstd (fast and small; the suggestion)
+  .tar.gz   .tgz    tar compressed with gzip (opens everywhere)
+  .tar.xz   .txz    tar compressed with xz (smallest, slowest)
+  .tar.bz2  .tbz2   tar compressed with bzip2
+  .tar              plain tar
+  .zip              zip (what Windows and phones open)
+  .7z               7-Zip (LZMA2)
+
+Each FILE is stored under its own name, without the folders above it, so
+two FILEs with the same name are refused. A FILE that is a symbolic link is
+followed: what it points to is stored under the link's name (links inside a
+folder stay links). NAME.EXT must not exist yet, not even as a link: an
+archive is never written over a file.
+EOF
+}
+
+# format_flags NAME — bsdtar's flags for the format NAME's suffix asks for.
+format_flags() {
+    case "${1,,}" in
+    *.tar.zst | *.tzst) echo --zstd ;;
+    *.tar.gz | *.tgz) echo -z ;;
+    *.tar.xz | *.txz) echo -J ;;
+    *.tar.bz2 | *.tbz2 | *.tbz) echo -j ;;
+    *.tar) echo ;;
+    *.zip) echo --format=zip ;;
+    *.7z) echo --format=7zip --options=7zip:compression=lzma2 ;;
+    *) return 1 ;;
+    esac
+}
+
+parse_common_flags "$@"
+set -- "${REST[@]}"
+[[ ${1:-} == -- ]] && shift
+(($# >= 2)) || {
+    usage >&2
+    exit 2
+}
+name="$1"
+shift
+[[ ${1:-} == -- ]] && shift
+(($# >= 1)) || {
+    usage >&2
+    exit 2
+}
+
+fmt="$(format_flags "$name")" ||
+    die "$name: the name's suffix picks the format; use .tar.zst, .tar.gz, .tar.xz, .tar.bz2, .tar, .zip or .7z (e.g. ${name%%.*}.tar.zst)"
+read -ra flags <<<"$fmt"
+have bsdtar || die "bsdtar is missing; it comes with the libarchive package (pacman -S libarchive)"
+
+# -s: the name as typed, its last component not resolved, so a link there
+# (dangling or not) is seen as the existing file it is.
+exists_msg="$name exists; haseen never writes an archive over a file: pick another name"
+[[ ! -e $name && ! -L $name ]] || die "$exists_msg"
+out="$(realpath -ms -- "$name")"
+[[ -d $(dirname -- "$out") ]] || die "no such folder: $(dirname -- "$name")"
+
+# One `-C folder name` pair per FILE: bsdtar reads -C between the names. A
+# name bsdtar would take as an option (-x) or as an archive to copy entries
+# from (@x) is given as ./name.
+members=()
+declare -A seen=()
+for src in "$@"; do
+    [[ -e $src || -L $src ]] || die "not found: $src"
+    path="$(realpath -s -- "$src")"
+    [[ $path != / ]] || die "refusing to archive the whole file system"
+    [[ $path != "$out" ]] || die "$src is the archive itself"
+    base="${path##*/}"
+    [[ -z ${seen[$base]:-} ]] || die "two inputs would both be stored as '$base' ($src and ${seen[$base]}); extracting would keep only one"
+    seen[$base]="$src"
+    case "$base" in -* | @*) base="./$base" ;; esac
+    members+=(-C "$(dirname -- "$path")" "$base")
+done
+
+# Reserve the name: noclobber creates it only if nothing is there (a link
+# included, dangling or not), so a file that appeared since the check above
+# is neither written nor, on failure, removed: the rm below only ever meets
+# this run's own file.
+$DRY_RUN || (set -C && : >"$out") 2>/dev/null || die "$exists_msg"
+if ! run bsdtar -c -H "${flags[@]}" -f "$out" "${members[@]}"; then
+    run rm -f -- "$out"
+    die "bsdtar could not write $name (see above)"
+fi
+$DRY_RUN || info "$out ($(du -h -- "$out" | cut -f1))"
