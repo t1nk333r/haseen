@@ -166,9 +166,11 @@ assert_contains "its failure is reported" "$OUTPUT" "haseen setup dotfiles https
 install_with $'13\n4\n5\nhttps://example.invalid/my dots.git' --pick --dry-run
 assert_contains "a URL with a space is refused" "$OUTPUT" "skipping the dotfiles step"
 
-# The installer seeds before the setup steps; a dotfiles step that worked is
-# followed by one more seed, so an rc the repo replaced has haseen's include
-# again before the first login (plan 191). A failed one is not.
+# The installer seeds before the setup steps; the dotfiles step is followed
+# by one more seed, so an rc the repo replaced has haseen's include again
+# before the first login (plan 191). Also when the step failed (plan 249): a
+# failed bootstrap leaves the dotfiles in place, and a seed writes only what
+# is missing.
 PICKBIN="$SANDBOX/pick-bin/bin"
 mkdir -p "$PICKBIN"
 cat >"$PICKBIN/haseen" <<'EOF'
@@ -189,7 +191,44 @@ assert_contains "dotfiles: the step runs" "$OUTPUT" "RAN: setup dotfiles https:/
 assert_eq "dotfiles: only that step seeds again" "1" "$(grep -c '^RAN: seed user' <<<"$OUTPUT")"
 pick_run dotfiles dotfiles
 assert_contains "dotfiles: a failed step is reported" "$OUTPUT" "haseen setup dotfiles https://example.invalid/dots.git failed"
-assert_not_contains "dotfiles: and seeds nothing" "$OUTPUT" "RAN: seed user"
+assert_contains "dotfiles: and seeds again all the same" "$OUTPUT" "RAN: seed user --dry-run"
+
+# --- the dotfiles branch and bootstrap (plan 249) --------------------------------
+# The owner's repo keeps Omarchy on its default branch and haseen on another,
+# so the installer can name the branch; the bootstrap runs the repo's code and
+# is off unless asked.
+pick_branch() { # TOML-LINES... — picker_load + picker_run_setup with a stub haseen
+    printf '%s\n' "$@" >"$SANDBOX/pick.toml"
+    capture env PICK_FAIL=none bash -c 'source "$1/lib/common.sh"; source "$1/lib/install-picker.sh"
+        picker_load "$3" && picker_run_setup "$2" --dry-run' _ "$HASEEN_PATH" "$PICKBIN/haseen" "$SANDBOX/pick.toml"
+}
+pick_branch 'layers = ["base"]' 'setup = ["dotfiles"]' 'dotfiles_url = "https://example.invalid/dots.git"' \
+    'dotfiles_branch = "haseen"' 'dotfiles_bootstrap = true'
+assert_contains "branch and bootstrap reach the step" "$OUTPUT" \
+    "RAN: setup dotfiles https://example.invalid/dots.git --branch haseen --bootstrap --dry-run"
+pick_branch 'layers = ["base"]' 'setup = ["dotfiles"]' 'dotfiles_url = "https://example.invalid/dots.git"'
+assert_contains "without them: the default branch, no bootstrap" "$OUTPUT" \
+    "RAN: setup dotfiles https://example.invalid/dots.git --dry-run"
+pick_branch 'layers = ["base"]' 'setup = ["dotfiles"]' 'dotfiles_url = "https://example.invalid/dots.git"' \
+    'dotfiles_branch = "--upload-pack=x"' 'dotfiles_bootstrap = maybe'
+assert_contains "an option as a branch is dropped" "$OUTPUT" "is not a branch name, dropped"
+assert_contains "a bootstrap that is not true or false is dropped" "$OUTPUT" "dotfiles_bootstrap must be true or false, dropped"
+assert_contains "and neither reaches the step" "$OUTPUT" "RAN: setup dotfiles https://example.invalid/dots.git --dry-run"
+
+install_with $'13\n4\n5\nhttps://example.invalid/dots.git\nhaseen\ny' --pick --dry-run
+assert_contains "picker: the branch is saved" "$OUTPUT" '| dotfiles_branch = "haseen"'
+assert_contains "picker: the bootstrap is saved" "$OUTPUT" '| dotfiles_bootstrap = true'
+assert_contains "picker: the step gets both" "$OUTPUT" "setup step: haseen setup dotfiles https://example.invalid/dots.git --branch haseen --bootstrap"
+install_with $'13\n4\n5\nhttps://example.invalid/dots.git' --pick --dry-run
+assert_not_contains "picker: end of input means no bootstrap" "$OUTPUT" "dotfiles_bootstrap"
+assert_not_contains "picker: and the default branch" "$OUTPUT" "dotfiles_branch"
+saved 'layers = ["base"]
+setup = ["dotfiles"]
+dotfiles_url = "https://example.invalid/dots.git"
+dotfiles_branch = "haseen"'
+install_with $'n\n13\n5\n\n-' --pick --dry-run
+assert_not_contains "picker: - clears a saved branch" "$OUTPUT" "--branch haseen"
+rm -f "$TOML"
 
 # --- the banner names the checkout ----------------------------------------------
 # The installer builds whatever is checked out, so a tree that never fetched

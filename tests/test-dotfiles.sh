@@ -101,7 +101,10 @@ clone)
     # Like yadm: check out only what is missing; differing files stay.
     g ls-files --deleted | while IFS= read -r f; do g checkout -- ":/$f"; done
     ;;
-bootstrap) touch "$DOT_LOG/bootstrap-ran" ;;
+bootstrap)
+    touch "$DOT_LOG/bootstrap-ran"
+    [ -z "${DOT_BOOTSTRAP_RC:-}" ] || exit "$DOT_BOOTSTRAP_RC"
+    ;;
 *) git --git-dir="$repo" --work-tree="$HOME" "$@" || rc=$? ;;
 esac
 [ -x "$ydir/hooks/post_$cmd" ] && "$ydir/hooks/post_$cmd"
@@ -311,3 +314,113 @@ assert_not_contains "branch: the import did not run" "$OUTPUT" "Imported:"
 assert_eq "branch: --bootstrap runs yadm bootstrap" "yes" "$([[ -e $DOT_LOG/bootstrap-ran ]] && echo yes)"
 capture haseen-setup-dotfiles status
 assert_contains "branch: status shows the branch" "$OUTPUT" "branch:   haseen"
+
+# --- the bootstrap: a failure fails, and a second run can run it (plan 249) ------
+# A bootstrap that failed used to warn and exit 0, which the installer's
+# setup step counted as done; and a second run with --bootstrap stopped at
+# "already manages" before reaching it.
+rm -f "$DOT_LOG/bootstrap-ran"
+capture env DOT_BOOTSTRAP_RC=3 haseen-setup-dotfiles "$URL" --branch haseen --bootstrap --yes
+assert_status "existing clone, --bootstrap: a failed bootstrap fails" 1 "$STATUS"
+assert_contains "existing clone, --bootstrap: says so and how to retry" "$OUTPUT" \
+    "yadm bootstrap failed (exit 3); the dotfiles are in place, run it again with: yadm bootstrap"
+assert_eq "existing clone, --bootstrap: it ran" "yes" "$([[ -e $DOT_LOG/bootstrap-ran ]] && echo yes)"
+assert_eq "existing clone, --bootstrap: nothing is cloned again" "1" "$(grep -c 'yadm clone' "$DOT_LOG/yadm.log")"
+rm -f "$DOT_LOG/bootstrap-ran"
+capture haseen-setup-dotfiles "$URL" --branch haseen --bootstrap --yes
+assert_status "existing clone, --bootstrap: a good bootstrap succeeds" 0 "$STATUS"
+assert_eq "existing clone, --bootstrap: and ran" "yes" "$([[ -e $DOT_LOG/bootstrap-ran ]] && echo yes)"
+rm -f "$DOT_LOG/bootstrap-ran"
+capture haseen-setup-dotfiles "$URL" --yes
+assert_status "existing clone, no --bootstrap: nothing to do" 0 "$STATUS"
+assert_eq "existing clone, no --bootstrap: no bootstrap" "" "$(compgen -G "$DOT_LOG/bootstrap-ran" || true)"
+capture haseen-setup-dotfiles "$URL" --branch main --yes
+assert_contains "existing clone on another branch: a warning names both" "$OUTPUT" \
+    "the clone is on branch haseen, not main; switch with: yadm checkout main"
+
+dot_sandbox dotfiles-bootstrap-fails
+stub sudo 'exec "$@"'
+capture env DOT_BOOTSTRAP_RC=4 haseen-setup-dotfiles "$URL" --branch haseen --bootstrap --yes
+assert_status "fresh clone: a failed bootstrap fails the command" 1 "$STATUS"
+assert_contains "fresh clone: the summary still prints first" "$OUTPUT" "dotfiles from $URL are in place"
+assert_contains "fresh clone: then the failure" "$OUTPUT" "yadm bootstrap failed (exit 4)"
+assert_contains "fresh clone: the dotfiles are in place" "$(cat "$HOME/.config/hypr/bindings.lua" 2>/dev/null)" "haseen.bind"
+
+# --- yadm alternates: their targets are backed up (plan 249) ----------------------
+# yadm links path##condition to path at the clone (ln -fs / cp -f), replacing
+# a file already there: a repo's .zshrc##os.Linux took the place of the
+# ~/.zshrc haseen had seeded.
+ALTFIX="$OUT/dotfiles-alt-fixture"
+rm -rf "$ALTFIX"
+mkdir -p "$ALTFIX/src/.config/fish" "$ALTFIX/src/.config/foo##os.Linux"
+agit() { "$REAL_GIT" -C "$ALTFIX/src" -c user.name=fixture -c user.email=fixture@example.invalid "$@"; }
+printf '%s\n' 'export EDITOR=nvim # zsh from the alt repo' >"$ALTFIX/src/.zshrc##default"
+printf '%s\n' 'set -gx EDITOR nvim' >"$ALTFIX/src/.config/fish/config.fish##os.Linux"
+printf '%s\n' 'bar' >"$ALTFIX/src/.config/foo##os.Linux/bar"
+printf '%s\n' 'plain' >"$ALTFIX/src/.gitconfig"
+agit init -q -b main
+agit add -A
+agit commit -q -m alt
+"$REAL_GIT" clone -q --bare "$ALTFIX/src" "$ALTFIX/dotfiles.git"
+AURL="$ALTFIX/dotfiles.git"
+
+dot_sandbox dotfiles-alt
+printf '# mine\n[ -r "%s" ] && . "%s"\n' "$INCLUDE" "$INCLUDE" >"$HOME/.zshrc"
+mkdir -p "$HOME/.config/fish" "$HOME/.config/foo" "$XDG_STATE_HOME/haseen"
+printf '%s\n' 'fish from the distro' >"$HOME/.config/fish/config.fish"
+printf '%s\n' "$HOME/.bashrc" "$HOME/.zshrc" >"$XDG_STATE_HOME/haseen/rc-include"
+capture haseen-setup-dotfiles "$AURL" --dry-run
+assert_status "alt: dry run" 0 "$STATUS"
+assert_dry_pure "alt: dry run" "$OUTPUT"
+assert_contains "alt: the targets are listed for backup" "$OUTPUT" \
+    $'where one matches this machine, after a backup to '"$XDG_STATE_HOME/haseen/dotfiles-backup/"
+assert_contains "alt: both existing targets" "$OUTPUT" $':\n    ~/.config/fish/config.fish\n    ~/.zshrc\n'
+assert_contains "alt: a directory target is named, not backed up" "$OUTPUT" \
+    $'(yadm decides; check it after the clone):\n    ~/.config/foo\n'
+assert_contains "alt: the backup copies both" "$OUTPUT" "DRYRUN: cp -a --parents -- .gitconfig .config/fish/config.fish .zshrc $XDG_STATE_HOME/haseen/dotfiles-backup/"
+assert_contains "alt: an rc an alternate replaces loses its record" "$OUTPUT" \
+    $'(`haseen seed user` adds it again):\n    ~/.zshrc\n'
+assert_not_contains "alt: and its record goes" "$OUTPUT" "    | $HOME/.zshrc"
+stub sudo 'exec "$@"'
+capture haseen-setup-dotfiles "$AURL" --yes
+assert_status "alt: clone" 0 "$STATUS"
+assert_contains "alt: the summary says the alternate may lack it" "$OUTPUT" "an alternate for ~/.zshrc may lack haseen's shell fragment"
+assert_contains "alt: ~/.zshrc is backed up" "$(cat "$(backup_of .zshrc)" 2>/dev/null)" "# mine"
+assert_eq "alt: the fish config is backed up" "fish from the distro" "$(cat "$(backup_of .config/fish/config.fish)" 2>/dev/null)"
+
+# An alternate for a file in a plugin directory: never linked over the
+# owner's file (AGENTS.md). yadm cannot skip one target, so its linking is off
+# for the clone and the summary names `yadm alt`.
+PROTFIX="$OUT/dotfiles-alt-protected-fixture"
+rm -rf "$PROTFIX"
+mkdir -p "$PROTFIX/src/.config/omarchy/plugins/me.keep"
+pgit2() { "$REAL_GIT" -C "$PROTFIX/src" -c user.name=fixture -c user.email=fixture@example.invalid "$@"; }
+printf '%s\n' '{"id":"me.keep","version":"9"}' >"$PROTFIX/src/.config/omarchy/plugins/me.keep/manifest.json##os.Linux"
+printf '%s\n' 'export EDITOR=nvim # zsh' >"$PROTFIX/src/.zshrc##default"
+pgit2 init -q -b main
+pgit2 add -A
+pgit2 commit -q -m protected
+"$REAL_GIT" clone -q --bare "$PROTFIX/src" "$PROTFIX/dotfiles.git"
+dot_sandbox dotfiles-alt-protected
+capture haseen-setup-dotfiles "$PROTFIX/dotfiles.git" --dry-run
+assert_status "alt in a plugin dir: dry run" 0 "$STATUS"
+assert_contains "alt in a plugin dir: named as never rewritten" "$OUTPUT" \
+    $'(run `yadm alt` once these are resolved):\n    ~/.config/omarchy/plugins/me.keep/manifest.json\n'
+assert_not_contains "alt in a plugin dir: not offered as a replace" "$OUTPUT" "cp -a --parents -- .config/omarchy"
+assert_contains "alt in a plugin dir: the clone runs with linking off" "$OUTPUT" "/yadm-dir clone --no-bootstrap"
+stub sudo 'exec "$@"'
+capture haseen-setup-dotfiles "$PROTFIX/dotfiles.git" --yes
+assert_status "alt in a plugin dir: clone" 0 "$STATUS"
+assert_eq "alt in a plugin dir: the owner's file is untouched" '{"id":"me.keep","version":"1"}' \
+    "$(cat "$HOME/.config/omarchy/plugins/me.keep/manifest.json")"
+assert_contains "alt in a plugin dir: the summary says to run yadm alt later" "$OUTPUT" \
+    "the repo's alternates are not linked: some are for plugin files haseen never rewrites"
+assert_contains "alt in a plugin dir: the shim config turns auto-alt off" \
+    "$(grep -h 'auto-alt' "$DOT_LOG"/yadm.log 2>/dev/null; cat "$DOT_LOG"/yadm.log)" "yadm-dir"
+
+# A target that already links to one of the repo's alternates is yadm's own.
+dot_sandbox dotfiles-alt-linked
+ln -s '.zshrc##default' "$HOME/.zshrc"
+capture haseen-setup-dotfiles "$AURL" --dry-run
+assert_not_contains "alt: yadm's own link is not backed up" "$OUTPUT" $'\n    ~/.zshrc\n'
+

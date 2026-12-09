@@ -13,9 +13,11 @@
 #   layers = ["base", "chaotic", "desktop"]
 #   setup = ["keyd"]
 #   dotfiles_url = "https://example.com/dotfiles.git"
+#   dotfiles_branch = "haseen"      (optional: a branch other than the default)
+#   dotfiles_bootstrap = true       (optional: run the repo's yadm bootstrap)
 #
 # TOML rather than JSON because install.sh runs before the base layer installs
-# jq: three flat keys are read and written with bash builtins alone, and the
+# jq: a few flat keys are read and written with bash builtins alone, and the
 # file stays something a person edits by hand (like a theme's colors.toml).
 #
 # The UI is gum when it is installed and stdin and stdout are a terminal;
@@ -34,6 +36,11 @@ PICKER_SETUP_STEPS=(keyd fingerprint geoclue dotfiles)
 PICK_LAYERS=()
 PICK_SETUP=()
 PICK_DOTFILES_URL=""
+# A dotfiles repo whose default branch is not the one for this machine (the
+# owner's carries Omarchy on main and haseen on a branch) and its bootstrap,
+# off unless asked: it runs the repo's own code (plan 249).
+PICK_DOTFILES_BRANCH=""
+PICK_DOTFILES_BOOTSTRAP=false
 PICK_REUSED=false
 
 picker_file() { printf '%s/install.toml\n' "$HASEEN_USER_CONFIG"; }
@@ -74,6 +81,8 @@ picker_load() {
     PICK_LAYERS=()
     PICK_SETUP=()
     PICK_DOTFILES_URL=""
+    PICK_DOTFILES_BRANCH=""
+    PICK_DOTFILES_BOOTSTRAP=false
     [[ -r $file ]] || return 1
     while IFS= read -r line || [[ -n $line ]]; do
         [[ $line =~ ^[[:space:]]*([a-z_]+)[[:space:]]*=[[:space:]]*(.*[^[:space:]])[[:space:]]*$ ]] || continue
@@ -104,6 +113,23 @@ picker_load() {
         dotfiles_url)
             [[ $value =~ ^\"([^\"]*)\"$ ]] && PICK_DOTFILES_URL="${BASH_REMATCH[1]}"
             ;;
+        dotfiles_branch)
+            # Read the match before _picker_branch_ok, whose own =~ resets it.
+            x=""
+            [[ $value =~ ^\"([^\"]*)\"$ ]] && x="${BASH_REMATCH[1]}"
+            if [[ -n $x ]] && _picker_branch_ok "$x"; then
+                PICK_DOTFILES_BRANCH="$x"
+            else
+                warn "$file: dotfiles_branch $value is not a branch name, dropped"
+            fi
+            ;;
+        dotfiles_bootstrap)
+            case $value in
+            true) PICK_DOTFILES_BOOTSTRAP=true ;;
+            false) PICK_DOTFILES_BOOTSTRAP=false ;;
+            *) warn "$file: dotfiles_bootstrap must be true or false, dropped" ;;
+            esac
+            ;;
         esac
     done <"$file"
     _picker_check_dotfiles
@@ -121,6 +147,14 @@ _picker_check_dotfiles() {
     done
     PICK_SETUP=("${kept[@]}")
     PICK_DOTFILES_URL=""
+    PICK_DOTFILES_BRANCH=""
+    PICK_DOTFILES_BOOTSTRAP=false
+}
+
+# _picker_branch_ok NAME — a plain git branch name: never an option, no
+# spaces or shell syntax, nothing git itself refuses at the ends.
+_picker_branch_ok() {
+    [[ $1 =~ ^[A-Za-z0-9._/-]+$ && $1 != -* && $1 != */ && $1 != *..* ]]
 }
 
 _picker_join() { # ITEM... — "a, b" or "none"
@@ -133,7 +167,7 @@ _picker_join() { # ITEM... — "a, b" or "none"
 picker_summary() {
     printf '    layers: %s\n' "$(_picker_join "${PICK_LAYERS[@]}")"
     printf '    setup:  %s%s\n' "$(_picker_join "${PICK_SETUP[@]}")" \
-        "${PICK_DOTFILES_URL:+ (dotfiles from $PICK_DOTFILES_URL)}"
+        "${PICK_DOTFILES_URL:+ (dotfiles from $PICK_DOTFILES_URL${PICK_DOTFILES_BRANCH:+, branch $PICK_DOTFILES_BRANCH}$($PICK_DOTFILES_BOOTSTRAP && echo ', with bootstrap'))}"
 }
 
 _picker_gum() { have gum && [[ -t 0 && -t 1 ]]; }
@@ -147,6 +181,17 @@ _picker_yes() {
     fi
     read -r -p "$1 [Y/n] " reply || true
     [[ ! $reply =~ ^[Nn] ]]
+}
+
+# _picker_no PROMPT — yes only on an explicit yes; end of input is no.
+_picker_no() {
+    local reply=""
+    if _picker_gum; then
+        gum confirm --default=false "$1"
+        return
+    fi
+    read -r -p "$1 [y/N] " reply || true
+    [[ $reply =~ ^[Yy] ]]
 }
 
 # _picker_input PROMPT — one line from the user; end of input is empty.
@@ -228,7 +273,7 @@ _picker_pickable() { [[ $(layer_field "$1" LAYER_PICKABLE) != false ]]; }
 # offered for reuse first; declining it starts the picker from that choice.
 # Without one, the CORE layers start ticked and everything optional starts off.
 picker_run() {
-    local core=("$@") optional=() all=() n url
+    local core=("$@") optional=() all=() n url branch hint
     for n in $(layer_names); do
         _picker_has "$n" "${core[@]}" || ! _picker_pickable "$n" || optional+=("$n")
     done
@@ -260,6 +305,27 @@ picker_run() {
     else
         PICK_DOTFILES_URL=""
     fi
+    if _picker_has dotfiles "${PICK_SETUP[@]}"; then
+        hint="(empty: the repo's default)"
+        [[ -z $PICK_DOTFILES_BRANCH ]] || hint="[$PICK_DOTFILES_BRANCH] (empty keeps it, - for the repo's default)"
+        branch="$(_picker_input "Dotfiles branch $hint:")"
+        if [[ $branch == - ]]; then
+            PICK_DOTFILES_BRANCH=""
+        elif [[ -n $branch ]]; then
+            if _picker_branch_ok "$branch"; then
+                PICK_DOTFILES_BRANCH="$branch"
+            else
+                warn "'$branch' is not a branch name; using the repo's default"
+                PICK_DOTFILES_BRANCH=""
+            fi
+        fi
+        PICK_DOTFILES_BOOTSTRAP=false
+        _picker_no "Run the repo's yadm bootstrap after the clone (it runs the repo's own code)?" &&
+            PICK_DOTFILES_BOOTSTRAP=true
+    else
+        PICK_DOTFILES_BRANCH=""
+        PICK_DOTFILES_BOOTSTRAP=false
+    fi
     return 0
 }
 
@@ -280,6 +346,8 @@ picker_save() {
         printf 'layers = %s\n' "$(_picker_toml_strings "${PICK_LAYERS[@]}")"
         printf 'setup = %s\n' "$(_picker_toml_strings "${PICK_SETUP[@]}")"
         [[ -z $PICK_DOTFILES_URL ]] || printf 'dotfiles_url = "%s"\n' "$PICK_DOTFILES_URL"
+        [[ -z $PICK_DOTFILES_BRANCH ]] || printf 'dotfiles_branch = "%s"\n' "$PICK_DOTFILES_BRANCH"
+        ! $PICK_DOTFILES_BOOTSTRAP || echo "dotfiles_bootstrap = true"
     } | write_user_file "$(picker_file)"
 }
 
@@ -293,21 +361,25 @@ picker_run_setup() {
         args=(setup "$step")
         case "$step" in
         keyd | geoclue) args+=(on) ;;
-        dotfiles) args+=("$PICK_DOTFILES_URL") ;;
+        dotfiles)
+            args+=("$PICK_DOTFILES_URL")
+            [[ -z $PICK_DOTFILES_BRANCH ]] || args+=(--branch "$PICK_DOTFILES_BRANCH")
+            ! $PICK_DOTFILES_BOOTSTRAP || args+=(--bootstrap)
+            ;;
         esac
         info "setup step: haseen ${args[*]}"
-        if HASEEN_PATH="$(dirname "$bin")/../share/haseen" "$bin" "${args[@]}" "$@"; then
-            # The installer seeded before this step. A repo rc that replaced
-            # one haseen had added its include to lost its rc-include record
-            # (plan 191), so seed once more: the include is back before the
-            # first login, and a seed writes only what is missing.
-            [[ $step != dotfiles ]] || {
-                info "setup step: haseen seed user (after the dotfiles)"
-                HASEEN_PATH="$(dirname "$bin")/../share/haseen" "$bin" seed user "$@" ||
-                    warn "some seeds failed (named above); fix them and run: haseen seed user"
-            }
-        else
+        if ! HASEEN_PATH="$(dirname "$bin")/../share/haseen" "$bin" "${args[@]}" "$@"; then
             warn "haseen ${args[*]} failed; the layers are applied, run it again on its own"
         fi
+        # The installer seeded before this step. A repo rc that replaced one
+        # haseen had added its include to lost its rc-include record (plan
+        # 191), so seed once more: the include is back before the first login.
+        # Also after a failure (plan 249): a failed bootstrap still leaves the
+        # dotfiles in place, and a seed writes only what is missing.
+        [[ $step != dotfiles ]] || {
+            info "setup step: haseen seed user (after the dotfiles)"
+            HASEEN_PATH="$(dirname "$bin")/../share/haseen" "$bin" seed user "$@" ||
+                warn "some seeds failed (named above); fix them and run: haseen seed user"
+        }
     done
 }
