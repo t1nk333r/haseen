@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# haseen:summary Install apps (Flathub first), packages, AUR packages, fonts and dev toolchains
-# haseen:args <package|aur|flatpak ID|app NAME|font NAME|dev LANG> [--dry-run] [--yes]
+# haseen:summary Install apps (Flathub first), packages, AUR packages, fonts, dev toolchains and package lists
+# haseen:args <package|aur|flatpak ID|app NAME|font NAME|dev LANG|list FILE> [--dry-run] [--yes]
 #
 # Pickers adapted from omarchy bin/omarchy-pkg-install and
 # omarchy-pkg-aur-install (MIT, Copyright (c) David Heinemeier Hansson).
@@ -20,6 +20,15 @@ Usage: haseen install <what> [args] [--dry-run] [--yes]
   app NAME            an app from the catalogue ($HASEEN_CATALOG)
   font NAME           a Nerd Font from the catalogue, then switches to it
   dev LANG            a toolchain through mise (node, python, go, rust, ...)
+  list FILE           every entry of a personal package manifest, one per line:
+                        pkg            an official repo package
+                        aur:pkg        Chaotic-AUR, [omarchy], the AUR last
+                        omarchy:pkg    from Omarchy's [omarchy] repo only
+                        flatpak:APP.ID a Flathub app
+                        app:ID         a catalogue entry (id or package)
+                        dev:LANG       a toolchain, as 'dev LANG'
+                      '#' starts a comment; a bad line stops the run, with its
+                      line number, before anything is installed
 
   app --list [CATEGORY]     catalogue rows: id, source, label
   app --installed [ID]      ids of installed entries (with ID: exit 0/1)
@@ -62,7 +71,75 @@ pick_packages() {
     "${list[@]}" | fzf "${FZF_ARGS[@]}" --preview "$2"
 }
 
+# list_resolve FILE KIND CATEGORY ARRAY — the catalogue ids of FILE's KIND
+# entries (app or dev), appended to the caller's ARRAY; a name the catalogue
+# does not have stops the run with its line number.
+list_resolve() {
+    local file="$1" kind="$2" category="$3" out n name id
+    local -n _ids=$4
+    out="$(manifest_entries "$file" "$kind" numbered)" || exit 1
+    while IFS=$'\t' read -r n name; do
+        [[ -n $name ]] || continue
+        id="$(catalog_resolve "$name" "$category" 2>/dev/null)" ||
+            die "$file:$n: '$name' is not in the catalogue${category:+ ($category)}. List: haseen install app --list${category:+ $category}"
+        # The entry's own guard (an architecture, say) is checked here too,
+        # so it stops the run before anything else is installed.
+        catalog_when_ok "$id" || die "$file:$n: '$name' is not available on this machine"
+        _ids+=("$id")
+    done <<<"$out"
+}
+
+# install_list FILE — install a personal manifest (plan 252): the layer
+# manifest format plus flatpak:, app: and dev: entries. The pacman kinds go
+# through pkg_install_manifest, so they take the same source order and omarchy
+# guard as a layer; the others through the routes `install flatpak|app|dev`
+# use. Every line is read and checked first, the PKG_DENY names included, so
+# a bad or denied line installs nothing.
+install_list() {
+    local file="$1" kind out n name d flatpaks=() apps=() devs=() pacman_names=() id
+    MANIFEST_EXTRA_KINDS=([flatpak]="$FLATPAK_ID_RE" [app]="$LIST_NAME_RE" [dev]="$LIST_NAME_RE")
+    for kind in repo aur omarchy; do
+        out="$(manifest_entries "$file" "$kind" numbered)" || exit 1
+        while IFS=$'\t' read -r n name; do
+            [[ -n $name ]] || continue
+            for d in "${PKG_DENY[@]}"; do
+                [[ $name == "$d" ]] && die "$file:$n: haseen never installs '$d': it overwrites pacman.conf, the mirrorlist and the initramfs HOOKS (docs/decisions/0001); nothing was installed"
+            done
+            pacman_names+=("$name")
+        done <<<"$out"
+    done
+    out="$(manifest_entries "$file" flatpak)" || exit 1
+    [[ -z $out ]] || mapfile -t flatpaks <<<"$out"
+    list_resolve "$file" app "" apps
+    list_resolve "$file" dev development devs
+    if ((${#pacman_names[@]} + ${#flatpaks[@]} + ${#apps[@]} + ${#devs[@]} == 0)); then
+        info "$file lists nothing to install"
+        return 0
+    fi
+    # A Flathub app needs flatpak; stop now rather than after the packages,
+    # unless this list installs it.
+    local wants_flatpak=$((${#flatpaks[@]} > 0))
+    for id in "${apps[@]}"; do
+        if [[ $(catalog_field "$id" source) == flatpak ]]; then wants_flatpak=1; fi
+    done
+    if ((wants_flatpak)) && ! grep -qx flatpak < <(printf '%s\n' "${pacman_names[@]}"); then
+        require_flatpak
+    fi
+    info "installing $file: ${#pacman_names[@]} package(s), ${#flatpaks[@]} Flatpak(s), ${#apps[@]} catalogue app(s), ${#devs[@]} toolchain(s)"
+    pkg_install_manifest "$file"
+    for name in "${flatpaks[@]}"; do flatpak_install_app "$name"; done
+    for id in "${apps[@]}" "${devs[@]}"; do catalog_install "$id"; done
+}
+
+# An app: or dev: entry: a catalogue id or package name (a label with spaces
+# cannot survive the manifest's whitespace stripping).
+LIST_NAME_RE='^[A-Za-z0-9][A-Za-z0-9._+@-]*$'
+
 case "$what" in
+list)
+    (($# == 1)) || die "usage: haseen install list <file>"
+    install_list "$1"
+    ;;
 package)
     if (($# == 0)); then
         if $DRY_RUN; then

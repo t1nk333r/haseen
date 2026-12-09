@@ -8,6 +8,8 @@
 #                      # skipped with a warning without it; see
 #                      # pkg_install_omarchy
 #   # comment          # whole-line or trailing comments; blank lines ignored
+# `haseen install list` also reads flatpak:, app: and dev: entries
+# (MANIFEST_EXTRA_KINDS below); a layer manifest rejects them.
 # A package name must match pacman's charset; anything else is a manifest
 # error, not something to pass to a shell.
 #
@@ -29,27 +31,48 @@ PKG_NAME_RE='^[abcdefghijklmnopqrstuvwxyz0123456789@._+][abcdefghijklmnopqrstuvw
 # Unicode spaces under a UTF-8 locale).
 PKG_SPACE=$' \t\r\n\v\f'
 
-# manifest_entries FILE KIND — print package names of KIND (repo|aur|omarchy).
+# Further manifest kinds a caller accepts, as kind -> the regex an entry's
+# name must match. Empty for layers, whose manifests may name only what
+# pkg_install_manifest installs, so `flatpak:x` in one stays an unknown
+# prefix. `haseen install list` fills it with flatpak, app and dev (plan 252).
+declare -gA MANIFEST_EXTRA_KINDS=()
+
+# manifest_entries FILE KIND [numbered] — print the names of KIND
+# (repo|aur|omarchy, or a MANIFEST_EXTRA_KINDS key), one per line; with
+# `numbered`, as "LINE<TAB>NAME". Every call validates the whole file, so a
+# caller that reads its kinds before installing anything stops on a bad line
+# before any change. Errors name FILE:LINE.
 manifest_entries() {
-    local file="$1" kind="$2" line name
-    [[ -r $file ]] || die "manifest not readable: $file"
+    local file="$1" kind="$2" numbered="${3:-}" line name prefix re n=0
+    [[ -f $file && -r $file ]] || die "manifest not readable: $file"
     while IFS= read -r line || [[ -n $line ]]; do
+        n=$((n + 1))
         line="${line%%#*}"
         line="${line//[$PKG_SPACE]/}"
         [[ -n $line ]] || continue
+        re="$PKG_NAME_RE"
         case "$line" in
-        aur:* | omarchy:*)
-            [[ $kind == "${line%%:*}" ]] || continue
-            name="${line#*:}"
+        aur:* | omarchy:*) prefix="${line%%:*}" ;;
+        *:*)
+            prefix="${line%%:*}"
+            [[ -n $prefix && -n ${MANIFEST_EXTRA_KINDS[$prefix]+set} ]] ||
+                die "$file:$n: unknown source prefix in '$line'"
+            re="${MANIFEST_EXTRA_KINDS[$prefix]}"
             ;;
-        *:*) die "$file: unknown source prefix in '$line'" ;;
-        *)
-            [[ $kind == repo ]] || continue
-            name="$line"
-            ;;
+        *) prefix=repo ;;
         esac
-        [[ $name =~ $PKG_NAME_RE ]] || die "$file: invalid package name '$name'"
-        printf '%s\n' "$name"
+        name="$line"
+        [[ $prefix == repo ]] || name="${line#*:}"
+        if [[ ! $name =~ $re ]]; then
+            [[ $re == "$PKG_NAME_RE" ]] && die "$file:$n: invalid package name '$name'"
+            die "$file:$n: invalid $prefix entry '$name'"
+        fi
+        [[ $kind == "$prefix" ]] || continue
+        if [[ -n $numbered ]]; then
+            printf '%s\t%s\n' "$n" "$name"
+        else
+            printf '%s\n' "$name"
+        fi
     done <"$file"
 }
 
