@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# haseen:covers bin/haseen-seed-* share/haseen/default/**
+# haseen:covers bin/haseen-seed-* bin/haseen-share-picker share/haseen/default/**
 # haseen:covers share/haseen/lib/{hardware,ledger,shellrc}.sh share/haseen/seeds/**
 # haseen:covers tests/fixtures/{seeds-framework,seeds-plain}/**
 # Run through tests/run.sh: it sources tests/lib.sh, whose sandbox moves HOME
@@ -131,6 +131,57 @@ assert_not_contains "a dangling portals.conf link is the user's too" "$OUTPUT" "
 rm "$CONFIG/xdg-desktop-portal/portals.conf"
 capture haseen seed user
 assert_eq "without one, the seed lands again" "yes" "$([[ -f $CONFIG/xdg-desktop-portal/hyprland-portals.conf ]] && echo yes)"
+
+# --- screen sharing: xdph.conf and the picker wrapper (plan 255) -------------
+# xdph.conf names haseen-share-picker, never the preview picker itself: the
+# seeded file is the user's for good, and must not name a binary that a
+# machine without [omarchy] lacks.
+xdph="$(cat "$CONFIG/hypr/xdph.conf")"
+assert_contains "xdph.conf allows the restore token by default" "$xdph" "allow_token_by_default = true"
+assert_contains "xdph.conf picks through haseen's wrapper" "$xdph" "custom_picker_binary = haseen-share-picker"
+assert_contains "both keys sit in screencopy's section" "$(grep -c '^screencopy {' <<<"$xdph")" "1"
+assert_eq "it is the shipped default" "" "$(diff "$REPO/share/haseen/default/hypr/xdph.conf" "$CONFIG/hypr/xdph.conf")"
+assert_contains "the desktop layer installs the preview picker from [omarchy]" \
+    "$(cat "$REPO/share/haseen/layers/desktop/packages.txt")" "omarchy:hyprland-preview-share-picker "
+assert_contains "and xdph, whose own picker is the fallback" \
+    "$(cat "$REPO/share/haseen/layers/desktop/packages.txt")" "xdg-desktop-portal-hyprland "
+printf 'screencopy {\n    max_fps = 30\n}\n' >"$CONFIG/hypr/xdph.conf"
+capture haseen seed user
+assert_eq "a user's xdph.conf is never overwritten" $'screencopy {\n    max_fps = 30\n}' "$(cat "$CONFIG/hypr/xdph.conf")"
+rm "$CONFIG/hypr/xdph.conf"
+ln -s "$HOME/dotfiles/xdph.conf" "$CONFIG/hypr/xdph.conf"
+capture haseen seed user --dry-run
+assert_not_contains "a dangling xdph.conf link is the user's too" "$OUTPUT" "hypr/xdph.conf"
+rm "$CONFIG/hypr/xdph.conf"
+capture haseen seed user --dry-run
+assert_contains "without one, the seed is planned again" "$OUTPUT" "DRYRUN: seed $CONFIG/hypr/xdph.conf"
+
+# The wrapper runs under a PATH of its own: this host may have either picker.
+PICKBIN="$SANDBOX/picker-bin"
+mkdir -p "$PICKBIN"
+ln -sf "$(command -v bash)" "$PICKBIN/bash"
+pick() { capture env PATH="$PICKBIN" "$(command -v bash)" "$REPO/bin/haseen-share-picker" "$@"; }
+printf '#!/bin/sh\necho "xdph-picker $*"\n' >"$PICKBIN/hyprland-share-picker"
+printf '#!/bin/sh\necho "preview-picker $*"\n' >"$PICKBIN/hyprland-preview-share-picker"
+chmod +x "$PICKBIN"/hyprland-*
+pick --allow-token
+assert_status "picker: both installed, exit 0" 0 "$STATUS"
+assert_eq "picker: the preview picker wins, with xdph's arguments" "preview-picker --allow-token" "$OUTPUT"
+pick --dry-run --allow-token
+assert_eq "picker: the dry run names it and runs nothing" "DRYRUN: hyprland-preview-share-picker --allow-token" "$OUTPUT"
+rm "$PICKBIN/hyprland-preview-share-picker"
+pick --allow-token
+assert_status "picker: preview picker missing, exit 0" 0 "$STATUS"
+assert_eq "picker: xdph's own picker answers instead" "xdph-picker --allow-token" "$OUTPUT"
+pick
+assert_eq "picker: no token flag, no stray argument" "xdph-picker " "$OUTPUT"
+rm "$PICKBIN/hyprland-share-picker"
+pick --allow-token
+assert_status "picker: neither installed, a failure" 1 "$STATUS"
+assert_contains "picker: and it says what to install" "$OUTPUT" "no share picker found"
+capture haseen share picker --help
+assert_status "picker: --help exits 0" 0 "$STATUS"
+assert_contains "picker: --help names the seeded file" "$OUTPUT" ".config/hypr/xdph.conf with this as custom_picker_binary"
 
 # --- a seeded file belongs to the user --------------------------------------
 echo "# mine" >"$CONFIG/btop/btop.conf"

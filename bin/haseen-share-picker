@@ -1,0 +1,60 @@
+#!/usr/bin/env bash
+# haseen:summary Ask what to share on screen: the previewing picker, or xdph's own where it is missing
+# haseen:args [--dry-run] [picker args...]
+#
+# The seeded ~/.config/hypr/xdph.conf names this as screencopy's
+# custom_picker_binary (plan 255). xdg-desktop-portal-hyprland runs it through
+# a shell with the share lists in XDPH_*_SHARING_LIST and reads the choice
+# from stdout, so this prints nothing of its own there and execs the picker
+# with the environment and arguments (--allow-token) it was given.
+set -Eeuo pipefail
+# shellcheck source=../share/haseen/lib/common.sh
+source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
+
+usage() {
+    cat <<EOF
+Usage: haseen share picker [--dry-run] [picker args...]
+
+The screen-sharing picker xdg-desktop-portal-hyprland opens when an app asks
+to share a screen, a window or a region. It runs
+hyprland-preview-share-picker (window and monitor previews, from Omarchy's
+[omarchy] repo) when that is installed, and xdph's own hyprland-share-picker
+otherwise, so a picker that is not installed never breaks sharing. Arguments
+after the flags go to the picker unchanged.
+
+haseen seeds ~/.config/hypr/xdph.conf with this as custom_picker_binary and
+allow_token_by_default on; that file is yours to change.
+EOF
+}
+
+# Only flags before the picker's arguments are ours.
+while (($# > 0)); do
+    case "$1" in
+    --dry-run) DRY_RUN=true ;;
+    -h | --help)
+        usage
+        exit 0
+        ;;
+    --)
+        shift
+        break
+        ;;
+    *) break ;;
+    esac
+    shift
+done
+
+picker=""
+for candidate in hyprland-preview-share-picker hyprland-share-picker; do
+    if have "$candidate"; then
+        picker="$candidate"
+        break
+    fi
+done
+# stderr only: xdph takes anything on stdout for the picker's answer.
+[[ -n $picker ]] || die "no share picker found: install xdg-desktop-portal-hyprland (hyprland-share-picker) or hyprland-preview-share-picker"
+if $DRY_RUN; then
+    echo "DRYRUN: $picker${*:+ $*}"
+    exit 0
+fi
+exec "$picker" "$@"

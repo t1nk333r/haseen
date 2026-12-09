@@ -87,6 +87,11 @@ between parts. The engineering record is `plans/`, indexed by
     installed, haseen's screenshots use it instead and the desktop layer
     does not install `omasnap` (owner, 2026-11-29, plan 202); haseen never
     installs laqta (no package source yet) and never removes Omasnap.
+  - Screen sharing asks with a previewing picker (owner, 2026-12-09,
+    plan 255): the desktop layer installs `hyprland-preview-share-picker`
+    (`[omarchy]` only), and `haseen seed user` seeds `~/.config/hypr/xdph.conf`
+    once with `allow_token_by_default = true` and `haseen-share-picker`, which
+    falls back to xdph's own picker where the preview one is missing.
   - Default packages (owner, 2026-10-08; confirmed 2026-10-13): `zoxide`,
     `eza`, `bat` (plan 038) and `tmux` (plan 044) with the base layer, and the
     `herdr` multiplexer with the desktop layer (plan 044). Without the
