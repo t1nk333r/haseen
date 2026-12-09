@@ -33,6 +33,8 @@ haseen.include_optional(haseen.paths.state_home .. "/haseen/current/theme/hyprla
 --   monitors.lua  hl.monitor({ output = "DP-1", mode = "2560x1440@144", position = "0x0", scale = 1 })
 --   bindings.lua  hl.unbind("SUPER + B")  haseen.bind("SUPER + B", "Browser", "uwsm-app -- firefox")
 --   local.lua     anything else
+-- Settings for one machine only go in hosts/<hostname>.lua (the name in
+-- /etc/hostname); haseen's init.lua loads it before the theme and these files.
 haseen.include_optional(haseen.paths.config_home .. "/hypr/monitors.lua")
 haseen.include_optional(haseen.paths.config_home .. "/hypr/bindings.lua")
 haseen.include_optional(haseen.paths.config_home .. "/hypr/local.lua")

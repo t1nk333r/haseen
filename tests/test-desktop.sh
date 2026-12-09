@@ -164,6 +164,22 @@ assert_eq "seed: session env is valid shell" "$HASEEN_PATH" "$(
 # (qt6ct/Kvantum); the plugin ships with qt6-base, so nothing extra installs.
 assert_contains "seed: Qt apps follow the GTK theme" \
     "$(<"$HOME/.config/uwsm/env.d/10-haseen")" "export QT_QPA_PLATFORMTHEME=gtk3"
+# mise's shims reach the whole session (plan 253), after the system dirs so a
+# pacman binary still wins, once, and from MISE_DATA_DIR when it is set. uwsm
+# sources the file with sh.
+session_env_path() { # [ENV=VALUE...] — the PATH after sourcing the fragment
+    env -i HOME=/u/alice PATH=/usr/local/bin:/usr/bin "$@" /bin/sh -c \
+        ". '$HOME/.config/uwsm/env.d/10-haseen'; printf '%s|%s' \"\$PATH\" \"\${_haseen_mise_shims-unset}\""
+}
+assert_eq "seed: mise shims appended to the session PATH" \
+    "$HASEEN_PATH/omarchy/bin:/usr/local/bin:/usr/bin:/u/alice/.local/share/mise/shims|unset" "$(session_env_path)"
+assert_eq "seed: mise shims follow XDG_DATA_HOME" \
+    "$HASEEN_PATH/omarchy/bin:/usr/local/bin:/usr/bin:/data/mise/shims|unset" "$(session_env_path XDG_DATA_HOME=/data)"
+assert_eq "seed: mise shims follow MISE_DATA_DIR" \
+    "$HASEEN_PATH/omarchy/bin:/usr/local/bin:/usr/bin:/m/shims|unset" "$(session_env_path XDG_DATA_HOME=/data MISE_DATA_DIR=/m)"
+assert_eq "seed: mise shims already on PATH are not added twice" \
+    "$HASEEN_PATH/omarchy/bin:/u/alice/.local/share/mise/shims:/usr/bin|unset" \
+    "$(session_env_path PATH=/u/alice/.local/share/mise/shims:/usr/bin)"
 printf '%s\n' '-- mine' >>"$HOME/.config/hypr/hyprland.lua"
 printf '%s\n' '# mine' >"$HOME/.config/foot/foot.ini"
 printf '%s\n' '[colors-dark]' 'background=000000' >"$HOME/.local/state/haseen/current/theme/foot.ini"
@@ -353,6 +369,55 @@ EOF
     unbind_line="$(grep -n '^UNBIND SUPER + B$' <<<"$OUTPUT" | cut -d: -f1)"
     rebind_line="$(grep -n '^BIND SUPER + B -> uwsm-app -- firefox$' <<<"$OUTPUT" | cut -d: -f1)"
     assert_eq "lua: user bindings after defaults" "true" "$([[ -n $unbind_line && -n $rebind_line && $unbind_line -lt $rebind_line ]] && echo true || echo false)"
+
+    # This machine's own file, hosts/<hostname>.lua (plan 253): init.lua loads
+    # it after the defaults and toggles, the theme yields to it, and the
+    # user's monitors.lua still loads after it.
+    host_root="$SANDBOX/host-root"
+    mkdir -p "$host_root/etc" "$host_root/proc/sys/kernel" "$HOME/.config/hypr/hosts"
+    host_run() { capture env HASEEN_SYSROOT="$host_root" "$@" lua -e "dofile('$stub_lua')" "$HOME/.config/hypr/hyprland.lua"; }
+    printf '%s\n' 'hl.config({ general = { gaps_in = 7, col = { active_border = "rgb(HOST)" } } })' \
+        >"$HOME/.config/hypr/hosts/desk-1.lua"
+    printf '%s\n' 'hl.config({ general = { gaps_in = 9 } })' >"$HOME/.config/hypr/monitors.lua"
+    # The theme as `haseen theme set` writes it (theme-lib.sh THEME_HL_PREFIX).
+    printf '%s\n' 'local hl = haseen and haseen.theme_hl and haseen.theme_hl(hl) or hl' \
+        'hl.config({ general = { col = { active_border = "rgb(THEME)" } } })' \
+        >"$HOME/.local/state/haseen/current/theme/hyprland.lua"
+    printf '  desk-1 \n' >"$host_root/etc/hostname"
+    host_run
+    assert_status "lua host: loads" 0 "$STATUS"
+    host_line="$(grep -n '^CONFIG general.gaps_in=7$' <<<"$OUTPUT" | cut -d: -f1)"
+    monitors_line="$(grep -n '^CONFIG general.gaps_in=9$' <<<"$OUTPUT" | cut -d: -f1)"
+    default_gaps="$(grep -n '^CONFIG general.gaps_in=5$' <<<"$OUTPUT" | head -1 | cut -d: -f1)"
+    assert_eq "lua host: the host file loads, trimmed name, after the defaults and before monitors.lua" "true" \
+        "$([[ -n $host_line && -n $monitors_line && -n $default_gaps && $default_gaps -lt $host_line && $host_line -lt $monitors_line ]] && echo true || echo false)"
+    assert_contains "lua host: its border is set" "$OUTPUT" "general.col.active_border=rgb(HOST)"
+    assert_not_contains "lua host: the theme yields to it" "$OUTPUT" "active_border=rgb(THEME)"
+    printf 'desk-2\n' >"$host_root/etc/hostname"
+    host_run
+    assert_status "lua host: another machine loads" 0 "$STATUS"
+    assert_not_contains "lua host: another machine's file is skipped" "$OUTPUT" "gaps_in=7"
+    assert_contains "lua host: and the theme applies there" "$OUTPUT" "active_border=rgb(THEME)"
+    : >"$host_root/etc/hostname"
+    printf 'desk-1\n' >"$host_root/proc/sys/kernel/hostname"
+    host_run
+    assert_contains "lua host: an empty /etc/hostname falls back to the kernel's" "$OUTPUT" "CONFIG general.gaps_in=7"
+    rm "$host_root/etc/hostname" "$host_root/proc/sys/kernel/hostname"
+    host_run HOSTNAME=desk-1
+    assert_contains "lua host: then to \$HOSTNAME" "$OUTPUT" "CONFIG general.gaps_in=7"
+    # A name is part of a path: one that could leave hosts/ loads nothing.
+    printf '%s\n' 'hl.config({ general = { gaps_in = 3 } })' >"$HOME/.config/hypr/escape.lua"
+    for bad in '../escape' 'x/../../escape' '.hidden' 'a b'; do
+        printf '%s\n' "$bad" >"$host_root/etc/hostname"
+        host_run
+        assert_status "lua host: '$bad' still loads the config" 0 "$STATUS"
+        assert_not_contains "lua host: the hostname '$bad' is refused" "$OUTPUT" "gaps_in=3"
+    done
+    printf '..\n' >"$host_root/etc/hostname"
+    capture env HASEEN_SYSROOT="$host_root" lua -e "dofile('$stub_lua')" \
+        -e "dofile('$HASEEN_PATH/default/hypr/init.lua'); print('HOST ' .. tostring(haseen.hostname) .. ' ' .. tostring(haseen.paths.host))"
+    assert_contains "lua host: '..' gives no hostname and no path" "$OUTPUT" "HOST nil nil"
+    rm -r "$HOME/.config/hypr/hosts" "$HOME/.config/hypr/monitors.lua" "$HOME/.config/hypr/escape.lua"
 
     # init.lua finds share/haseen from its own location (a first login can
     # have no HASEEN_PATH yet).

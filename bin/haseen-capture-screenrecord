@@ -38,6 +38,8 @@ Options:
   --dry-run             print the plan
 
 Files go to \$HASEEN_SCREENRECORD_DIR or \$(xdg-user-dir VIDEOS).
+\$HASEEN_SCREENRECORD_DIR may use date(1) tokens, expanded at each recording:
+HASEEN_SCREENRECORD_DIR=~/Videos/%Y-%m starts a new folder every month.
 EOF
 }
 
@@ -65,8 +67,13 @@ notify_saved() {
         --exec xdg-open "$file" </dev/null >/dev/null 2>&1
 }
 
+# videos_dir — $HASEEN_SCREENRECORD_DIR, its date(1) tokens ("%Y-%m")
+# expanded by `date` at each recording, never by the shell, so a monthly folder
+# rolls over without a new login (plan 253); else the XDG videos folder, else
+# ~/Videos.
 videos_dir() {
     local d=${HASEEN_SCREENRECORD_DIR:-}
+    [[ $d != *%* ]] || d="$(date +"$d")"
     [[ -n $d ]] || d="$(xdg-user-dir VIDEOS 2>/dev/null || true)"
     [[ -n $d && $d != "$HOME" ]] || d="$HOME/Videos"
     printf '%s\n' "$d"

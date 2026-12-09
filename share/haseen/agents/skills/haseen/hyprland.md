@@ -13,12 +13,14 @@ https://wiki.hypr.land/Configuring/Start/
 | `~/.config/hypr/monitors.lua` | user (create it) | outputs, modes, scale |
 | `~/.config/hypr/bindings.lua` | user (create it) | key bindings |
 | `~/.config/hypr/local.lua` | user (create it) | everything else: look and feel, input, rules, env, autostart |
+| `~/.config/hypr/hosts/<hostname>.lua` | user (create it) | this machine only; `init.lua` loads it before the theme |
 
 Load order (later wins): defaults (Omarchy 4.5's look: gaps 5 and 10,
 border 2, square corners, its curves and animations, plan 114) → `haseen
 toggle`/`haseen hw` state → hyprmod's `~/.config/hypr/hyprland-gui.lua`, when
-that GUI settings app is installed → theme (it yields on every setting a
-toggle or hyprmod set; its `rounding` is the window corners) →
+that GUI settings app is installed → `hosts/<hostname>.lua`, this machine's
+own file → theme (it yields on every setting a toggle, hyprmod or the host
+file set; its `rounding` is the window corners) →
 `monitors.lua` → `bindings.lua` → `local.lua`. Put changes
 in the three optional files rather than in `hyprland.lua`, and never in
 `$HASEEN_PATH`. A user file that throws is caught: Hyprland shows the error as
@@ -77,6 +79,17 @@ hl.monitor({ output = "eDP-1", mode = "preferred", position = "auto", scale = 1.
 ```
 
 `hyprctl monitors` lists the output names.
+
+## One machine only (`~/.config/hypr/hosts/<hostname>.lua`)
+
+Settings that belong to one machine of several sharing a config (its
+monitors, scale, touchpad) go in `~/.config/hypr/hosts/<hostname>.lua`,
+named after `/etc/hostname` (`cat /etc/hostname`). haseen's `init.lua`
+loads it when it exists, after the toggles and hyprmod and before the theme
+and `monitors.lua`/`bindings.lua`/`local.lua`; the theme yields to what it
+sets. A name that is not letters, digits, dots and hyphens, starting with a
+letter or digit and without `..`, loads no host file (an underscore counts as
+not allowed).
 
 ## Everything else (`~/.config/hypr/local.lua`)
 

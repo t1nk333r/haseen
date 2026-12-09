@@ -5,9 +5,12 @@
 --   1. defaults: this file and its siblings (input, looknfeel, binds, …)
 --   2. toggles:  $XDG_STATE_HOME/haseen/toggles/hypr/*.lua       (runtime)
 --   3. hyprmod:  ~/.config/hypr/hyprland-gui.lua                 (GUI app)
---   4. theme:    ~/.local/state/haseen/current/theme/hyprland.lua (user file;
---                it yields to the toggles and hyprmod, see haseen.theme_hl)
---   5. user:     ~/.config/hypr/{monitors,bindings,local}.lua    (user file)
+--   4. host:     ~/.config/hypr/hosts/<hostname>.lua             (user file,
+--                this machine only; loaded last here, plan 253)
+--   5. theme:    ~/.local/state/haseen/current/theme/hyprland.lua (user file;
+--                it yields to the toggles, hyprmod and the host file, see
+--                haseen.theme_hl)
+--   6. user:     ~/.config/hypr/{monitors,bindings,local}.lua    (user file)
 --
 -- Modules are run with dofile(), not require(): Hyprland keeps one Lua VM
 -- across config reloads, so require() would serve cached modules and a reload
@@ -16,6 +19,8 @@
 -- Defines the global table `haseen` for the user's files:
 --   haseen.path                       share/haseen root
 --   haseen.paths.{home,config_home,state_home}
+--   haseen.hostname                   this machine's name, or nil (plan 253)
+--   haseen.paths.host                 ~/.config/hypr/hosts/<hostname>.lua, or nil
 --   haseen.include_optional(path)     dofile PATH if it exists; errors are printed, not fatal
 --   haseen.bind(keys, description, dispatcher_or_command, options)
 --   haseen.ipc(target, fn, ...)        command string for `haseen shell ipc …`
@@ -78,6 +83,35 @@ local function shell_quote(value)
   return "'" .. tostring(value):gsub("'", "'\\''") .. "'"
 end
 haseen.shell_quote = shell_quote
+
+-- This machine's name, for the per-host file (plan 253): /etc/hostname, else
+-- the kernel's, else $HOSTNAME, trimmed. It becomes part of a path, so only
+-- an RFC 1123 name is taken (letters, digits, dots and hyphens, starting with
+-- a letter or digit, no ".."); anything else, a "/" included, means no host
+-- file. HASEEN_SYSROOT is the tests' fixture root, as for the shell commands
+-- (lib/common.sh sysroot_path); a session never sets it.
+local function read_hostname()
+  local root = os.getenv("HASEEN_SYSROOT") or ""
+  local name
+  for _, path in ipairs({ root .. "/etc/hostname", root .. "/proc/sys/kernel/hostname" }) do
+    local file = io.open(path, "r")
+    if file then
+      name = file:read("l")
+      file:close()
+      if name and name:match("%S") then
+        break
+      end
+      name = nil
+    end
+  end
+  name = (name or os.getenv("HOSTNAME") or ""):match("^%s*(.-)%s*$")
+  if #name > 253 or not name:match("^[%w][%w.-]*$") or name:find("..", 1, true) then
+    return nil
+  end
+  return name
+end
+haseen.hostname = read_hostname()
+haseen.paths.host = haseen.hostname and (haseen.paths.config_home .. "/hypr/hosts/" .. haseen.hostname .. ".lua") or nil
 
 -- A broken theme or user file must not take the rest of the config with it:
 -- the error is caught, logged, and shown as a Hyprland notification, and the
@@ -290,14 +324,27 @@ if listing then
 end
 
 -- hyprmod (AUR, GPL-3.0) is the optional GTK4 settings app for Hyprland. It
--- writes only this one file and never touches haseen's. It loads last of
--- haseen's includes, so the GUI wins: every monitor, workspace, animation,
+-- writes only this one file and never touches haseen's. It loads after
+-- haseen's toggles and theme (only the per-host file comes later), so the
+-- GUI wins: every monitor, workspace, animation,
 -- env, exec, windowrule and layerrule key hyprmod holds overrides what
 -- `haseen toggle …` and `haseen hw …` wrote just above, and over the theme's
 -- (haseen.theme_hl). Turn a setting off in hyprmod (or uninstall it and delete
 -- the file) to get haseen's value back. The user's own ~/.config/hypr/*.lua
 -- files still load after this one.
 include_held(haseen.paths.config_home .. "/hypr/hyprland-gui.lua")
+
+-- This machine's own settings, ~/.config/hypr/hosts/<hostname>.lua (plan 253):
+-- one config shared between machines keeps each one's monitors, scale or
+-- input there, in place of yadm's `##hostname.*` alternates. It is the user's
+-- file, so it loads after haseen's toggles and hyprmod and wins over them; it
+-- loads here rather than from the seeded hyprland.lua, which haseen never
+-- rewrites, so existing configs get it too. What it sets is held, so the
+-- theme yields to it, and the user's monitors, bindings and local files,
+-- loaded after this by hyprland.lua, still win over it.
+if haseen.paths.host then
+  include_held(haseen.paths.host)
+end
 
 -- Every saved workspace mode has loaded with the toggles: bring the windows in
 -- line with them (workspace-modes.lua). It reads live windows, so a failure is

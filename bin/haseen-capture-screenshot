@@ -68,7 +68,9 @@ with the link on the clipboard.
 
 Files go to \$HASEEN_SCREENSHOT_DIR or \$(xdg-user-dir PICTURES), the snap
 tool's too unless \$LAQTA_SCREENSHOT_DIR (\$OMASNAP_SCREENSHOT_DIR) or its own
-[output] directory (laqta.conf, omasnap.conf) names another folder. It reads
+[output] directory (laqta.conf, omasnap.conf) names another folder.
+\$HASEEN_SCREENSHOT_DIR may use date(1) tokens, expanded at each capture:
+HASEEN_SCREENSHOT_DIR=~/Pictures/%Y-%m starts a new folder every month. It reads
 text in \$HASEEN_OCR_LANGS (default $HASEEN_OCR_DEFAULT).
 HASEEN_SCREENSHOT_TOOL=laqta or omasnap picks one; HASEEN_SCREENSHOT_TOOL=grim
 never starts either.

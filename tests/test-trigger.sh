@@ -74,6 +74,17 @@ check_dry "screenrecord" "-w 640x480+10+20 -c mp4" haseen capture screenrecord -
 assert_contains "screenrecord merges audio" "$OUTPUT" "-a default_output|default_input -ac aac"
 assert_contains "screenrecord writes the flag with its start" "$OUTPUT" "date +%s >$FLAG"
 assert_contains "screenrecord into Videos" "$OUTPUT" "-o $HOME/VIDEOS/screenrecording-"
+# date(1) tokens in the folders are expanded at capture time (plan 253); a
+# value without % is taken as it is, and $(...) in one is never run.
+HASEEN_SCREENRECORD_DIR="$SANDBOX/rec/%Y-%m" check_dry "screenrecord into a dated folder" \
+    "-o $SANDBOX/rec/$(date +%Y-%m)/screenrecording-" haseen capture screenrecord --fullscreen
+HASEEN_SCREENSHOT_DIR="$SANDBOX/shots/%Y-%m" check_dry "screenshot into a dated folder" \
+    "DRYRUN: grim -g 1,2 30x40 $SANDBOX/shots/$(date +%Y-%m)/screenshot-" haseen capture screenshot --geometry "1,2 30x40"
+# shellcheck disable=SC2016 # the literal $(...) is the point
+HASEEN_SCREENSHOT_DIR='/tmp/$(touch pwned)%%' check_dry "a folder is never evaluated" \
+    'DRYRUN: grim -g 1,2 30x40 /tmp/$(touch pwned)%/screenshot-' haseen capture screenshot --geometry "1,2 30x40"
+HASEEN_SCREENRECORD_DIR="$SANDBOX/plain" check_dry "a folder without tokens is unchanged" \
+    "-o $SANDBOX/plain/screenrecording-" haseen capture screenrecord --fullscreen
 check_dry "screenrecord fullscreen" "-w focused" haseen capture screenrecord --fullscreen
 check_dry "screenrecord window" "-w 300x200+10+20 -c mp4" haseen capture screenrecord --window
 check_dry "text" "tesseract stdin stdout --oem 1 --psm 6 -l ara+eng -c preserve_interword_spaces=1 | wl-copy" haseen capture text --geometry "0,0 10x10"
