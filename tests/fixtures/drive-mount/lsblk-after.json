@@ -1,0 +1,15 @@
+{
+   "blockdevices": [
+      {"name":"/dev/sdc", "type":"disk", "size":"931.5G", "fstype":null, "mountpoints":[null], "pkname":null, "rm":false, "hotplug":true, "tran":"usb", "label":null,
+         "children": [
+            {"name":"/dev/sdc1", "type":"part", "size":"931.5G", "fstype":"crypto_LUKS", "mountpoints":[null], "pkname":"/dev/sdc", "rm":false, "hotplug":true, "tran":"usb", "label":"Backup vault"}
+         ]
+      },
+      {"name":"/dev/sdg", "type":"disk", "size":"29.3G", "fstype":null, "mountpoints":[null], "pkname":null, "rm":true, "hotplug":true, "tran":"usb", "label":null,
+         "children": [
+            {"name":"/dev/sdg1", "type":"part", "size":"25.3G", "fstype":"ext4", "mountpoints":[null], "pkname":"/dev/sdg", "rm":true, "hotplug":true, "tran":"usb", "label":"SWAPSTICK"},
+            {"name":"/dev/sdg2", "type":"part", "size":"4G", "fstype":"swap", "mountpoints":["[SWAP]"], "pkname":"/dev/sdg", "rm":true, "hotplug":true, "tran":"usb", "label":null}
+         ]
+      }
+   ]
+}

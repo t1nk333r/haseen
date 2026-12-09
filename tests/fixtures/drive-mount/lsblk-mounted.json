@@ -1,0 +1,55 @@
+{
+   "blockdevices": [
+      {"name":"/dev/nvme0n1", "type":"disk", "size":"476.9G", "fstype":null, "mountpoints":[null], "pkname":null, "rm":false, "hotplug":false, "tran":"nvme", "label":null,
+         "children": [
+            {"name":"/dev/nvme0n1p1", "type":"part", "size":"1G", "fstype":"vfat", "mountpoints":["/boot"], "pkname":"/dev/nvme0n1", "rm":false, "hotplug":false, "tran":"nvme", "label":null},
+            {"name":"/dev/nvme0n1p2", "type":"part", "size":"375.9G", "fstype":"btrfs", "mountpoints":["/home", "/"], "pkname":"/dev/nvme0n1", "rm":false, "hotplug":false, "tran":"nvme", "label":null},
+            {"name":"/dev/nvme0n1p3", "type":"part", "size":"100G", "fstype":"ext4", "mountpoints":["/run/media/alice/spare"], "pkname":"/dev/nvme0n1", "rm":false, "hotplug":false, "tran":"nvme", "label":"spare"}
+         ]
+      },
+      {"name":"/dev/mmcblk0", "type":"disk", "size":"58.2G", "fstype":null, "mountpoints":[], "pkname":null, "rm":false, "hotplug":false, "tran":"mmc", "label":null,
+         "children": [
+            {"name":"/dev/mmcblk0p1", "type":"part", "size":"512M", "fstype":"vfat", "mountpoints":["/boot"], "pkname":"/dev/mmcblk0", "rm":false, "hotplug":false, "tran":"mmc", "label":null},
+            {"name":"/dev/mmcblk0p2", "type":"part", "size":"57.7G", "fstype":"ext4", "mountpoints":["/"], "pkname":"/dev/mmcblk0", "rm":false, "hotplug":false, "tran":"mmc", "label":"emmc-root"}
+         ]
+      },
+      {"name":"/dev/sdb", "type":"disk", "size":"58.6G", "fstype":null, "mountpoints":[null], "pkname":null, "rm":true, "hotplug":true, "tran":"usb", "label":null,
+         "children": [
+            {"name":"/dev/sdb1", "type":"part", "size":"512M", "fstype":"vfat", "mountpoints":["/run/media/alice/$(touch pwned)"], "pkname":"/dev/sdb", "rm":true, "hotplug":true, "tran":"usb", "label":"$(touch pwned)"},
+            {"name":"/dev/sdb2", "type":"part", "size":"58.1G", "fstype":"exfat", "mountpoints":["/run/media/alice/My Photos"], "pkname":"/dev/sdb", "rm":true, "hotplug":true, "tran":"usb", "label":"My Photos"}
+         ]
+      },
+      {"name":"/dev/sdc", "type":"disk", "size":"931.5G", "fstype":null, "mountpoints":[null], "pkname":null, "rm":false, "hotplug":true, "tran":"usb", "label":null,
+         "children": [
+            {"name":"/dev/sdc1", "type":"part", "size":"931.5G", "fstype":"crypto_LUKS", "mountpoints":[null], "pkname":"/dev/sdc", "rm":false, "hotplug":true, "tran":"usb", "label":"Backup vault",
+               "children": [
+                  {"name":"/dev/mapper/luks-0b1c", "type":"crypt", "size":"931.5G", "fstype":"ext4", "mountpoints":["/run/media/alice/vault"], "pkname":"/dev/sdc1", "rm":false, "hotplug":false, "tran":null, "label":"vault"}
+               ]
+            }
+         ]
+      },
+      {"name":"/dev/sdd", "type":"disk", "size":"14.9G", "fstype":null, "mountpoints":[null], "pkname":null, "rm":true, "hotplug":true, "tran":"usb", "label":null,
+         "children": [
+            {"name":"/dev/sdd1", "type":"part", "size":"14.9G", "fstype":"vfat", "mountpoints":["/run/media/alice/STICK"], "pkname":"/dev/sdd", "rm":true, "hotplug":true, "tran":"usb", "label":"STICK"}
+         ]
+      },
+      {"name":"/dev/sdf", "type":"disk", "size":"238.5G", "fstype":null, "mountpoints":[null], "pkname":null, "rm":false, "hotplug":true, "tran":"usb", "label":null,
+         "children": [
+            {"name":"/dev/sdf1", "type":"part", "size":"1G", "fstype":"vfat", "mountpoints":["/boot/efi"], "pkname":"/dev/sdf", "rm":false, "hotplug":true, "tran":"usb", "label":"EFI"},
+            {"name":"/dev/sdf2", "type":"part", "size":"200G", "fstype":"btrfs", "mountpoints":["/"], "pkname":"/dev/sdf", "rm":false, "hotplug":true, "tran":"usb", "label":"usb-root"},
+            {"name":"/dev/sdf3", "type":"part", "size":"37.5G", "fstype":"exfat", "mountpoints":["/run/media/alice/DATA"], "pkname":"/dev/sdf", "rm":false, "hotplug":true, "tran":"usb", "label":"DATA"}
+         ]
+      },
+      {"name":"/dev/sdg", "type":"disk", "size":"29.3G", "fstype":null, "mountpoints":[null], "pkname":null, "rm":true, "hotplug":true, "tran":"usb", "label":null,
+         "children": [
+            {"name":"/dev/sdg1", "type":"part", "size":"25.3G", "fstype":"ext4", "mountpoints":["/run/media/alice/SWAPSTICK"], "pkname":"/dev/sdg", "rm":true, "hotplug":true, "tran":"usb", "label":"SWAPSTICK"},
+            {"name":"/dev/sdg2", "type":"part", "size":"4G", "fstype":"swap", "mountpoints":["[SWAP]"], "pkname":"/dev/sdg", "rm":true, "hotplug":true, "tran":"usb", "label":null}
+         ]
+      },
+      {"name":"/dev/sdh", "type":"disk", "size":"7.5G", "fstype":null, "mountpoints":[null], "pkname":null, "rm":true, "hotplug":true, "tran":"usb", "label":null,
+         "children": [
+            {"name":"/dev/sdh1", "type":"part", "size":"7.5G", "fstype":"vfat", "mountpoints":["/run/media/alice/BIND", "/srv/bind"], "pkname":"/dev/sdh", "rm":true, "hotplug":true, "tran":"usb", "label":"BIND"}
+         ]
+      }
+   ]
+}

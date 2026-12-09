@@ -749,6 +749,10 @@
   "trigger.hardware.mirror-display": {
     "label": "نسخ الشاشة"
   },
+  "trigger.hardware.mount": {
+    "description": "أقراص USB وبطاقات SD والأقراص المشفّرة والهواتف",
+    "label": "تركيب قرص"
+  },
   "trigger.hardware.touchpad": {
     "label": "لوحة اللمس"
   },
@@ -766,6 +770,10 @@
   },
   "trigger.hardware.touchscreen": {
     "label": "شاشة اللمس"
+  },
+  "trigger.hardware.unmount": {
+    "description": "وجعله آمنًا للنزع",
+    "label": "فصل قرص"
   },
   "trigger.reminder": {
     "label": "تذكير"

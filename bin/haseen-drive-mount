@@ -1,0 +1,181 @@
+#!/usr/bin/env bash
+# haseen:summary Pick an unmounted USB drive, SD card, encrypted drive or phone and mount it
+# haseen:args [--dry-run] [device] | --unlock <device> [--dry-run]
+#
+# Plan 256. The behaviour of the owner's waydots mounter script: list what can
+# be mounted, pick one, let udisks mount it under /run/media/$USER (polkit,
+# no sudo), ask for a LUKS passphrase in a terminal, and mount a phone with
+# simple-mtpfs when that is installed. That script has the shape of Luke
+# Smith's voidrice `mounter` (GPL-3.0), so this is written from the behaviour
+# alone; no code of either is copied.
+set -Eeuo pipefail
+# shellcheck source=../share/haseen/lib/common.sh
+source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
+# shellcheck source=../share/haseen/lib/i18n.sh
+source "$HASEEN_PATH/lib/i18n.sh"
+# shellcheck source=../share/haseen/lib/drives.sh
+source "$HASEEN_PATH/lib/drives.sh"
+
+usage() {
+    cat <<EOF
+Usage: haseen drive mount [--dry-run] [device]
+       haseen drive mount --unlock <device> [--dry-run]
+
+Lists the removable drives that are not mounted (USB drives, SD cards,
+locked LUKS containers on them) and, when simple-mtpfs is installed, the
+phones connected over MTP; opens the menu to pick one and mounts it. udisks
+mounts a drive under /run/media/\$USER through polkit. An encrypted drive is
+unlocked in a terminal, where its passphrase is typed, then mounted. A phone
+is mounted at ~/phone; allow file access on the phone when it asks. A drive
+/etc/fstab names is the system's and is not offered.
+
+A device argument (/dev/sdb1) skips the picker; it must be on the list.
+--unlock unlocks one listed LUKS container in this terminal and mounts it.
+EOF
+}
+
+unlock=false
+parse_common_flags "$@"
+set -- "${REST[@]}"
+if [[ ${1:-} == --unlock ]]; then
+    unlock=true
+    shift
+fi
+(($# <= 1)) || {
+    usage >&2
+    exit 2
+}
+device=${1:-}
+if $unlock && [[ -z $device ]]; then
+    usage >&2
+    exit 2
+fi
+require_not_root
+require_cmds lsblk jq udisksctl
+
+ROWS=()
+mapfile -t ROWS < <(drive_rows)
+
+# mount_block DEV — udisks mounts DEV; the notification names where.
+mount_block() {
+    local dev=$1 mp=""
+    if ! drive_attempt udisksctl mount -b "$dev"; then
+        drive_notify -u critical -- "$(i18n "Could not mount the drive")" "$dev: $ATTEMPT_OUT"
+        die "udisksctl could not mount $dev: $ATTEMPT_OUT"
+    fi
+    $DRY_RUN || mp="$(lsblk -no MOUNTPOINT "$dev" 2>/dev/null | head -n 1)"
+    drive_notify -- "$(i18n "Drive mounted")" "${mp:-$dev}"
+    $DRY_RUN || echo "$dev mounted at ${mp:-?}"
+}
+
+# cleartext_of DEV — the unlocked mapping of the LUKS container DEV.
+cleartext_of() {
+    local row name type parent
+    mapfile -t ROWS < <(drive_rows)
+    for row in "${ROWS[@]}"; do
+        IFS=$'\t' read -r name type _ _ _ _ _ parent _ <<<"$row"
+        if [[ $type == crypt && $parent == "$1" ]]; then
+            printf '%s\n' "$name"
+            return 0
+        fi
+    done
+    return 1
+}
+
+# unlock_and_mount DEV — udisksctl asks for the passphrase on this terminal.
+unlock_and_mount() {
+    local dev=$1 clear
+    if ! run udisksctl unlock -b "$dev"; then
+        drive_notify -u critical -- "$(i18n "Could not unlock the drive")" "$dev"
+        die "udisksctl could not unlock $dev"
+    fi
+    if $DRY_RUN; then
+        clear="<the unlocked mapping of $dev>"
+    elif ! clear="$(cleartext_of "$dev")"; then
+        drive_notify -u critical -- "$(i18n "Could not unlock the drive")" "$dev"
+        die "$dev reports no unlocked mapping"
+    fi
+    mount_block "$clear"
+}
+
+# The candidates: KINDS and IDS beside the picker's PICK_ROWS, one per row.
+# Removable, not mounted anywhere, and not a drive fstab mounts.
+KINDS=() IDS=() PICK_ROWS=()
+for row in "${ROWS[@]}"; do
+    IFS=$'\t' read -r name type size fstype _ mounts _ _ _ removable _ open uuid partuuid label <<<"$row"
+    [[ $removable == 1 && $mounts == 0 ]] || continue
+    drive_in_fstab "$name" "$uuid" "$partuuid" "$label" && continue
+    case $fstype in
+    crypto_LUKS)
+        [[ $open == 0 ]] || continue
+        KINDS+=(luks) IDS+=("$name")
+        PICK_ROWS+=("󰌾"$'\t'"${label:-$(i18n "Encrypted drive")}"$'\t'"$name · $size · LUKS")
+        ;;
+    - | swap | *_member | BitLocker) ;;
+    *)
+        [[ $type == part || $type == disk || $type == crypt || $type == rom ]] || continue
+        KINDS+=(block) IDS+=("$name")
+        PICK_ROWS+=("󰕓"$'\t'"${label:-$(i18n "Drive")}"$'\t'"$name · $size · $fstype")
+        ;;
+    esac
+done
+
+if $unlock; then
+    for i in "${!IDS[@]}"; do
+        if [[ ${KINDS[i]} == luks && ${IDS[i]} == "$device" ]]; then
+            unlock_and_mount "$device"
+            exit 0
+        fi
+    done
+    die "$device is not a locked LUKS container on a removable drive (see: haseen drive mount)"
+fi
+
+# Phones only where simple-mtpfs can mount them; haseen does not install it.
+# The name comes from the phone: control characters become spaces.
+if [[ -z $device ]] && have simple-mtpfs; then
+    while IFS= read -r line; do
+        [[ $line =~ ^([0-9]+):[[:space:]]*(.*)$ ]] || continue
+        phone=${BASH_REMATCH[2]//[[:cntrl:]]/ }
+        KINDS+=(phone) IDS+=("${BASH_REMATCH[1]}")
+        PICK_ROWS+=("󰄜"$'\t'"${phone:-$(i18n "Phone")}"$'\t'"MTP device ${BASH_REMATCH[1]}")
+    done < <(simple-mtpfs -l 2>/dev/null || true)
+fi
+
+if [[ -n $device ]]; then
+    pick=""
+    for i in "${!IDS[@]}"; do
+        [[ ${KINDS[i]} != phone && ${IDS[i]} == "$device" ]] && pick=$i
+    done
+    [[ -n $pick ]] || die "$device is not an unmounted removable drive (see: haseen drive mount)"
+else
+    if ((${#PICK_ROWS[@]} == 0)); then
+        drive_notify -- "$(i18n "Nothing to mount")" "$(i18n "No removable drive is waiting to be mounted.")"
+        echo "Nothing to mount."
+        exit 0
+    fi
+    pick="$(drive_pick "Drive to mount")" || exit 0
+fi
+
+id=${IDS[pick]}
+case ${KINDS[pick]} in
+block) mount_block "$id" ;;
+luks)
+    # The passphrase needs a terminal; from the menu there is none.
+    if [[ -t 0 ]] && ! $DRY_RUN; then
+        unlock_and_mount "$id"
+    else
+        run haseen-config-terminal -- haseen-drive-mount --unlock "$id"
+    fi
+    ;;
+phone)
+    mp="$HOME/phone"
+    if grep -qxF -- "$mp" < <(drive_mtp_mounts); then mp="$HOME/phone-$id"; fi
+    drive_notify -- "$(i18n "Allow file access on the phone")"
+    run mkdir -p -- "$mp"
+    if ! drive_attempt simple-mtpfs --device "$id" "$mp"; then
+        drive_notify -u critical -- "$(i18n "Could not mount the phone")" "$ATTEMPT_OUT"
+        die "simple-mtpfs could not mount device $id: $ATTEMPT_OUT"
+    fi
+    drive_notify -- "$(i18n "Phone mounted")" "$mp"
+    ;;
+esac
