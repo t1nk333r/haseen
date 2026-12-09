@@ -27,6 +27,7 @@ intel-thermald	cpu:Intel,probe:laptop	thermald thermal management on Intel lapto
 intel-ipu7-camera	pci:0x8086/0x0480	IPU7 MIPI camera stack
 intel-fred	cpu:Intel	FRED (flexible return and event delivery) kernel flag
 intel-wifi7-eht	pci:0x8086/0x0280	Intel Wi-Fi 7 EHT stability workaround
+mt7927	pci:0x14c3:0x7927	MediaTek MT7927 (Filogic 380) Wi-Fi: its DKMS driver and the headers for every installed kernel
 bluetooth	probe:bluetooth	Bluetooth service and autosuspend defaults
 asus-rog	vendor:ASUSTeK,family:ROG	asusctl and supergfxctl for ROG laptops
 asus-zenbook-ux5406aa	product:UX5406AA	Zenbook UX5406AA display and audio fixes
