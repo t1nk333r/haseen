@@ -1,0 +1,401 @@
+#!/usr/bin/env bash
+# haseen:summary Install CachyOS and haseen on an empty disk (from the live ISO)
+# haseen:args [--config FILE] [--source DIR] [--yes] [--dry-run]
+#
+# Plan 260. The live ISO starts this on tty1. It asks a few questions (or
+# reads them from --config), wipes one disk and lays down a CachyOS base:
+# GPT with an EFI partition and LUKS2, btrfs subvolumes, pacstrap from
+# CachyOS's repositories for this CPU, Limine through limine-mkinitcpio-hook,
+# the user and NetworkManager. haseen's own install.sh then runs on the first
+# boot, logged in as that user (lib/system-install.sh says why).
+set -Eeuo pipefail
+# shellcheck source=../share/haseen/lib/system-install.sh
+source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/system-install.sh"
+
+CONFIG=''
+SOURCE="$(cd "$HASEEN_PATH/../.." && pwd)"
+LOG=/var/log/haseen-installer.log
+
+usage() {
+    cat <<EOF
+Usage: haseen installer [--config FILE] [--source DIR] [--yes] [--dry-run]
+
+Installs CachyOS and haseen on one whole disk, which it erases. Run it as root
+on the haseen live ISO, booted with UEFI.
+
+  --config FILE  read the answers from FILE (key=value lines) instead of
+                 asking: ${SI_KEYS[*]}.
+                 'wipe' must repeat 'disk' for an unattended run (--yes);
+                 'serial' refuses any disk whose serial differs (device
+                 names can change between boots).
+  --source DIR   the haseen checkout to copy into the new system
+                 (default: $SOURCE)
+  --yes          do not ask before erasing; needs --config with wipe=DISK
+  --dry-run      print every step and change nothing
+
+Defaults: encrypt=yes timezone=UTC keymap=us locale=en_US.UTF-8
+finish=reboot layers="$SI_DEFAULT_LAYERS".
+EOF
+}
+
+while (($# > 0)); do
+    case "$1" in
+    --config) CONFIG="${2:?--config needs a file}"; shift ;;
+    --source) SOURCE="${2:?--source needs a directory}"; shift ;;
+    --dry-run) DRY_RUN=true ;;
+    --yes | -y) ASSUME_YES=true ;;
+    -h | --help) usage; exit 0 ;;
+    *) usage >&2; die "unknown argument: $1" ;;
+    esac
+    shift
+done
+
+# --- answers ------------------------------------------------------------------
+
+# ask_secret LABEL — read a secret twice at the terminal; prints it.
+ask_secret() {
+    local a b
+    while true; do
+        a="$(gum input --password --placeholder "$1")"
+        b="$(gum input --password --placeholder "$1 (again)")"
+        [[ -n $a && $a == "$b" ]] && { printf '%s' "$a"; return; }
+        gum style --foreground 1 "They differ or are empty; try again." >&2
+    done
+}
+
+# ask_disk — the questions the disk needs. Asked first: once they are
+# answered and the erase confirmed, the base system installs in the
+# background while ask_system asks the rest (as Omarchy's ISO does).
+ask_disk() {
+    require_cmds gum lsblk
+    local disks choice
+    gum style --border rounded --padding '0 2' "haseen installer" "CachyOS + haseen on one disk"
+    mapfile -t disks < <(lsblk -dpno NAME,SIZE,MODEL,SERIAL -e 7,11 | sed 's/  */ /g')
+    ((${#disks[@]})) || die "no disk found"
+    choice="$(gum choose --header 'Disk to erase and install on' "${disks[@]}")"
+    SI[disk]="${choice%% *}"
+    if gum confirm --default=yes 'Encrypt the disk (LUKS2)?'; then
+        SI[encrypt]=yes
+        SI[luks_passphrase]="$(ask_secret 'Disk passphrase (8 characters or more)')"
+    else
+        SI[encrypt]=no
+    fi
+}
+
+ask_system() {
+    local extra
+    while true; do
+        bg_status
+        SI[hostname]="$(gum input --value "${SI[hostname]}" --header 'Computer name')"
+        SI[username]="$(gum input --value "${SI[username]:-}" --header 'Your user name' --placeholder 'lowercase, e.g. sara')"
+        bg_status
+        SI[password]="$(ask_secret 'Password for your user')"
+        bg_status
+        SI[timezone]="$(timedatectl list-timezones | gum filter --header 'Time zone' --value "${SI[timezone]}")"
+        SI[keymap]="$(gum input --value "${SI[keymap]}" --header 'Console keymap')"
+        bg_status
+        extra="$(gum choose --no-limit --header 'Optional layers (x to pick, enter to go on)' \
+            secureboot ai gaming mobile dms || true)"
+        SI[layers]="$SI_DEFAULT_LAYERS${extra:+ ${extra//$'\n'/ }}"
+        si_validate_system && return
+        gum confirm 'Answer again?' || die "stopped; the base system on ${SI[disk]} is incomplete"
+    done
+}
+
+# --- steps --------------------------------------------------------------------
+
+LUKS_UUID=''
+ROOT_DEV=''
+
+partition() {
+    local disk="${SI[disk]}" code=8304
+    [[ ${SI[encrypt]} == yes ]] && code=8309
+    info "partitioning $disk"
+    run_root sgdisk --zap-all "$disk"
+    run_root sgdisk -n1:0:+2G -t1:ef00 -c1:EFI -n2:0:0 -t2:$code -c2:root "$disk"
+    run_root udevadm settle
+    run_root mkfs.fat -F32 -n EFI "$(si_part "$disk" 1)"
+}
+
+encrypt() {
+    local part
+    part="$(si_part "${SI[disk]}" 2)"
+    ROOT_DEV="$part"
+    # Unencrypted, the root is the partition and its UUID is btrfs's.
+    [[ ${SI[encrypt]} == yes ]] || return 0
+    info "encrypting $part (LUKS2)"
+    # The passphrase reaches cryptsetup on a pipe, never on a command line.
+    run_root cryptsetup luksFormat --type luks2 --batch-mode --label cryptroot \
+        --key-file=- "$part" < <(printf '%s' "${SI[luks_passphrase]}")
+    run_root cryptsetup open --key-file=- "$part" root < <(printf '%s' "${SI[luks_passphrase]}")
+    LUKS_UUID="$(probe_uuid "$part")"
+    ROOT_DEV=/dev/mapper/root
+}
+
+# probe_uuid DEV — the filesystem or LUKS UUID; a placeholder in a dry run.
+probe_uuid() {
+    if $DRY_RUN; then echo "<uuid-of-$1>"; return; fi
+    blkid -s UUID -o value "$1"
+}
+
+filesystems() {
+    local sub opts=$SI_MOUNT_OPTS
+    info "creating btrfs on $ROOT_DEV"
+    run_root mkfs.btrfs -f -L root "$ROOT_DEV"
+    [[ ${SI[encrypt]} == yes ]] || LUKS_UUID="$(probe_uuid "$ROOT_DEV")"
+    run_root mount "$ROOT_DEV" "$SI_ROOT"
+    for sub in @ @home @log @pkg @snapshots; do
+        run_root btrfs subvolume create "$SI_ROOT/$sub"
+    done
+    run_root umount "$SI_ROOT"
+    run_root mount -o "$opts,subvol=@" "$ROOT_DEV" "$SI_ROOT"
+    run_root mkdir -p "$SI_ROOT"/{home,var/log,var/cache/pacman/pkg,.snapshots,boot}
+    run_root mount -o "$opts,subvol=@home" "$ROOT_DEV" "$SI_ROOT/home"
+    run_root mount -o "$opts,subvol=@log" "$ROOT_DEV" "$SI_ROOT/var/log"
+    run_root mount -o "$opts,subvol=@pkg" "$ROOT_DEV" "$SI_ROOT/var/cache/pacman/pkg"
+    run_root mount -o "$opts,subvol=@snapshots" "$ROOT_DEV" "$SI_ROOT/.snapshots"
+    run_root mount -o fmask=0077,dmask=0077 "$(si_part "${SI[disk]}" 1)" "$SI_ROOT/boot"
+}
+
+# preseed — files the packages' install hooks read: the initramfs hooks and
+# Limine's command line must be in place when pacstrap installs the kernel,
+# or limine-mkinitcpio-hook writes an entry from the live ISO's command line.
+# The keymap is not known yet at a terminal (ask_system runs meanwhile), so
+# that first initramfs has none; bootloader() builds it again.
+preseed() {
+    local r="$SI_ROOT"
+    si_mkinitcpio_conf | write_root_file "$r/etc/mkinitcpio.conf.d/10-haseen-install.conf"
+    si_limine_default "$(si_cmdline "$LUKS_UUID")" | write_root_file "$r/etc/default/limine"
+}
+
+base_system() {
+    local level pkgs=()
+    level="$(si_cpu_level)"
+    info "CachyOS repositories: ${level:-generic x86-64}"
+    # The live system's pacman.conf, with this CPU's repositories, is the one
+    # pacstrap uses and (-P) copies into the new system.
+    si_pacman_conf "$level" <"$(sysroot_path /etc/pacman.conf)" | write_root_file /etc/pacman.conf.haseen
+    run_root mv /etc/pacman.conf.haseen /etc/pacman.conf
+    mapfile -t pkgs < <(si_packages)
+    info "installing the base system (${#pkgs[@]} packages)"
+    run_root pacstrap -K -P "$SI_ROOT" "${pkgs[@]}"
+    if $DRY_RUN; then
+        echo "DRYRUN: genfstab -U $SI_ROOT >> $SI_ROOT/etc/fstab"
+    else
+        genfstab -U "$SI_ROOT" | append_root_file "$SI_ROOT/etc/fstab"
+    fi
+}
+
+configure() {
+    local r="$SI_ROOT" u="${SI[username]}"
+    info "configuring ${SI[hostname]}"
+    printf '%s\n' "${SI[hostname]}" | write_root_file "$r/etc/hostname"
+    printf 'KEYMAP=%s\n' "${SI[keymap]}" | write_root_file "$r/etc/vconsole.conf"
+    printf 'LANG=%s\n' "${SI[locale]}" | write_root_file "$r/etc/locale.conf"
+    printf '%s UTF-8\n' "${SI[locale]}" | append_root_file "$r/etc/locale.gen"
+    run_root arch-chroot "$r" locale-gen
+    run_root arch-chroot "$r" ln -sf "/usr/share/zoneinfo/${SI[timezone]}" /etc/localtime
+    run_root arch-chroot "$r" hwclock --systohc
+    run_root arch-chroot "$r" useradd -m -G wheel -s /bin/bash "$u"
+    run_root arch-chroot "$r" chpasswd < <(printf '%s:%s\n' "$u" "${SI[password]}")
+    run_root arch-chroot "$r" passwd -l root
+    printf '# haseen installer (plan 260)\n%%wheel ALL=(ALL:ALL) ALL\n' |
+        write_root_file "$r/etc/sudoers.d/10-haseen-wheel" 0440
+    run_root systemctl --root="$r" enable NetworkManager.service fstrim.timer
+}
+
+# drivers — CachyOS's hardware detection installs the GPU driver profile for
+# this machine, as CachyOS's own installer does.
+drivers() {
+    info "installing drivers for this hardware (chwd)"
+    run_root arch-chroot "$SI_ROOT" chwd -a </dev/null
+}
+
+# snapshots — snapper's root config on the @snapshots subvolume. create-config
+# makes its own nested .snapshots subvolume, so @snapshots is unmounted for it
+# and mounted back over the dir after that subvolume is deleted (the Arch
+# wiki's recipe for a flat layout).
+snapshots() {
+    local r="$SI_ROOT"
+    info "configuring snapper (root config, limine-snapper-sync)"
+    run_root umount "$r/.snapshots"
+    run_root rmdir "$r/.snapshots"
+    run_root arch-chroot "$r" snapper --no-dbus -c root create-config /
+    run_root btrfs subvolume delete "$r/.snapshots"
+    run_root mkdir "$r/.snapshots"
+    run_root mount -o "$SI_MOUNT_OPTS,subvol=@snapshots" "$(si_root_dev)" "$r/.snapshots"
+    run_root chmod 0750 "$r/.snapshots"
+    run_root systemctl --root="$r" enable limine-snapper-sync.service snapper-cleanup.timer
+}
+
+bootloader() {
+    info "installing Limine"
+    # Not `mkinitcpio -P`: with limine-mkinitcpio-hook installed it stops to
+    # ask whether to run limine-mkinitcpio. limine-update builds the
+    # initramfs itself and writes the entries (seen in the lab, plan 260).
+    # The entry the kernel's install hook wrote during pacstrap is named from
+    # os-release as it was then (Arch Linux: cachyos-hooks rebrands it later
+    # in the same transaction, lab), and limine-update keeps an existing
+    # entry's name; written afresh now it says CachyOS.
+    run_root rm -f "$SI_ROOT/boot/limine.conf"
+    run_root arch-chroot "$SI_ROOT" limine-install
+    run_root arch-chroot "$SI_ROOT" limine-update </dev/null
+}
+
+# haseen_checkout — the source tree becomes haseen's own copy of the
+# repository (lib/self-update.sh), so `haseen update` follows it from there.
+haseen_checkout() {
+    local u="${SI[username]}" dest
+    dest="$SI_ROOT/home/$u/.local/share/haseen"
+    info "copying haseen into /home/$u/.local/share/haseen/checkout"
+    [[ -x $SOURCE/install.sh ]] || die "$SOURCE is not a haseen checkout (no install.sh)"
+    run_root mkdir -p "$dest"
+    run_root cp -a "$SOURCE" "$dest/checkout"
+    run_root arch-chroot "$SI_ROOT" chown -R "$u:$u" "/home/$u/.local"
+}
+
+firstboot() {
+    local r="$SI_ROOT" u="${SI[username]}"
+    info "arranging the first boot: $u logs in on tty1 and install.sh applies: ${SI[layers]}"
+    install_root_file "$HASEEN_PATH/installer/firstboot" "$r$SI_FIRSTBOOT_BIN" 0755
+    install_root_file "$HASEEN_PATH/installer/firstboot-profile.sh" "$r$SI_FIRSTBOOT_PROFILE" 0644
+    si_firstboot_conf | write_root_file "$r$SI_FIRSTBOOT_CONF"
+    si_getty_dropin | write_root_file "$r$SI_FIRSTBOOT_GETTY"
+    si_sudoers_firstboot | write_root_file "$r$SI_FIRSTBOOT_SUDOERS" 0440
+}
+
+finish() {
+    info "finishing"
+    if [[ -f $LOG ]]; then
+        install_root_file "$LOG" "$SI_ROOT/var/log/haseen-installer.log" 0600
+    fi
+    run_root umount -R "$SI_ROOT"
+    [[ ${SI[encrypt]} != yes ]] || run_root cryptsetup close root
+    info "done. Remove the install medium; the first boot finishes haseen's install."
+    case "${SI[finish]}" in
+    reboot) run_root systemctl reboot ;;
+    poweroff) run_root systemctl poweroff ;;
+    esac
+}
+
+# base_install — everything that needs only the disk answers.
+base_install() {
+    partition
+    encrypt
+    filesystems
+    preseed
+    base_system
+}
+
+# --- the background install ---------------------------------------------------
+
+BASE_LOG=/var/log/haseen-installer-base.log
+BASE_PID=''
+
+bg_status() {
+    [[ -n $BASE_PID ]] || return 0
+    local step
+    step="$(grep -a '^\[\*\]' "$BASE_LOG" 2>/dev/null | tail -1)"
+    if kill -0 "$BASE_PID" 2>/dev/null; then
+        gum style --faint "Installing in the background: ${step#\[\*\] }"
+    else
+        gum style --faint "The base system is ready."
+    fi
+}
+
+bg_start() {
+    : >"$BASE_LOG"
+    base_install >>"$BASE_LOG" 2>&1 &
+    BASE_PID=$!
+    # Leaving early (Ctrl+C, a refusal) must not leave pacstrap running.
+    trap 'bg_stop' EXIT
+}
+
+bg_stop() {
+    [[ -n $BASE_PID ]] && kill -0 "$BASE_PID" 2>/dev/null || return 0
+    kill "$BASE_PID" 2>/dev/null
+    wait "$BASE_PID" 2>/dev/null
+    warn "the background install stopped; ${SI[disk]} is incomplete (log: $BASE_LOG)"
+}
+
+bg_wait() {
+    local rc=0
+    if kill -0 "$BASE_PID" 2>/dev/null; then
+        info "waiting for the base system (log: $BASE_LOG)"
+        tail -n +1 --pid="$BASE_PID" -f "$BASE_LOG" | grep -a --line-buffered -E '^(\[\*\]|error:|Error:)' || true
+    fi
+    wait "$BASE_PID" || rc=$?
+    trap - EXIT
+    BASE_PID=''
+    if ((rc != 0)); then
+        tail -n 30 "$BASE_LOG" >&2
+        die "the base system failed (exit $rc); the whole log is $BASE_LOG"
+    fi
+    cat "$BASE_LOG" >>"$LOG"
+}
+
+# summary — what is about to happen. At a terminal only the disk is known
+# yet; the rest is asked while it installs.
+summary() {
+    printf '  disk      %s (ERASED), now holding:\n' "${SI[disk]}"
+    si_disk_report
+    printf '  encrypt   %s\n' "${SI[encrypt]}"
+    [[ -n ${SI[username]:-} ]] || return 0
+    cat <<EOF
+  computer  ${SI[hostname]}
+  user      ${SI[username]}
+  time zone ${SI[timezone]}, keymap ${SI[keymap]}, locale ${SI[locale]}
+  layers    ${SI[layers]} (installed at first boot)
+EOF
+}
+
+confirm_wipe() {
+    if $ASSUME_YES; then
+        [[ ${SI[wipe]:-} == "${SI[disk]}" ]] ||
+            die "an unattended install needs wipe=${SI[disk]} in $CONFIG, repeating the disk it erases"
+    elif ! $DRY_RUN; then
+        confirm_typed "Everything on ${SI[disk]} will be lost." "${SI[disk]##*/}" || die "nothing was changed"
+    fi
+}
+
+# --- main ---------------------------------------------------------------------
+
+si_defaults
+if [[ -n $CONFIG ]]; then
+    si_load_config "$CONFIG"
+    si_validate || exit 1
+    si_check_host
+    si_check_disk
+    summary
+    confirm_wipe
+    $DRY_RUN || exec > >(tee -a "$LOG") 2>&1
+    base_install
+elif $ASSUME_YES; then
+    die "--yes needs --config: an unattended install must name its disk"
+else
+    # At a terminal: the disk first, then the base system installs in the
+    # background while the rest is asked.
+    ask_disk
+    si_validate_disk || exit 1
+    si_check_host
+    si_check_disk
+    summary
+    confirm_wipe
+    if $DRY_RUN; then
+        base_install
+        ask_system
+    else
+        bg_start
+        ask_system
+        exec > >(tee -a "$LOG") 2>&1
+        bg_wait
+    fi
+fi
+
+configure
+drivers
+snapshots
+bootloader
+haseen_checkout
+firstboot
+finish

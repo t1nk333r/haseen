@@ -25,6 +25,7 @@ The owner's other repos:
 | Core: dry-run helpers, preflight, packages, layer runner | `share/haseen/lib/` | 001 |
 | CLI router, layer commands, doctor, installer | `bin/haseen`, `bin/haseen-layer-*`, `bin/haseen-doctor`, `install.sh` | 001 |
 | Install picker: layers and optional setup steps, `~/.config/haseen/install.toml`, reuse last choices | `share/haseen/lib/install-picker.sh`, `install.sh` | 063 |
+| Live-ISO installer: disk, LUKS2, btrfs, pacstrap CachyOS, Limine, first-boot `install.sh` (the ISO itself is the separate `haseen-iso` repository) | `bin/haseen-installer`, `share/haseen/lib/system-install.sh`, `share/haseen/installer/` | 260 |
 | Secure Boot | `share/haseen/layers/secureboot/`, `bin/haseen-secureboot-*` | 002 |
 | Base, desktop, gaming, Hyprland Lua defaults | `share/haseen/layers/{base,desktop,gaming}/`, `share/haseen/default/hypr/` | 003 |
 | Themes and hooks | `share/haseen/layers/theme/`, `share/haseen/themed/`, `share/haseen/themes/`, `bin/haseen-theme-*`, `bin/haseen-hook` | 004 |
