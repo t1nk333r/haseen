@@ -90,6 +90,7 @@
   "trigger.toggle.gaps": {"icon":"","label":"Window Gaps","action":"haseen toggle gaps"},
   "trigger.toggle.one-window-ratio": {"icon":"","label":"1-Window Ratio","action":"haseen toggle one-window-ratio"},
   "trigger.toggle.animations": {"icon":"󰕟","label":"Animations","action":"haseen toggle animations"},
+  "trigger.toggle.automount": {"icon":"󰕓","label":"Automount Drives","aliases":["automount","udiskie"],"description":"mount a USB drive when it is plugged in","checked":"[[ \"$(haseen toggle automount status)\" == on ]]","action":"haseen toggle automount"},
   "trigger.context": {"icon":"󰌨","label":"Context","aliases":["context","contexts"]},
   "trigger.context.normal": {"icon":"󰦛","label":"Normal","checked":"[[ \"$(haseen context status)\" == normal ]]","action":"haseen context normal"},
   "trigger.context.focus": {"icon":"󰣉","label":"Focus","checked":"[[ \"$(haseen context status)\" == focus ]]","action":"haseen context focus"},

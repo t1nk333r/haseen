@@ -817,6 +817,10 @@
   "trigger.toggle.animations": {
     "label": "Animations"
   },
+  "trigger.toggle.automount": {
+    "description": "mount a USB drive when it is plugged in",
+    "label": "Automount Drives"
+  },
   "trigger.toggle.bar": {
     "label": "Menu Bar"
   },
