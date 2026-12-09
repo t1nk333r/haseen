@@ -60,8 +60,13 @@ skipped when the repo also tracks ~/.config/haseen/shell.json, because that
 repo is already set up for haseen.
 
   --branch B    clone branch B instead of the remote's default
-  --bootstrap   run \`yadm bootstrap\` at the end (never run otherwise)
+  --bootstrap   run \`yadm bootstrap\` at the end (never run otherwise); a
+                failed bootstrap makes this command fail. With the repo
+                already cloned, runs the bootstrap alone
   status        the yadm repo, its remote, branch and number of changed files
+
+A yadm alternate (path##condition) replaces the file at its target when yadm
+links it, so an existing target is backed up the same way first.
 
 Refuses when a yadm repo with a different remote already exists.
 EOF
@@ -151,11 +156,36 @@ URL="${REST[0]}"
 require_not_root
 require_cmds git
 
+# run_bootstrap — `yadm bootstrap` in $HOME; BOOT_RC keeps its exit status so
+# the summary still prints before a failure ends the command (plan 249). A
+# bootstrap that failed used to be a warning and an exit 0, which the
+# installer's setup step counted as done.
+BOOT_RC=0
+run_bootstrap() {
+    (cd "$HOME" && run yadm bootstrap) || BOOT_RC=$?
+}
+bootstrap_failed() {
+    die "yadm bootstrap failed (exit $BOOT_RC); the dotfiles are in place, run it again with: yadm bootstrap"
+}
+
 if [[ -e $REPO_DIR ]]; then
     current="$(git --git-dir="$REPO_DIR" config --get remote.origin.url 2>/dev/null || true)"
     if [[ -n $current ]] && same_url "$current" "$URL"; then
         info "yadm already manages $URL; nothing to clone"
+        if [[ -n $BRANCH ]]; then
+            on="$(ygit symbolic-ref --short -q HEAD 2>/dev/null || true)"
+            [[ $on == "$BRANCH" ]] ||
+                warn "the clone is on branch ${on:-(detached)}, not $BRANCH; switch with: yadm checkout $BRANCH"
+        fi
         show_status
+        # A second run with --bootstrap is how a bootstrap that failed, or
+        # was left out, runs later (plan 249).
+        if $BOOTSTRAP; then
+            confirm "Run yadm bootstrap?" || exit 1
+            have yadm || pkg_install yadm
+            run_bootstrap
+            ((BOOT_RC == 0)) || bootstrap_failed
+        fi
         exit 0
     fi
     die "a yadm repo already exists at $REPO_DIR with remote '${current:-none}', not $URL; refusing to replace it (move it away first, or manage it with yadm directly)"
@@ -250,6 +280,64 @@ for i in "${!paths[@]}"; do
     fi
 done
 
+# yadm finds its directory, hooks and alt/ through XDG_CONFIG_HOME.
+yadm_base="${XDG_CONFIG_HOME:-}"
+[[ $yadm_base == /* ]] || yadm_base="$HOME/.config"
+YADM_DIR_REAL="$yadm_base/yadm"
+YADM_REL="${YADM_DIR_REAL#"$HOME"/}"
+
+# alt_target P — the file yadm's alternate P (path##condition, or a file under
+# $YADM_REL/alt/) is linked or copied to; nothing for a plain path.
+alt_target() {
+    local p="$1"
+    [[ $p == *##* ]] || return 0
+    [[ $p == "$YADM_REL"/alt/* ]] && p="${p#"$YADM_REL"/alt/}"
+    p="${p%%##*}"
+    [[ -n $p && $p != */ ]] && printf '%s\n' "$p"
+    return 0
+}
+
+# yadm links an alternate to its target (`ln -fs`, or `cp -f` with
+# alt-copy) at the clone and on every `yadm alt`, replacing a file that is
+# already there without a backup: a repo's .zshrc##os.Linux took the place of
+# the ~/.zshrc haseen had seeded (plan 249). Which alternate wins on this
+# machine is yadm's decision, so every existing target is backed up like a
+# replaced file; one that no alternate matches here is backed up needlessly,
+# never lost. A link to one of the repo's own alternates is yadm's from
+# before and stays out of the backup.
+#
+# A plugin source is never rewritten (AGENTS.md), and yadm cannot be told to
+# skip one target: an alternate whose target is in a plugin directory turns
+# off yadm's linking for this clone (ALT_HOLD), and the summary says to run
+# `yadm alt` once those alternates are resolved.
+declare -A tracked=() alt_seen=()
+for p in "${paths[@]}"; do tracked[$p]=1; done
+ALT_REPLACED=() ALT_BLOCKED=() ALT_RC=() ALT_PROTECTED=()
+ALT_HOLD=false
+for p in "${paths[@]}"; do
+    t="$(alt_target "$p")"
+    [[ -n $t && -z ${alt_seen[$t]:-} ]] || continue
+    alt_seen[$t]=1
+    if protected "$t"; then
+        ALT_PROTECTED+=("$t")
+        ALT_HOLD=true
+        continue
+    fi
+    [[ $t == .bashrc || $t == .zshrc ]] && ALT_RC+=("$t")
+    # A tracked target was classified above with the rest of the repo.
+    [[ -z ${tracked[$t]:-} ]] || continue
+    f="$HOME/$t"
+    if [[ -L $f ]]; then
+        link="$(readlink -- "$f")"
+        [[ ${link##*/} == "${t##*/}##"* ]] && continue
+        ALT_REPLACED+=("$t")
+    elif [[ -d $f ]]; then
+        ALT_BLOCKED+=("$t")
+    elif [[ -e $f ]]; then
+        ALT_REPLACED+=("$t")
+    fi
+done
+
 # haseen's shell include (seeds/60-shell.sh) goes into an rc once, and
 # rc-include records that so a line the user deleted stays deleted. A repo rc
 # that replaces one of those rcs is a file haseen never added to: without an
@@ -292,6 +380,24 @@ for p in "${CONFLICT[@]+"${CONFLICT[@]}"}" "${NEW[@]+"${NEW[@]}"}"; do
     pgit cat-file -p "$rc_obj" >"$PLAN_TMP/rc"
     [[ $(shellrc_include "$PLAN_TMP/rc") == live ]] || RC_RESET+=("$p")
 done
+declare -A RC_FROM_ALT=()
+# An rc an alternate may replace: the record goes when any of its alternates
+# lacks the include. Dropping it is safe when the winner has one, because the
+# seed adds the line only where it is missing.
+for t in "${ALT_RC[@]+"${ALT_RC[@]}"}"; do
+    grep -qsxF "$HOME/$t" "$RC_MARKER" || continue
+    for p in "${paths[@]}"; do
+        [[ $(alt_target "$p") == "$t" ]] || continue
+        rc_obj="$(rc_object "$p")"
+        [[ -n $rc_obj ]] || continue
+        pgit cat-file -p "$rc_obj" >"$PLAN_TMP/rc"
+        if [[ $(shellrc_include "$PLAN_TMP/rc") != live ]]; then
+            RC_RESET+=("$t")
+            RC_FROM_ALT[$t]=1
+            break
+        fi
+    done
+done
 
 # yadm runs the repo's own hooks around its commands ($YADM_DIR/hooks, which
 # `yadm clone` checks out itself before it exits): post_clone would run before
@@ -299,10 +405,6 @@ done
 # under --yes, and post_checkout after that checkout. haseen's own yadm calls
 # get a yadm dir with an empty hooks directory and the real config and encrypt
 # list, so the clone is otherwise the same (plan 191).
-yadm_base="${XDG_CONFIG_HOME:-}"
-[[ $yadm_base == /* ]] || yadm_base="$HOME/.config"
-YADM_DIR_REAL="$yadm_base/yadm"
-YADM_REL="${YADM_DIR_REAL#"$HOME"/}"
 HOOKS=()
 YADM_ALT_FILES=false
 for p in "${paths[@]}"; do
@@ -310,11 +412,11 @@ for p in "${paths[@]}"; do
     [[ $p == "$YADM_REL"/alt/* ]] && YADM_ALT_FILES=true
 done
 yadm_g=()
-if ((${#HOOKS[@]} > 0)); then
+if ((${#HOOKS[@]} > 0)) || $ALT_HOLD; then
     YADM_SHIM="$PLAN_TMP/yadm-dir"
     mkdir -p "$YADM_SHIM/hooks"
     ln -s "$YADM_DIR_REAL/encrypt" "$YADM_SHIM/encrypt"
-    if $YADM_ALT_FILES; then
+    if $YADM_ALT_FILES || $ALT_HOLD; then
         # yadm finds its alt directory by path ($YADM_DIR/alt), which this
         # one cannot have, so linking now would put the links in the wrong
         # place: they wait for `yadm alt`, named at the end. A copy of the
@@ -351,6 +453,9 @@ if ((${#NEW[@]} > 0)); then
         sort | uniq -c | sort -rn | awk '{ printf "    %5d  %s\n", $1, ($2 == "~" ? "(home)" : "~/" $2) }'
 fi
 list "Replaced by the repo's version, after a backup to $BACKUP_DIR:" "${CONFLICT[@]+"${CONFLICT[@]}"}"
+list "Replaced by a yadm alternate where one matches this machine, after a backup to $BACKUP_DIR:" "${ALT_REPLACED[@]+"${ALT_REPLACED[@]}"}"
+list "An alternate's target is a directory here (yadm decides; check it after the clone):" "${ALT_BLOCKED[@]+"${ALT_BLOCKED[@]}"}"
+list "Alternates for files in a plugin directory, which is never rewritten; yadm's linking is off for this clone (run \`yadm alt\` once these are resolved):" "${ALT_PROTECTED[@]+"${ALT_PROTECTED[@]}"}"
 if $OMARCHY_HYPR; then
     echo "The repo's hyprland.lua does not load haseen (an Omarchy config), so haseen's files in ~/$HYPR_REL stay;"
     echo "  the repo's copy goes to $OMARCHY_HYPR_DIR/$HYPR_REL"
@@ -379,9 +484,10 @@ confirm "Clone $URL into $HOME with yadm?" || exit 1
 cd "$HOME"
 pkg_install yadm
 
-if ((${#CONFLICT[@]} > 0)); then
+BACKUP=("${CONFLICT[@]+"${CONFLICT[@]}"}" "${ALT_REPLACED[@]+"${ALT_REPLACED[@]}"}")
+if ((${#BACKUP[@]} > 0)); then
     run mkdir -p "$BACKUP_DIR"
-    run cp -a --parents -- "${CONFLICT[@]}" "$BACKUP_DIR/"
+    run cp -a --parents -- "${BACKUP[@]}" "$BACKUP_DIR/"
 fi
 
 yadm_args=(clone --no-bootstrap)
@@ -412,20 +518,25 @@ if $RUN_IMPORT; then
         warn "the Omarchy import failed; run it again with: haseen import omarchy ${import_args[*]}"
 fi
 
-if $BOOTSTRAP; then
-    run yadm bootstrap || warn "yadm bootstrap failed (exit $?)"
-fi
+$BOOTSTRAP && run_bootstrap
 
 $DRY_RUN && exit 0
 info "dotfiles from $URL are in place (${#NEW[@]} new, ${#CONFLICT[@]} replaced)"
-((${#CONFLICT[@]} == 0)) || info "replaced files are backed up in $BACKUP_DIR"
-if ((${#HOOKS[@]} > 0)) && $YADM_ALT_FILES; then
+((${#BACKUP[@]} == 0)) || info "replaced files are backed up in $BACKUP_DIR"
+if $ALT_HOLD; then
+    info "the repo's alternates are not linked: some are for plugin files haseen never rewrites (listed above); move or remove those, then run 'yadm alt'"
+elif ((${#HOOKS[@]} > 0)) && $YADM_ALT_FILES; then
     info "the repo keeps alternates in ~/$YADM_REL/alt: run 'yadm alt' to link them (it runs the repo's alt hooks)"
 fi
 for p in "${RC_RESET[@]+"${RC_RESET[@]}"}"; do
-    info "the repo's ~/$p does not include haseen's shell fragment: run 'haseen seed user' to add the one line"
+    if [[ -n ${RC_FROM_ALT[$p]:-} ]]; then
+        info "an alternate for ~/$p may lack haseen's shell fragment: run 'haseen seed user', which adds the one line only where it is missing"
+    else
+        info "the repo's ~/$p does not include haseen's shell fragment: run 'haseen seed user' to add the one line"
+    fi
 done
 if $OMARCHY_HYPR; then
     info "haseen's ~/$HYPR_REL stays: \`yadm status\` lists it as changed until the repo carries a hyprland.lua that loads haseen"
 fi
 ((${#PROTECTED[@]} + ${#BLOCKED[@]} == 0)) || info "files left as they were show as changed in \`yadm status\`"
+((BOOT_RC == 0)) || bootstrap_failed
