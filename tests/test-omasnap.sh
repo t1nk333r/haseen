@@ -132,6 +132,9 @@ check_snap "omasnap.conf's own folder is left to Omasnap" "omasnap [unset] [ara+
 HASEEN_SCREENSHOT_DIR="$SANDBOX/shots" check_snap "HASEEN_SCREENSHOT_DIR still wins over omasnap.conf" \
     "omasnap [$SANDBOX/shots] [ara+eng] smart"
 rm "$HOME/.config/omasnap/omasnap.conf"
+# A dated HASEEN_SCREENSHOT_DIR reaches the snap tool expanded (plan 253).
+HASEEN_SCREENSHOT_DIR="$SANDBOX/%Y-%m" check_snap "HASEEN_SCREENSHOT_DIR's date tokens are expanded for the snap tool" \
+    "omasnap [$SANDBOX/$(date +%Y-%m)] [ara+eng] smart"
 OMASNAP_SCREENSHOT_DIR="$SANDBOX/native" check_snap "OMASNAP_SCREENSHOT_DIR is the user's" \
     "omasnap [$SANDBOX/native] [ara+eng] smart"
 HASEEN_OCR_LANGS=eng check_snap "HASEEN_OCR_LANGS picks Omasnap's OCR languages" "omasnap [$PICS] [eng] smart"

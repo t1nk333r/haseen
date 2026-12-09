@@ -31,8 +31,12 @@ HASEEN_OCR_DEFAULT=ara+eng
 # screenshot_dir — where haseen's screenshots go: $HASEEN_SCREENSHOT_DIR, else
 # the XDG pictures folder, else ~/Pictures (never $HOME itself, which
 # xdg-user-dir prints when no pictures folder is configured).
+# $HASEEN_SCREENSHOT_DIR may hold date(1) tokens ("~/Pictures/%Y-%m"): they
+# are expanded by `date` for each capture, never by the shell, so a monthly
+# folder rolls over without a new login (plan 253).
 screenshot_dir() {
     local d=${HASEEN_SCREENSHOT_DIR:-}
+    [[ $d != *%* ]] || d="$(date +"$d")"
     [[ -n $d ]] || d="$(xdg-user-dir PICTURES 2>/dev/null || true)"
     [[ -n $d && $d != "$HOME" ]] || d="$HOME/Pictures"
     printf '%s\n' "$d"

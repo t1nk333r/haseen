@@ -67,6 +67,7 @@ Where changes go instead:
 | You want to change | Edit (user-owned) |
 |---|---|
 | Hyprland (binds, monitors, rules, anything) | `~/.config/hypr/bindings.lua`, `monitors.lua`, `local.lua` (create them; `hyprland.lua` loads them) |
+| Hyprland on one machine only | `~/.config/hypr/hosts/<hostname>.lua`, named after `/etc/hostname` (haseen loads it when it exists; see hyprland.md) |
 | Bar layout, plugin settings, services | `~/.config/haseen/shell.json` |
 | A shell plugin | `~/.config/haseen/plugins/<id>/` |
 | A built-in plugin's behaviour | copy it to `~/.config/haseen/plugins/<same id>/`; the user copy wins |

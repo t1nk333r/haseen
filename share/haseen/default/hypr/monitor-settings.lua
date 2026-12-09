@@ -15,8 +15,8 @@
 -- monitor to apply it to.
 --
 -- Precedence stays haseen's: the toggle loads after haseen's defaults and
--- before hyprmod's hyprland-gui.lua and the user's ~/.config/hypr/monitors.lua,
--- so a rule there for the same monitor still wins at every load. When a
+-- before hyprmod's hyprland-gui.lua, the host file (plan 253) and the user's
+-- ~/.config/hypr/monitors.lua, so a rule there for the same monitor still wins at every load. When a
 -- monitor arrives later, a monitor either of those files names is left to
 -- them, and one already running as saved is left alone, so plugging it back
 -- in does not reconfigure it for nothing.
@@ -30,12 +30,15 @@
 
 local M = { saved = {} }
 
--- Whether hyprmod's file or the user's monitors.lua names this monitor, by its
--- connector or its description, as `haseen hardware monitor list` reports it.
+-- Whether hyprmod's file, the user's monitors.lua or this machine's host file
+-- (hosts/<hostname>.lua, plan 253) names this monitor, by its connector or its
+-- description, as `haseen hardware monitor list` reports it. haseen.paths.host
+-- is nil without a usable hostname, which ends the list there.
 local function user_names(monitor)
   local description = monitor.description or ""
-  for _, name in ipairs({ "monitors.lua", "hyprland-gui.lua" }) do
-    local file = io.open(haseen.paths.config_home .. "/hypr/" .. name, "r")
+  local hypr = haseen.paths.config_home .. "/hypr/"
+  for _, path in ipairs({ hypr .. "monitors.lua", hypr .. "hyprland-gui.lua", haseen.paths.host }) do
+    local file = io.open(path, "r")
     if file then
       local text = file:read("a") or ""
       file:close()

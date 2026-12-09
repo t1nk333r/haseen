@@ -181,6 +181,19 @@ export HASEEN_PATH=$(printf '%q' "$HASEEN_PATH")
 # prepends \$OMARCHY_PATH/bin, ahead of PREFIX/bin's links; Hyprland's
 # exec_cmd, its binds and every user unit then got Omarchy's shell restart.
 export PATH="\$HASEEN_PATH/omarchy/bin:\$PATH"
+# Tools installed with mise (\`haseen install\` development entries, \`mise use
+# --global\`: node, the agent CLIs) reach the launcher, Hyprland's binds and
+# user units through mise's shims; only interactive shells ran \`mise
+# activate\` (default/shell/init.sh). The directory is appended, so a
+# system package of the same name still comes first, and mise is not run at
+# login (plan 253). The variables are read when uwsm sources this file, so
+# only a MISE_DATA_DIR set in uwsm's env or an earlier env.d file counts.
+_haseen_mise_shims="\${MISE_DATA_DIR:-\${XDG_DATA_HOME:-\$HOME/.local/share}/mise}/shims"
+case ":\$PATH:" in
+*":\$_haseen_mise_shims:"*) ;;
+*) export PATH="\$PATH:\$_haseen_mise_shims" ;;
+esac
+unset _haseen_mise_shims
 export TERMINAL=foot
 export ELECTRON_OZONE_PLATFORM_HINT=auto
 export QT_QPA_PLATFORM='wayland;xcb'
