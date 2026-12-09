@@ -275,6 +275,8 @@
   // Install
   "install.package": {"icon":"󰣇","label":"Package","action":"haseen install package"},
   "install.aur": {"icon":"󰣇","label":"AUR","description":"Chaotic-AUR first","action":"haseen install aur"},
+  // Any Flathub app, not only the catalogue's (plan 257).
+  "install.flathub": {"icon":"󰏖","label":"Flathub","description":"search every Flathub app","action":"haseen install flatpak"},
   "install.webapp": {"icon":"","label":"Web App","action":"haseen config terminal -- bash -c 'read -rp \"Name: \" n && read -rp \"URL: \" u && read -rp \"Icon URL (empty: the site'\\''s own): \" i && [[ -n $n && -n $u ]] && haseen webapp install \"$n\" \"$u\" ${i:+\"$i\"}'"},
   "install.style": {"icon":"","label":"Style"},
   "install.style.theme": {"icon":"󰸌","label":"Theme","aliases":["install.theme"],"description":"from a git repository (Omarchy theme format)","action":"haseen config terminal -- bash -c 'read -rp \"Theme git URL: \" u && [[ -n $u ]] && haseen theme install \"$u\"'"},

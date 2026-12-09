@@ -41,6 +41,10 @@
   "install.editor": {
     "label": "Editor"
   },
+  "install.flathub": {
+    "description": "search every Flathub app",
+    "label": "Flathub"
+  },
   "install.font": {
     "label": "Font"
   },

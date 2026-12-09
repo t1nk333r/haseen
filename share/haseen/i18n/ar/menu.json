@@ -41,6 +41,10 @@
   "install.editor": {
     "label": "المحرر"
   },
+  "install.flathub": {
+    "description": "البحث في كل تطبيقات Flathub",
+    "label": "Flathub"
+  },
   "install.font": {
     "label": "الخط"
   },

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # haseen:summary Install apps (Flathub first), packages, AUR packages, fonts, dev toolchains and package lists
-# haseen:args <package|aur|flatpak ID|app NAME|font NAME|dev LANG|list FILE> [--dry-run] [--yes]
+# haseen:args <package|aur|flatpak [ID|--search [QUERY]]|app NAME|font NAME|dev LANG|list FILE> [--dry-run] [--yes]
 #
 # Pickers adapted from omarchy bin/omarchy-pkg-install and
 # omarchy-pkg-aur-install (MIT, Copyright (c) David Heinemeier Hansson).
@@ -17,6 +17,12 @@ Usage: haseen install <what> [args] [--dry-run] [--yes]
                       from the AUR only as the last resort; no NAME opens an
                       fzf picker
   flatpak ID          a Flathub app into your user installation
+  flatpak [--search [QUERY]]
+                      no ID opens an fzf picker over every Flathub app, or
+                      over 'flatpak search QUERY'; its preview shows the
+                      name, summary, app id, version and whether the app is
+                      installed. With --dry-run it still searches and picks,
+                      and installs nothing
   app NAME            an app from the catalogue ($HASEEN_CATALOG)
   font NAME           a Nerd Font from the catalogue, then switches to it
   dev LANG            a toolchain through mise (node, python, go, rust, ...)
@@ -69,6 +75,88 @@ pick_packages() {
     require_cmds fzf
     read -ra list <<<"$1"
     "${list[@]}" | fzf "${FZF_ARGS[@]}" --preview "$2"
+}
+
+# flathub_rows QUERY — Flathub apps as picker rows, one per line:
+#   id \t "name  —  summary" \t name \t summary \t version \t installed
+# With QUERY they come from `flatpak search` (appstream names, summaries and
+# keywords), kept to what Flathub serves (extensions and plugins included,
+# with one row per id); without one, every app the
+# user's Flathub remote lists, as `install package` lists every repo package.
+# Both read the appstream data flatpak has already downloaded; only a real
+# run fetches the list, once, when nothing is there yet, so a dry run stays a
+# read. The text is untrusted (plan 257): it is read as JSON, so a tab or a
+# newline inside a summary is a character, not a field or a row; jq turns
+# every control character into a space; a row whose id fails FLATPAK_ID_RE
+# is dropped; and none of it ever becomes shell code or an option.
+flathub_rows() {
+    local query="$1" json id name desc ver state
+    local -A seen=()
+    if [[ -n $query ]]; then
+        json="$(flatpak search --user --json -- "$query" 2>/dev/null)" || true
+    else
+        json="$(flatpak remote-ls --user --cached --app --json --columns=application,version,name,description flathub 2>/dev/null)" || true
+        if [[ ! $json =~ application_id ]] && ! $DRY_RUN; then
+            json="$(flatpak remote-ls --user --app --json --columns=application,version,name,description flathub 2>/dev/null)" || true
+        fi
+    fi
+    [[ -n $json ]] || return 0
+    # The fields are joined with the unit separator, which clean has removed
+    # from the values and which read does not merge when one is empty (a
+    # tab would be, as whitespace).
+    while IFS=$'\x1f' read -r id name desc ver; do
+        [[ $id =~ $FLATPAK_ID_RE && -z ${seen[$id]:-} ]] || continue
+        seen[$id]=1
+        [[ -n $name ]] || name="$id"
+        state=no
+        if flatpak_app_installed "$id"; then state=yes; fi
+        printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$id" "$name${desc:+  —  $desc}" "$name" "$desc" "${ver:-unknown}" "$state"
+    done < <(jq -r --argjson search "$([[ -n $query ]] && echo true || echo false)" '
+        def clean: (. // "") | tostring | gsub("[[:cntrl:]\\p{Cf}\u2028\u2029]+"; " ") | ltrimstr(" ") | rtrimstr(" ");
+        .[]? | objects
+        | select(($search | not) or ((.remotes // "") | tostring | split(",") | index("flathub")))
+        | [(.application_id | clean), (.name | clean), (.description | clean), (.version | clean)]
+        | join("\u001f")' <<<"$json" 2>/dev/null)
+}
+
+# install_flathub_pick QUERY — pick Flathub apps with fzf and install each
+# through flatpak_install_app. The preview command holds only the row number
+# fzf fills in ({n}) and a temporary file's path: awk prints that row's
+# fields as data, so no app's text is ever parsed by a shell.
+install_flathub_pick() {
+    local query="$1" preview picked id ids=()
+    # Searching needs both. Adding the remote here would install something
+    # the user did not ask for, so name the layer that sets them up.
+    have flatpak || die "flatpak is not installed. Run: haseen layer apply flatpak"
+    flathub_user_remote_present ||
+        die "Flathub is not set up for your user, so there is nothing to search. Run: haseen layer apply flatpak"
+    require_cmds fzf jq awk
+    FLATHUB_ROWS="$(mktemp "${TMPDIR:-/tmp}/haseen-flathub.XXXXXX")"
+    trap 'rm -f -- "$FLATHUB_ROWS"' EXIT
+    flathub_rows "$query" >"$FLATHUB_ROWS"
+    if [[ ! -s $FLATHUB_ROWS ]]; then
+        if [[ -n $query ]]; then
+            info "no Flathub app matches '$query'"
+        else
+            info "Flathub lists no apps here yet. Run it once without --dry-run (it fetches the list), or refresh it with: flatpak update --user"
+        fi
+        return 0
+    fi
+    # shellcheck disable=SC2016  # $1..$6 are awk's fields
+    preview='awk -F "\t" -v n={n} '\''NR == n + 1 { printf "%s\n\n%s\n\nID:        %s\nVersion:   %s\nInstalled: %s\n", $3, $4, $1, $5, $6 }'\'' '"$(printf '%q' "$FLATHUB_ROWS")"
+    # fzf runs the preview through $SHELL; bash keeps that quoting exact
+    # whatever the login shell is.
+    picked="$(SHELL="$BASH" fzf "${FZF_ARGS[@]}" --delimiter $'\t' --with-nth 2 \
+        --preview "$preview" <"$FLATHUB_ROWS")" || true
+    while IFS=$'\t' read -r id _; do
+        [[ -n $id ]] || continue
+        # fzf prints rows it was given, but its output is checked like any
+        # other input before it names an app.
+        [[ $id =~ $FLATPAK_ID_RE ]] || die "not a Flatpak app id: $(printf '%q' "$id")"
+        ids+=("$id")
+    done <<<"$picked"
+    ((${#ids[@]} > 0)) || { info "nothing selected"; return 0; }
+    for id in "${ids[@]}"; do flatpak_install_app "$id"; done
 }
 
 # list_resolve FILE KIND CATEGORY ARRAY — the catalogue ids of FILE's KIND
@@ -171,8 +259,13 @@ aur)
     pkg_install_aur "${pkgs[@]}"
     ;;
 flatpak)
-    (($# == 1)) || die "usage: haseen install flatpak <app id>"
-    flatpak_install_app "$1"
+    if (($# == 0)) || [[ $1 == --search ]]; then
+        [[ ${1:-} != --search ]] || shift
+        install_flathub_pick "$*"
+    else
+        (($# == 1)) || die "usage: haseen install flatpak [<app id> | --search [query]]"
+        flatpak_install_app "$1"
+    fi
     ;;
 app)
     (($# == 1)) || die "usage: haseen install app <name> (list: haseen install app --list)"
