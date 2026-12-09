@@ -37,6 +37,7 @@ omarchy:herdr                # default terminal multiplexer; Apache-2.0 in [omar
 aur:claude-code              # Claude Code, the default agent; prebuilt in Chaotic-AUR
 omarchy:t3code-bin           # T3 Code, a desktop app for coding agents; only in [omarchy]
 omarchy:omasnap              # haseen capture screenshot: pick, preview, editor, OCR; MIT + OFL-1.1, only in [omarchy] (owner, 2026-10-21, plan 107)
+omarchy:hyprland-preview-share-picker  # screen-share picker with previews, via haseen-share-picker; MIT, only in [omarchy] (owner, 2026-12-09, plan 255)
 qt6-wayland                  # native Wayland for Qt 6 apps (Quickshell included)
 inter-font                   # shell UI font (theme token fontFamily)
 ttf-jetbrains-mono-nerd      # terminal and shell mono font with icon glyphs (fontMono)
