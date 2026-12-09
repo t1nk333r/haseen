@@ -1,0 +1,46 @@
+{
+   "blockdevices": [
+      {"name":"/dev/zram0", "type":"disk", "size":"8G", "fstype":"swap", "mountpoint":"[SWAP]", "pkname":null, "rm":false, "hotplug":false, "tran":null, "label":"zram0"},
+      {"name":"/dev/nvme0n1", "type":"disk", "size":"476.9G", "fstype":null, "mountpoint":null, "pkname":null, "rm":false, "hotplug":false, "tran":"nvme", "label":null,
+         "children": [
+            {"name":"/dev/nvme0n1p1", "type":"part", "size":"1G", "fstype":"vfat", "mountpoint":"/boot", "pkname":"/dev/nvme0n1", "rm":false, "hotplug":false, "tran":"nvme", "label":null},
+            {"name":"/dev/nvme0n1p2", "type":"part", "size":"475.9G", "fstype":"crypto_LUKS", "mountpoint":null, "pkname":"/dev/nvme0n1", "rm":false, "hotplug":false, "tran":"nvme", "label":null,
+               "children": [
+                  {"name":"/dev/mapper/root", "type":"crypt", "size":"475.9G", "fstype":"btrfs", "mountpoint":"/", "pkname":"/dev/nvme0n1p2", "rm":false, "hotplug":false, "tran":null, "label":null}
+               ]
+            },
+            {"name":"/dev/nvme0n1p3", "type":"part", "size":"100G", "fstype":"ext4", "mountpoint":null, "pkname":"/dev/nvme0n1", "rm":false, "hotplug":false, "tran":"nvme", "label":"internal-spare"},
+            {"name":"/dev/nvme0n1p4", "type":"part", "size":"200G", "fstype":"crypto_LUKS", "mountpoint":null, "pkname":"/dev/nvme0n1", "rm":false, "hotplug":false, "tran":"nvme", "label":"internal-vault"}
+         ]
+      },
+      {"name":"/dev/sdb", "type":"disk", "size":"58.6G", "fstype":null, "mountpoint":null, "pkname":null, "rm":true, "hotplug":true, "tran":"usb", "label":null,
+         "children": [
+            {"name":"/dev/sdb1", "type":"part", "size":"512M", "fstype":"vfat", "mountpoint":null, "pkname":"/dev/sdb", "rm":true, "hotplug":true, "tran":"usb", "label":"$(touch pwned)`touch pwned2`;touch pwned3"},
+            {"name":"/dev/sdb2", "type":"part", "size":"58.1G", "fstype":"exfat", "mountpoint":null, "pkname":"/dev/sdb", "rm":true, "hotplug":true, "tran":"usb", "label":"My Photos\tand\nmore"}
+         ]
+      },
+      {"name":"/dev/sdc", "type":"disk", "size":"931.5G", "fstype":null, "mountpoint":null, "pkname":null, "rm":false, "hotplug":true, "tran":"usb", "label":null,
+         "children": [
+            {"name":"/dev/sdc1", "type":"part", "size":"931.5G", "fstype":"crypto_LUKS", "mountpoint":null, "pkname":"/dev/sdc", "rm":false, "hotplug":true, "tran":"usb", "label":"Backup vault"}
+         ]
+      },
+      {"name":"/dev/mmcblk0", "type":"disk", "size":"29.7G", "fstype":null, "mountpoint":null, "pkname":null, "rm":"0", "hotplug":"0", "tran":"mmc", "label":null,
+         "children": [
+            {"name":"/dev/mmcblk0p1", "type":"part", "size":"29.7G", "fstype":"ext4", "mountpoint":null, "pkname":"/dev/mmcblk0", "rm":"0", "hotplug":"0", "tran":"mmc", "label":null}
+         ]
+      },
+      {"name":"/dev/sde", "type":"disk", "size":"119.2G", "fstype":null, "mountpoint":null, "pkname":null, "rm":true, "hotplug":true, "tran":"usb", "label":null,
+         "children": [
+            {"name":"/dev/sde1", "type":"part", "size":"1G", "fstype":"vfat", "mountpoint":null, "pkname":"/dev/sde", "rm":true, "hotplug":true, "tran":"usb", "uuid":"ABCD-1234", "partuuid":"11111111-01", "label":"FSTAB_UUID"},
+            {"name":"/dev/sde2", "type":"part", "size":"100G", "fstype":"ext4", "mountpoint":null, "pkname":"/dev/sde", "rm":true, "hotplug":true, "tran":"usb", "uuid":"5f3c0e1a-2b4d-4c6e-8f90-a1b2c3d4e5f6", "partuuid":"11111111-02", "label":"Media Library"},
+            {"name":"/dev/sde3", "type":"part", "size":"18.2G", "fstype":"ext4", "mountpoint":null, "pkname":"/dev/sde", "rm":true, "hotplug":true, "tran":"usb", "uuid":"7e8f9a0b-1c2d-4e3f-a4b5-c6d7e8f9a0b1", "partuuid":"11111111-03", "label":"by-partuuid"}
+         ]
+      },
+      {"name":"/dev/mmcblk1", "type":"disk", "size":"58.2G", "fstype":null, "mountpoint":null, "pkname":null, "rm":false, "hotplug":false, "tran":"mmc", "label":null,
+         "children": [
+            {"name":"/dev/mmcblk1p1", "type":"part", "size":"512M", "fstype":"vfat", "mountpoint":"/boot", "pkname":"/dev/mmcblk1", "rm":false, "hotplug":false, "tran":"mmc", "uuid":"EEEE-0001", "partuuid":"22222222-01", "label":null},
+            {"name":"/dev/mmcblk1p2", "type":"part", "size":"57.7G", "fstype":"ext4", "mountpoint":null, "pkname":"/dev/mmcblk1", "rm":false, "hotplug":false, "tran":"mmc", "uuid":"9a8b7c6d-5e4f-4a3b-9c2d-1e0f9a8b7c6d", "partuuid":"22222222-02", "label":"emmc-home"}
+         ]
+      }
+   ]
+}

@@ -1,0 +1,137 @@
+#!/usr/bin/env bash
+# haseen:summary Pick a drive udisks mounted, or a phone, unmount it and make it safe to remove
+# haseen:args [--dry-run] [--keep-power] [device | phone-mountpoint]
+#
+# Plan 256. The behaviour of the owner's waydots unmounter script: list the
+# mounted removable drives and phones, pick one, unmount it through udisks
+# (polkit, no sudo) and lock an encrypted drive again. Added here: a USB disk
+# is powered off once nothing on it is in use. That script has the shape of
+# Luke Smith's voidrice `unmounter` (GPL-3.0), so this is written from the
+# behaviour alone; no code of either is copied.
+set -Eeuo pipefail
+# shellcheck source=../share/haseen/lib/common.sh
+source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
+# shellcheck source=../share/haseen/lib/i18n.sh
+source "$HASEEN_PATH/lib/i18n.sh"
+# shellcheck source=../share/haseen/lib/drives.sh
+source "$HASEEN_PATH/lib/drives.sh"
+
+usage() {
+    cat <<EOF
+Usage: haseen drive unmount [--dry-run] [--keep-power] [device | phone-mountpoint]
+
+Lists what udisks mounted (under /run/media or /media) and the phones
+simple-mtpfs mounted; opens the menu to pick one and unmounts it. System
+mounts (/, /boot, swap, anything in /etc/fstab elsewhere) are not offered.
+An unlocked encrypted drive is locked again. When nothing on a USB disk is
+in use any more (no mountpoint, swap or unlocked mapping left on it), the
+disk is powered off, as a file manager's "safely remove" does, so it can be
+pulled out at once; --keep-power leaves it on.
+
+A device (/dev/sdb1) or a phone's mountpoint skips the picker; it must be
+on the list.
+EOF
+}
+
+keep_power=false
+args=()
+for arg in "$@"; do
+    case $arg in
+    --keep-power) keep_power=true ;;
+    *) args+=("$arg") ;;
+    esac
+done
+parse_common_flags "${args[@]}"
+set -- "${REST[@]}"
+(($# <= 1)) || {
+    usage >&2
+    exit 2
+}
+target=${1:-}
+require_not_root
+require_cmds lsblk jq udisksctl
+
+ROWS=()
+mapfile -t ROWS < <(drive_rows)
+
+# Only udisks's own mounts: a picker that offered /boot or an fstab mount
+# would unmount the system from under the user.
+KINDS=() IDS=() PICK_ROWS=()
+for row in "${ROWS[@]}"; do
+    IFS=$'\t' read -r name type size fstype _ _ media _ _ _ _ _ _ _ label <<<"$row"
+    [[ $type == part || $type == disk || $type == crypt || $type == rom ]] || continue
+    [[ $media != - ]] || continue
+    KINDS+=(block) IDS+=("$name")
+    PICK_ROWS+=("󰕓"$'\t'"${label:-$media}"$'\t'"$name · $size · $fstype")
+done
+while IFS= read -r mp; do
+    [[ -n $mp ]] || continue
+    KINDS+=(phone) IDS+=("$mp")
+    PICK_ROWS+=("󰄜"$'\t'"$(i18n "Phone")"$'\t'"$mp")
+done < <(drive_mtp_mounts)
+
+if [[ -n $target ]]; then
+    pick=""
+    for i in "${!IDS[@]}"; do
+        [[ ${IDS[i]} == "$target" ]] && pick=$i
+    done
+    [[ -n $pick ]] || die "$target is not a drive udisks mounted or a phone (see: haseen drive unmount)"
+else
+    if ((${#PICK_ROWS[@]} == 0)); then
+        drive_notify -- "$(i18n "Nothing to unmount")" "$(i18n "No removable drive is mounted.")"
+        echo "Nothing to unmount."
+        exit 0
+    fi
+    pick="$(drive_pick "Drive to unmount")" || exit 0
+fi
+id=${IDS[pick]}
+
+if [[ ${KINDS[pick]} == phone ]]; then
+    fuse=fusermount
+    have fusermount || ! have fusermount3 || fuse=fusermount3
+    if ! drive_attempt "$fuse" -u "$id"; then
+        drive_notify -u critical -- "$(i18n "Could not unmount the phone")" "$ATTEMPT_OUT"
+        die "$fuse could not unmount $id: $ATTEMPT_OUT"
+    fi
+    drive_notify -- "$(i18n "Phone unmounted")" "$id"
+    exit 0
+fi
+
+# The chosen row: its parent (a LUKS container for a mapping) and disk.
+for row in "${ROWS[@]}"; do
+    IFS=$'\t' read -r name type _ _ _ _ _ parent disk _ tran _ <<<"$row"
+    [[ $name == "$id" ]] && break
+done
+
+if ! drive_attempt udisksctl unmount -b "$id"; then
+    drive_notify -u critical -- "$(i18n "Could not unmount the drive")" "$id: $ATTEMPT_OUT"
+    die "udisksctl could not unmount $id: $ATTEMPT_OUT"
+fi
+headline="$(i18n "Drive unmounted")"
+body=$id
+
+# An unlocked mapping goes back to a locked container.
+if [[ $type == crypt && $parent == /dev/* ]]; then
+    if drive_attempt udisksctl lock -b "$parent"; then
+        body="$(i18n "%1, locked again" "$parent")"
+    else
+        warn "could not lock $parent: $ATTEMPT_OUT"
+    fi
+fi
+
+# A USB disk with nothing left in use is powered off, so it can be pulled.
+# Decided from lsblk read now, after the unmount and lock; a dry run changed
+# nothing and discounts the device it would have unmounted.
+if ! $keep_power && [[ $tran == usb && $disk == /dev/* ]]; then
+    gone=""
+    $DRY_RUN && gone=$id
+    if drive_disk_busy "$disk" "$gone"; then
+        info "$disk is still in use, so it stays powered on"
+    elif drive_attempt udisksctl power-off -b "$disk"; then
+        headline="$(i18n "Safe to remove")"
+    else
+        warn "could not power off $disk: $ATTEMPT_OUT"
+    fi
+fi
+drive_notify -- "$headline" "$body"
+$DRY_RUN || echo "$headline: $body"

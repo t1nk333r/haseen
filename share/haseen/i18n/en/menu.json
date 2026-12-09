@@ -749,6 +749,10 @@
   "trigger.hardware.mirror-display": {
     "label": "Mirror Display"
   },
+  "trigger.hardware.mount": {
+    "description": "USB drives, SD cards, encrypted drives, phones",
+    "label": "Mount Drive"
+  },
   "trigger.hardware.touchpad": {
     "label": "Touchpad"
   },
@@ -766,6 +770,10 @@
   },
   "trigger.hardware.touchscreen": {
     "label": "Touchscreen"
+  },
+  "trigger.hardware.unmount": {
+    "description": "and make it safe to remove",
+    "label": "Unmount Drive"
   },
   "trigger.reminder": {
     "label": "Reminder"

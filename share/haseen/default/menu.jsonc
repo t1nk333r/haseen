@@ -106,6 +106,8 @@
   "trigger.hardware.touchpad-haptics.mid": {"icon":"󰌌","label":"mid","when":"haseen-cmd-present dell-xps-touchpad-haptics","checked":"[[ \"$(dell-xps-touchpad-haptics get)\" == mid ]]","action":"dell-xps-touchpad-haptics set mid"},
   "trigger.hardware.touchpad-haptics.high": {"icon":"󰌌","label":"high","when":"haseen-cmd-present dell-xps-touchpad-haptics","checked":"[[ \"$(dell-xps-touchpad-haptics get)\" == high ]]","action":"dell-xps-touchpad-haptics set high"},
   "trigger.hardware.touchscreen": {"icon":"󰆽","label":"Touchscreen","when":"grep -qi touchscreen /proc/bus/input/devices","action":"haseen hardware touchscreen"},
+  "trigger.hardware.mount": {"icon":"󰕓","label":"Mount Drive","aliases":["mount","usb"],"description":"USB drives, SD cards, encrypted drives, phones","action":"haseen drive mount"},
+  "trigger.hardware.unmount": {"icon":"󱁌","label":"Unmount Drive","aliases":["unmount","eject"],"description":"and make it safe to remove","action":"haseen drive unmount"},
   "trigger.tests": {"icon":"󰓅","label":"Speed Test"},
   "trigger.tests.network": {"icon":"󰓅","label":"Network Speed Test","action":"haseen test network"},
   "trigger.tests.disk": {"icon":"󰋊","label":"Disk Speed Test","action":"haseen test disk"},

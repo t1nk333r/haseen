@@ -1,0 +1,7 @@
+# /etc/fstab for tests/test-drive-mount.sh: one entry per way of naming a
+# device, each of which must keep that device out of the mount picker.
+UUID=abcd-1234                                   /srv/efi-copy  vfat  noauto       0 2
+LABEL=Media\040Library                           /srv/media     ext4  nofail       0 2
+/dev/disk/by-partuuid/11111111-03                /srv/part3     ext4  nofail       0 2
+PARTUUID=22222222-02                             /home          ext4  defaults     0 2
+UUID=EEEE-0001                                   /boot          vfat  defaults     0 2
