@@ -31,6 +31,7 @@ assert_contains "the XCompose plan includes haseen's sequences" "$OUTPUT" \
     "include \"$REPO/share/haseen/default/xcompose/compose\""
 assert_contains "the portal backends are planned" "$OUTPUT" \
     "DRYRUN: seed $CONFIG/xdg-desktop-portal/hyprland-portals.conf"
+assert_contains "mpv's settings are planned" "$OUTPUT" "DRYRUN: seed $CONFIG/mpv/mpv.conf"
 assert_eq "the dry run wrote nothing" "" "$(find "$HOME" -type f -o -type l | sort | tr '\n' ' ')"
 
 # --- user seeds: applied -----------------------------------------------------
@@ -106,6 +107,18 @@ assert_eq "Latin text is untouched by the Arabic rules" '"Theme Mono"(s)' "$(fam
 rm "$HOME/.local/state/haseen/current/theme/fonts.conf"
 assert_eq "without a theme render the Arabic rules still apply" \
     '"monospace"(s) "Noto Naskh Arabic"(w)' "$(families 'monospace:lang=ar')"
+
+# --- mpv (plan 254) ----------------------------------------------------------
+# The desktop layer makes mpv the video handler; the seed gives it the folder
+# as a playlist through mpv's own option (0.39+, no autoload.lua), keeps the
+# last frame up and resumes every file. Nothing else: no volume, no keys.
+assert_eq "mpv.conf is the shipped default" "" "$(diff "$REPO/share/haseen/default/mpv/mpv.conf" "$CONFIG/mpv/mpv.conf")"
+assert_eq "mpv.conf sets exactly the four options" \
+    "autocreate-playlist=filter directory-filter-types=video,audio,image keep-open=yes save-position-on-quit=yes" \
+    "$(grep -v '^#' "$CONFIG/mpv/mpv.conf" | grep . | tr '\n' ' ' | sed 's/ $//')"
+assert_not_contains "no script path, the native option instead" "$(cat "$CONFIG/mpv/mpv.conf")" "script="
+assert_contains "the desktop layer installs the player it configures" \
+    "$(cat "$REPO/share/haseen/layers/desktop/packages.txt")" "mpv "
 
 # --- the Secret portal (plan 103) --------------------------------------------
 # Flatpak apps reach gnome-keyring only through the Secret portal, which
@@ -186,10 +199,12 @@ assert_contains "picker: --help names the seeded file" "$OUTPUT" ".config/hypr/x
 # --- a seeded file belongs to the user --------------------------------------
 echo "# mine" >"$CONFIG/btop/btop.conf"
 echo "# mine too" >"$HOME/.XCompose"
+echo "volume=50" >"$CONFIG/mpv/mpv.conf"
 capture haseen seed user
 assert_status "a second run succeeds" 0 "$STATUS"
 assert_eq "an edited btop.conf is never overwritten" "# mine" "$(cat "$CONFIG/btop/btop.conf")"
 assert_eq "an edited XCompose is never overwritten" "# mine too" "$(cat "$HOME/.XCompose")"
+assert_eq "an edited mpv.conf is never overwritten" "volume=50" "$(cat "$CONFIG/mpv/mpv.conf")"
 capture haseen seed user --dry-run
 assert_eq "a re-run plans nothing" "" "$(grep -c DRYRUN <<<"$OUTPUT" | tr -d '0')"
 

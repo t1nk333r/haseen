@@ -97,6 +97,9 @@ between parts. The engineering record is `plans/`, indexed by
     `herdr` multiplexer with the desktop layer (plan 044). Without the
     `omarchy-repo` layer the desktop layer skips herdr and `xdg-terminal-exec`
     with a warning.
+  - mpv's seeded `~/.config/mpv/mpv.conf` (the folder as a playlist,
+    `keep-open`, resume on quit) and the shell function `y` (yazi; the shell
+    ends where yazi did) (owner, 2026-12-09, plan 254).
   - Default keybinds (owner, 2026-10-08, plan 043): the owner's waydots layout
     in `share/haseen/default/hypr/binds.lua` is everyone's default (SUPER + F1
     sheet, ALT + V clipboard, vim focus and move, a silent SUPER + SHIFT + n,
