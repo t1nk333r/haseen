@@ -1,0 +1,576 @@
+#!/usr/bin/env bash
+# haseen:summary Mount an SMB/CIFS network share on first use (fstab + systemd automount)
+# haseen:args [status|add|apply|remove] [NAME] [--source //HOST/SHARE] [--mount DIR] [--user NAME] [--password-file FILE] [--purge] [--dry-run] [--yes]
+#
+# Plan 250. The generic half of the owner's old dotfiles' SMB step: one fstab
+# line per share between `# haseen:share NAME begin` / `end` markers, mounted
+# by a systemd automount on first access so boot never waits on the server.
+# The password lives only in a root-only credentials file; it never reaches
+# argv, the fstab (world-readable), a dry-run plan or the terminal.
+set -Eeuo pipefail
+# shellcheck source=../share/haseen/lib/common.sh
+source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
+# shellcheck source=../share/haseen/lib/packages.sh
+source "$HASEEN_PATH/lib/packages.sh"
+# shellcheck source=../share/haseen/lib/flat-toml.sh
+source "$HASEEN_PATH/lib/flat-toml.sh"
+
+SHARES_FILE=${HASEEN_SHARES_CONFIG:-$HASEEN_USER_CONFIG/shares.toml}
+CRED_DIR=/etc/samba/credentials
+FSTAB=/etc/fstab
+DEFAULT_VERS=3.1.1
+
+usage() {
+    cat <<EOF
+Usage: haseen setup share [status]
+       haseen setup share add NAME [--source //HOST/SHARE] [--mount DIR]
+                                   [--user NAME] [--vers V] [--domain D]
+                                   [--options OPT,...] [--password-file FILE]
+                                   [--keep-credentials] [--dry-run] [--yes]
+       haseen setup share remove NAME [--purge] [--dry-run] [--yes]
+
+  status  every share in $SHARES_FILE or in /etc/fstab: whether
+          fstab has it, and whether its automount is active (default)
+  add     install cifs-utils, write $CRED_DIR/NAME (root, 0600)
+          from a hidden prompt or --password-file, add one line to /etc/fstab
+          between "# haseen:share NAME begin/end" markers, and start the
+          systemd automount: the share mounts on first access, unmounts
+          after 10 minutes idle, and a missing server never holds up boot.
+          apply is the same verb.
+  remove  stop the automount and delete only haseen's block for NAME;
+          the credentials file stays unless --purge
+
+Values come from the command line or from [NAME] in $SHARES_FILE,
+the command line winning:
+
+  [nas]
+  source = "//nas.example/share"   # --source
+  mount = "/mnt/share"             # --mount
+  username = "alice"               # --user
+  vers = "3.1.1"                   # --vers (default $DEFAULT_VERS)
+  domain = "WORKGROUP"             # --domain (optional)
+  options = "noserverino"          # --options, added to haseen's (optional)
+
+The password is never read from that file or the command line. Without a
+terminal, --password-file FILE (its first line) is the only way to give it;
+--keep-credentials reuses the credentials file an earlier add wrote.
+
+The mount point must be below /mnt, /media, /run/media, /srv or your home.
+A line for the same mount point or source that haseen did not write is left
+alone and the share is refused: a second line for a mount point makes
+systemd's fstab generator fail at boot, and one source is kept at one place.
+EOF
+}
+
+# --- arguments ---------------------------------------------------------------
+
+parse_common_flags "$@"
+VERB="" NAME="" OPT_SOURCE="" OPT_MOUNT="" OPT_USER="" OPT_VERS="" OPT_DOMAIN=""
+OPT_OPTIONS="" PASSWORD_FILE="" PURGE=false KEEP_CRED=false
+set -- "${REST[@]}"
+while (($#)); do
+    case "$1" in
+    --source | --mount | --user | --vers | --domain | --options | --password-file)
+        (($# >= 2)) || die "$1 needs a value"
+        case "$1" in
+        --source) OPT_SOURCE="$2" ;;
+        --mount) OPT_MOUNT="$2" ;;
+        --user) OPT_USER="$2" ;;
+        --vers) OPT_VERS="$2" ;;
+        --domain) OPT_DOMAIN="$2" ;;
+        --options) OPT_OPTIONS="$2" ;;
+        --password-file) PASSWORD_FILE="$2" ;;
+        esac
+        shift 2
+        continue
+        ;;
+    --purge) PURGE=true ;;
+    --keep-credentials) KEEP_CRED=true ;;
+    -*)
+        usage >&2
+        exit 2
+        ;;
+    *)
+        if [[ -z $VERB ]]; then
+            VERB="$1"
+        elif [[ -z $NAME ]]; then
+            NAME="$1"
+        else
+            usage >&2
+            exit 2
+        fi
+        ;;
+    esac
+    shift
+done
+VERB=${VERB:-status}
+
+# --- values ------------------------------------------------------------------
+
+# The name is part of a root file's path and of the fstab markers.
+valid_name() { [[ $1 =~ ^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$ ]]; }
+
+# check_values — the share's values may land in /etc/fstab, which is split on
+# whitespace, whose options are split on commas and which reads \ as the start
+# of an octal escape: anything that would add a field or an option, or be
+# read back as another string, is refused rather than escaped.
+check_values() {
+    local v
+    for v in "$SRC" "$MNT" "$USR" "$DOMAIN" "$EXTRA"; do
+        [[ $v != *\\* ]] || die "share $NAME: '$v' holds a backslash, which fstab reads as an escape"
+    done
+    [[ $SRC =~ ^//[^/[:space:],#]+/[^[:space:],#]+$ ]] ||
+        die "share $NAME: source '$SRC' is not //HOST/SHARE (no spaces, commas or #)"
+    [[ $MNT == /* && $MNT != *[[:space:],#]* && /$MNT/ != */../* && /$MNT/ != */./* ]] ||
+        die "share $NAME: mount point '$MNT' must be an absolute directory path without spaces, commas, # or .."
+    mount_allowed "$MNT" ||
+        die "share $NAME: mount point '$MNT' is not below /mnt, /media, /run/media, /srv or your home: an automount there would hide a system directory"
+    [[ -n $USR && $USR != *[[:space:],=]* ]] ||
+        die "share $NAME: username '${USR}' is missing or holds a space, comma or = (give it with --user)"
+    [[ $VERS =~ ^[0-9]+(\.[0-9]+){0,2}$ ]] || die "share $NAME: vers '$VERS' is not a protocol version such as 3.1.1"
+    [[ -z $DOMAIN || $DOMAIN =~ ^[A-Za-z0-9._-]+$ ]] || die "share $NAME: domain '$DOMAIN' holds characters fstab cannot carry"
+    [[ -z $EXTRA || $EXTRA =~ ^[A-Za-z0-9._=/:-]+(,[A-Za-z0-9._=/:-]+)*$ ]] ||
+        die "share $NAME: options '$EXTRA' must be comma-separated words without spaces"
+    # fstab is world-readable, and these haseen sets itself or takes from its
+    # own flags. mount.cifs reads option names without regard to case.
+    local o key opts=()
+    IFS=, read -r -a opts <<<"$EXTRA"
+    for o in "${opts[@]}"; do
+        key="${o%%=*}"
+        case "${key,,}" in
+        password | pass | password2 | username | user | credentials | cred | uid | gid)
+            die "share $NAME: option '$key' is not taken from options: haseen sets it (the password goes in $CRED_DIR/$NAME)"
+            ;;
+        vers)
+            die "share $NAME: option '$key' is not taken from options: give it with --vers (or vers in $SHARES_FILE)"
+            ;;
+        domain | dom | workgroup)
+            die "share $NAME: option '$key' is not taken from options: give it with --domain (or domain in $SHARES_FILE)"
+            ;;
+        esac
+    done
+}
+
+# mount_allowed DIR — DIR is a directory below one of the places meant for
+# mounts or the user's own home, never one of them itself: an automount on
+# /home, /etc or /usr would cover the system's own files (plan 250).
+mount_allowed() {
+    local base
+    for base in /mnt /media /run/media /srv "$HOME"; do
+        [[ $1 == "$base"/?* ]] && return 0
+    done
+    return 1
+}
+
+# squeeze_slashes PATH — every run of / as one, as systemd-escape sees it:
+# /mnt//a and /mnt/a are the same mount unit.
+squeeze_slashes() {
+    local p="$1"
+    while [[ $p == *//* ]]; do p=${p//\/\//\/}; done
+    printf '%s\n' "$p"
+}
+
+# load_share NAME — SRC MNT USR VERS DOMAIN EXTRA from the flags, then
+# shares.toml's [NAME]. The mount point and the path part of the source are
+# normalised, so the duplicate check compares what systemd compares.
+load_share() {
+    local n="$1"
+    SRC=${OPT_SOURCE:-$(flat_toml_get "$SHARES_FILE" "$n" source)}
+    MNT=${OPT_MOUNT:-$(flat_toml_get "$SHARES_FILE" "$n" mount)}
+    USR=${OPT_USER:-$(flat_toml_get "$SHARES_FILE" "$n" username)}
+    VERS=${OPT_VERS:-$(flat_toml_get "$SHARES_FILE" "$n" vers)}
+    VERS=${VERS:-$DEFAULT_VERS}
+    DOMAIN=${OPT_DOMAIN:-$(flat_toml_get "$SHARES_FILE" "$n" domain)}
+    EXTRA=${OPT_OPTIONS:-$(flat_toml_get "$SHARES_FILE" "$n" options)}
+    if [[ -n $MNT ]]; then
+        MNT="$(squeeze_slashes "$MNT")"
+        [[ $MNT == / ]] || MNT=${MNT%/}
+    fi
+    if [[ $SRC =~ ^//([^/]+)(/.*)$ ]]; then
+        SRC="//${BASH_REMATCH[1]}$(squeeze_slashes "${BASH_REMATCH[2]}")"
+        SRC=${SRC%/}
+    fi
+}
+
+cred_path() { printf '%s/%s\n' "$CRED_DIR" "$1"; }
+
+# The options from waydots' proven line (plan 250): automount on first access,
+# nofail/_netdev so a missing server never blocks boot, unmount after 10 min.
+share_options() {
+    local o
+    o="credentials=$(cred_path "$NAME"),uid=$(id -u),gid=$(id -g),file_mode=0664,dir_mode=0775,iocharset=utf8,vers=$VERS"
+    [[ -z $DOMAIN ]] || o+=",domain=$DOMAIN"
+    o+=",nofail,_netdev,x-systemd.automount,x-systemd.idle-timeout=600,x-systemd.mount-timeout=30"
+    [[ -z $EXTRA ]] || o+=",$EXTRA"
+    printf '%s\n' "$o"
+}
+
+begin_marker() { printf '# haseen:share %s begin' "$1"; }
+end_marker() { printf '# haseen:share %s end' "$1"; }
+
+desired_block() {
+    begin_marker "$NAME"
+    printf '\n# Written by `haseen setup share add %s`; edit %s and run it again.\n' "$NAME" "${SHARES_FILE/#"$HOME"/\~}"
+    printf '%s %s cifs %s 0 0\n' "$SRC" "$MNT" "$(share_options)"
+    end_marker "$NAME"
+}
+
+# --- fstab -------------------------------------------------------------------
+
+# fstab_read — the file, or nothing when there is none. A file that exists
+# but cannot be read (mode 000, a directory) fails, so every caller's
+# fstab_unreadable fires instead of taking it for an empty fstab.
+fstab_read() {
+    local f
+    f="$(sysroot_path "$FSTAB")"
+    [[ -e $f || -L $f ]] || return 0
+    cat -- "$f"
+}
+
+# fstab_problem NAME — why NAME's block cannot be told apart from the rest
+# of the file; prints nothing when it can. A begin with no end, or a second
+# begin, stops every change: the end of the block cannot be guessed, and
+# guessing could delete the user's lines.
+fstab_problem() {
+    fstab_read | HASEEN_SHARE_B="$(begin_marker "$1")" HASEEN_SHARE_E="$(end_marker "$1")" awk '
+        $0 == ENVIRON["HASEEN_SHARE_B"] { n++; inb = 1 }
+        inb && $0 == ENVIRON["HASEEN_SHARE_E"] { inb = 0 }
+        END {
+            if (n > 1) printf "%d \"%s\" lines", n, ENVIRON["HASEEN_SHARE_B"]
+            else if (inb) printf "\"%s\" without \"%s\"", ENVIRON["HASEEN_SHARE_B"], ENVIRON["HASEEN_SHARE_E"]
+        }'
+}
+
+# fstab_unreadable — the one message for a read of fstab that failed: a failed
+# read must never pass for "no block" (add would append a second one) or for
+# an empty file (a rewrite would write it).
+fstab_unreadable() { die "could not read $FSTAB; nothing written"; }
+
+fstab_check() {
+    local why
+    why="$(fstab_problem "$1")" || fstab_unreadable
+    [[ -z $why ]] || die "$FSTAB has $why: fix the file by hand first"
+}
+
+# fstab_split NAME MODE — MODE block: haseen's block for NAME, markers
+# included; MODE rest: the file without that block; MODE replace: the file
+# with the block replaced by $HASEEN_SHARE_BLOCK where it stands. rest and
+# replace keep every byte outside the block, blank lines and a missing final
+# newline included (one line is held back, so the last one printed can go out
+# without its newline when the file's last line had none). Its status is the
+# read's: callers stop on a failure rather than take empty output as an
+# answer.
+fstab_split() {
+    local nonl=0 f
+    [[ $2 == block ]] || fstab_check "$1"
+    f="$(sysroot_path "$FSTAB")"
+    [[ -s $f && $(tail -c1 -- "$f" | od -An -tx1 | tr -d ' ') != 0a ]] && nonl=1
+    fstab_read | HASEEN_SHARE_B="$(begin_marker "$1")" HASEEN_SHARE_E="$(end_marker "$1")" \
+        HASEEN_SHARE_MODE="$2" HASEEN_SHARE_NONL="$nonl" awk '
+        function out(line) { if (held) printf "%s\n", buf; buf = line; held = 1; at = NR }
+        BEGIN { mode = ENVIRON["HASEEN_SHARE_MODE"] }
+        !done && $0 == ENVIRON["HASEEN_SHARE_B"] {
+            inb = 1
+            if (mode == "replace") out(ENVIRON["HASEEN_SHARE_BLOCK"])
+        }
+        { if (mode == "block" ? inb : !inb) out($0) }
+        inb && $0 == ENVIRON["HASEEN_SHARE_E"] { inb = 0; done = 1 }
+        END { if (held) printf (ENVIRON["HASEEN_SHARE_NONL"] == 1 && at == NR ? "%s" : "%s\n"), buf }'
+}
+
+# fstab_conflict NAME SOURCE MOUNT — the first active line outside NAME's
+# block that mounts MOUNT or SOURCE (haseen's other blocks count too), each
+# compared with runs of / squeezed and a trailing / dropped, as systemd sees
+# a mount point.
+fstab_conflict() {
+    fstab_split "$1" rest | HASEEN_SHARE_S="$2" HASEEN_SHARE_M="$3" awk '
+        function norm(p, keep) { gsub(/\/+/, "/", p); if (p != "/") sub(/\/$/, "", p); return keep p }
+        /^[[:space:]]*(#|$)/ { next }
+        {
+            src = $1
+            if (substr(src, 1, 2) == "//") src = norm(substr(src, 3), "//")
+            mp = norm($2, "")
+        }
+        !found && (src == ENVIRON["HASEEN_SHARE_S"] || mp == ENVIRON["HASEEN_SHARE_M"]) { print; found = 1 }'
+}
+
+# fstab_block_field NAME N — field N of the mount line in NAME's block.
+fstab_block_field() {
+    fstab_split "$1" block | awk -v n="$2" '!/^[[:space:]]*(#|$)/ { print $n; exit }'
+}
+
+# fstab_names — the NAMEs of every haseen block, in file order.
+fstab_names() {
+    fstab_read | sed -n 's/^# haseen:share \([A-Za-z0-9][A-Za-z0-9_.-]*\) begin$/\1/p' | awk '!seen[$0]++'
+}
+
+# fstab_backup — a copy beside fstab, named to the nanosecond so two runs in
+# one second keep both.
+fstab_backup() {
+    run_root cp -a "$FSTAB" "$FSTAB.haseen-bak-$(date +%Y%m%d-%H%M%S.%N)"
+}
+
+# fstab_compose NAME MODE — FSTAB_NEW becomes `fstab_split NAME MODE`: the
+# file as read, with only haseen's block changed. It is read whole here,
+# before anything changes (writing truncates the file the split reads), and
+# a sentinel keeps the trailing newlines $(...) drops. The sentinel is
+# printed only when the split succeeded, the status is checked here rather
+# than left to errexit, and an empty result for a file that was not empty is
+# refused: a failed read must never become an empty /etc/fstab.
+FSTAB_NEW=""
+fstab_compose() {
+    local content
+    fstab_check "$1"
+    content="$(fstab_split "$1" "$2" && printf x)" || fstab_unreadable
+    [[ $content == *x ]] || fstab_unreadable
+    content=${content%x}
+    if [[ -z $content && -s $(sysroot_path "$FSTAB") ]]; then
+        die "the new $FSTAB would be empty; nothing written (haseen does not empty an fstab that holds only its block)"
+    fi
+    FSTAB_NEW="$content"
+}
+
+# fstab_commit — /etc/fstab becomes FSTAB_NEW, after a dated copy.
+fstab_commit() {
+    fstab_backup
+    printf '%s' "$FSTAB_NEW" | write_root_file "$FSTAB" 0644
+}
+
+automount_unit() { systemd-escape -p --suffix=automount "$1"; }
+mount_unit() { systemd-escape -p --suffix=mount "$1"; }
+
+automount_state() {
+    local state
+    state="$(systemctl is-active "$(automount_unit "$1")" 2>/dev/null)" || true
+    printf '%s\n' "${state:-unknown}"
+}
+
+is_mounted() {
+    ! in_sysroot && have findmnt && findmnt -rn --mountpoint "$1" >/dev/null 2>&1
+}
+
+# --- password ----------------------------------------------------------------
+
+# The password lives in this one variable, never exported: a PASSWORD (or
+# this name) the caller's environment exports must not carry it to every
+# child. Unset first so an inherited export is gone before it is assigned.
+unset _haseen_share_pw
+declare +x _haseen_share_pw 2>/dev/null || true
+
+# read_password — the password from --password-file's first line or a hidden
+# prompt. It reaches root through stdin only.
+read_password() {
+    _haseen_share_pw=""
+    if [[ -n $PASSWORD_FILE ]]; then
+        [[ -r $PASSWORD_FILE ]] || die "share $NAME: cannot read --password-file $PASSWORD_FILE"
+        warn_open_password_file
+        IFS= read -r _haseen_share_pw <"$PASSWORD_FILE" || true
+    elif [[ -t 0 ]]; then
+        IFS= read -r -s -p "SMB password for $USR on $SRC: " _haseen_share_pw || true
+        echo
+    elif $ASSUME_YES; then
+        die "share $NAME: no terminal to ask for the password under --yes; give --password-file FILE (or --keep-credentials to reuse $(cred_path "$NAME"))"
+    else
+        die "share $NAME: no terminal to ask for the password; give --password-file FILE (or --keep-credentials)"
+    fi
+    [[ -n $_haseen_share_pw ]] || die "share $NAME: the password is empty"
+}
+
+warn_open_password_file() {
+    local mode
+    mode="$(stat -c %a -- "$PASSWORD_FILE" 2>/dev/null)" || return 0
+    if ((8#$mode & 8#077)); then
+        warn "$PASSWORD_FILE is readable by others (mode $mode): chmod 600 it, or delete it once the share works"
+    fi
+}
+
+write_credentials() {
+    local cred
+    cred="$(cred_path "$NAME")"
+    run_root install -d -m 0700 -o root -g root "$CRED_DIR"
+    if $DRY_RUN; then
+        # write_root_file would print the content: the plan shows the shape.
+        printf 'DRYRUN: write %s (mode 0600):\n    | username=%s\n    | password=<password hidden>\n' "$cred" "$USR"
+        return 0
+    fi
+    # printf is a builtin: the password is in no process's argv. The directory
+    # is root-only, so the file is never readable by anyone else, even
+    # before write_root_file's chmod.
+    printf 'username=%s\npassword=%s\n' "$USR" "$_haseen_share_pw" | write_root_file "$cred" 0600
+    unset _haseen_share_pw
+}
+
+# --- verbs -------------------------------------------------------------------
+
+status() {
+    local names=() n seen=" " state src mnt problem block conflict
+    if [[ -r $SHARES_FILE ]]; then
+        mapfile -t names < <(flat_toml_sections "$SHARES_FILE")
+    fi
+    # Read first, so a failed read stops here instead of looking like no
+    # shares (mapfile from a process substitution never sees its status).
+    local fstab_names_out
+    fstab_names_out="$(fstab_names)" || die "could not read $FSTAB"
+    [[ -z $fstab_names_out ]] || mapfile -t -O "${#names[@]}" names <<<"$fstab_names_out"
+    if ((${#names[@]} == 0)); then
+        echo "no shares: add one with haseen setup share add NAME --source //HOST/SHARE --mount DIR --user NAME"
+        return 0
+    fi
+    for n in "${names[@]}"; do
+        [[ $seen != *" $n "* ]] || continue
+        seen+="$n "
+        valid_name "$n" || {
+            warn "$SHARES_FILE: [$n] is not a share name haseen takes (letters, digits, . _ -)"
+            continue
+        }
+        NAME="$n"
+        load_share "$n"
+        problem="$(fstab_problem "$n")" || fstab_unreadable
+        block="$(fstab_split "$n" block)" || fstab_unreadable
+        conflict=""
+        if [[ -z $problem && -z $block && -n $SRC && -n $MNT ]]; then
+            conflict="$(fstab_conflict "$n" "$SRC" "$MNT")" || fstab_unreadable
+        fi
+        if [[ -n $problem ]]; then
+            state="broken: $FSTAB has $problem; fix it by hand"
+        elif [[ -n $block ]]; then
+            src="$(fstab_block_field "$n" 1)" || fstab_unreadable
+            mnt="$(fstab_block_field "$n" 2)" || fstab_unreadable
+            if [[ -z $SRC || -z $MNT ]]; then
+                state="haseen (not in $SHARES_FILE)"
+            elif [[ $block == "$(desired_block)" ]]; then
+                state="haseen"
+            else
+                state="haseen, differs from the config: run haseen setup share add $n"
+            fi
+            SRC=${SRC:-$src} MNT=${MNT:-$mnt}
+        elif [[ -n $conflict ]]; then
+            state="another line has this mount or source (not haseen's)"
+        else
+            state="no"
+        fi
+        printf '%s\n  source:    %s\n  mount:     %s\n  fstab:     %s\n' "$n" "${SRC:-?}" "${MNT:-?}" "$state"
+        if [[ -n $MNT ]]; then
+            printf '  automount: %s\n' "$(automount_state "$MNT")"
+        fi
+    done
+}
+
+add() {
+    [[ -n $NAME ]] || die "add needs a share NAME (see haseen setup share --help)"
+    valid_name "$NAME" || die "share name '$NAME': use letters, digits, . _ - (64 at most)"
+    load_share "$NAME"
+    [[ -n $SRC && -n $MNT ]] ||
+        die "share $NAME: no source or mount point; give --source and --mount or add [$NAME] to $SHARES_FILE"
+    check_values
+    fstab_check "$NAME"
+
+    local conflict current want unit
+    conflict="$(fstab_conflict "$NAME" "$SRC" "$MNT")" || fstab_unreadable
+    if [[ -n $conflict ]]; then
+        warn "$FSTAB already mounts $MNT or $SRC with a line haseen did not write for this share:"
+        printf '    %s\n' "$conflict" >&2
+        die "share $NAME refused: a second line would make systemd's fstab generator fail at boot. Remove that line yourself, or keep it and skip this share"
+    fi
+    current="$(fstab_split "$NAME" block)" || fstab_unreadable
+    want="$(desired_block)"
+    # A rewrite is composed now, so a failed read stops before any change.
+    if [[ -n $current && $current != "$want" ]]; then
+        HASEEN_SHARE_BLOCK="$want" fstab_compose "$NAME" replace
+    fi
+
+    # The password is asked before anything changes, so a refusal changes
+    # nothing. A dry run never asks; it says when a real run would refuse.
+    if ! $KEEP_CRED; then
+        if $DRY_RUN; then
+            [[ -z $PASSWORD_FILE || -r $PASSWORD_FILE ]] || die "share $NAME: cannot read --password-file $PASSWORD_FILE"
+            [[ -z $PASSWORD_FILE ]] || warn_open_password_file
+            [[ -n $PASSWORD_FILE || -t 0 ]] ||
+                warn "share $NAME: without a terminal a real run refuses unless --password-file FILE or --keep-credentials is given"
+        else
+            read_password
+        fi
+    fi
+
+    confirm "Mount $SRC at $MNT (on first access) as $USR?" || exit 1
+    pkg_install cifs-utils
+
+    if $KEEP_CRED; then
+        info "credentials: keeping $(cred_path "$NAME") as it is"
+    else
+        write_credentials
+    fi
+
+    if [[ -z $current ]]; then
+        # The block starts on a fresh line and nothing else is added, so
+        # remove gives back a file that ended in a newline byte for byte. One
+        # that did not gains the newline added here, after its last line.
+        local sep="" f
+        f="$(sysroot_path "$FSTAB")"
+        [[ -s $f && $(tail -c1 -- "$f" | od -An -tx1 | tr -d ' ') != 0a ]] && sep=$'\n'
+        printf '%s%s\n' "$sep" "$want" | append_root_file "$FSTAB"
+    elif [[ $current == "$want" ]]; then
+        info "fstab: $NAME is already there as it should be"
+    else
+        info "fstab: $NAME's block differs; rewriting that block only"
+        fstab_commit
+    fi
+
+    [[ -d $(sysroot_path "$MNT") ]] || run_root mkdir -p "$MNT"
+    run_root systemctl daemon-reload
+    unit="$(automount_unit "$MNT")"
+    if is_mounted "$MNT"; then
+        info "$MNT is mounted already: the automount takes over after it unmounts (new options apply then)"
+    else
+        run_root systemctl start "$unit"
+    fi
+    info "share $NAME: $SRC mounts at $MNT on first access ($unit)"
+}
+
+remove() {
+    [[ -n $NAME ]] || die "remove needs a share NAME"
+    valid_name "$NAME" || die "share name '$NAME': use letters, digits, . _ -"
+    local block mnt
+    fstab_check "$NAME"
+    block="$(fstab_split "$NAME" block)" || fstab_unreadable
+    if [[ -z $block ]]; then
+        info "fstab has no haseen block for $NAME: nothing to stop or delete"
+    else
+        mnt="$(fstab_block_field "$NAME" 2)" || fstab_unreadable
+        fstab_compose "$NAME" rest
+        confirm "Stop the automount of $mnt and delete haseen's fstab block for $NAME?" || exit 1
+        if [[ -n $mnt ]]; then
+            run_root systemctl stop "$(automount_unit "$mnt")" "$(mount_unit "$mnt")"
+        fi
+        fstab_commit
+        run_root systemctl daemon-reload
+        info "share $NAME: removed from $FSTAB (the mount point stays)"
+    fi
+    if $PURGE; then
+        run_root rm -f "$(cred_path "$NAME")"
+    else
+        info "credentials: $(cred_path "$NAME") stays (--purge deletes it)"
+    fi
+}
+
+case "$VERB" in
+status)
+    [[ -z $NAME ]] || {
+        usage >&2
+        exit 2
+    }
+    status
+    ;;
+add | apply)
+    require_not_root
+    add
+    ;;
+remove)
+    require_not_root
+    remove
+    ;;
+*)
+    usage >&2
+    exit 2
+    ;;
+esac
