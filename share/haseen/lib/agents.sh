@@ -26,7 +26,7 @@
 HASEEN_AGENTS_SH=1
 
 AGENTS_ORDER_FILE="$HASEEN_USER_STATE/agents/order"
-AGENTS_BIN="$(cd "$HASEEN_PATH/../../bin" 2>/dev/null && pwd)"
+AGENTS_BIN="$(cd "$HASEEN_PATH/../../bin" 2>/dev/null && pwd || true)"
 
 # id|name|section|command|package|login
 #   section  subscription or payg: the picker's two blocks ("Use a

@@ -24,7 +24,7 @@ Copyright (c) 2026 K53N0. `LICENSE` here is the upstream licence, unchanged.
   are the manifest's, in `shell.json`.
 - **Default browser.** `haseen setup default browser browser-picker`, with
   the vendor entry `share/haseen/default/applications/haseen-browser-picker.desktop`;
-  Helium stays haseen's default.
+  Zen, then Helium, stays haseen's default (plan 248).
 - **Commands.** `bin/haseen-browser-scan` (the scanner, which also skips the
   fork's own entry), launches in their own scope; `--help` prints usage.
 - **Tests.** `tests/model.test.js` and `tests/scan.test.sh` are the fork's,
