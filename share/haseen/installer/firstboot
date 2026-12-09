@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# haseen first boot (plan 260). The installer copies this to
+# /usr/local/lib/haseen/firstboot; /etc/profile.d/haseen-firstboot.sh starts it
+# when the user it names logs in on tty1 (once, automatically). It runs
+# haseen's install.sh from the checkout the installer left, as that user, in
+# that login session, then removes the autologin and the passwordless sudo
+# rule the installer set for it and reboots into the desktop.
+#
+# If install.sh fails, the autologin and the sudo rule go anyway; the next
+# login on tty1 runs this again and sudo asks for the password.
+set -Euo pipefail
+
+# HASEEN_SYSROOT: the tests read a fixture conf (common.sh, sysroot_path).
+CONF="${HASEEN_SYSROOT:-}/var/lib/haseen/firstboot.conf"
+[[ -r $CONF ]] || exit 0
+user='' layers=''
+while IFS='=' read -r key value; do
+    case "$key" in
+    user) user="$value" ;;
+    layers) layers="$value" ;;
+    esac
+done <"$CONF"
+[[ $(id -un) == "$user" ]] || exit 0
+
+CHECKOUT="${XDG_DATA_HOME:-$HOME/.local/share}/haseen/checkout"
+# shellcheck source=../lib/common.sh
+source "$CHECKOUT/share/haseen/lib/common.sh"
+parse_common_flags "$@"
+
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/haseen"
+LOG="$STATE/firstboot.log"
+run mkdir -p "$STATE"
+
+cleanup_autologin() {
+    run_root rm -f /etc/systemd/system/getty@tty1.service.d/haseen-firstboot.conf
+    run_root rmdir --ignore-fail-on-non-empty /etc/systemd/system/getty@tty1.service.d
+    run_root systemctl daemon-reload
+}
+
+printf '\n  haseen: finishing the install (layers: %s)\n  log: %s\n\n' "$layers" "$LOG"
+if have nm-online && ! nm-online -q -t 120; then
+    warn "no network after two minutes; install.sh needs it (nmtui connects Wi-Fi)"
+fi
+
+if $DRY_RUN; then
+    run "$CHECKOUT/install.sh" --yes --layers "${layers// /,}"
+    rc=0
+else
+    "$CHECKOUT/install.sh" --yes --layers "${layers// /,}" 2>&1 | tee -a "$LOG"
+    rc=${PIPESTATUS[0]}
+fi
+
+cleanup_autologin
+if ((rc == 0)); then
+    run_root rm -f /etc/profile.d/haseen-firstboot.sh /var/lib/haseen/firstboot.conf
+    # The passwordless rule goes last: every sudo above needed it.
+    run_root rm -f /etc/sudoers.d/90-haseen-firstboot
+    info "haseen is installed; rebooting into the desktop in 5 seconds"
+    $DRY_RUN || sleep 5
+    # Not through sudo: the rule that let sudo run without a password is
+    # gone, and logind lets the user logged in on this seat reboot.
+    run systemctl reboot
+else
+    run_root rm -f /etc/sudoers.d/90-haseen-firstboot
+    warn "install.sh failed (exit $rc); the log is $LOG"
+    warn "fix what it names, then run $0 (or log in on tty1 again)"
+    exit "$rc"
+fi
