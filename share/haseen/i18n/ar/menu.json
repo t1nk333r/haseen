@@ -817,6 +817,10 @@
   "trigger.toggle.animations": {
     "label": "الحركات"
   },
+  "trigger.toggle.automount": {
+    "description": "تركيب قرص USB عند توصيله",
+    "label": "تركيب الأقراص تلقائيًا"
+  },
   "trigger.toggle.bar": {
     "label": "شريط القوائم"
   },

@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# haseen:summary Mount removable drives by themselves when they are plugged in (udiskie, off by default)
+# haseen:args [on|off|toggle|status] [--dry-run] [--yes]
+#
+# Plan 261. Off by default (owner, 2026-12-09). "on" installs udiskie (extra)
+# through pkg_install when it is missing and enables haseen-automount.service,
+# which runs it with no tray icon and no notifications of its own; "off"
+# disables the unit and leaves the package. The state is the unit's enable
+# link in graphical-session.target.wants, so nothing else needs to remember
+# it. udiskie mounts through udisks under /run/media/$USER, where
+# `haseen drive unmount` lists it, and powers nothing off: removal stays with
+# the picker's checks (plan 256).
+# HASEEN_NO_NOTIFY=1 skips the desktop notifications, as for
+# `haseen toggle screensaver`.
+set -Eeuo pipefail
+# shellcheck source=../share/haseen/lib/packages.sh
+source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/packages.sh"
+# shellcheck source=../share/haseen/lib/terminal.sh
+source "$HASEEN_PATH/lib/terminal.sh"
+# shellcheck source=../share/haseen/lib/i18n.sh
+source "$HASEEN_PATH/lib/i18n.sh"
+
+UNIT=haseen-automount.service
+WANTS="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/graphical-session.target.wants/$UNIT"
+
+usage() {
+    cat <<EOF
+Usage: haseen toggle automount [on|off|toggle|status] [--dry-run] [--yes]
+
+"on" mounts a removable drive by itself when it is plugged in, through
+udiskie (installed when missing; pacman asks unless --yes), with no tray
+icon. An encrypted drive asks for its passphrase in udiskie's own window.
+Drives mount under /run/media/\$USER; \`haseen drive unmount\` takes them
+out safely. "off" stops that and keeps udiskie installed; \`haseen drive
+mount\` and \`haseen drive unmount\` work either way. Without an argument it
+toggles; "status" prints on or off.
+State: the user unit $UNIT (enabled = on).
+EOF
+}
+
+# notify ARGS... — notify-send -a haseen, unless HASEEN_NO_NOTIFY=1. Callers
+# put -- before the headline: a body can be systemctl's own output.
+notify() {
+    [[ ${HASEEN_NO_NOTIFY:-} == 1 ]] && return 0
+    have notify-send || return 0
+    notify-send -a haseen "$@" 2>/dev/null || true
+}
+
+parse_common_flags "$@"
+set -- "${REST[@]}"
+(($# <= 1)) || {
+    usage >&2
+    exit 2
+}
+action=${1:-toggle}
+is_on() { [[ -L $WANTS ]]; }
+
+case $action in
+on | off) ;;
+toggle) if is_on; then action=off; else action=on; fi ;;
+status)
+    if is_on; then echo on; else echo off; fi
+    exit 0
+    ;;
+*)
+    usage >&2
+    exit 2
+    ;;
+esac
+require_not_root
+
+verb=disable
+if [[ $action == on ]]; then
+    verb=enable
+    if ! pkg_installed udiskie; then
+        # pacman asks for the password; from the menu there is no terminal.
+        reexec=(on)
+        $ASSUME_YES && reexec+=(--yes)
+        in_floating_terminal "${reexec[@]}"
+        pkg_install udiskie
+    fi
+fi
+if $DRY_RUN; then
+    run systemctl --user "$verb" --now "$UNIT"
+    exit 0
+fi
+if ! out="$(run systemctl --user "$verb" --now "$UNIT" 2>&1)"; then
+    notify -u critical -- "$(i18n "Automount not changed")" "$out"
+    die "systemctl --user $verb --now $UNIT failed: $out"
+fi
+echo "Automount $action"
+if [[ $action == on ]]; then msg="$(i18n "Automount on")"; else msg="$(i18n "Automount off")"; fi
+notify -u low -- "$msg"

@@ -126,6 +126,9 @@ between parts. The engineering record is `plans/`, indexed by
     is not bound).
   - haseen.clipboard's preview pane is on by default (owner, 2026-10-08,
     plan 042): it shows only while the clipboard panel is open.
+  - `haseen toggle automount` (owner, 2026-12-09, "Yes, as a follow-up",
+    plan 261): udiskie automounts removable drives under /run/media; off
+    until turned on, installs udiskie only then.
   - A new built-in plugin is off until the owner adds it to this list.
   - Third-party plugins (Omarchy, DMS, any other) are never bundled and never
     added to haseen's defaults. The owner installs them with

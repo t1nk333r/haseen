@@ -1,0 +1,21 @@
+# haseen-automount.service: udiskie mounts a removable drive when it is
+# plugged in. Off by default; `haseen toggle automount on` installs udiskie
+# and enables this unit (plan 261). No tray icon (no visual clutter) and no
+# notifications of udiskie's own; an encrypted drive still asks for its
+# passphrase in udiskie's window. Drives land under /run/media/$USER, where
+# `haseen drive unmount` takes them out (plan 256).
+[Unit]
+Description=haseen automount for removable drives (udiskie)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=exec
+# Bare name: systemd searches /usr/local/bin and /usr/bin.
+ExecStart=udiskie --automount --no-notify --no-tray
+Restart=on-failure
+RestartSec=5
+Slice=app-graphical.slice
+
+[Install]
+WantedBy=graphical-session.target

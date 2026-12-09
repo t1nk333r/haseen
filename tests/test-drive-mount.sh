@@ -1,5 +1,6 @@
 # shellcheck shell=bash disable=SC2016  # the crafted labels are literal on purpose
 # haseen:covers bin/haseen-drive-mount bin/haseen-drive-unmount share/haseen/lib/drives.sh
+# haseen:covers bin/haseen-toggle-automount share/haseen/systemd/user/haseen-automount.service
 # haseen:covers tests/fixtures/drive-mount/**
 # Run through tests/run.sh: it sources tests/lib.sh, whose sandbox moves HOME
 # off the live machine. Run directly, the fixtures land in the real ~/.config.
@@ -8,9 +9,11 @@
 # USB partition, an SD card, a locked LUKS container and a phone; what
 # `haseen drive unmount` does, with the lock and the power-off, which never
 # happens while anything else on the disk is in use (/, swap, a bind mount);
-# drives /etc/fstab names stay out of both. A label is written by whoever
-# formatted the drive: the fixtures carry `$(touch pwned)` and friends, which
-# must never run.
+# drives /etc/fstab names stay out of both. The automount toggle (plan 261):
+# udiskie installed only when turned on, the enable link as the state, and
+# the unmount picker's checks for what udiskie mounted. A label is written by
+# whoever formatted the drive: the fixtures carry `$(touch pwned)` and
+# friends, which must never run.
 
 FIX="$FIXTURES/drive-mount"
 
@@ -251,4 +254,80 @@ assert_contains "and says so" "$OUTPUT" "Nothing to unmount."
 menu="$HASEEN_PATH/default/menu.jsonc"
 assert_contains "the menu mounts" "$(grep -F '"trigger.hardware.mount"' "$menu")" '"action":"haseen drive mount"'
 assert_contains "the menu unmounts" "$(grep -F '"trigger.hardware.unmount"' "$menu")" '"action":"haseen drive unmount"'
-assert_not_contains "no automount row (plan 256)" "$(cat "$menu")" automount
+row="$(grep -F '"trigger.toggle.automount"' "$menu")"
+assert_contains "the menu toggles automount" "$row" '"action":"haseen toggle automount"'
+assert_contains "the row is checked from the status" "$row" '"checked":"[[ \"$(haseen toggle automount status)\" == on ]]"'
+assert_eq "the row's label is translated" "Automount Drives|تركيب الأقراص تلقائيًا" \
+    "$(jq -r '."trigger.toggle.automount".label' "$HASEEN_PATH/i18n/en/menu.json" "$HASEEN_PATH/i18n/ar/menu.json" | paste -sd'|')"
+
+# --- automount toggle (plan 261) ----------------------------------------------------
+drive_sandbox drive-automount lsblk-mounted.json
+wants="$XDG_CONFIG_HOME/systemd/user/graphical-session.target.wants"
+stub systemctl 'echo "systemctl $*" >>"$LOG"; [ -z "$SYSTEMCTL_FAIL" ] || { echo "$SYSTEMCTL_FAIL" >&2; exit 1; }'
+stub sudo 'echo "sudo $*" >>"$LOG"'
+unset SYSTEMCTL_FAIL
+capture haseen-toggle-automount status
+assert_eq "automount is off by default" off "$OUTPUT"
+capture haseen-toggle-automount on --dry-run
+assert_status "automount on, dry run" 0 "$STATUS"
+assert_dry_pure "automount on" "$OUTPUT"
+assert_contains "udiskie is installed when missing" "$OUTPUT" "DRYRUN: sudo pacman -S --needed udiskie"
+assert_contains "the unit is enabled" "$OUTPUT" "DRYRUN: systemctl --user enable --now haseen-automount.service"
+capture haseen-toggle-automount on --dry-run --yes
+assert_contains "--yes installs without asking" "$OUTPUT" "DRYRUN: sudo pacman -S --needed --noconfirm udiskie"
+capture haseen-toggle-automount off --dry-run
+assert_not_contains "off installs nothing" "$OUTPUT" pacman
+assert_contains "off disables the unit" "$OUTPUT" "DRYRUN: systemctl --user disable --now haseen-automount.service"
+assert_eq "a dry run changes nothing" "" "$(cat "$LOG")"
+
+# A real run, through the stubs: pacman via sudo, then the unit, then one
+# notification. HASEEN_INLINE keeps it in this "terminal".
+HASEEN_INLINE=1 capture haseen-toggle-automount on --yes
+assert_status "automount on" 0 "$STATUS"
+assert_eq "udiskie, then the unit, then the notice" \
+    "sudo pacman -S --needed --noconfirm udiskie|systemctl --user enable --now haseen-automount.service|notify-send [-a] [haseen] [-u] [low] [--] [Automount on]" \
+    "$(paste -sd'|' "$LOG")"
+assert_contains "and says so" "$OUTPUT" "Automount on"
+
+: >"$LOG"
+HASEEN_NO_NOTIFY=1 capture haseen-toggle-automount off
+assert_status "automount off, no notice" 0 "$STATUS"
+assert_eq "HASEEN_NO_NOTIFY=1: only the unit is touched" \
+    "systemctl --user disable --now haseen-automount.service" "$(cat "$LOG")"
+
+: >"$LOG"
+export SYSTEMCTL_FAIL="--help: Unit haseen-automount.service not found."
+capture haseen-toggle-automount off
+assert_status "a failed systemctl fails" 1 "$STATUS"
+assert_contains "systemctl's words follow --, never read as options" "$(cat "$LOG")" \
+    "[-u] [critical] [--] [Automount not changed] [--help: Unit haseen-automount.service not found.]"
+: >"$LOG"
+HASEEN_NO_NOTIFY=1 capture haseen-toggle-automount off
+assert_status "it fails with HASEEN_NO_NOTIFY=1 too" 1 "$STATUS"
+assert_not_contains "but sends nothing" "$(cat "$LOG")" notify-send
+unset SYSTEMCTL_FAIL
+
+mkdir -p "$HASEEN_SYSROOT/var/lib/pacman/local/udiskie-2.8.2-1"
+capture haseen-toggle-automount --dry-run
+assert_not_contains "an installed udiskie is not installed again" "$OUTPUT" pacman
+assert_contains "toggling from off enables" "$OUTPUT" "DRYRUN: systemctl --user enable --now haseen-automount.service"
+mkdir -p "$wants" && ln -s /dev/null "$wants/haseen-automount.service"
+capture haseen-toggle-automount status
+assert_eq "the enable link is the state" on "$OUTPUT"
+capture haseen-toggle-automount --dry-run
+assert_contains "toggling from on disables the unit" "$OUTPUT" "DRYRUN: systemctl --user disable --now haseen-automount.service"
+capture haseen-toggle-automount sideways
+assert_status "an unknown action is a usage error" 2 "$STATUS"
+
+unit="$(cat "$HASEEN_PATH/systemd/user/haseen-automount.service")"
+assert_contains "udiskie runs with no tray icon and no notifications" "$unit" "ExecStart=udiskie --automount --no-notify --no-tray"
+assert_contains "it runs in the graphical apps' slice" "$unit" "Slice=app-graphical.slice"
+assert_contains "it lives with the graphical session" "$unit" "WantedBy=graphical-session.target"
+
+# Hand-off: what udiskie mounted under /run/media is the unmount picker's,
+# with the same power-off check.
+capture haseen-drive-unmount /dev/sdd1 --dry-run
+assert_contains "a stick udiskie mounted is unmounted by the picker" "$OUTPUT" "DRYRUN: udisksctl unmount -b /dev/sdd1"
+assert_contains "and powered off once nothing on it is in use" "$OUTPUT" "DRYRUN: udisksctl power-off -b /dev/sdd"
+capture haseen-drive-unmount /dev/sdg1 --dry-run
+assert_not_contains "never while swap on the disk is in use" "$OUTPUT" "power-off"
