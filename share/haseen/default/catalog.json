@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "flathubVerified": "2026-10-04",
+  "flathubVerified": "2026-12-09",
   "categories": [
     { "id": "browser", "label": "Browser", "icon": "" },
     { "id": "editor", "label": "Editor", "icon": "" },
@@ -70,6 +70,7 @@
     { "id": "spotify", "category": "service", "label": "Spotify", "icon": "󰓇", "source": "flatpak", "ref": "com.spotify.Client" },
     { "id": "signal", "category": "service", "label": "Signal", "icon": "󰭹", "source": "flatpak", "ref": "org.signal.Signal" },
     { "id": "discord", "category": "service", "label": "Discord", "icon": "󰙯", "source": "flatpak", "ref": "com.discordapp.Discord" },
+    { "id": "telegram", "category": "service", "label": "Telegram", "icon": "", "source": "flatpak", "ref": "org.telegram.desktop" },
     { "id": "obsidian", "category": "service", "label": "Obsidian", "icon": "", "source": "flatpak", "ref": "md.obsidian.Obsidian" },
     { "id": "tailscale", "category": "service", "label": "Tailscale", "icon": "", "source": "pacman", "ref": "tailscale" },
     { "id": "nordvpn", "category": "service", "label": "NordVPN", "icon": "󱇱", "source": "aur", "ref": "nordvpn-bin" },
@@ -123,6 +124,8 @@
     { "id": "yt-dlp", "category": "media", "label": "yt-dlp (video downloader)", "icon": "", "source": "pacman", "ref": "yt-dlp" },
     { "id": "pinta", "category": "media", "label": "Pinta (image editor)", "icon": "", "source": "pacman", "ref": "pinta" },
     { "id": "snapshot", "category": "media", "label": "Snapshot (camera)", "icon": "", "source": "pacman", "ref": "snapshot" },
+    { "id": "gimp", "category": "media", "label": "GIMP (image editor)", "icon": "", "source": "flatpak", "ref": "org.gimp.GIMP" },
+    { "id": "inkscape", "category": "media", "label": "Inkscape (vector graphics)", "icon": "", "source": "flatpak", "ref": "org.inkscape.Inkscape" },
 
     { "id": "papers", "category": "document", "label": "Papers (PDF viewer)", "icon": "󰴑", "source": "pacman", "ref": "papers" },
     { "id": "zathura", "category": "document", "label": "Zathura (keyboard PDF viewer)", "icon": "󰴑", "source": "pacman", "ref": "zathura zathura-pdf-mupdf" },
@@ -134,7 +137,11 @@
     { "id": "file-roller", "category": "utility", "label": "File Roller (archives)", "icon": "󰣇", "source": "pacman", "ref": "file-roller" },
     { "id": "gnome-disk-utility", "category": "utility", "label": "Disks (partitions, images, SMART)", "icon": "󰋊", "source": "pacman", "ref": "gnome-disk-utility" },
     { "id": "localsend", "category": "utility", "label": "LocalSend (files over the LAN)", "icon": "󰥦", "source": "aur", "ref": "localsend" },
+    { "id": "packet", "category": "utility", "label": "Packet (Quick Share with Android)", "icon": "󰒗", "source": "flatpak", "ref": "io.github.nozwock.Packet" },
     { "id": "hyprmod", "category": "utility", "label": "hyprmod (Hyprland settings GUI)", "icon": "", "source": "aur", "ref": "hyprmod" },
+    { "id": "flatseal", "category": "utility", "label": "Flatseal (Flatpak permissions)", "icon": "󰦝", "source": "flatpak", "ref": "com.github.tchx84.Flatseal" },
+    { "id": "impression", "category": "utility", "label": "Impression (bootable USB drives)", "icon": "󱊞", "source": "flatpak", "ref": "io.gitlab.adhami3310.Impression" },
+    { "id": "gear-lever", "category": "utility", "label": "Gear Lever (AppImages)", "icon": "󰏗", "source": "flatpak", "ref": "it.mijorus.gearlever" },
 
     { "id": "kdeconnect", "category": "mobile", "label": "KDE Connect (phone pairing)", "icon": "󰆽", "source": "pacman", "ref": "kdeconnect" },
     { "id": "scrcpy", "category": "mobile", "label": "scrcpy (mirror an Android screen)", "icon": "󰍹", "source": "pacman", "ref": "scrcpy" },
