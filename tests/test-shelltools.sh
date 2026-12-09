@@ -65,7 +65,7 @@ source_fragment "$BARE" 'declare -F | sed "s/^declare -f //" | sort | tr "\n" " 
 assert_status "the fragment sources cleanly with no tools installed" 0 "$STATUS"
 # Matched as whole names: ff is inside _haseen_diff_watch, tdl inside tdlm.
 for fn in compress decompress ga gd fip dip lip rsw lsw dsw \
-    tdl tds tdlm tsl hdl hds hdlm hsl ff _haseen_mux; do
+    tdl tds tdlm tsl hdl hds hdlm hsl ff y _haseen_mux; do
     assert_contains "$fn is defined" " $OUTPUT" " $fn "
 done
 
@@ -162,6 +162,70 @@ fi
 source_fragment "$BARE" 'ff; echo "rc=$?"'
 assert_contains "ff without fzf explains itself" "$OUTPUT" "ff: needs fzf"
 assert_contains "ff without fzf fails" "$OUTPUT" "rc=1"
+
+# --- y: yazi, then the shell is where yazi was (plan 254) -------------------------
+# The stub yazi stands for a session that ends in $YAZI_DIR: it writes that
+# directory, with no newline as yazi does, to the file --cwd-file names, and
+# records its arguments and the file's path so the test can check both.
+YAZIPATH="$SANDBOX/yazipath"
+mkdir -p "$YAZIPATH" "$SANDBOX/yazi-tmp" "$SANDBOX/yazi-end dir" "$SANDBOX/yazi-start"
+cp -a "$BARE"/. "$YAZIPATH/"
+ln -sf "$(PATH=/usr/bin:/bin command -v mktemp)" "$YAZIPATH/mktemp"
+cat >"$YAZIPATH/yazi" <<'EOF'
+#!/bin/sh
+for a in "$@"; do
+    case "$a" in
+    --cwd-file=*) f="${a#--cwd-file=}" ;;
+    *) printf 'arg:%s\n' "$a" >>"$YAZI_LOG" ;;
+    esac
+done
+printf 'file:%s\n' "$f" >>"$YAZI_LOG"
+[ -n "$YAZI_DIR" ] && printf '%s' "$YAZI_DIR" >"$f"
+exit "${YAZI_RC:-0}"
+EOF
+chmod +x "$YAZIPATH/yazi"
+YAZI_LOG="$SANDBOX/yazi.log"
+# run_y SHELL PRELUDE COMMAND — in SHELL, run PRELUDE, source init.sh, go to
+# yazi-start and run COMMAND; the stub yazi ends in "yazi-end dir".
+run_y() {
+    local sh="$1" prelude="$2" cmd="$3"
+    local -a argv=(bash --noprofile --norc -c)
+    [ "$sh" = zsh ] && argv=(zsh -f -c)
+    : >"$YAZI_LOG"
+    capture env -i HOME="$HOME" PATH="$YAZIPATH" TMPDIR="$SANDBOX/yazi-tmp" YAZI_LOG="$YAZI_LOG" \
+        YAZI_DIR="$SANDBOX/yazi-end dir" "${argv[@]}" \
+        "$prelude . '$SHELLDIR/init.sh'; builtin cd '$SANDBOX/yazi-start' && $cmd"
+}
+y_shells=(bash)
+if command -v zsh >/dev/null 2>&1; then
+    ln -sf "$(PATH=/usr/bin:/bin command -v zsh)" "$YAZIPATH/zsh"
+    y_shells+=(zsh)
+else
+    echo "  (note: zsh is not installed; y under zsh was skipped)"
+fi
+for sh in "${y_shells[@]}"; do
+    run_y "$sh" "" 'y "some arg"; echo "rc=$? pwd=$PWD"'
+    assert_status "$sh: y runs" 0 "$STATUS"
+    assert_contains "$sh: the shell ends where yazi did" "$OUTPUT" "rc=0 pwd=$SANDBOX/yazi-end dir"
+    assert_contains "$sh: y passes its arguments to yazi" "$(cat "$YAZI_LOG")" "arg:some arg"
+    assert_contains "$sh: and a cwd file under TMPDIR" "$(cat "$YAZI_LOG")" "file:$SANDBOX/yazi-tmp/yazi-cwd."
+    assert_eq "$sh: the cwd file is removed" "" "$(ls -A "$SANDBOX/yazi-tmp")"
+    # Q in yazi writes nothing: the shell stays where it was.
+    run_y "$sh" "" 'YAZI_DIR= y; echo "pwd=$PWD"'
+    assert_contains "$sh: an empty cwd file leaves the shell in place" "$OUTPUT" "pwd=$SANDBOX/yazi-start"
+    assert_eq "$sh: that cwd file is removed too" "" "$(ls -A "$SANDBOX/yazi-tmp")"
+    run_y "$sh" "" 'YAZI_RC=3 y; echo "rc=$?"'
+    assert_contains "$sh: y returns yazi's status" "$OUTPUT" "rc=3"
+    # A y of the user's own, defined before the include, is kept.
+    run_y "$sh" 'function y { echo USER-Y; };' 'y; echo "pwd=$PWD"'
+    assert_contains "$sh: your own y function survives the include" "$OUTPUT" "USER-Y"
+    assert_contains "$sh: and haseen's y never ran" "$OUTPUT" "pwd=$SANDBOX/yazi-start"
+    assert_eq "$sh: yazi was not started" "" "$(cat "$YAZI_LOG")"
+done
+# y needs yazi and says so.
+source_fragment "$BARE" 'y; echo "rc=$?"'
+assert_contains "y without yazi explains itself" "$OUTPUT" "y: needs yazi"
+assert_contains "y without yazi fails" "$OUTPUT" "rc=1"
 
 # --- the multiplexer resolver -------------------------------------------------
 MUX="$SANDBOX/mux"

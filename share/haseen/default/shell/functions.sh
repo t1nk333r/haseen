@@ -546,6 +546,30 @@ _haseen_free ff && function ff {
     fi
 }
 
+# --- file manager -------------------------------------------------------------
+
+# y [ARGS...] — yazi, and when you quit it this shell is where yazi was (yazi's
+# own recipe, from its shell wrapper docs). yazi writes its last directory to
+# --cwd-file; quitting with Q instead of q writes nothing, and the shell stays.
+# builtin cd, as everywhere here, so a cd alias of yours is not run; zoxide
+# still sees the move, through its prompt hook (bash) or chpwd (zsh).
+_haseen_free y && function y {
+    if ! command -v yazi >/dev/null 2>&1; then
+        echo "y: needs yazi" >&2
+        return 1
+    fi
+    local tmp dir rc
+    tmp="$(mktemp -t yazi-cwd.XXXXXX)" || return 1
+    command yazi "$@" --cwd-file="$tmp"
+    rc=$?
+    dir="$(command cat -- "$tmp")"
+    command rm -f -- "$tmp"
+    if [ -n "$dir" ] && [ "$dir" != "$PWD" ] && [ -d "$dir" ]; then
+        builtin cd -- "$dir" || return 1
+    fi
+    return "$rc"
+}
+
 unset -f _haseen_free
 
 # --- several agent accounts ---------------------------------------------------

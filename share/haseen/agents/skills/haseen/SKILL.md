@@ -129,6 +129,19 @@ whether haseen's copies come first on the terminal's and the compositor's
 prepend them; `haseen layer apply desktop` and a new login put haseen's
 first).
 
+### Shell functions
+
+The line `haseen seed user` adds to `~/.bashrc` (and `~/.zshrc`) sources
+`$HASEEN_PATH/default/shell/init.sh`, which defines a few functions in bash
+and zsh: `compress`/`decompress`, `ga`/`gd` (git worktrees), `fip`/`dip`/`lip`
+(ssh port forwards), `rsw`/`lsw`/`dsw` (rsync watchers), the multiplexer
+layouts `tdl`/`tds`/`tdlm`/`tsl` and `hdl`/`hds`/`hdlm`/`hsl`, `ff` (pick a
+file with fzf) and `y` (yazi; quit with `q` and the shell is in the directory
+yazi was in, `Q` leaves it where it was). Each is described in
+`$HASEEN_PATH/default/shell/functions.sh`. A name the user already uses (their
+alias or function, defined before the include, or a program on `PATH`) stays
+theirs: haseen's function is then not defined.
+
 ## Shell IPC
 
 `haseen shell ipc <target> <function> [args]` talks to the running shell (or
