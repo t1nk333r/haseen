@@ -17,6 +17,9 @@ source "$(dirname "${BASH_SOURCE[0]}")/../../lib/packages.sh"
 # unit_enabled, used for the firewalld check.
 # shellcheck source=../base/lib.sh
 source "$(dirname "${BASH_SOURCE[0]}")/../base/lib.sh"
+# The kdeconnect firewall profile: its comment and its scope (plan 251).
+# shellcheck source=../../lib/firewall.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../../lib/firewall.sh"
 
 # KDE Connect binds a dynamic port in this range for UDP discovery and TCP
 # payloads, so a deny-incoming firewall blocks pairing outright. The range is
@@ -201,7 +204,10 @@ mobile_ufw_rule_present() {
     local rules
     rules="$(sysroot_path /etc/ufw/user.rules)"
     [[ -r $rules ]] || return 1
-    grep -qE -- "-p $1 .*--dports? ${MOBILE_KDECONNECT_PORTS} -j ACCEPT" "$rules"
+    # Anchored on the whole rule: ufw writes `-i IFACE` before `-p` and
+    # `-s CIDR` after the ports (ufw/common.py format_rule), and an interface
+    # or source rule (plan 251's scope) is not the wide one this checks for.
+    grep -qE -- "^-A ufw-user-input -p $1 (-m multiport )?--dports? ${MOBILE_KDECONNECT_PORTS} -j ACCEPT( |$)" "$rules"
 }
 
 mobile_firewalld_active() { unit_enabled firewalld.service; }

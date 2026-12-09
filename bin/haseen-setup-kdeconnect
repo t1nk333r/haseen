@@ -8,7 +8,8 @@
 # firewalld, whichever is installed. haseen changes: pkg_install and run_root
 # instead of sudo in the script (so --dry-run prints the plan), and `off`
 # takes the firewall rules away again; the package stays (haseen remove
-# package kdeconnect removes it).
+# package kdeconnect removes it). Since plan 251 the ports are the firewall's
+# kdeconnect profile (haseen setup firewall), with its comment and scope.
 set -Eeuo pipefail
 # shellcheck source=../share/haseen/lib/common.sh
 source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
@@ -18,6 +19,8 @@ source "$HASEEN_PATH/lib/packages.sh"
 source "$HASEEN_PATH/lib/preflight.sh"
 # shellcheck source=../share/haseen/lib/terminal.sh
 source "$HASEEN_PATH/lib/terminal.sh"
+# shellcheck source=../share/haseen/lib/firewall.sh
+source "$HASEEN_PATH/lib/firewall.sh"
 
 usage() {
     cat <<EOF
@@ -28,59 +31,44 @@ Usage: haseen setup kdeconnect [on|off|status] [--dry-run] [--yes]
   off     close those ports again (kdeconnect stays installed)
   status  installed, and which firewall manages the ports (default)
 
-Off by default. With no ufw or firewalld nothing is opened: allow the ports
-in your own nftables or iptables rules.
+Off by default. The ports are the kdeconnect profile of haseen setup
+firewall, scoped by $(firewall_config_file) when it says so. With no ufw or
+firewalld nothing is opened: allow the ports in your own nftables or
+iptables rules.
 EOF
 }
 
-firewall() {
-    if have ufw; then
-        echo ufw
-    elif have firewall-cmd; then
-        echo firewalld
-    else
-        echo none
-    fi
-}
-
 status() {
-    local installed=no
+    local installed=no backend
     pkg_installed kdeconnect && installed=yes
-    printf 'installed: %s\nfirewall:  %s (ports 1714-1764 tcp/udp; checking the rules needs root)\n' "$installed" "$(firewall)"
+    backend="$(firewall_backend)"
+    printf 'installed: %s\n' "$installed"
+    if [[ $backend == none ]]; then
+        printf 'firewall:  none (ports 1714-1764 tcp/udp are not filtered by haseen)\n'
+    else
+        printf 'firewall:  %s, ports 1714-1764 tcp/udp %s\n' "$backend" "$(firewall_profile_state kdeconnect)"
+    fi
 }
 
 on() {
     confirm "Install kdeconnect and open ports 1714-1764 for it in the firewall?" || exit 1
+    firewall_load_scope
     pkg_install kdeconnect
-    case "$(firewall)" in
-    ufw)
-        run_root ufw allow 1714:1764/tcp comment 'KDE Connect'
-        run_root ufw allow 1714:1764/udp comment 'KDE Connect'
-        run_root ufw reload
-        ;;
-    firewalld)
-        run_root firewall-cmd --permanent --add-service=kdeconnect
-        run_root firewall-cmd --reload
-        ;;
-    *) warn "no ufw or firewalld: allow ports 1714-1764 (tcp and udp) in your own firewall rules" ;;
-    esac
+    if [[ $(firewall_backend) == none ]]; then
+        warn "no ufw or firewalld: allow ports 1714-1764 (tcp and udp) in your own firewall rules"
+    else
+        firewall_profiles_apply on kdeconnect || exit 1
+    fi
     info "KDE Connect on: open the haseen.omaconnect panel, or pair from the phone"
 }
 
 off() {
     confirm "Close ports 1714-1764 (KDE Connect) in the firewall?" || exit 1
-    case "$(firewall)" in
-    ufw)
-        run_root ufw delete allow 1714:1764/tcp
-        run_root ufw delete allow 1714:1764/udp
-        run_root ufw reload
-        ;;
-    firewalld)
-        run_root firewall-cmd --permanent --remove-service=kdeconnect
-        run_root firewall-cmd --reload
-        ;;
-    *) info "no ufw or firewalld: nothing to close" ;;
-    esac
+    if [[ $(firewall_backend) == none ]]; then
+        info "no ufw or firewalld: nothing to close"
+    else
+        firewall_profiles_apply off kdeconnect || exit 1
+    fi
     info "KDE Connect ports closed (remove the package with: haseen remove package kdeconnect)"
 }
 

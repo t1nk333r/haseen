@@ -1,0 +1,21 @@
+*filter
+:ufw-user-input - [0:0]
+### RULES ###
+
+### tuple ### allow tcp 1714:1764 0.0.0.0/0 any 0.0.0.0/0 in comment=68617365656e3a6b6465636f6e6e656374
+-A ufw-user-input -p tcp -m multiport --dports 1714:1764 -j ACCEPT
+
+### tuple ### allow udp 1714:1764 0.0.0.0/0 any 0.0.0.0/0 in comment=68617365656e3a6b6465636f6e6e656374
+-A ufw-user-input -p udp -m multiport --dports 1714:1764 -j ACCEPT
+
+### tuple ### allow tcp 22 0.0.0.0/0 any 0.0.0.0/0 in_tailscale0 comment=68617365656e3a737368
+-A ufw-user-input -i tailscale0 -p tcp --dport 22 -j ACCEPT
+
+### tuple ### allow tcp 22 0.0.0.0/0 any 192.0.2.0/24 in comment=68617365656e3a737368
+-A ufw-user-input -p tcp --dport 22 -s 192.0.2.0/24 -j ACCEPT
+
+### tuple ### allow tcp 8384 0.0.0.0/0 any 0.0.0.0/0 in
+-A ufw-user-input -p tcp --dport 8384 -j ACCEPT
+
+### END RULES ###
+COMMIT

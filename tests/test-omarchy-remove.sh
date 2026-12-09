@@ -2,7 +2,7 @@
 # haseen:covers bin/haseen-{install,layer-apply,notification-send,plugin-disable,remove}
 # haseen:covers bin/haseen-{setup-default,setup-fido2,setup-fingerprint,setup-sshd,shell-ipc,system}
 # haseen:covers bin/haseen-webapp-remove bin/haseen-browser-* bin/haseen-hibernation-*
-# haseen:covers share/haseen/default/catalog.json share/haseen/layers/base/lib.sh
+# haseen:covers share/haseen/default/catalog.json share/haseen/layers/base/lib.sh share/haseen/lib/firewall.sh
 # haseen:covers share/haseen/layers/dms/ipc-translate
 # haseen:covers share/haseen/lib/{boot,catalog,hibernate,layers,packages,preflight,screen}.sh
 # haseen:covers share/haseen/lib/{shellrc,terminal}.sh share/haseen/omarchy/bin/omarchy-remove-*

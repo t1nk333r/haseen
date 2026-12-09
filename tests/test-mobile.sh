@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # haseen:covers bin/haseen-mobile-* share/haseen/VERSION share/haseen/layers/base/lib.sh
 # haseen:covers share/haseen/layers/mobile/** share/haseen/lib/layers.sh
-# haseen:covers share/haseen/lib/packages.sh share/haseen/lib/preflight.sh
+# haseen:covers share/haseen/lib/packages.sh share/haseen/lib/preflight.sh share/haseen/lib/firewall.sh
 # haseen:covers tests/fixtures/mobile-applied/** tests/fixtures/mobile-plain/**
 # Run through tests/run.sh: it sources tests/lib.sh, whose sandbox moves HOME
 # off the live machine. Run directly, the fixtures land in the real ~/.config.

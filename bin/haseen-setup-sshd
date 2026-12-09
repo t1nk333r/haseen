@@ -6,6 +6,8 @@ set -Eeuo pipefail
 source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/packages.sh"
 # shellcheck source=../share/haseen/lib/terminal.sh
 source "$HASEEN_PATH/lib/terminal.sh"
+# shellcheck source=../share/haseen/lib/firewall.sh
+source "$HASEEN_PATH/lib/firewall.sh"
 
 # sshd keeps the first value it reads for a keyword, and sshd_config includes
 # sshd_config.d/*.conf in name order at its top: the drop-in sorts first, so
@@ -20,7 +22,9 @@ Usage: haseen setup sshd [--dry-run] [--yes]
 
 Installs openssh, writes $DROPIN (no root login, no
 passwords: add your public key to ~/.ssh/authorized_keys first), enables
-sshd.service and, when ufw is active, allows port 22.
+sshd.service and opens the firewall's ssh profile (haseen setup firewall on
+ssh) when ufw or firewalld is there. To reach SSH only over tailscale0 and
+your LAN, set lan and interfaces in $(firewall_config_file) first.
 EOF
 }
 
@@ -34,6 +38,8 @@ require_not_root
 if [[ ! -s $HOME/.ssh/authorized_keys ]]; then
     warn "$HOME/.ssh/authorized_keys is empty: password logins stay off, so nobody can log in until you add a key"
 fi
+# A bad firewall.toml stops here, before sshd is on, not after.
+firewall_load_scope
 confirm "Enable the SSH server on this machine?" || exit 1
 [[ -x $(sysroot_path /usr/bin/sshd) ]] || pkg_install openssh
 write_root_file "$DROPIN" 0644 <<'EOF'
@@ -46,7 +52,10 @@ EOF
 run_root systemctl enable --now sshd.service
 # enable --now leaves an sshd that already runs on its old settings.
 run_root systemctl reload-or-restart sshd.service
-if [[ -x $(sysroot_path /usr/bin/ufw) ]]; then
-    run_root ufw allow 22/tcp
+# The port follows the ssh profile and its scope (plan 251). No firewall at
+# all is fine here: sshd is reachable already.
+if [[ $(firewall_backend) != none ]]; then
+    firewall_profiles_apply on ssh ||
+        warn "port 22 is not open in the firewall; see haseen setup firewall --help"
 fi
 info "sshd enabled"

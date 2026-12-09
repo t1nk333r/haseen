@@ -81,13 +81,23 @@ mobile_apply_firewall() {
         warn "no enabled ufw or firewalld found; nothing to open for KDE Connect (TCP/UDP $MOBILE_KDECONNECT_PORTS)"
         return 0
     fi
+    # A scope in ~/.config/haseen/firewall.toml (plan 251) means the range is
+    # opened only on those interfaces and networks: haseen setup firewall's
+    # rules, not the wide ones below.
+    if firewall_scoped kdeconnect; then
+        info "firewall: opening $MOBILE_KDECONNECT_PORTS inbound for KDE Connect from $(firewall_scope_text kdeconnect) only"
+        firewall_ufw_on kdeconnect
+        return 0
+    fi
     local proto
     for proto in tcp udp; do
         if mobile_ufw_rule_present "$proto"; then
             info "firewall: ufw already allows $MOBILE_KDECONNECT_PORTS/$proto"
         else
             info "firewall: opening $MOBILE_KDECONNECT_PORTS/$proto inbound for KDE Connect"
-            run_root ufw allow "$MOBILE_KDECONNECT_PORTS/$proto"
+            # The comment makes it haseen setup firewall's kdeconnect profile,
+            # so `haseen setup firewall off kdeconnect` closes it too.
+            run_root ufw allow "$MOBILE_KDECONNECT_PORTS/$proto" comment "${FIREWALL_COMMENT_PREFIX}kdeconnect"
         fi
     done
 }
@@ -204,5 +214,7 @@ layer_remove() {
         mobile_ufw_rule_present "$proto" || continue
         run_root ufw delete allow "$MOBILE_KDECONNECT_PORTS/$proto"
     done
+    # Scoped rules (plan 251) are not the wide ones above.
+    if firewall_scoped kdeconnect; then firewall_ufw_off kdeconnect; fi
     info "packages, pairings and ~/.config/kdeconnect are left alone; remove them yourself if you want them gone"
 }

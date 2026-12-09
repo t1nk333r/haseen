@@ -1,0 +1,15 @@
+*filter
+:ufw-user-input - [0:0]
+### RULES ###
+
+### tuple ### allow tcp 1714:1764 0.0.0.0/0 any 0.0.0.0/0 in comment=4b444520436f6e6e656374
+-A ufw-user-input -p tcp -m multiport --dports 1714:1764 -j ACCEPT
+
+### tuple ### allow udp 1714:1764 0.0.0.0/0 any 0.0.0.0/0 in comment=4b444520436f6e6e656374
+-A ufw-user-input -p udp -m multiport --dports 1714:1764 -j ACCEPT
+
+### tuple ### allow tcp 8000 0.0.0.0/0 any 0.0.0.0/0 in comment=4b444520436f6e6e656374
+-A ufw-user-input -p tcp --dport 8000 -j ACCEPT
+
+### END RULES ###
+COMMIT
