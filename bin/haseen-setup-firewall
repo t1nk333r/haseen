@@ -1,0 +1,122 @@
+#!/usr/bin/env bash
+# haseen:summary Open or close named inbound firewall profiles (KDE Connect, Syncthing, LocalSend, mDNS, mosh, SSH)
+# haseen:args [status|list|on PROFILE...|off PROFILE...] [--dry-run] [--yes]
+#
+# Plan 251. The generic part of the owner's old dotfiles firewall list, as
+# profiles in share/haseen/default/firewall/profiles.tsv. Rules go to ufw with
+# the comment haseen:<profile>, so off removes exactly haseen's; firewalld
+# gets its own service names. Scoping to interfaces and networks is private
+# and lives in ~/.config/haseen/firewall.toml.
+set -Eeuo pipefail
+# shellcheck source=../share/haseen/lib/common.sh
+source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
+# shellcheck source=../share/haseen/lib/firewall.sh
+source "$HASEEN_PATH/lib/firewall.sh"
+# shellcheck source=../share/haseen/lib/terminal.sh
+source "$HASEEN_PATH/lib/terminal.sh"
+
+usage() {
+    cat <<EOF
+Usage: haseen setup firewall [status|list|on PROFILE...|off PROFILE...] [--dry-run] [--yes]
+
+  status        each profile on or off in the firewall in charge (default)
+  list          the profiles and the ports they open
+  on PROFILE    open the profile's ports inbound (ufw or firewalld)
+  off PROFILE   close them again: only the rules haseen added
+
+Profiles: kdeconnect, syncthing, localsend, mdns, mosh, ssh.
+
+Scope (optional, $(firewall_config_file)):
+  lan = ["192.0.2.0/24"]        allow from these IPv4 networks
+  interfaces = ["tailscale0"]   allow on these interfaces, from any source
+  [ssh]                         a section replaces both for one profile
+  lan = ["192.0.2.0/24"]
+The two keys add up, they do not narrow each other: a packet is allowed
+when it comes from any listed network OR arrives on any listed interface.
+Without a scope a profile is open from every network.
+
+ufw: haseen's rules carry the comment haseen:<profile>. A rule of yours on
+the same port, protocol, source and interface is never replaced: an allow
+stays (and off leaves it), a limit, deny or reject makes on refuse. Rules
+the old setup kdeconnect wrote (comment "KDE Connect") count as haseen's.
+
+firewalld: no scope (a scoped profile is refused instead of opened wide),
+and no tags: off removes the service or port from the zone even when you
+added it yourself, and status shows a service you added as on.
+
+ufw is the base layer's firewall; with neither ufw nor firewalld this
+command opens nothing and exits non-zero.
+EOF
+}
+
+list() {
+    local p
+    for p in "${FW_NAMES[@]}"; do
+        printf '%-11s %-32s %s\n' "$p" "${FW_RULES[$p]}" "${FW_DESC[$p]}"
+    done
+}
+
+status() {
+    local backend p state
+    backend="$(firewall_backend)"
+    [[ $backend == ufw ]] && firewall_ufw_warn_unreadable
+    case "$backend" in
+    none)
+        echo "firewall: none (no ufw or firewalld; the base layer sets up ufw)"
+        return 0
+        ;;
+    ufw)
+        if firewall_ufw_enabled; then echo "firewall: ufw"; else echo "firewall: ufw (installed, not enabled)"; fi
+        ;;
+    firewalld) echo "firewall: firewalld (zone $(firewall_firewalld_zone))" ;;
+    esac
+    for p in "${FW_NAMES[@]}"; do
+        state="$(firewall_profile_state "$p")"
+        case "$state" in
+        on) printf '%-11s on    %s\n' "$p" "$(firewall_scope_text "$p")" ;;
+        stale) printf '%-11s on    not the scope in firewall.toml: run haseen setup firewall on %s\n' "$p" "$p" ;;
+        legacy) printf '%-11s on    rules from before plan 251 (comment "KDE Connect"): run haseen setup firewall on %s to retag them\n' "$p" "$p" ;;
+        partial) printf '%-11s part  some of its ports only: run haseen setup firewall on %s\n' "$p" "$p" ;;
+        *) printf '%-11s off\n' "$p" ;;
+        esac
+        if [[ $backend == ufw ]]; then
+            firewall_ufw_notes "$p" | sed 's/^/            /'
+        fi
+    done
+}
+
+parse_common_flags "$@"
+firewall_load_profiles
+firewall_load_scope
+verb="${REST[0]:-status}"
+case "$verb" in
+status | list)
+    ((${#REST[@]} == 1 || ${#REST[@]} == 0)) || {
+        usage >&2
+        exit 2
+    }
+    "$verb"
+    ;;
+on | off)
+    profiles=("${REST[@]:1}")
+    ((${#profiles[@]} > 0)) || {
+        usage >&2
+        exit 2
+    }
+    for p in "${profiles[@]}"; do
+        firewall_profile_exists "$p" || die "no firewall profile named '$p' (haseen setup firewall list)"
+    done
+    in_floating_terminal "$@"
+    require_not_root
+    if [[ $verb == on ]]; then
+        confirm "Open ${profiles[*]} inbound in the firewall?" || exit 1
+    else
+        confirm "Close ${profiles[*]} in the firewall?" || exit 1
+    fi
+    firewall_profiles_apply "$verb" "${profiles[@]}" || exit 1
+    ;;
+*)
+    usage >&2
+    exit 2
+    ;;
+esac

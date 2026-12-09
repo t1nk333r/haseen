@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<zone>
+  <short>Home</short>
+  <service name="ssh"/>
+  <service name="mdns"/>
+  <service name="kdeconnect"/>
+  <port port="53317" protocol="tcp"/>
+</zone>
