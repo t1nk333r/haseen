@@ -1,0 +1,364 @@
+#!/usr/bin/env bash
+# haseen:summary Unpack archives into a new folder beside each one, never over existing files
+# haseen:args ARCHIVE... [-C DIR] [--dry-run] [--yes]
+#
+# Plan 258. The idea is the owner's waydots `archiver` (own code): one entry
+# point that picks the tool for the archive and names the missing package.
+# Its extract half came from an older LARBS-era script, so nothing of it is
+# carried over: this is written from the behaviour alone, on libarchive.
+#
+# The type comes from the content (file --mime-type), not the name. bsdtar
+# (libarchive, which pacman itself depends on) unpacks tar in every
+# compression, zip, cpio and ISO. 7z and rar go to 7z (7zip) and unrar when
+# they are installed, as bsdtar lists some 7z archives it cannot unpack; to
+# bsdtar when it can read them and they are not; and only otherwise is the
+# package offered. A lone compressed file (notes.txt.gz) is decompressed by
+# bsdcat, also libarchive.
+#
+# Safety, verified in plans/258-archive.md: bsdtar without -P refuses entries
+# with `..`, strips a leading `/` and will not write through a symlink it
+# unpacked. 7z and unrar get their archive's names checked first, and one
+# that is absolute or climbs out with `..` stops the extraction before it
+# starts; 7z itself also drops a link that points out (verified in the plan). Nothing is written over an existing file: the default destination
+# is a folder that did not exist, and -C DIR keeps what DIR has (bsdtar -k,
+# 7z -aos, unrar -o-).
+set -Eeuo pipefail
+
+# shellcheck source=../share/haseen/lib/common.sh
+source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
+# shellcheck source=../share/haseen/lib/packages.sh
+source "$HASEEN_PATH/lib/packages.sh"
+
+usage() {
+    cat <<EOF
+Usage: haseen archive extract ARCHIVE... [-C DIR] [--dry-run] [--yes]
+
+Unpacks each ARCHIVE into a new folder named after it, beside it
+(photos.zip -> photos/, or "photos (2)/" when photos/ exists). A single
+compressed file (notes.txt.gz) becomes notes.txt beside it.
+
+  -C DIR     unpack into DIR instead (created when missing); files DIR
+             already has are kept, never overwritten
+  --dry-run  print what would run
+  --yes      install a missing tool without asking
+
+Formats are recognised by their content: tar (.gz .xz .zst .bz2 .lz4 ...),
+zip, 7z, rar, cpio, ISO, and single .gz .xz .zst .bz2 .lzma .lz4 files.
+Entries that would land outside the destination are refused.
+EOF
+}
+
+# tool_package CMD — the repo package that provides CMD.
+tool_package() {
+    case "$1" in
+    bsdtar | bsdcat) echo libarchive ;;
+    7z) echo 7zip ;;
+    unrar) echo unrar ;;
+    file) echo file ;;
+    esac
+}
+
+# need_tool CMD ARCHIVE — CMD is on PATH, or the user agrees to install the
+# package that provides it. Under --dry-run the install is only printed, and
+# the caller must not read through CMD.
+need_tool() {
+    local cmd="$1" pkg
+    have "$cmd" && return 0
+    pkg="$(tool_package "$cmd")"
+    warn "$cmd is not installed; it comes with the $pkg package (pacman -S $pkg)"
+    confirm "Install $pkg now?" || die "cannot unpack $2 without $cmd: install $pkg and run this again"
+    pkg_install "$pkg"
+    $DRY_RUN || have "$cmd" || die "$pkg is installed, but $cmd is still not on PATH"
+}
+
+# stem_of PATH — the file name without its archive suffix.
+stem_of() {
+    local base="${1##*/}" lower s
+    lower="${base,,}"
+    for s in .tar.gz .tar.xz .tar.zst .tar.bz2 .tar.lz4 .tar.lzma .tar.z \
+        .tgz .txz .tzst .tbz2 .tbz .tar .zip .7z .rar .cpio .iso \
+        .gz .xz .zst .bz2 .lzma .lz4 .z; do
+        if [[ $lower == *"$s" && ${#base} -gt ${#s} ]]; then
+            printf '%s\n' "${base:0:${#base}-${#s}}"
+            return 0
+        fi
+    done
+    printf '%s\n' "$base"
+}
+
+# unique_path PATH — sets PICKED to PATH, or "PATH (2)", "PATH (3)" … the
+# first that does not exist and that no earlier archive of this run took:
+# nothing is ever unpacked over something already there, and a dry run of
+# a.zip and a.tar.gz previews a/ and "a (2)/", as the real run makes them.
+declare -A TAKEN=()
+unique_path() {
+    local try="$1" n=2
+    while [[ -e $try || -L $try || -n ${TAKEN[$try]:-} ]]; do
+        ((n < 1000)) || die "no free name next to $1"
+        try="$1 ($n)"
+        n=$((n + 1))
+    done
+    TAKEN[$try]=1
+    PICKED="$try"
+}
+
+# kind_of ARCHIVE — bsdtar, 7z, rar, compressed, or the MIME type when it is
+# none of these. An allow-list: bsdtar also "reads" plain text as mtree, so
+# whatever it lists is not taken as an archive.
+kind_of() {
+    local mime
+    mime="$(file -b --mime-type -- "$1")"
+    case "$mime" in
+    application/x-tar | application/x-gtar | application/x-ustar | application/x-cpio | \
+        application/zip | application/x-zip-compressed | application/java-archive | \
+        application/x-iso9660-image | application/vnd.debian.binary-package | application/x-archive)
+        echo bsdtar
+        ;;
+    application/x-7z-compressed) echo 7z ;;
+    application/vnd.rar | application/x-rar | application/x-rar-compressed) echo rar ;;
+    application/gzip | application/x-gzip | application/x-xz | application/zstd | application/x-zstd | \
+        application/x-bzip2 | application/x-lzma | application/x-lz4 | application/x-compress | application/x-lzip)
+        echo compressed
+        ;;
+    *) printf '%s\n' "$mime" ;;
+    esac
+}
+
+# holds_archive FILE — a compressed FILE whose content is a tar or cpio
+# (photos.tar.zst), not a single file (notes.txt.zst). Only the start of the
+# decompressed stream is read.
+holds_archive() {
+    local inner
+    inner="$({ bsdcat -- "$1" 2>/dev/null || true; } | file -b --mime-type -)"
+    case "$inner" in
+    application/x-tar | application/x-gtar | application/x-ustar | application/x-cpio) return 0 ;;
+    *) return 1 ;;
+    esac
+}
+
+# unsafe_entries — the names on stdin that are absolute (`/x`, `\x`, `C:\x`)
+# or climb out with `..` (either slash, as zip and rar names from Windows use
+# `\`). `c:notes.txt` is an ordinary name on Linux and passes.
+unsafe_entries() { grep -E '^[/\\]|^[A-Za-z]:[/\\]|(^|[/\\])\.\.([/\\]|$)' || true; }
+
+# refuse_unsafe ARCHIVE NAMES — stop before a tool without bsdtar's checks
+# unpacks an entry outside the destination.
+refuse_unsafe() {
+    local bad
+    bad="$(unsafe_entries <<<"$2")"
+    [[ -z $bad ]] || die "refusing $1: these entries would land outside the destination:
+$(sed 's/^/    /' <<<"$bad")"
+}
+
+# with_bsdtar ARCHIVE DEST KIND — KIND 7z or rar says which package reads
+# more of that format than bsdtar does, should bsdtar fail.
+with_bsdtar() {
+    local hint=""
+    case "$3" in
+    7z) hint=$'\n'"7z reads more 7z archives than bsdtar: install 7zip (pacman -S 7zip) and extract again" ;;
+    rar) hint=$'\n'"unrar reads more rar archives than bsdtar: install unrar (pacman -S unrar) and extract again" ;;
+    esac
+    run bsdtar -x -k --no-same-owner -f "$1" -C "$2" ||
+        die "bsdtar could not unpack all of $1 (see above); what it could is in $2$hint"
+}
+
+# encrypted ARCHIVE — stop: haseen does not ask for archive passwords.
+encrypted() { die "$1 is password-protected; haseen archive does not unpack those (use 7z x or unrar x yourself)"; }
+
+# check_names TOOL ARCHIVE — list ARCHIVE's names with TOOL (7z or unrar)
+# into NAMES, and refuse it before anything is created when one would land
+# outside the destination or it is password-protected. A dry run whose TOOL
+# is not installed yet cannot list.
+#
+# Neither tool may ask for a password: 7z reads its prompt's answer from the
+# terminal, and with its output captured (or silenced by -bso0) the prompt
+# is never seen, so the run looks hung (plan 258, round 1). 7z gets an empty
+# -p and no stdin, and fails on an encrypted header instead of asking;
+# unrar gets -p- (never ask).
+NAMES=""
+check_names() {
+    local listing errors
+    have "$1" || return 0
+    errors="$(mktemp)"
+    case "$1" in
+    7z)
+        if ! listing="$(7z l -ba -slt -p -- "$2" </dev/null 2>"$errors")"; then
+            grep -qiE 'encrypted|password' "$errors" && { rm -f -- "$errors"; encrypted "$2"; }
+            cat -- "$errors" >&2
+            rm -f -- "$errors"
+            die "7z cannot read $2"
+        fi
+        # Names readable, contents encrypted: 7z marks each such entry.
+        grep -qx 'Encrypted = +' <<<"$listing" && { rm -f -- "$errors"; encrypted "$2"; }
+        NAMES="$(sed -n 's/^Path = //p' <<<"$listing")"
+        ;;
+    unrar)
+        if ! NAMES="$(unrar lb -p- -- "$2" </dev/null 2>"$errors")"; then
+            cat -- "$errors" >&2
+            rm -f -- "$errors"
+            die "unrar cannot read $2 (a password-protected archive? haseen archive does not unpack those)"
+        fi
+        ;;
+    esac
+    rm -f -- "$errors"
+    refuse_unsafe "$2" "$NAMES"
+}
+
+with_7z() {
+    run 7z x -y -aos -bso0 -bsp0 -p -o"$2" -- "$1" </dev/null ||
+        die "7z could not unpack all of $1 (see above); what it could is in $2"
+}
+
+with_unrar() {
+    run unrar x -o- -p- -idq -- "$1" "$2/" </dev/null ||
+        die "unrar could not unpack all of $1 (see above); what it could is in $2"
+}
+
+# count_kept DEST NAMES — how many files NAMES (an archive's entries, one a
+# line) would put where DEST already has a file: bsdtar -k, 7z -aos and
+# unrar -o- keep those without a word. Names that are absolute or climb out
+# are skipped (they are refused or contained), directories do not count.
+count_kept() {
+    local name n=0
+    while IFS= read -r name; do
+        name="${name#./}"
+        name="${name#/}"
+        [[ -n $name && $name != */ ]] || continue
+        [[ $name != ..* && $name != */../* && $name != */.. ]] || continue
+        [[ -e $1/$name && ! -d $1/$name ]] && n=$((n + 1))
+    done <<<"$2"
+    printf '%s\n' "$n"
+}
+
+# bsdtar_reads ARCHIVE — bsdtar lists at least one entry of ARCHIVE. A
+# truncated RAR5 header lists nothing and still exits 0, so the listing
+# itself must be non-empty.
+bsdtar_reads() {
+    local names
+    names="$(bsdtar -tf "$1" 2>/dev/null)" && [[ -n $names ]]
+}
+
+# decompress FILE OUT — a lone compressed file to OUT. The shell opens OUT
+# with noclobber first, so an OUT that appeared meanwhile is left alone, and
+# only a file this run created is removed when bsdcat fails.
+decompress() {
+    # shellcheck disable=SC2016  # $1 and $2 expand in the inner shell
+    run sh -c 'set -C; exec 3>"$2" || exit 1; bsdcat -- "$1" >&3 || { rm -f -- "$2"; exit 1; }' \
+        haseen-archive "$1" "$2" || die "could not decompress $1"
+}
+
+dest_dir=""
+archives=()
+parse_common_flags "$@"
+set -- "${REST[@]}"
+while (($#)); do
+    case "$1" in
+    -C)
+        (($# >= 2)) || die "-C needs a directory"
+        dest_dir="$2"
+        shift 2
+        ;;
+    -C?*)
+        dest_dir="${1#-C}"
+        shift
+        ;;
+    --)
+        shift
+        archives+=("$@")
+        break
+        ;;
+    -*)
+        usage >&2
+        exit 2
+        ;;
+    *)
+        archives+=("$1")
+        shift
+        ;;
+    esac
+done
+((${#archives[@]})) || {
+    usage >&2
+    exit 2
+}
+[[ -z $dest_dir || ! -e $dest_dir || -d $dest_dir ]] || die "-C $dest_dir is not a directory"
+
+need_tool file "${archives[0]}"
+need_tool bsdtar "${archives[0]}"
+# A dry run has only printed those installs: the rest reads through them.
+if $DRY_RUN && ! { have file && have bsdtar; }; then
+    info "run it again without --dry-run to install them and unpack"
+    exit 0
+fi
+
+made_dest=false
+for arg in "${archives[@]}"; do
+    [[ -f $arg ]] || die "not a file: $arg"
+    archive="$(realpath -e -- "$arg")"
+    kind="$(kind_of "$archive")"
+    if [[ $kind == compressed ]]; then
+        if holds_archive "$archive"; then kind=bsdtar; else kind=single; fi
+    fi
+    case "$kind" in
+    bsdtar | 7z | rar | single) ;;
+    *) die "$arg is not an archive haseen can unpack (it is $kind)" ;;
+    esac
+
+    # The tool is settled, and installed, before anything is created, so a
+    # declined install leaves no empty folder behind. 7z and unrar are the
+    # reference readers of their formats and win when installed: bsdtar lists
+    # some 7z archives it cannot unpack (Deflate64, plan 258). Without them,
+    # bsdtar takes what it can list. An if, not && ||: set -e must still stop
+    # need_tool when its install fails.
+    tool="$kind"
+    NAMES=""
+    if [[ $kind == 7z || $kind == rar ]]; then
+        cmd=7z
+        [[ $kind == rar ]] && cmd=unrar
+        if ! have "$cmd" && bsdtar_reads "$archive"; then
+            tool=bsdtar
+        else
+            need_tool "$cmd" "$arg"
+            check_names "$cmd" "$archive"
+        fi
+    fi
+
+    if [[ -n $dest_dir ]]; then
+        parent="$dest_dir"
+        if [[ ! -d $dest_dir ]] && ! $made_dest; then
+            run mkdir -p -- "$dest_dir"
+            made_dest=true
+        fi
+    else
+        parent="$(dirname -- "$archive")"
+    fi
+
+    stem="$(stem_of "$archive")"
+    if [[ $kind == single ]]; then
+        unique_path "$parent/$stem"
+        out="$PICKED"
+        decompress "$archive" "$out"
+        info "$arg -> $out"
+        continue
+    fi
+
+    kept_count=0
+    if [[ -n $dest_dir ]]; then
+        target="$dest_dir"
+        if [[ -d $target ]]; then
+            [[ $tool == bsdtar ]] && NAMES="$(bsdtar -tf "$archive" 2>/dev/null || true)"
+            kept_count="$(count_kept "$target" "$NAMES")"
+        fi
+    else
+        unique_path "$parent/$stem"
+        target="$PICKED"
+        run mkdir -- "$target"
+    fi
+    case "$tool" in
+    bsdtar) with_bsdtar "$archive" "$target" "$kind" ;;
+    7z) with_7z "$archive" "$target" ;;
+    rar) with_unrar "$archive" "$target" ;;
+    esac
+    info "$arg -> $target"
+    ((kept_count == 0)) || info "$kept_count existing file(s) in $target kept, not overwritten"
+done
