@@ -216,6 +216,10 @@ for sh in "${y_shells[@]}"; do
     assert_eq "$sh: that cwd file is removed too" "" "$(ls -A "$SANDBOX/yazi-tmp")"
     run_y "$sh" "" 'YAZI_RC=3 y; echo "rc=$?"'
     assert_contains "$sh: y returns yazi's status" "$OUTPUT" "rc=3"
+    # Under set -e a failing yazi still leaves no cwd file behind.
+    run_y "$sh" "set -e;" 'YAZI_RC=3 y; echo "not reached"'
+    assert_status "$sh: under set -e, y's failure ends the shell" 3 "$STATUS"
+    assert_eq "$sh: and the cwd file is removed first" "" "$(ls -A "$SANDBOX/yazi-tmp")"
     # A y of the user's own, defined before the include, is kept.
     run_y "$sh" 'function y { echo USER-Y; };' 'y; echo "pwd=$PWD"'
     assert_contains "$sh: your own y function survives the include" "$OUTPUT" "USER-Y"

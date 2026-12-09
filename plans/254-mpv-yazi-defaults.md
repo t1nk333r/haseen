@@ -127,7 +127,7 @@ but had no such wrapper.
 
 ### How
 
-`share/haseen/default/shell/functions.sh:549-574` adds `y` under the file's
+`share/haseen/default/shell/functions.sh:549-572` adds `y` under the file's
 existing guard, `_haseen_free y && function y {` (`:26`, a name that is an
 alias, function, builtin or command stays the user's). It:
 

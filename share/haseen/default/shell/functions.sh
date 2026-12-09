@@ -558,11 +558,12 @@ _haseen_free y && function y {
         echo "y: needs yazi" >&2
         return 1
     fi
-    local tmp dir rc
+    local tmp dir rc=0
     tmp="$(mktemp -t yazi-cwd.XXXXXX)" || return 1
-    command yazi "$@" --cwd-file="$tmp"
-    rc=$?
-    dir="$(command cat -- "$tmp")"
+    # || keeps errexit (a shell running with set -e) from leaving the temp
+    # file behind when yazi exits non-zero.
+    command yazi "$@" --cwd-file="$tmp" || rc=$?
+    dir="$(command cat -- "$tmp" 2>/dev/null)" || dir=""
     command rm -f -- "$tmp"
     if [ -n "$dir" ] && [ "$dir" != "$PWD" ] && [ -d "$dir" ]; then
         builtin cd -- "$dir" || return 1
