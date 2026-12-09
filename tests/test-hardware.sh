@@ -2,7 +2,7 @@
 # haseen:covers bin/haseen-hw-{apply,list,match} share/haseen/VERSION share/haseen/hardware/**
 # haseen:covers share/haseen/lib/{gestures,hardware,ledger}.sh share/haseen/shell/lib/plugin.sh
 # haseen:covers share/haseen/shell/plugins/haseen.gestures/manifest.json
-# haseen:covers tests/fixtures/{hw-asus-rog,hw-vm-guest}/**
+# haseen:covers tests/fixtures/{hw-asus-rog,hw-vm-guest,hw-mt7927}/**
 # Run through tests/run.sh: it sources tests/lib.sh, whose sandbox moves HOME
 # off the live machine. Run directly, the fixtures land in the real ~/.config.
 [[ -v TESTS_RUN ]] || { echo "run it as: tests/run.sh ${BASH_SOURCE[0]}" >&2; return 2 2>/dev/null || exit 2; }
@@ -63,6 +63,61 @@ assert_eq "a matched quirk without a body is unimplemented" unimplemented "$(jq 
 assert_eq "an unmatched quirk says so" not-matched "$(jq -r '.[] | select(.id == "surface") | .state' <<<"$states")"
 assert_eq "every row carries its match rule" "vendor:Framework,product:Laptop 16" "$(jq -r '.[] | select(.id == "framework16") | .match' <<<"$states")"
 assert_eq "--matched drops the rest" 0 "$(haseen hw list --matched | grep -c not-matched || true)"
+
+# --- mt7927: the MediaTek Wi-Fi 7 card's DKMS driver (plan 259) ----------------
+# The fixture is a CachyOS desktop with the card (PCI 14c3:7927) and five
+# modules directories: linux-cachyos twice (an old version still on disk),
+# linux-cachyos-lts with its headers already installed, a removed
+# linux-cachyos-rc that left its directory behind, and a self-built `linux`
+# held back with IgnorePkg.
+export HASEEN_SYSROOT="$FIXTURES/hw-mt7927"
+stub paru 'echo "STUB-CALLED: paru $*" >&2; exit 97'
+matched="$(haseen hw match --json | jq -r '.matched | join(" ")')"
+assert_contains "the MT7927 card matches its quirk" "$matched" "mt7927"
+assert_not_contains "a Wi-Fi card is not a GPU" "$matched" "nvidia"
+
+capture haseen hw apply mt7927 --dry-run --yes
+assert_status "the mt7927 dry run succeeds" 0 "$STATUS"
+assert_dry_pure "mt7927 dry run" "$OUTPUT"
+assert_contains "the missing headers come from the repo, once per kernel package" "$OUTPUT" \
+    "DRYRUN: sudo pacman -S --needed --noconfirm linux-cachyos-headers"$'\n'
+assert_eq "linux-cachyos's headers are planned once although two versions are on disk" 1 \
+    "$(grep -c 'linux-cachyos-headers' <<<"$OUTPUT")"
+assert_not_contains "headers already installed are not planned again" "$OUTPUT" "linux-cachyos-lts-headers"
+assert_not_contains "a kernel that left only its modules directory gets none" "$OUTPUT" "linux-cachyos-rc-headers"
+assert_not_contains "a held kernel's headers are not taken from the repo" "$OUTPUT" "pacman -S --needed --noconfirm linux-headers"
+assert_contains "and the held kernel is named instead" "$OUTPUT" "linux is held back (IgnorePkg); install linux-headers from the same build"
+assert_contains "the driver is built from the AUR as the last resort" "$OUTPUT" "building from the AUR (last resort): mediatek-mt7927-dkms"
+assert_contains "through the AUR helper, cold" "$OUTPUT" "DRYRUN: paru -S --needed --noconfirm mediatek-mt7927-dkms"
+
+# pacman reads IgnorePkg entries as globs: `linux-cachyos*` holds both
+# CachyOS kernels and their headers, so neither header package is planned.
+glob_root="$SANDBOX/mt7927-glob"
+cp -R "$FIXTURES/hw-mt7927" "$glob_root"
+sed -i 's/^IgnorePkg.*/IgnorePkg = linux-cachyos* linux # held/' "$glob_root/etc/pacman.conf"
+capture env HASEEN_SYSROOT="$glob_root" haseen hw apply mt7927 --dry-run --yes
+assert_status "a glob hold: dry run" 0 "$STATUS"
+assert_not_contains "a glob hold: no repo headers for a held kernel" "$OUTPUT" "pacman -S --needed --noconfirm linux-cachyos-headers"
+assert_contains "a glob hold: the kernel is named as held" "$OUTPUT" "linux-cachyos is held back (IgnorePkg)"
+assert_contains "a glob hold: the closing line says which kernels" "$OUTPUT" "after a reboot into a kernel that has its headers"
+
+# Where an enabled repository carries the driver, it comes from there.
+repo_root="$SANDBOX/mt7927-repo"
+cp -R "$FIXTURES/hw-mt7927" "$repo_root"
+printf 'mediatek-mt7927-dkms\n' >>"$repo_root/var/lib/pacman/sync/chaotic-aur.pkgs"
+capture env HASEEN_SYSROOT="$repo_root" haseen hw apply mt7927 --dry-run --yes
+assert_contains "a binary repo is preferred over the AUR" "$OUTPUT" "DRYRUN: sudo pacman -S --needed --noconfirm chaotic-aur/mediatek-mt7927-dkms"
+assert_not_contains "and nothing is built" "$OUTPUT" "paru -S"
+
+# Without the card nothing of this runs.
+for root in hw-asus-rog hw-vm-guest hw-desktop; do
+    export HASEEN_SYSROOT="$FIXTURES/$root"
+    assert_not_contains "$root has no MT7927, so no quirk" "$(haseen hw match --json | jq -r '.matched | join(" ")')" "mt7927"
+    capture haseen hw apply --dry-run --yes
+    assert_not_contains "$root: no driver is planned" "$OUTPUT" "mediatek-mt7927-dkms"
+    assert_not_contains "$root: no headers are planned" "$OUTPUT" "-headers"
+done
+export HASEEN_SYSROOT="$FIXTURES/hw-asus-rog"
 
 # --- the dispatcher runs a body once -----------------------------------------
 # A table of our own: the shipped bodies need root, and what is under test here

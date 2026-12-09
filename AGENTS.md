@@ -100,6 +100,11 @@ between parts. The engineering record is `plans/`, indexed by
   - mpv's seeded `~/.config/mpv/mpv.conf` (the folder as a playlist,
     `keep-open`, resume on quit) and the shell function `y` (yazi; the shell
     ends where yazi did) (owner, 2026-12-09, plan 254).
+  - Automatic hardware quirk `mt7927` (owner, 2026-12-09, plan 259): on a
+    machine with a MediaTek MT7927 Wi-Fi card (PCI 14c3:7927), `haseen hw
+    apply` installs the headers for every installed kernel and
+    `mediatek-mt7927-dkms` (AUR as the last resort), as waydots did; a held
+    (IgnorePkg) kernel's headers are left to the owner.
   - Default keybinds (owner, 2026-10-08, plan 043): the owner's waydots layout
     in `share/haseen/default/hypr/binds.lua` is everyone's default (SUPER + F1
     sheet, ALT + V clipboard, vim focus and move, a silent SUPER + SHIFT + n,
