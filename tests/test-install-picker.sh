@@ -21,10 +21,10 @@
 sandbox install-picker
 export HASEEN_SYSROOT="$FIXTURES/cachyos-grub-plain"
 TOML="$HOME/.config/haseen/install.toml"
-DEFAULT_ORDER="[*] apply order: base chaotic omarchy-repo desktop theme shell"
-# The plain picker's numbers: the six default layers, then the optional ones
-# sorted (7 ai, 8 dms, 9 flatpak, 10 gaming, 11 mobile, 12 secureboot), 13
-# continues.
+DEFAULT_ORDER="[*] apply order: base chaotic omarchy-repo desktop theme flatpak shell"
+# The plain picker's numbers: the seven default layers (flatpak among them
+# for Zen, plan 248), then the optional ones sorted (8 ai, 9 dms, 10 gaming,
+# 11 mobile, 12 secureboot), 13 continues.
 # Setup steps: 1 keyd, 2 fingerprint, 3 geoclue, 4 dotfiles, 5 continues.
 
 install_with() { # STDIN ARG... — run install.sh with STDIN as its input
@@ -83,7 +83,7 @@ assert_not_contains "before the tree is copied (unknown)" "$OUTPUT" "cp -R"
 install_with $'09\n13\n5' --pick --dry-run
 assert_status "a zero-padded reply works" 0 "$STATUS"
 assert_not_contains "no arithmetic error" "$OUTPUT" "value too great for base"
-assert_contains "09 toggles flatpak, as 9 does" "$OUTPUT" "[*] apply order: base chaotic omarchy-repo desktop theme shell flatpak"$'\n'
+assert_contains "09 toggles dms, as 9 does" "$OUTPUT" "[*] apply order: base chaotic omarchy-repo desktop theme flatpak shell dms"$'\n'
 
 # --- the picker's defaults: core layers on, every optional piece off -----------
 install_with "" --pick --dry-run
@@ -98,12 +98,12 @@ assert_contains "saved setup is empty" "$OUTPUT" '| setup = []'
 assert_not_contains "no setup step runs" "$OUTPUT" "setup step:"
 assert_eq "dry-run writes no install.toml" "absent" "$([[ -e $TOML ]] && echo present || echo absent)"
 
-# --- a scripted pick: drop omarchy-repo, add flatpak, tick keyd and geoclue ----
-install_with $'3\n9\n13\n1\n3\n5' --pick --dry-run
+# --- a scripted pick: drop omarchy-repo, add mobile, tick keyd and geoclue -----
+install_with $'3\n11\n13\n1\n3\n5' --pick --dry-run
 assert_status "scripted pick succeeds" 0 "$STATUS"
 assert_dry_pure "scripted pick" "$OUTPUT"
-assert_contains "the picked layers are applied" "$OUTPUT" "[*] apply order: base chaotic desktop theme shell flatpak"$'\n'
-assert_contains "the pick is saved" "$OUTPUT" '| layers = ["base", "chaotic", "desktop", "theme", "shell", "flatpak"]'
+assert_contains "the picked layers are applied" "$OUTPUT" "[*] apply order: base chaotic desktop theme flatpak shell mobile"$'\n'
+assert_contains "the pick is saved" "$OUTPUT" '| layers = ["base", "chaotic", "desktop", "theme", "flatpak", "shell", "mobile"]'
 assert_contains "the setup steps are saved" "$OUTPUT" '| setup = ["keyd", "geoclue"]'
 assert_contains "keyd runs after the layers" "$OUTPUT" "[*] setup step: haseen setup keyd on"
 assert_contains "keyd plans its config" "$OUTPUT" "DRYRUN: write /etc/keyd/default.conf"
@@ -122,13 +122,13 @@ install_with "y" --pick --dry-run
 assert_status "reuse succeeds" 0 "$STATUS"
 assert_dry_pure "reuse" "$OUTPUT"
 assert_contains "reuse is offered with the last choice" "$OUTPUT" "    layers: base, chaotic, desktop, theme, shell, flatpak"
-assert_contains "reused layers are applied" "$OUTPUT" "[*] apply order: base chaotic desktop theme shell flatpak"$'\n'
+assert_contains "reused layers are applied" "$OUTPUT" "[*] apply order: base chaotic desktop theme flatpak shell"$'\n'
 assert_contains "reused setup step runs" "$OUTPUT" "[*] setup step: haseen setup geoclue on"
 assert_not_contains "reuse shows no picker" "$OUTPUT" "Toggle a number"
 assert_not_contains "a reused choice is not rewritten" "$OUTPUT" "DRYRUN: write $TOML"
 
 install_with "" --pick --dry-run
-assert_contains "end of input reuses" "$OUTPUT" "[*] apply order: base chaotic desktop theme shell flatpak"$'\n'
+assert_contains "end of input reuses" "$OUTPUT" "[*] apply order: base chaotic desktop theme flatpak shell"$'\n'
 
 install_with $'n\n13\n2\n5' --pick --dry-run
 assert_contains "declining opens the picker from the last choice" "$OUTPUT" "[x] flatpak"

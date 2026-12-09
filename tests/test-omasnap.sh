@@ -576,13 +576,13 @@ mkdir -p "$fx"
 cp -a "$FIXTURES/desk-cachyos-amd/." "$fx/"
 mkdir -p "$fx/var/lib/pacman/sync"
 printf '[omarchy]\nSigLevel = Required DatabaseOptional\nServer = x\n' >>"$fx/etc/pacman.conf"
-printf 'omarchy-keyring\nherdr\nxdg-terminal-exec\nomasnap\nttfx\n' >"$fx/var/lib/pacman/sync/omarchy.pkgs"
+printf 'omarchy-keyring\nherdr\nxdg-terminal-exec\nt3code-bin\nomasnap\nttfx\n' >"$fx/var/lib/pacman/sync/omarchy.pkgs"
 snap_stub laqta
 capture env HASEEN_SYSROOT="$fx" haseen layer apply desktop --dry-run
 assert_status "desktop without laqta: exits 0" 0 "$STATUS"
 assert_dry_pure "desktop without laqta" "$OUTPUT"
 assert_contains "desktop without laqta: Omasnap from [omarchy], whatever this host's PATH has" "$OUTPUT" \
-    "DRYRUN: sudo pacman -S --needed omarchy/xdg-terminal-exec omarchy/herdr omarchy/omasnap"
+    "DRYRUN: sudo pacman -S --needed omarchy/xdg-terminal-exec omarchy/herdr omarchy/t3code-bin omarchy/omasnap"
 assert_not_contains "desktop without laqta: no skip" "$OUTPUT" "skipping omasnap"
 mkdir -p "$fx/var/lib/pacman/local/laqta-0.1.0-1"
 capture env HASEEN_SYSROOT="$fx" haseen layer apply desktop --dry-run
@@ -591,7 +591,7 @@ assert_dry_pure "desktop with laqta" "$OUTPUT"
 assert_contains "desktop with laqta: says it skips Omasnap" "$OUTPUT" \
     "[*] skipping omasnap: laqta is installed, and haseen's screenshots use it instead (plan 202)"
 assert_contains "desktop with laqta: the other [omarchy] entries still install" "$OUTPUT" \
-    "DRYRUN: sudo pacman -S --needed omarchy/xdg-terminal-exec omarchy/herdr"$'\n'
+    "DRYRUN: sudo pacman -S --needed omarchy/xdg-terminal-exec omarchy/herdr omarchy/t3code-bin"$'\n'
 assert_not_contains "desktop with laqta: Omasnap from nowhere" "$OUTPUT" "omarchy/omasnap"
 assert_not_contains "desktop with laqta: nothing is removed" "$OUTPUT" "pacman -R"
 assert_contains "desktop with laqta: the layer completes" "$OUTPUT" "layer desktop applied"

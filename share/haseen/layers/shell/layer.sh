@@ -1,9 +1,11 @@
 # shellcheck shell=bash disable=SC2034  # LAYER_* are read by lib/layers.sh
 # layers/shell — the haseen Quickshell shell as a user unit (architecture 5),
-# and the Helium browser with the Cairn extension (owner, 2026-10-07, plan 073).
+# the Helium browser with the Cairn extension (owner, 2026-10-07, plan 073),
+# and Zen from Flathub, which opens web links (owner, 2026-12-08, plan 248).
 
-LAYER_SUMMARY="the haseen Quickshell shell as haseen-shell.service, and Helium with Cairn"
-LAYER_REQUIRES=(desktop theme)
+LAYER_SUMMARY="the haseen Quickshell shell as haseen-shell.service, Helium with Cairn, and Zen"
+# flatpak: Zen comes from Flathub (plan 248), into the user installation.
+LAYER_REQUIRES=(desktop theme flatpak)
 LAYER_CONFLICTS=()
 LAYER_DISTROS=(cachyos arch omarchy)
 
@@ -11,6 +13,16 @@ LAYER_DISTROS=(cachyos arch omarchy)
 # require_cmds array `missing` with layer_status's counter (SC2178).
 # shellcheck source=/dev/null
 source "$HASEEN_PATH/lib/cairn.sh"
+# shellcheck source=/dev/null  # as cairn.sh above
+source "$HASEEN_PATH/lib/catalog.sh" # flatpak_install_app, flatpak_app_installed
+
+# Zen, the vendor default for web links (default/applications/mimeapps.list),
+# from Flathub as the catalogue's zen entry installs it (owner, 2026-12-08,
+# plan 248). A native Zen the user installed already counts.
+ZEN_FLATPAK=app.zen_browser.zen
+zen_installed() {
+    flatpak_app_installed "$ZEN_FLATPAK" || pkg_installed zen-browser-bin || pkg_installed zen-browser
+}
 
 SHELL_UNIT=haseen-shell.service
 SHELL_UNIT_WANTS="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/graphical-session.target.wants/$SHELL_UNIT"
@@ -121,6 +133,13 @@ layer_status() {
     else
         missing=$((missing + 1))
     fi
+    if zen_installed; then
+        echo "ok: Zen installed"
+        ok=$((ok + 1))
+    else
+        echo "missing: Zen ($ZEN_FLATPAK from Flathub; haseen install app zen)"
+        missing=$((missing + 1))
+    fi
     ((missing == 0)) && return 0
     ((ok == 0)) && return 1
     return 2
@@ -169,6 +188,12 @@ layer_apply() {
     # Cairn is fetched from its releases; without a network the shell still
     # applies, and status reports Cairn missing.
     cairn_install || warn "Cairn was not set up for Helium; run: haseen setup cairn"
+    # Zen is a download too; in a subshell because flatpak_install_app dies.
+    if zen_installed; then
+        info "Zen is already installed"
+    else
+        (flatpak_install_app "$ZEN_FLATPAK") || warn "Zen was not installed; run: haseen install app zen"
+    fi
     info "the shell starts with the next graphical session; to start it now: haseen shell restart"
 }
 
@@ -182,5 +207,5 @@ layer_remove() {
     if [[ -L $CRASH_WATCH_UNIT_WANTS ]]; then
         run systemctl --user disable "$CRASH_WATCH_UNIT"
     fi
-    info "kept $HASEEN_USER_CONFIG/shell.json and plugins/ (user files), and Helium with Cairn"
+    info "kept $HASEEN_USER_CONFIG/shell.json and plugins/ (user files), Helium with Cairn, and Zen"
 }

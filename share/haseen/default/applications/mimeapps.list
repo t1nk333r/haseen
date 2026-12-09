@@ -86,8 +86,11 @@ text/x-c++=haseen-nvim.desktop
 application/xml=haseen-nvim.desktop
 text/xml=haseen-nvim.desktop
 
-# Web links: Helium, the browser the shell layer installs (plan 070). `haseen
-# setup default browser` writes another choice into ~/.config/mimeapps.list
-# and xdg-settings.
-x-scheme-handler/http=helium.desktop
-x-scheme-handler/https=helium.desktop
+# Web links: Zen from Flathub, then Helium, both installed by the shell layer
+# (owner, 2026-12-08, plan 248). The first one installed wins, so links still
+# open where Zen's download failed. zen.desktop is a native Zen
+# (zen-browser-bin), which the shell layer keeps instead of the Flatpak.
+# `haseen setup default browser` writes another choice into
+# ~/.config/mimeapps.list and xdg-settings.
+x-scheme-handler/http=app.zen_browser.zen.desktop;zen.desktop;helium.desktop;
+x-scheme-handler/https=app.zen_browser.zen.desktop;zen.desktop;helium.desktop;

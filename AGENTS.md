@@ -70,7 +70,14 @@ between parts. The engineering record is `plans/`, indexed by
       session, background.
   - Installed with the shell layer (owner, 2026-10-07, plan 073): the Helium
     browser (`helium-browser-bin`) and its Cairn extension, downloaded from
-    Cairn's releases (AGPL-3.0, never vendored).
+    Cairn's releases (AGPL-3.0, never vendored). Zen joins it from Flathub
+    (`app.zen_browser.zen`), and Zen opens web links, Helium where Zen is
+    missing (owner, 2026-12-08, plan 248); the shell layer requires the
+    flatpak layer for it.
+  - Installed with the desktop layer (owner, 2026-12-08, plan 248): Claude
+    Code (`claude-code`, Chaotic-AUR; skipped where a `claude` of the user's
+    own is on PATH) and T3 Code (`t3code-bin`, `[omarchy]` only). Claude is
+    the default agent when the user has none; a default they chose stays.
   - Installed with the desktop layer: the default file handlers `yazi`,
     `imv`, `mpv`, `papers` and `xdg-terminal-exec` (owner, 2026-10-08;
     confirmed 2026-10-13, plan 037), and the capture tools `omasnap` (from
