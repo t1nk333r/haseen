@@ -22,7 +22,7 @@ SI_ROOT=/mnt
 SI_DEFAULT_LAYERS="base chaotic omarchy-repo desktop theme flatpak shell"
 # Answers a config file may carry, and nothing else.
 SI_KEYS=(disk wipe serial hostname username password encrypt luks_passphrase
-    timezone keymap locale layers finish)
+    timezone keymap locale layers finish localpkgs kernel_params protect)
 
 declare -gA SI=()
 
@@ -47,6 +47,34 @@ si_load_config() {
         $known || die "$1: unknown key '$key' (known: ${SI_KEYS[*]})"
         SI[$key]="$value"
     done <"$1"
+}
+
+# Local packages (localpkgs=DIR, plan 262): package files installed with
+# `pacman -U` after the base, held with IgnorePkg, and booted first when one
+# is a kernel. si_read_local fills these from the directory.
+SI_LOCAL_FILES=()
+SI_LOCAL_NAMES=()
+SI_LOCAL_KERNELS=()
+
+# si_read_local — read each package's name from its .PKGINFO, and call it a
+# kernel when it ships usr/lib/modules/*/vmlinuz (what the kernel install
+# hooks look for). Reading only: a dry run probes the files too.
+si_read_local() {
+    local dir f name
+    SI_LOCAL_FILES=() SI_LOCAL_NAMES=() SI_LOCAL_KERNELS=()
+    [[ -n ${SI[localpkgs]:-} ]] || return 0
+    dir="$(sysroot_path "${SI[localpkgs]}")"
+    for f in "$dir"/*.pkg.tar.zst; do
+        [[ -f $f ]] || continue
+        name="$(bsdtar -xOf "$f" .PKGINFO | sed -n 's/^pkgname = //p' | head -1)"
+        [[ $name =~ ^[a-z0-9@._+-]+$ ]] || die "$f: no package name in its .PKGINFO"
+        SI_LOCAL_FILES+=("$f")
+        SI_LOCAL_NAMES+=("$name")
+        if bsdtar -tf "$f" | grep -qE '^usr/lib/modules/[^/]+/vmlinuz$'; then
+            SI_LOCAL_KERNELS+=("$name")
+        fi
+    done
+    ((${#SI_LOCAL_FILES[@]})) || die "${SI[localpkgs]} holds no *.pkg.tar.zst"
 }
 
 # si_part DISK N — the Nth partition's device: /dev/vda2, /dev/nvme0n1p2.
@@ -86,6 +114,15 @@ si_check_disk_answers() {
     no) ;;
     *) errs+=("encrypt must be yes or no") ;;
     esac
+    # The extras a machine's preset file carries (plan 262). They shape the
+    # base system, so they are checked with the disk.
+    if [[ -n ${SI[localpkgs]:-} && ! -d $(sysroot_path "${SI[localpkgs]}") ]]; then
+        errs+=("localpkgs '${SI[localpkgs]}' is not a directory")
+    fi
+    [[ ${SI[kernel_params]:-} =~ ^[A-Za-z0-9_.,:/=+-]*( [A-Za-z0-9_.,:/=+-]+)*$ ]] ||
+        errs+=("kernel_params '${SI[kernel_params]}' may hold only plain words (no quotes or \$)")
+    [[ ${SI[protect]:-} =~ ^[A-Za-z0-9_.-]*( [A-Za-z0-9_.-]+)*$ ]] ||
+        errs+=("protect must be disk serials separated by spaces")
 }
 
 # Everything else: the system's settings, its user and the layers.
@@ -136,6 +173,14 @@ si_check_disk() {
     if findmnt -no SOURCE /run/archiso/bootmnt 2>/dev/null | grep -q "^$disk"; then
         die "$disk is the live medium"
     fi
+    # A preset may list disks that are never to be erased (a backup, another
+    # system), by serial so a renumbered device cannot slip past.
+    local s serial_now
+    serial_now="$(lsblk -dno SERIAL "$disk" | tr -d ' ')"
+    for s in ${SI[protect]:-}; do
+        [[ $s != "$serial_now" ]] ||
+            die "$disk (serial $s) is protected by this machine's preset; nothing was changed"
+    done
     if findmnt -rno TARGET "$SI_ROOT" >/dev/null 2>&1; then
         die "$SI_ROOT is already mounted; unmount it first"
     fi
@@ -176,12 +221,19 @@ si_cpu_level() {
     fi
 }
 
-# si_pacman_conf LEVEL < pacman.conf — the live medium's pacman.conf with
-# CachyOS's optimised repositories for LEVEL put first, as CachyOS's own
-# installs carry them. Without a level it is passed through.
+# si_pacman_conf LEVEL [HELD...] < pacman.conf — the live medium's
+# pacman.conf with CachyOS's optimised repositories for LEVEL put first, as
+# CachyOS's own installs carry them, and the local packages HELD under
+# [options] so an update never replaces them. Without either it is passed
+# through.
 si_pacman_conf() {
     local level="$1" line done_=false
+    shift
     while IFS= read -r line; do
+        if (($# > 0)) && [[ $line == '[options]' ]]; then
+            printf '%s\n# haseen installer: local packages, kept off updates (plan 262)\nIgnorePkg = %s\n' "$line" "$*"
+            continue
+        fi
         if [[ -n $level && $done_ == false && $line == '[cachyos]' ]]; then
             printf '[cachyos-%s]\nInclude = /etc/pacman.d/cachyos-%s-mirrorlist\n\n' "$level" "$level"
             printf '[cachyos-core-%s]\nInclude = /etc/pacman.d/cachyos-%s-mirrorlist\n\n' "$level" "$level"
@@ -233,18 +285,21 @@ si_cmdline() {
     else
         root=("root=UUID=$1")
     fi
-    printf '%s rootflags=subvol=@ rw rootfstype=btrfs quiet\n' "${root[*]}"
+    printf '%s rootflags=subvol=@ rw rootfstype=btrfs quiet%s\n' "${root[*]}" "${SI[kernel_params]:+ ${SI[kernel_params]}}"
 }
 
 # si_limine_default CMDLINE — /etc/default/limine for limine-mkinitcpio-hook,
 # in the layout CachyOS and Omarchy write (boot.sh reads KERNEL_CMDLINE from
 # it, plan 104).
+# A local kernel (plan 262) boots before CachyOS's.
 si_limine_default() {
+    local first=''
+    ((${#SI_LOCAL_KERNELS[@]})) && first="$(printf '%s, ' "${SI_LOCAL_KERNELS[@]}")"
     cat <<EOF
 # Written by haseen installer (plan 260). limine-update reads it.
 ESP_PATH="/boot"
 KERNEL_CMDLINE[default]="$1"
-BOOT_ORDER="linux-cachyos, linux-cachyos-*, *, *fallback, Snapshots"
+BOOT_ORDER="${first}linux-cachyos, linux-cachyos-*, *, *fallback, Snapshots"
 EOF
 }
 

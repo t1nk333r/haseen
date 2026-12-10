@@ -121,8 +121,73 @@ assert_not_contains "no password shows" "$OUTPUT" "user-Pass-7"
 assert_not_contains "no passphrase shows" "$OUTPUT" "disk-Pass-99"
 rm -f "$SANDBOX/stubs/gum" "$SANDBOX/stubs/lsblk" "$SANDBOX/stubs/timedatectl"
 
+# --- a machine's preset: local packages, kernel parameters, protected disks --
+# Plan 262: a patched kernel shipped on the ISO is installed after the base,
+# held with IgnorePkg and booted first; protected serials are never offered.
+pkgs="$HASEEN_SYSROOT/opt/haseen-local/pkgs"
+mkdir -p "$pkgs"
+: >"$pkgs/linux-7.3.7.arch1-1-x86_64.pkg.tar.zst"
+: >"$pkgs/linux-headers-7.3.7.arch1-1-x86_64.pkg.tar.zst"
+stub bsdtar '
+case "$*" in
+-xOf*linux-headers-*) echo "pkgname = linux-headers" ;;
+-xOf*) printf "pkgbase = linux\npkgname = linux\n" ;;
+-tf*linux-headers-*) echo usr/lib/modules/7.3.7-arch1-1/build/Makefile ;;
+-tf*) printf "usr/lib/modules/7.3.7-arch1-1/modules.order\nusr/lib/modules/7.3.7-arch1-1/vmlinuz\n" ;;
+esac'
+capture haseen-installer --config "$(conf localpkgs=/opt/haseen-local/pkgs kernel_params=amdgpu.runpm=0 protect='TESTSERIAL0990 TESTSERIAL0500')" --yes --dry-run
+assert_status "a preset's extras are accepted" 0 "$STATUS"
+assert_dry_pure "local packages" "$OUTPUT"
+assert_contains "the summary names them" "$OUTPUT" "local     linux linux-headers (held; boots first: linux)"
+assert_contains "they are held from updates" "$OUTPUT" "| IgnorePkg = linux linux-headers"
+assert_contains "the local kernel boots first" "$OUTPUT" 'BOOT_ORDER="linux, linux-cachyos, '
+assert_contains "the kernel parameter joins the command line" "$OUTPUT" "rootfstype=btrfs quiet amdgpu.runpm=0\""
+assert_contains "the files go to pacman's cache on the new system" "$OUTPUT" "linux-headers-7.3.7.arch1-1-x86_64.pkg.tar.zst /mnt/var/cache/pacman/pkg/"
+assert_contains "and pacman installs them there" "$OUTPUT" "arch-chroot /mnt pacman -U --noconfirm /var/cache/pacman/pkg/linux-7.3.7.arch1-1-x86_64.pkg.tar.zst /var/cache/pacman/pkg/linux-headers-7.3.7.arch1-1-x86_64.pkg.tar.zst"
+local_line="$(grep -n 'pacman -U' <<<"$OUTPUT" | cut -d: -f1)"
+pacstrap_line="$(grep -n 'pacstrap -K' <<<"$OUTPUT" | cut -d: -f1)"
+limine_line="$(grep -n 'limine-update' <<<"$OUTPUT" | tail -1 | cut -d: -f1)"
+assert_eq "after the base system" 1 "$((pacstrap_line < local_line))"
+assert_eq "and before Limine's entries are written" 1 "$((local_line < limine_line))"
+capture haseen-installer --config "$(conf)" --yes --dry-run
+assert_not_contains "without a preset nothing is held" "$OUTPUT" "IgnorePkg"
+capture haseen-installer --config "$(conf localpkgs=/opt/none 'kernel_params=quiet "$(id)"' 'protect=a;b')" --yes --dry-run
+assert_status "bad extras refuse" 1 "$STATUS"
+assert_contains "a missing package directory" "$OUTPUT" "localpkgs '/opt/none' is not a directory"
+assert_contains "quotes in kernel parameters" "$OUTPUT" "kernel_params 'quiet"
+assert_contains "a protect list that is not serials" "$OUTPUT" "protect must be disk serials"
+capture haseen-installer --config "$(conf)" --defaults "$(conf)" --dry-run
+assert_status "--config and --defaults do not mix" 1 "$STATUS"
+# At a terminal the preset fills the answers and hides the protected disks.
+stub lsblk 'printf "%s\n" "/dev/nvme0n1 1.8T Samsung SSD 990 EVO Plus 2TB TESTSERIAL0990" "/dev/nvme1n1 1.8T Samsung SSD 980 PRO 2TB TESTSERIAL0980"'
+stub timedatectl 'printf "UTC\nAsia/Riyadh\n"'
+stub gum '
+printf "%s\n" "$*" >>"'"$SANDBOX"'/gum.log"
+case "$*" in
+choose\ --header\ Disk*) echo "/dev/nvme1n1 1.8T Samsung SSD 980 PRO 2TB TESTSERIAL0980" ;;
+choose*) ;;
+confirm*) exit 0 ;;
+*--password*) printf %s "pass-word-1" ;;
+*Computer\ name*) a="$*"; a="${a##*--value }"; echo "${a%% *}" ;;
+*user\ name*) echo noor ;;
+*keymap*) echo us ;;
+filter*) echo Asia/Riyadh ;;
+style*) ;;
+esac'
+: >"$SANDBOX/gum.log"
+printf '%s\n' hostname=luna localpkgs=/opt/haseen-local/pkgs protect=TESTSERIAL0990 >"$SANDBOX/preset.conf"
+capture haseen-installer --defaults "$SANDBOX/preset.conf" --dry-run
+assert_status "the terminal flow takes a preset" 0 "$STATUS"
+disk_q="$(grep 'choose --header Disk' "$SANDBOX/gum.log")"
+assert_not_contains "the protected disk is not offered" "$disk_q" "990 EVO"
+assert_contains "the other one is" "$disk_q" "980 PRO"
+assert_contains "and the header says one is hidden" "$disk_q" "(1 protected disk(s) not shown)"
+assert_contains "the preset's host name is the default" "$OUTPUT" "| luna"
+assert_contains "its kernel is installed" "$OUTPUT" "pacman -U --noconfirm /var/cache/pacman/pkg/linux-7.3.7"
+rm -f "$SANDBOX/stubs/gum" "$SANDBOX/stubs/lsblk" "$SANDBOX/stubs/timedatectl" "$SANDBOX/stubs/bsdtar"
+
 # --- refusals -------------------------------------------------------------------
-capture haseen-installer --config "$(conf serial=S7U7NJ0Y307665R)" --yes --dry-run
+capture haseen-installer --config "$(conf serial=TESTSERIAL0990)" --yes --dry-run
 assert_status "a serial is accepted in the answers" 0 "$STATUS"
 assert_contains "the confirmation names what is on the disk" "$OUTPUT" "now holding:"
 capture haseen-installer --yes --dry-run
