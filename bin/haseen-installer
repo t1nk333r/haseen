@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # haseen:summary Install CachyOS and haseen on an empty disk (from the live ISO)
-# haseen:args [--config FILE] [--source DIR] [--yes] [--dry-run]
+# haseen:args [--config FILE | --defaults FILE] [--source DIR] [--yes] [--dry-run]
 #
 # Plan 260. The live ISO starts this on tty1. It asks a few questions (or
 # reads them from --config), wipes one disk and lays down a CachyOS base:
@@ -13,12 +13,13 @@ set -Eeuo pipefail
 source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/system-install.sh"
 
 CONFIG=''
+DEFAULTS=''
 SOURCE="$(cd "$HASEEN_PATH/../.." && pwd)"
 LOG=/var/log/haseen-installer.log
 
 usage() {
     cat <<EOF
-Usage: haseen installer [--config FILE] [--source DIR] [--yes] [--dry-run]
+Usage: haseen installer [--config FILE | --defaults FILE] [--source DIR] [--yes] [--dry-run]
 
 Installs CachyOS and haseen on one whole disk, which it erases. Run it as root
 on the haseen live ISO, booted with UEFI.
@@ -28,6 +29,13 @@ on the haseen live ISO, booted with UEFI.
                  'wipe' must repeat 'disk' for an unattended run (--yes);
                  'serial' refuses any disk whose serial differs (device
                  names can change between boots).
+  --defaults FILE  the same keys as answers already given, then ask at the
+                 terminal as usual: a machine's preset (the ISO passes
+                 /opt/haseen-local/installer.conf when it has one).
+                 'localpkgs' names a directory of package files installed
+                 after the base and held with IgnorePkg (a kernel among
+                 them boots first); 'kernel_params' adds to the kernel
+                 command line; 'protect' lists disk serials never erased.
   --source DIR   the haseen checkout to copy into the new system
                  (default: $SOURCE)
   --yes          do not ask before erasing; needs --config with wipe=DISK
@@ -41,6 +49,7 @@ EOF
 while (($# > 0)); do
     case "$1" in
     --config) CONFIG="${2:?--config needs a file}"; shift ;;
+    --defaults) DEFAULTS="${2:?--defaults needs a file}"; shift ;;
     --source) SOURCE="${2:?--source needs a directory}"; shift ;;
     --dry-run) DRY_RUN=true ;;
     --yes | -y) ASSUME_YES=true ;;
@@ -68,11 +77,19 @@ ask_secret() {
 # background while ask_system asks the rest (as Omarchy's ISO does).
 ask_disk() {
     require_cmds gum lsblk
-    local disks choice
+    local disks=() line s hidden=0 header='Disk to erase and install on' choice
     gum style --border rounded --padding '0 2' "haseen installer" "CachyOS + haseen on one disk"
-    mapfile -t disks < <(lsblk -dpno NAME,SIZE,MODEL,SERIAL -e 7,11 | sed 's/  */ /g')
+    # Protected disks (the preset's serials) are not offered at all;
+    # si_check_disk refuses them again by their real serial.
+    while IFS= read -r line; do
+        for s in ${SI[protect]:-}; do
+            [[ " $line " == *" $s "* ]] && { hidden=$((hidden + 1)); continue 2; }
+        done
+        disks+=("$line")
+    done < <(lsblk -dpno NAME,SIZE,MODEL,SERIAL -e 7,11 | sed 's/  */ /g')
     ((${#disks[@]})) || die "no disk found"
-    choice="$(gum choose --header 'Disk to erase and install on' "${disks[@]}")"
+    ((hidden == 0)) || header+=" ($hidden protected disk(s) not shown)"
+    choice="$(gum choose --header "$header" "${disks[@]}")"
     SI[disk]="${choice%% *}"
     if gum confirm --default=yes 'Encrypt the disk (LUKS2)?'; then
         SI[encrypt]=yes
@@ -174,7 +191,7 @@ base_system() {
     info "CachyOS repositories: ${level:-generic x86-64}"
     # The live system's pacman.conf, with this CPU's repositories, is the one
     # pacstrap uses and (-P) copies into the new system.
-    si_pacman_conf "$level" <"$(sysroot_path /etc/pacman.conf)" | write_root_file /etc/pacman.conf.haseen
+    si_pacman_conf "$level" "${SI_LOCAL_NAMES[@]}" <"$(sysroot_path /etc/pacman.conf)" | write_root_file /etc/pacman.conf.haseen
     run_root mv /etc/pacman.conf.haseen /etc/pacman.conf
     mapfile -t pkgs < <(si_packages)
     info "installing the base system (${#pkgs[@]} packages)"
@@ -202,6 +219,19 @@ configure() {
     printf '# haseen installer (plan 260)\n%%wheel ALL=(ALL:ALL) ALL\n' |
         write_root_file "$r/etc/sudoers.d/10-haseen-wheel" 0440
     run_root systemctl --root="$r" enable NetworkManager.service fstrim.timer
+}
+
+# local_packages — the preset's own package files (plan 262), such as a
+# patched kernel: copied into pacman's cache on the new system and installed
+# there, so its hooks build the initramfs and the Limine entry. base_system
+# already held them in pacman.conf.
+local_packages() {
+    ((${#SI_LOCAL_FILES[@]})) || return 0
+    local f in_root=()
+    info "installing local packages, held from updates: ${SI_LOCAL_NAMES[*]}"
+    run_root cp "${SI_LOCAL_FILES[@]}" "$SI_ROOT/var/cache/pacman/pkg/"
+    for f in "${SI_LOCAL_FILES[@]}"; do in_root+=("/var/cache/pacman/pkg/${f##*/}"); done
+    run_root arch-chroot "$SI_ROOT" pacman -U --noconfirm "${in_root[@]}" </dev/null
 }
 
 # drivers — CachyOS's hardware detection installs the GPU driver profile for
@@ -340,6 +370,9 @@ summary() {
     printf '  disk      %s (ERASED), now holding:\n' "${SI[disk]}"
     si_disk_report
     printf '  encrypt   %s\n' "${SI[encrypt]}"
+    ((${#SI_LOCAL_NAMES[@]} == 0)) || printf '  local     %s (held; boots first: %s)\n' \
+        "${SI_LOCAL_NAMES[*]}" "${SI_LOCAL_KERNELS[*]:-none}"
+    [[ -z ${SI[kernel_params]:-} ]] || printf '  kernel    + %s\n' "${SI[kernel_params]}"
     [[ -n ${SI[username]:-} ]] || return 0
     cat <<EOF
   computer  ${SI[hostname]}
@@ -361,9 +394,12 @@ confirm_wipe() {
 # --- main ---------------------------------------------------------------------
 
 si_defaults
+[[ -z $CONFIG || -z $DEFAULTS ]] || die "--config and --defaults do not mix; put every answer in one file"
 if [[ -n $CONFIG ]]; then
     si_load_config "$CONFIG"
     si_validate || exit 1
+    [[ -z ${SI[localpkgs]:-} ]] || in_sysroot || require_cmds bsdtar
+    si_read_local
     si_check_host
     si_check_disk
     summary
@@ -375,8 +411,13 @@ elif $ASSUME_YES; then
 else
     # At a terminal: the disk first, then the base system installs in the
     # background while the rest is asked.
+    if [[ -n $DEFAULTS ]]; then
+        si_load_config "$DEFAULTS"
+        [[ -z ${SI[localpkgs]:-} ]] || in_sysroot || require_cmds bsdtar
+    fi
     ask_disk
     si_validate_disk || exit 1
+    si_read_local
     si_check_host
     si_check_disk
     summary
@@ -393,6 +434,7 @@ else
 fi
 
 configure
+local_packages
 drivers
 snapshots
 bootloader

@@ -12,7 +12,7 @@
   `/etc/default/limine`), 183 (haseen's own checkout)
 - **Category**: distribution
 - **Planned at**: 2026-12-09, owner decision (below)
-- **State**: DONE 2026-12-09 in the lab (branch `system-installer`); real hardware and publishing the ISO are owner steps (Not yet)
+- **State**: DONE 2026-12-09 in the lab (branch `system-installer`); real hardware is an owner step (Not yet). Images are never published: the owner builds one for their own use at each reformat (owner, 2026-12-10; plan 262)
 
 ## Decision (owner, 2026-12-09)
 
