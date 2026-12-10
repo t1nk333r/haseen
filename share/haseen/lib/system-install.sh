@@ -14,6 +14,8 @@
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 # shellcheck source=layers.sh
 source "$HASEEN_PATH/lib/layers.sh"
+# shellcheck source=hardware.sh
+source "$HASEEN_PATH/lib/hardware.sh"
 
 # Where the new system is assembled. Not configurable: every path below is
 # built from it, and a wrong value would format into a live tree.
@@ -244,6 +246,20 @@ si_pacman_conf() {
     done
 }
 
+# linux-firmware is a meta package over one package per vendor. Its NVIDIA
+# part (104 MiB, for nouveau) is dead weight on a machine with no NVIDIA GPU,
+# so there the installer takes every other part instead (owner, 2026-12-11,
+# "no nvidia stuff", plan 263). The list follows linux-firmware's
+# dependencies; a part Arch adds later is not installed until listed here.
+SI_FIRMWARE_PARTS=(amd amdgpu atheros broadcom cirrus intel mediatek other radeon realtek ti)
+si_firmware() {
+    if hw_probe_nvidia; then
+        echo linux-firmware
+    else
+        printf 'linux-firmware-%s\n' "${SI_FIRMWARE_PARTS[@]}"
+    fi
+}
+
 # The packages of the base system. haseen's layers bring the desktop at first
 # boot; this is what a CachyOS console install has (inetutils: `hostname`,
 # which omarchy-theme-set-herdr-machines calls), plus git for the checkout:
@@ -252,7 +268,9 @@ si_pacman_conf() {
 # and snapper, snap-pac and limine-snapper-sync give the snapshots and their
 # boot entries a CachyOS install has (the base layer expects them, plan 003).
 si_packages() {
-    local pkgs=(base base-devel linux-cachyos linux-cachyos-headers linux-firmware
+    local firmware pkgs
+    mapfile -t firmware < <(si_firmware)
+    pkgs=(base base-devel linux-cachyos linux-cachyos-headers "${firmware[@]}"
         amd-ucode intel-ucode btrfs-progs dosfstools limine limine-mkinitcpio-hook
         cachyos-keyring cachyos-mirrorlist cachyos-v3-mirrorlist cachyos-v4-mirrorlist
         cachyos-settings cachyos-hooks chwd snapper snap-pac limine-snapper-sync

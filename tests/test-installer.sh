@@ -55,6 +55,9 @@ generic_line="$(grep -n '| \[cachyos\]' <<<"$OUTPUT" | head -1 | cut -d: -f1)"
 assert_eq "before the generic one" 1 "$((v3_line < generic_line))"
 assert_contains "pacstrap installs the CachyOS kernel" "$OUTPUT" "pacstrap -K -P /mnt base base-devel linux-cachyos"
 assert_contains "and cryptsetup with it" "$OUTPUT" " cryptsetup"
+assert_contains "no NVIDIA GPU: the firmware parts" "$OUTPUT" "linux-firmware-amdgpu linux-firmware-atheros"
+assert_not_contains "without the NVIDIA part" "$OUTPUT" "linux-firmware-nvidia"
+assert_not_contains "or the meta package that pulls it" "$OUTPUT" "linux-firmware "
 assert_contains "the user is in wheel" "$OUTPUT" "useradd -m -G wheel -s /bin/bash sara"
 assert_contains "root is locked" "$OUTPUT" "passwd -l root"
 assert_not_contains "the password never shows" "$OUTPUT" "pw-Secret-1"
@@ -84,6 +87,18 @@ assert_not_contains "no sd-encrypt hook" "$OUTPUT" "sd-encrypt"
 assert_not_contains "no optimised repositories" "$OUTPUT" "cachyos-v"$'3]'
 assert_contains "generic repositories" "$OUTPUT" "CachyOS repositories: generic x86-64"
 assert_contains "@snapshots comes back on the partition" "$OUTPUT" "subvol=@snapshots /dev/vda2 /mnt/.snapshots"
+
+# --- an NVIDIA GPU keeps the whole of linux-firmware (plan 263) ----------------
+gpu="$HASEEN_SYSROOT/sys/bus/pci/devices/0000:01:00.0"
+mkdir -p "$gpu"
+echo 0x10de >"$gpu/vendor"
+echo 0x030000 >"$gpu/class"
+echo 0x2684 >"$gpu/device"
+capture haseen-installer --config "$(conf disk=/dev/vda wipe=/dev/vda encrypt=no)" --yes --dry-run
+assert_status "NVIDIA dry run succeeds" 0 "$STATUS"
+assert_contains "the meta package with an NVIDIA GPU" "$OUTPUT" "linux-cachyos-headers linux-firmware amd-ucode"
+assert_not_contains "not the parts" "$OUTPUT" "linux-firmware-amdgpu"
+rm -rf "$HASEEN_SYSROOT/sys/bus"
 
 # --- at a terminal: the disk first, the rest while the base system installs --
 cpu v4
