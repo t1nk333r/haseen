@@ -29,7 +29,8 @@ Modes (default smart):
   region   pick a rectangle (the snap tool's region mode, or slurp)
   scroll   a region taller or wider than the screen, stitched while it
            scrolls (the snap tool only)
-  window   the focused window, at once
+  window   the focused window by itself, at once: nothing drawn over it,
+           such as a notification, is in the picture
   output   the focused monitor (or --output NAME), at once
   screen   every monitor, at once
 
@@ -192,7 +193,8 @@ fi
 # Without a snap tool, smart is a rectangle picked with slurp, as region always was.
 [[ $mode != smart ]] || mode=region
 
-grim_args=()
+# fallback_args: a second grim plan, taken when the first one fails.
+grim_args=() fallback_args=()
 if [[ -n $geometry ]]; then
     grim_args=(-g "$geometry")
 else
@@ -207,17 +209,31 @@ else
         fi
         ;;
     window)
+        # The window by itself (plan 272): grim -T captures one toplevel
+        # through ext-image-copy-capture (grim 1.5), whose identifier is
+        # Hyprland's stableId, so a notification or another window over it
+        # stays out of the picture. Cropping the screen to the window's
+        # rectangle (-g) keeps whatever covers it; that is the fallback for a
+        # grim or compositor without toplevel capture.
         if $DRY_RUN; then
-            grim_args=(-g '<focused window>')
+            grim_args=(-T '<focused window>')
+            fallback_args=(-g '<focused window>')
         else
-            geometry="$(hyprctl activewindow -j | jq -r 'select(.at) | "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"')"
+            win="$(hyprctl activewindow -j)"
+            geometry="$(jq -r 'select(.at) | "\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"' <<<"$win")"
             # The toolbar and PRINT start this detached, so stderr alone
             # would say nothing on an empty workspace (plan 233).
             if [[ -z $geometry ]]; then
                 $announce && notify -u critical "$(i18n "No window to capture")" "$(i18n "Focus a window first")"
                 die "no focused window"
             fi
-            grim_args=(-g "$geometry")
+            stable_id="$(jq -r 'select(.at) | .stableId // empty' <<<"$win")"
+            if [[ -n $stable_id ]]; then
+                grim_args=(-T "$stable_id")
+                fallback_args=(-g "$geometry")
+            else
+                grim_args=(-g "$geometry")
+            fi
         fi
         ;;
     output)
@@ -235,16 +251,38 @@ else
     esac
 fi
 # grim writes PNG without the pointer unless told otherwise.
-[[ $grim_type == png ]] || grim_args+=(-t "$grim_type")
-[[ $grim_type != jpeg ]] || grim_args+=(-q "$quality")
-if $cursor; then grim_args+=(-c); fi
+grim_opts=()
+[[ $grim_type == png ]] || grim_opts+=(-t "$grim_type")
+[[ $grim_type != jpeg ]] || grim_opts+=(-q "$quality")
+if $cursor; then grim_opts+=(-c); fi
+grim_args+=("${grim_opts[@]}")
+((${#fallback_args[@]} == 0)) || fallback_args+=("${grim_opts[@]}")
+
+# shoot TARGET: grim into TARGET (a path, or - for stdout). grim writes
+# nothing until it has the picture, so a failed first plan leaves TARGET
+# untouched for the fallback.
+shoot() {
+    if ((${#fallback_args[@]})); then
+        grim "${grim_args[@]}" "$1" 2>/dev/null && return 0
+        warn "grim could not capture the window by itself; cropping the screen to it instead"
+        grim "${fallback_args[@]}" "$1"
+    else
+        grim "${grim_args[@]}" "$1"
+    fi
+}
+# plan_shoot TARGET: shoot's dry-run lines.
+plan_shoot() {
+    echo "DRYRUN: grim ${grim_args[*]} $1"
+    ((${#fallback_args[@]} == 0)) || echo "DRYRUN: if that fails: grim ${fallback_args[*]} $1"
+}
 
 if $stdout; then
     if $DRY_RUN; then
-        echo "DRYRUN: grim ${grim_args[*]} -"
+        plan_shoot -
         exit 0
     fi
-    exec grim "${grim_args[@]}" -
+    shoot -
+    exit
 fi
 
 editor=""
@@ -336,7 +374,7 @@ upload_cmd=(haseen-upload "$shot" --quiet)
 
 if $DRY_RUN; then
     if [[ -n $editor ]]; then
-        echo "DRYRUN: grim ${grim_args[*]} $original"
+        plan_shoot "$original"
         [[ $editor != snap ]] || echo "DRYRUN: write $quiet/omarchy-notification-send (drops $SNAP_NAME's \"Screenshot saved\" notices, which name the private file; passes every other one on)"
         echo "DRYRUN: ${edit_show[*]}"
         if [[ $editor == snap ]]; then
@@ -345,7 +383,7 @@ if $DRY_RUN; then
             echo "DRYRUN: mv $edited $shot (if the editor saved; otherwise stop: nothing is saved, copied or uploaded)"
         fi
     else
-        echo "DRYRUN: grim ${grim_args[*]} $shot"
+        plan_shoot "$shot"
     fi
     $copy && echo "DRYRUN: wl-copy -t $mime < $shot"
     $upload && echo "DRYRUN: ${upload_cmd[*]} (the link replaces the image on the clipboard)"
@@ -356,7 +394,7 @@ fi
 
 mkdir -p -- "$(dirname -- "$shot")"
 if [[ -n $editor ]]; then
-    grim "${grim_args[@]}" "$original"
+    shoot "$original"
     if [[ $editor == snap ]]; then
         mkdir -p -- "$quiet"
         cat >"$quiet/omarchy-notification-send" <<'STUB'
@@ -408,7 +446,7 @@ STUB
     [[ -s $edited ]] || exit 0 # left without saving: cancelled
     mv -fT -- "$edited" "$shot"
 else
-    grim "${grim_args[@]}" "$shot"
+    shoot "$shot"
 fi
 
 $copy && wl-copy -t "$mime" <"$shot"
