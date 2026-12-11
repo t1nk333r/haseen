@@ -231,7 +231,9 @@ run() {
 # on tty1 with the base system installing in the background, so each of
 # those sudos rewrote the terminal under the prompt in front: the last one
 # left gum's raw mode cooked, and Enter stopped answering (luna, 2026-12-11;
-# reproduced in the lab, plan 264).
+# reproduced in the lab, plan 264). A root caller keeps its own environment
+# and umask, which sudo would have reset (env_reset, a 022 floor); the
+# helpers set modes themselves where they matter.
 _as_root() {
     if ((EUID == 0)); then
         "$@"

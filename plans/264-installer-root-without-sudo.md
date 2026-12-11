@@ -10,7 +10,7 @@
 - **Depends on**: 260 (the installer), 262 (luna's preset)
 - **Category**: distribution
 - **Planned at**: 2026-12-11, luna's first install (below)
-- **State**: DONE 2026-12-11 (lab in the PR)
+- **State**: DONE 2026-12-11 (`tests/test-core.sh` 173/173, `tests/test-installer.sh` 106/106; lab in the PR)
 
 ## What happened (luna, 2026-12-11)
 
@@ -61,6 +61,18 @@ dry-run lines are unchanged. sudo still appears only in `common.sh`.
 `run_cold` and `sudo_keep_warm` are untouched: they exist to manage sudo's
 own authorization, which a root caller never uses.
 
+A root caller keeps its own environment and umask, where sudo would have reset
+them (`env_reset`, `secure_path`, a 022 umask floor). The commands that call
+the helpers as root (the installer, `haseen-battery-limit`,
+`haseen-battery-sleep`, `haseen-plymouth-apply`, `haseen omarchy guard`) run
+external tools only, and `write_root_file` and `append_root_file` set their
+own modes. `common.sh` still pins `HASEEN_PATH` to its own tree for root.
+
+`haseen-battery-limit`, `haseen-battery-sleep` and `plymouth.sh` (for
+`haseen-plymouth-apply`) define `sudo() { "$@"; }` for root, so that the
+helpers' sudo is a plain call. `_as_root` does that now and those shims are redundant, but
+harmless. They stay for a later cleanup, to keep this change to `common.sh`.
+
 ## Evidence
 
 - Lab, before: the image on luna's stick (luna's preset, `--no-nvidia
@@ -74,8 +86,13 @@ own authorization, which a root caller never uses.
   submitted, the remaining prompts answered, and the install ran to its end
   and rebooted (`finish=reboot`, which the installer reaches only after
   every step). The local `linux` 7.3.7 installed from the preset in that run.
-- `tests/test-core.sh` and `tests/test-installer.sh`: 273/273. `common.sh`
-  is a global path, so CI's affected selection is the whole suite.
+- `tests/test-core.sh` 173/173, with six new checks. As root under
+  `unshare --map-root-user`, `run_root`, `write_root_file`,
+  `append_root_file` and `install_root_file` work without calling the stub
+  sudo (skipped where user namespaces are missing, as in CI's container). As
+  a user, `run_root` goes through sudo. `tests/test-installer.sh` 106/106.
+  `common.sh` is a global path, so CI's affected selection is the whole
+  suite.
 
 ## Rejected
 
