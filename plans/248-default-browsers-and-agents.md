@@ -25,7 +25,7 @@ when none is set: "Yes, Claude by default".
 
 - **Zen, from Flathub, in the shell layer.**
   `share/haseen/layers/shell/layer.sh` installs `app.zen_browser.zen` with
-  `flatpak_install_app` (`lib/catalog.sh`), the same id the catalogue's `zen`
+  `flatpak_install_app` (`lib/catalog.sh`), the same id the catalog's `zen`
   entry uses (`share/haseen/default/catalog.json:20`). A Zen already present,
   as a Flatpak or as `zen-browser-bin`/`zen-browser`, counts, and a re-apply
   installs nothing. A failed download warns, as Cairn's does, and the layer
@@ -62,7 +62,7 @@ when none is set: "Yes, Claude by default".
   shadowed by it.
 - **Claude is the default agent when none is set.** `desktop_default_agent`
   runs `haseen setup default agent claude` only when `agents_default`
-  (`lib/agents.sh`) is empty, which also honours Omarchy's older
+  (`lib/agents.sh`) is empty, which also honors Omarchy's older
   `~/.config/omarchy/defaults/agent`. That is the star in the agents panel
   and SUPER + SHIFT + CTRL + A (plan 205). A failure (no user bus during a
   first install) warns with the command to run.

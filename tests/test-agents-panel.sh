@@ -57,7 +57,7 @@ assert_eq "an empty list is an empty JSON array" "[]" "$(haseen agent list --jso
 
 fake_agent claude opencode pi
 json="$(haseen agent list --json)"
-assert_eq "installed agents, in the catalogue's order" "claude opencode pi" "$(keys "$json")"
+assert_eq "installed agents, in the catalog's order" "claude opencode pi" "$(keys "$json")"
 assert_eq "kinds: a subscription, pay as you go, a harness" "subscription payg harness" "$(jq -r '[.[].kind] | join(" ")' <<<"$json")"
 assert_eq "no default yet: no star" "0" "$(jq '[.[] | select(.default)] | length' <<<"$json")"
 

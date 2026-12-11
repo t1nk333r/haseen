@@ -17,7 +17,7 @@ source "$HASEEN_PATH/lib/cairn.sh"
 source "$HASEEN_PATH/lib/catalog.sh" # flatpak_install_app, flatpak_app_installed
 
 # Zen, the vendor default for web links (default/applications/mimeapps.list),
-# from Flathub as the catalogue's zen entry installs it (owner, 2026-12-08,
+# from Flathub as the catalog's zen entry installs it (owner, 2026-12-08,
 # plan 248). A native Zen the user installed already counts.
 ZEN_FLATPAK=app.zen_browser.zen
 zen_installed() {

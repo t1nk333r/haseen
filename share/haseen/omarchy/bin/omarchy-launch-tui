@@ -10,7 +10,7 @@
 #
 # The default app-id stays Omarchy's org.omarchy.<command>, the same one
 # omarchy-launch-or-focus-tui computes: haseen has no window scheme for tiled
-# terminal programs (haseen.floating floats and centres, which these must
+# terminal programs (haseen.floating floats and centers, which these must
 # not), and Omarchy binds and plugins focus these windows by that id.
 # DRY_RUN=true prints the launch instead.
 set -Eeuo pipefail

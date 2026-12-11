@@ -79,7 +79,7 @@ A CachyOS VM (OVMF with Secure Boot in Setup Mode, and a Windows ESP stub) runni
    - Regression tests in `tests/test-secureboot.sh`: 218/229 passed before the fix, all after it.
 2. **Fixed: doctor reported `shell=not running` while the shell ran.**
    - Cause: `install.sh` handed the installed CLI `HASEEN_PATH=/usr/local/bin/../share/haseen`. The desktop layer wrote that path into `~/.config/uwsm/env.d/10-haseen`, the shell ran as `qs -p /usr/local/bin/../share/haseen/shell`, and doctor compared strings.
-   - Fix: `install.sh` normalises the path once. Doctor parses the NUL-separated argv and compares canonical paths (`share/haseen/lib/doctor.sh`).
+   - Fix: `install.sh` normalizes the path once. Doctor parses the NUL-separated argv and compares canonical paths (`share/haseen/lib/doctor.sh`).
    - Verified live: after the reinstall, env.d holds `/usr/local/share/haseen` and doctor prints the shell's pid and memory.
    - Tests in `tests/test-paths.sh`: 2/8 passed before the fix and 12/12 after.
 3. **Open: `desktop` without `omarchy-repo`.** `LAYER_REQUIRES` for desktop is `base chaotic`, and in this run `desktop/packages.txt` assumed `[omarchy]` was applied first. With a custom `--layers` list that omitted it:

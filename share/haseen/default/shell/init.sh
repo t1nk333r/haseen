@@ -129,7 +129,7 @@ if command -v fzf >/dev/null 2>&1; then
     esac
 fi
 
-# bat as the man pager: colour and search inside man pages. -c makes groff
+# bat as the man pager: color and search inside man pages. -c makes groff
 # emit the overstrike bat's man syntax expects. A MANPAGER the rc (or the
 # environment) already set is the user's and stays, like their aliases.
 if command -v bat >/dev/null 2>&1 && [ -z "${MANPAGER:-}" ]; then

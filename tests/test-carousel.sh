@@ -40,7 +40,7 @@ for id in haseen.background haseen.themepicker haseen.imagepicker; do
 done
 assert_eq "the carousel has no scrim, shade or shader" "" \
     "$(grep -vE '^\s*//' "$W"/{SkewCarousel,SkewSlice}.qml | grep -nE 'scrim|dimColor|MultiEffect|ShaderEffect\b|layer\.effect' || true)"
-assert_eq "the carousel's colours come from Theme" "" \
+assert_eq "the carousel's colors come from Theme" "" \
     "$(grep -nE '#[0-9A-Fa-f]{3,8}\b' "$W"/{SkewCarousel,SkewSlice}.qml "$W/Carousel.js" || true)"
 assert_contains "the widgets module lists the slice" "$(cat "$W/qmldir")" "SkewSlice 1.0 SkewSlice.qml"
 assert_contains "the widgets module lists the carousel" "$(cat "$W/qmldir")" "SkewCarousel 1.0 SkewCarousel.qml"
@@ -111,7 +111,7 @@ Item {
         const found = $(jq -Rs . <<<"$found") + "\n$fx/uXz/preview.png\n";
         const picked = P.index(found, { user: "$fx/u", cache: "$fx/c", omarchy: "$fx/o" });
         out("previews", Object.keys(picked.previews).sort().map(k => k + "=" + picked.previews[k].slice("$fx/".length)));
-        out("colours", Object.keys(picked.colours).sort());
+        out("colors", Object.keys(picked.colors).sort());
         const G = C.GEOMETRY;
         const names = ["tokyo-night", "rose-pine", "retro-82", "nord"];
         out("labels", [C.labelFor("tokyo-night"), C.labelFor("/x/1-deep_sea.jpg"), C.nameFor("/x/a.b.png")]);
@@ -161,7 +161,7 @@ r() { sed -n "s/^.*RESULT $1 //p" <<<"$qml_out"; }
 assert_eq "each theme's picture, in Omarchy's order" \
     '["lumon=o/lumon/preview.png","miasma=o/miasma/backgrounds/01.jpg","mine=u/mine/preview.PNG","tokyo-night=c/tokyo-night/preview.png","wall=u/wall/backgrounds/a.jpg"]' \
     "$(r previews)"
-assert_eq "only a user theme's colors.toml counts as its own" '["mine","wall"]' "$(r colours)"
+assert_eq "only a user theme's colors.toml counts as its own" '["mine","wall"]' "$(r colors)"
 assert_eq "labels read as Omarchy's: words, capitals, no extension" '["Tokyo Night","1 Deep Sea","a.b"]' "$(r labels)"
 assert_eq "the filter matches a name or its label, any case" '[[0,1,2,3],[1,2],[0],[]]' "$(r shown)"
 assert_eq "stepping wraps, and starts from the first match when the selection hides" '[0,3,2,1,-1]' "$(r step)"
@@ -169,7 +169,7 @@ assert_eq "a filter keeps the selection while it shows" '[2,1,3]' "$(r keep)"
 assert_eq "Omarchy's size on a screen it fits" '[1,768,28,1]' "$(r fit)"
 assert_eq "a small screen shrinks it to fit" '[true,true,true]' "$(r fitSmall)"
 assert_eq "the slices that reach into the screen, each side, none before layout" '[6,21,0]' "$(r reach)"
-assert_eq "the selected item centred, slices beside it at Omarchy's step" \
+assert_eq "the selected item centered, slices beside it at Omarchy's step" \
     '[{"x":384,"y":0,"width":768,"height":475,"z":100},{"x":306,"y":22,"width":108,"height":432,"z":49},{"x":1122,"y":22,"width":108,"height":432,"z":49},{"x":1200,"y":22,"width":108,"height":432,"z":48}]' \
     "$(r slots)"
 assert_eq "right to left, the next item sits on the left" '[384,306,1122]' "$(r mirrored)"

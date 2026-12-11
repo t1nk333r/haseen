@@ -55,7 +55,7 @@ line. haseen changes:
 - `--password` prints the password from the fields it already read
   (`:94-98`), so the card has one command; an open network says "This
   network has no password";
-- each refusal is one plain line on stderr, which the panel recognises and
+- each refusal is one plain line on stderr, which the panel recognizes and
   translates (`Model.js:544`, `qrErrors`);
 - `/sys` goes through `sysroot_path`, nmcli runs in the C locale, the
   payload reaches `qrencode` over stdin and the password only stdout.
@@ -84,11 +84,11 @@ opened on demand.
 Rendering: the dark modules are one `PathSvg` path in one `Shape`, one
 rectangle per horizontal run (`Model.js:519`, `qrPath`). A Shape has a
 software backend and draws right at a fractional scale where a Canvas or a
-layer does not (plan 156); one path means no seams between neighbouring
+layer does not (plan 156); one path means no seams between neighboring
 modules. Modules are a whole number of logical pixels, `Theme.space(240)`
 over the matrix size, at least 3, never wider than the panel (`:1095`).
 
-Colours come from the theme: the lighter of `Theme.foreground` and
+Colors come from the theme: the lighter of `Theme.foreground` and
 `Theme.background` is the paper, the darker the ink (`:128-130`), so the code
 is always dark on light, which every scanner reads, in a dark theme and a
 light one.
@@ -106,7 +106,7 @@ Arabic: the 13 new strings are in `share/haseen/i18n/ar/shell.json`.
   time (architecture 5.2).
 - **One `Rectangle` per module** (Omarchy's `Grid` and `Repeater`): about
   1,100 to 1,700 items for a version 3 to 5 code, and seams between dark
-  neighbours at scale 1.25.
+  neighbors at scale 1.25.
 - **A fixed white and black**: CLAUDE.md allows theme tokens only in
   widgets; the lighter-of-two rule gives the same polarity from the theme.
 - **Showing the command's stderr as is**: unknown text (a missing `qrencode`
@@ -124,4 +124,4 @@ Arabic: the 13 new strings are in `share/haseen/i18n/ar/shell.json`.
   `WIFI:T:WPA;S:Cafe\;Net;P:pa\:ss\,w\\d;;`.
 - The card's Rectangle and Shape in an offscreen harness under
   `QT_QUICK_BACKEND=software` at `QT_SCALE_FACTOR` 1 and 1.25 with Tokyo
-  Night's colours: both grabs decode to `WIFI:T:WPA;S:Cafe\;Net;P:hunter2;;`.
+  Night's colors: both grabs decode to `WIFI:T:WPA;S:Cafe\;Net;P:hunter2;;`.

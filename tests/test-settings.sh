@@ -93,7 +93,7 @@ assert_contains "the value reaches haseen theme set" "$OUTPUT" "tokyo-night"
 
 # --- a dry run of any key changes nothing ------------------------------------
 # settings set passes --dry-run to the owning command, so every owner has to
-# honour it: no stubbed binary (qs for the running shell, hyprctl, systemctl,
+# honor it: no stubbed binary (qs for the running shell, hyprctl, systemctl,
 # notify-send) may run, and nothing under $HOME may change.
 sample_value() { # KEY TAKES — a value the key's owner accepts, or "" for none
     case "$2" in

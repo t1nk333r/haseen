@@ -224,7 +224,7 @@ _picker_toggle() {
         for i in "${_items[@]}"; do printf '  %-13s %s\n' "$i" "${desc[$i]}" >&2; done
         local args=(choose --no-limit --height "$((${#_items[@]} + 2))" --header "$title")
         ((${#_sel[@]} > 0)) && args+=(--selected "$(IFS=,; printf '%s' "${_sel[*]}")")
-        out="$(gum "${args[@]}" "${_items[@]}")" || die "install picker cancelled"
+        out="$(gum "${args[@]}" "${_items[@]}")" || die "install picker canceled"
         on=()
         while IFS= read -r i; do
             [[ -n $i ]] && on[$i]=1

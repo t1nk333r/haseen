@@ -3,8 +3,8 @@
 // Model for haseen.themegen: the scheme list, the default theme name, the
 // argv of each `haseen theme generate` run and the reading of its --json
 // preview. Pure, so tests run it headless under the Qt JS engine
-// (tests/test-themegen.sh). The colour work itself is the CLI's: the panel
-// shows what the command would write and never computes a colour.
+// (tests/test-themegen.sh). The color work itself is the CLI's: the panel
+// shows what the command would write and never computes a color.
 
 // Interface strings stay English here and are translated where QML shows
 // them: the panel translates a label with I18n.tr and passes it as `tr`

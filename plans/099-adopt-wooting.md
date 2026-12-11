@@ -58,7 +58,7 @@ defaults: `showName` true, `hideWhenAbsent` true, `nameMaxChars` 12.
 - `Panel.qml` (the original's popup card and its full-screen
   `LayoutPanel.qml`, in the one lazy panel haseen gives a plugin): the stored
   profiles, a click switches through the daemon and closes the panel, the
-  daemon's refusals shown in the urgent colour, and a Keyboard layout pill
+  daemon's refusals shown in the urgent color, and a Keyboard layout pill
   that loads `Board.qml`.
 - `Board.qml` (from `LayoutPanel.qml`): the board drawn from the firmware's
   row/column matrix, key travel and actuation live, the Fn layer the daemon
@@ -74,12 +74,12 @@ defaults: `showName` true, `hideWhenAbsent` true, `nameMaxChars` 12.
   citations.
 - `ProfileRow.qml`: written for the port (the original used Omarchy's
   `qs.Ui` Button).
-- Colours are `Theme` tokens only: the layout view's `Qt.rgba(1, 1, 1, …)`
+- Colors are `Theme` tokens only: the layout view's `Qt.rgba(1, 1, 1, …)`
   fills became `Theme.surfaceAlt`/`Theme.surface`, the travel fill
   `Qt.alpha(Theme.accent, 0.15 + 0.85 × travel)`; `tests/test-wooting.sh`
-  asserts no colour literal and no compat import.
+  asserts no color literal and no compat import.
 
-One behaviour fix found by the engine test: a JS object handed through a QML
+One behavior fix found by the engine test: a JS object handed through a QML
 signal's `var` parameter comes back with arrays that are not `Array`s, so
 `Model.applyMessage` dropped every profile. `WootingLink` emits the daemon's
 line and each consumer parses it (the original parsed in place and never
@@ -174,7 +174,7 @@ today. Chosen: **the same names and a take-over.**
 - One rule file name, so one rule; it can want only `wootingd.service`; that
   name resolves to one unit file, and `~/.config/systemd/user` outranks every
   system unit directory. Whatever happens, the keyboard starts one daemon.
-- `on` recognises the plugin's copies (its rule's header line "Wooting
+- `on` recognizes the plugin's copies (its rule's header line "Wooting
   Profiles plugin (t1nk33r.wooting)", which its `uninstall.sh` also keys on;
   its unit's `Documentation=` line), saves them to
   `~/.local/state/haseen/wooting/replaced-<time>/`, replaces them, removes an
@@ -206,7 +206,7 @@ forbids haseen to do itself.
 `share/haseen/migrations/1792577102-adopt-wooting.sh`, after
 `1792531693-omarchy-path.sh`, shaped on `1791560100-adopt-tools-forks.sh`:
 under the `shell.json` lock and through `shell_config_write` (atomic,
-`DRY_RUN` honoured), only when the old id appears: bar sections get the new id
+`DRY_RUN` honored), only when the old id appears: bar sections get the new id
 in place, and only `haseen.wooting` is then kept once, at its first place.
 Every other entry stays exactly as it was, the user's own repeated strings
 and identical objects included (review round 1: the first version
@@ -216,12 +216,12 @@ manifest's settings, an existing new entry winning key by key. It never
 touches the plugin's directory, rule or unit, and says `haseen setup wooting
 on takes it over` when the plugin's unit is installed.
 
-### Licence review of wootingd's citations (coordinator, 2026-10-21)
+### License review of wootingd's citations (coordinator, 2026-10-21)
 
 Checked against the cited repositories (`gh api repos/<r>`; clones read
 only):
 
-- **clemenscodes/wootswitch** publishes no licence (GitHub: none; read at
+- **clemenscodes/wootswitch** publishes no license (GitHub: none; read at
   `247a784869e30bb6cb89406fa9726db63f899ebf`). wootingd cited it 15 times
   (device.rs:275, 301, 361, 430; proto.rs:134, 159, 165, 179, 180, 204, 206,
   214, 218, 221, 225 at `184f6fa`), most with a backtick quote of its source.
@@ -254,7 +254,7 @@ only):
 - **ShayBox/Wooting-Profile-Switcher** (MIT; the repository's current name):
   every cited line holds at master `de754a6b36148a9f54074a060b62070146e7d57b`
   (also at `8101eaad68a9ca3a4d162683d7e53b7827374476`).
-- **ApeironTsuka/wooting-sdk** (ISC in its package.json, no licence file; not
+- **ApeironTsuka/wooting-sdk** (ISC in its package.json, no license file; not
   in the coordinator's list, found cited in proto.rs): its status-code lines
   were off by one (keyboard.js:22-24 → 23-25) and are corrected; at
   `47e20f287a204d610d6adc3c340cec28c29498a4`.
@@ -278,7 +278,7 @@ only):
   - `CMD_RELOAD_PROFILE_0` (7) follows ShayBox's `RELOAD_PROFILE`
     (lib.rs:16).
 
-  Ordinals, frames and behaviour are unchanged: `cargo test --locked` still
+  Ordinals, frames and behavior are unchanged: `cargo test --locked` still
   passes 49, and the comment-stripped `diff` against the original shows only
   the renamed identifiers and the messages above.
 - No Wooting crate became a dependency: wooting-analog-sdk's Rust API (#133)
@@ -286,7 +286,7 @@ only):
   wootingd's sole-owner, one-dependency design.
 - `NOTICE.md` gains a row for the port and, under factual inputs, rows for
   the two SDKs (MPL-2.0), ShayBox (MIT), ApeironTsuka (ISC) and wootswitch
-  (no licence, facts only), each stating that wootingd links and vendors none
+  (no license, facts only), each stating that wootingd links and vendors none
   of them.
 
 ## Evidence
@@ -294,8 +294,8 @@ only):
 - `tests/test-wooting.sh`: 286/286 at review round 1 (276/276 at
   `3054a2c`). It covers:
   - the manifest, which validates and is off by default;
-  - the licence, UPSTREAM.md, NOTICE.md and AGENTS.md rows;
-  - the contracts: no compat import, no Omarchy command, no colour literal,
+  - the license, UPSTREAM.md, NOTICE.md and AGENTS.md rows;
+  - the contracts: no compat import, no Omarchy command, no color literal,
     one marked timer;
   - the Model.js suite (269 under node);
   - the socket library, `haseen wooting` and its doctor, against

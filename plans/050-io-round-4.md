@@ -34,7 +34,7 @@ outside click closes, Enter applies a theme and a background.
 **Overflow slide panel** (`Overflow.js`, `BarOverflowPanel.qml`,
 `BarOverflowCell.qml`, `bin/haseen-bar-overflow`). A chevron at the bar's end
 appears when something does not fit. "Does not fit" = a side section comes
-within `Theme.gap` of the centred centre section. Order: `bar.overflow` ids,
+within `Theme.gap` of the centered center section. Order: `bar.overflow` ids,
 then the right section from its innermost widget (just after the tray), then
 the left section if it still collides. Never moved: the tray, `bar.pinned` ids.
 Hysteresis of 2 × gap. Event-driven, no timer. Widgets move by reparenting

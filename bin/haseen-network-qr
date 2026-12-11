@@ -29,7 +29,7 @@ share. The password goes to stdout only. Read-only.
 EOF
 }
 
-# One line on stderr that the panel recognises and translates (Model.js).
+# One line on stderr that the panel recognizes and translates (Model.js).
 fail() {
     printf '%s\n' "$1" >&2
     exit 1

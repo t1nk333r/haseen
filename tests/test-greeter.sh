@@ -465,7 +465,7 @@ EOF
         sleep 1
         capture env XDG_RUNTIME_DIR="$run_dir" "$QS_BIN" ipc --pid "$pid" call greeter state
         assert_contains "switching user leaves no prompt open" "$OUTPUT" '"awaiting":false'
-        assert_eq "the first user's session is cancelled" $((cancels + 1)) \
+        assert_eq "the first user's session is canceled" $((cancels + 1)) \
             "$(grep -c '"type": "cancel_session"' "$record" || true)"
 
         # Enter with no prompt open yet (a first login, or a retry after a

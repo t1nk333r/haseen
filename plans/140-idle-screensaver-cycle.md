@@ -133,7 +133,7 @@ idle until the next input (`share/haseen/shell/plugins/haseen.idle/`):
     rule: never reconfigure in place), and its idle state is not undone.
   - A monitor already past the screensaver keeps its key, for example
     `dpmsAfter` below `screensaverAfter`. Suspend keeps its key and keeps
-    honouring inhibitors.
+    honoring inhibitors.
 - **`Service.qml`**:
   - `_cycle` holds the cycle, `_cycleTimeouts` a copy of the timeouts taken
     when it started, and `monitorKeys` passes that copy to the model.
@@ -200,12 +200,12 @@ CYCLE 1793096777826 lock.lock
   or the dpms off. Their counts are input-only for that stretch. Omarchy's
   timers do the same. A video already playing still keeps the screensaver
   from starting, so no cycle begins.
-- **Suspend** still honours inhibitors. Its count restarts at each of those
+- **Suspend** still honors inhibitors. Its count restarts at each of those
   window changes, the last one when the screensaver closes for the lock, so
   `suspendAfter` (off by default) can come up to `lockAfter` late.
 - **Outside a screensaver cycle** a window mapping still restarts the
   inhibitor-aware counts. With the displays off, an application opening a
-  window can still turn them back on. That is Hyprland's behaviour; it is
+  window can still turn them back on. That is Hyprland's behavior; it is
   not reproduced here, and nobody reported it.
 - **A return within the first second.** The presence monitor reports a return
   only after one quiet second (ext-idle-notify sends `resumed` only after
@@ -267,7 +267,7 @@ CYCLE 1793096777826 lock.lock
   The model follows the service's order, which the next block measures: a
   removed monitor's `Component.onDestruction` runs at once with the new
   keys, `onTimeoutsChanged` runs before the keys change, and `Qt.callLater`
-  runs after the event. That order is Qt 6's behaviour, not a documented
+  runs after the event. That order is Qt 6's behavior, not a documented
   guarantee, and the service does not depend on it (another order only
   reorders idempotent dispatches), so a Qt that changes it changes these
   expectations, not the service.
@@ -312,7 +312,7 @@ Round 1 (DeepSeek V4.1 Flash, head c41bb5f, REQUEST_CHANGES):
 3. **A `dpmsAfter` equal to `screensaverAfter` kept an inhibitor-aware
    key.** Fixed: `>=`, and the key is at least 1 s.
 4. **The model ended the cycle after the removals, so its pinned sequences
-   were artefacts.** Fixed: the order is measured on the real service,
+   were artifacts.** Fixed: the order is measured on the real service,
    which the model now follows, and the service harness checks it.
 5. **Citations.** `IdleNotify.cpp:121` is the `inhibitorsAreObeyed()`
    check in v0.56.2, not a closing brace, so it stays. `update(0)` is now

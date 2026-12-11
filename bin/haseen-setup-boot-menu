@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# haseen:summary Limine's boot menu: wait 1 second, quietly (fast), or as before (normal); wear the theme's colours (colours)
-# haseen:args    [fast|normal|colours|colours-off|status] [--dry-run] [--yes]
+# haseen:summary Limine's boot menu: wait 1 second, quietly (fast), or as before (normal); wear the theme's colors (colors)
+# haseen:args    [fast|normal|colors|colors-off|status] [--dry-run] [--yes]
 set -Eeuo pipefail
 # shellcheck source=../share/haseen/lib/common.sh
 source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
@@ -16,19 +16,19 @@ HELPER="$HASEEN_PATH/lib/limine-header.sh"
 
 usage() {
     cat <<EOF
-Usage: haseen setup boot-menu [fast|normal|colours|colours-off|status] [--dry-run] [--yes]
+Usage: haseen setup boot-menu [fast|normal|colors|colors-off|status] [--dry-run] [--yes]
 
   fast         Limine waits 1 second, quietly, before it boots the default
                entry (timeout: 1 and quiet: yes in limine.conf's header, as
                Omarchy 4.5 ships it). Press any key during that second to see
                the menu.
   normal       puts back the timeout: and quiet: lines fast replaced.
-  colours      the menu in the current theme's background, text and accent,
-               the boot splash's colours. From then on the menu follows the
+  colors       the menu in the current theme's background, text and accent,
+               the boot splash's colors. From then on the menu follows the
                theme wherever the splash does (haseen plymouth follow).
-  colours-off  puts back the colour lines colours replaced, and stops
+  colors-off   puts back the color lines colors replaced, and stops
                following.
-  status       the menu wait and colours now, what normal and colours-off
+  status       the menu wait and colors now, what normal and colors-off
                would put back, and whether the config hash enrolled in Limine
                matches (default).
 
@@ -130,54 +130,54 @@ status() {
     else
         echo "haseen:  has not changed the menu wait"
     fi
-    if [[ -e $(sysroot_path "$BOOTMENU_COLOUR_RECORD") ]]; then
-        echo "colours: haseen's (now background $(bootmenu_snapshot_value term_background "$conf"), text $(bootmenu_snapshot_value term_foreground "$conf"), accent $(bootmenu_snapshot_value interface_branding_colour "$conf")); they follow the theme where the splash does (haseen plymouth follow status); colours-off puts back the file's own"
+    if [[ -e $(sysroot_path "$BOOTMENU_COLOR_RECORD") ]]; then
+        echo "colors: haseen's (now background $(bootmenu_snapshot_value term_background "$conf"), text $(bootmenu_snapshot_value term_foreground "$conf"), accent $(bootmenu_snapshot_value interface_branding_colour "$conf")); they follow the theme where the splash does (haseen plymouth follow status); colors-off puts back the file's own"
     else
-        echo "colours: the file's own (haseen setup boot-menu colours gives it the theme's)"
+        echo "colors: the file's own (haseen setup boot-menu colors gives it the theme's)"
     fi
     echo "hash:    $(enrollment "$conf")"
 }
 
-# bootmenu_snapshot_value KEY FILE — one colour option's value in FILE.
+# bootmenu_snapshot_value KEY FILE — one color option's value in FILE.
 bootmenu_snapshot_value() {
-    bootmenu_colour_snapshot "$2" | sed -n "s/^$1=//p"
+    bootmenu_color_snapshot "$2" | sed -n "s/^$1=//p"
 }
 
-# theme_colours — the current theme's colours as the splash draws them
+# theme_colors — the current theme's colors as the splash draws them
 # (plymouth_readable), as BG-FG-ACCENT in six lowercase hex digits each, the
-# form `colours` is rerun with as root (root reads no one's theme).
-theme_colours() {
+# form `colors` is rerun with as root (root reads no one's theme).
+theme_colors() {
     local file="$HASEEN_USER_STATE/current/theme/colors.toml" bg fg accent
-    [[ -r $file ]] || die "no theme is set (haseen theme set NAME); the menu takes the theme's colours"
+    [[ -r $file ]] || die "no theme is set (haseen theme set NAME); the menu takes the theme's colors"
     read -r bg fg accent <<<"$(plymouth_theme_colors "$file")"
     fg="$(plymouth_readable "$bg" "$fg")"
     accent="$(plymouth_readable "$bg" "$accent")"
     printf '%s-%s-%s\n' "${bg#\#}" "${fg#\#}" "${accent#\#}" | tr 'A-F' 'a-f'
 }
 
-# recolour — colours or colours-off on a readable limine.conf: the same steps
-# as the menu wait (check, enrolment plan, confirm, backup, record, edit,
-# enrol again or put the file back), on the colour options (plan 175).
-recolour() {
+# recolor — colors or colors-off on a readable limine.conf: the same steps
+# as the menu wait (check, enrollment plan, confirm, backup, record, edit,
+# enroll again or put the file back), on the color options (plan 175).
+recolor() {
     local problems shadows had_record=false backup record
-    record="$(sysroot_path "$BOOTMENU_COLOUR_RECORD")"
+    record="$(sysroot_path "$BOOTMENU_COLOR_RECORD")"
     [[ -e $record ]] && had_record=true
-    problems="$(bootmenu_colour_problems "$conf")"
+    problems="$(bootmenu_color_problems "$conf")"
     if [[ -n $problems ]]; then
         sed 's/^/  /' <<<"$problems" >&2
-        die "$ESP_PATH/limine.conf is not a layout haseen recolours; set its colours by hand"
+        die "$ESP_PATH/limine.conf is not a layout haseen recolors; set its colors by hand"
     fi
     shadows="$(sb_limine_shadows)"
     [[ -z $shadows ]] ||
         die "Limine reads $(head -n1 <<<"$shadows") before $ESP_PATH/limine.conf (/usr/share/doc/limine/CONFIG.md, \"Location of the config file\"); remove it or edit that one"
-    if [[ $verb == colours-off ]]; then
+    if [[ $verb == colors-off ]]; then
         if ! $had_record; then
-            info "haseen has not changed the boot menu's colours ($BOOTMENU_COLOUR_RECORD is absent); nothing to put back"
+            info "haseen has not changed the boot menu's colors ($BOOTMENU_COLOR_RECORD is absent); nothing to put back"
             return 0
         fi
-        bootmenu_colour_spec_valid <"$record" ||
-            die "$BOOTMENU_COLOUR_RECORD does not hold colour options haseen wrote; set the colours in limine.conf by hand, then remove that record"
-    elif $had_record && [[ $(bootmenu_colour_snapshot "$conf") == "$(bootmenu_colour_spec "#$c_bg" "#$c_fg" "#$c_accent")" ]]; then
+        bootmenu_color_spec_valid <"$record" ||
+            die "$BOOTMENU_COLOR_RECORD does not hold color options haseen wrote; set the colors in limine.conf by hand, then remove that record"
+    elif $had_record && [[ $(bootmenu_color_snapshot "$conf") == "$(bootmenu_color_spec "#$c_bg" "#$c_fg" "#$c_accent")" ]]; then
         # Without a record the edit still runs, changing no byte: writing the
         # record is what makes the menu follow the theme.
         info "the boot menu already wears background #$c_bg, text #$c_fg, accent #$c_accent"
@@ -185,77 +185,78 @@ recolour() {
     fi
     reenroll_plan
 
-    if [[ $verb == colours ]]; then
-        echo "Boot menu: colours, in $ESP_PATH/limine.conf"
+    if [[ $verb == colors ]]; then
+        echo "Boot menu: colors, in $ESP_PATH/limine.conf"
         echo "  background #$c_bg, text #$c_fg, accent #$c_accent (the boot splash's)"
         $had_record || echo "  then the menu follows the theme with the splash (haseen plymouth follow)"
     else
-        echo "Boot menu: colours-off, in $ESP_PATH/limine.conf"
-        echo "  the colour lines recorded in $BOOTMENU_COLOUR_RECORD come back; the menu stops following the theme"
+        echo "Boot menu: colors-off, in $ESP_PATH/limine.conf"
+        echo "  the color lines recorded in $BOOTMENU_COLOR_RECORD come back; the menu stops following the theme"
     fi
     case "$REENROLL" in
     sign) echo "  then:    haseen secureboot sign (Limine's config hash is enrolled again)" ;;
     enroll) echo "  then:    limine-enroll-config (Limine's config hash is enrolled again)" ;;
     none) echo "  then:    nothing (no config hash is enrolled in Limine)" ;;
     esac
-    confirm "Change Limine's menu colours in $ESP_PATH/limine.conf?" || die "cancelled; nothing changed"
+    confirm "Change Limine's menu colors in $ESP_PATH/limine.conf?" || die "canceled; nothing changed"
 
     backup="$BOOTMENU_DIR/limine.conf.$(date -u +%Y%m%dT%H%M%SZ)"
     install_root_file "$ESP_PATH/limine.conf" "$backup" 0600
-    if [[ $verb == colours ]] && ! $had_record; then
-        bootmenu_colour_snapshot "$conf" | write_root_file "$BOOTMENU_COLOUR_RECORD" 0600
+    if [[ $verb == colors ]] && ! $had_record; then
+        bootmenu_color_snapshot "$conf" | write_root_file "$BOOTMENU_COLOR_RECORD" 0600
     fi
-    local edit=(uncolour "$ESP_PATH/limine.conf" "$BOOTMENU_COLOUR_RECORD")
-    [[ $verb == colours ]] && edit=(colours "$ESP_PATH/limine.conf" "#$c_bg" "#$c_fg" "#$c_accent")
+    local edit=(uncolor "$ESP_PATH/limine.conf" "$BOOTMENU_COLOR_RECORD")
+    [[ $verb == colors ]] && edit=(colors "$ESP_PATH/limine.conf" "#$c_bg" "#$c_fg" "#$c_accent")
     if ! sb_root "$HELPER" "${edit[@]}"; then
-        forget_colour_record
+        forget_color_record
         die "$ESP_PATH/limine.conf was not changed"
     fi
     if ! reenroll; then
         warn "the edited config was not enrolled again; putting $ESP_PATH/limine.conf back from $backup"
         sb_root "$HELPER" restore "$ESP_PATH/limine.conf" "$backup" ||
             die "$ESP_PATH/limine.conf could not be put back: copy $backup over it and run haseen secureboot sign before you reboot with Secure Boot on"
-        forget_colour_record
+        forget_color_record
         reenroll || die "the restored config was not enrolled again either: do not reboot with Secure Boot on until haseen secureboot status is all ok"
-        die "the boot menu's colours were not changed"
+        die "the boot menu's colors were not changed"
     fi
-    [[ $verb == colours-off ]] && run_root rm -f "$BOOTMENU_COLOUR_RECORD"
+    [[ $verb == colors-off ]] && run_root rm -f "$BOOTMENU_COLOR_RECORD"
     info "boot menu: $verb (the previous limine.conf is $backup)"
 }
 
-# forget_colour_record — drop the record a first `colours` wrote when the
+# forget_color_record — drop the record a first `colors` wrote when the
 # edit did not happen.
-forget_colour_record() {
-    if [[ $verb == colours ]] && ! $had_record; then
-        run_root rm -f "$BOOTMENU_COLOUR_RECORD"
+forget_color_record() {
+    if [[ $verb == colors ]] && ! $had_record; then
+        run_root rm -f "$BOOTMENU_COLOR_RECORD"
     fi
 }
 
 parse_common_flags "$@"
 verb="${REST[0]:-status}"
+# The British spellings, the names these verbs had until plan 281, still work.
 case "$verb" in
-colors) verb=colours ;;
-colors-off) verb="colours-off" ;;
+colours) verb=colors ;;
+colours-off) verb="colors-off" ;;
 esac
-# colours takes one more word, BG-FG-ACCENT, when it reruns itself as root.
-colours=""
-if [[ $verb == colours ]] && ((${#REST[@]} == 2)); then
-    colours="${REST[1]}"
-    [[ $colours =~ ^[0-9a-f]{6}-[0-9a-f]{6}-[0-9a-f]{6}$ ]] || die "not BG-FG-ACCENT (six lowercase hex digits each): $colours"
+# colors takes one more word, BG-FG-ACCENT, when it reruns itself as root.
+colors=""
+if [[ $verb == colors ]] && ((${#REST[@]} == 2)); then
+    colors="${REST[1]}"
+    [[ $colors =~ ^[0-9a-f]{6}-[0-9a-f]{6}-[0-9a-f]{6}$ ]] || die "not BG-FG-ACCENT (six lowercase hex digits each): $colors"
 elif ((${#REST[@]} > 1)); then
     usage >&2
     exit 2
 fi
 case "$verb" in
-status | fast | normal | colours | colours-off) ;;
+status | fast | normal | colors | colors-off) ;;
 *)
     usage >&2
     exit 2
     ;;
 esac
-if [[ $verb == colours ]]; then
-    [[ -n $colours ]] || colours="$(theme_colours)"
-    IFS=- read -r c_bg c_fg c_accent <<<"$colours"
+if [[ $verb == colors ]]; then
+    [[ -n $colors ]] || colors="$(theme_colors)"
+    IFS=- read -r c_bg c_fg c_accent <<<"$colors"
 fi
 
 preflight_all
@@ -275,7 +276,7 @@ if in_sysroot && ! $DRY_RUN &&
     die "HASEEN_SYSROOT=$HASEEN_SYSROOT describes another system, but this would edit this machine's limine.conf: use --dry-run with HASEEN_SYSROOT, or unset it"
 fi
 reargs=("$verb")
-[[ $verb == colours ]] && reargs+=("$colours")
+[[ $verb == colors ]] && reargs+=("$colors")
 $ASSUME_YES && reargs+=(--yes)
 sb_reexec_as_root "$(readlink -f "$0")" "${reargs[@]}"
 
@@ -285,15 +286,15 @@ if ! sb_esp_readable; then
     echo "    (the ESP $ESP_PATH is readable only by root: the layout is checked, and the config hash enrolled again, when this runs as root)"
     case "$verb" in
     fast) sb_root "$HELPER" set "$ESP_PATH/limine.conf" "$BOOTMENU_FAST_TIMEOUT" "$BOOTMENU_FAST_QUIET" ;;
-    colours) sb_root "$HELPER" colours "$ESP_PATH/limine.conf" "#$c_bg" "#$c_fg" "#$c_accent" ;;
-    colours-off) echo "    (colours-off puts back the values recorded in $BOOTMENU_COLOUR_RECORD)" ;;
+    colors) sb_root "$HELPER" colors "$ESP_PATH/limine.conf" "#$c_bg" "#$c_fg" "#$c_accent" ;;
+    colors-off) echo "    (colors-off puts back the values recorded in $BOOTMENU_COLOR_RECORD)" ;;
     *) echo "    (normal puts back the values recorded in $BOOTMENU_RECORD)" ;;
     esac
     exit 0
 fi
 [[ -e $conf ]] || die "$ESP_PATH/limine.conf not found"
-if [[ $verb == colours || $verb == colours-off ]]; then
-    recolour
+if [[ $verb == colors || $verb == colors-off ]]; then
+    recolor
     exit 0
 fi
 problems="$(bootmenu_problems "$conf")"
@@ -345,7 +346,7 @@ sign) echo "  then:    haseen secureboot sign (Limine's config hash is enrolled 
 enroll) echo "  then:    limine-enroll-config (Limine's config hash is enrolled again)" ;;
 none) echo "  then:    nothing (no config hash is enrolled in Limine)" ;;
 esac
-confirm "Change Limine's menu wait in $ESP_PATH/limine.conf?" || die "cancelled; nothing changed"
+confirm "Change Limine's menu wait in $ESP_PATH/limine.conf?" || die "canceled; nothing changed"
 
 backup="$BOOTMENU_DIR/limine.conf.$(date -u +%Y%m%dT%H%M%SZ)"
 install_root_file "$ESP_PATH/limine.conf" "$backup" 0600

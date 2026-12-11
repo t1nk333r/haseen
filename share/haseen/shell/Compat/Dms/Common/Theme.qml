@@ -10,14 +10,14 @@ import qs.Haseen as Haseen
 // Token names, the spacing/size defaults and the barIconSize()/barTextSize()
 // formulas follow DankMaterialShell's quickshell/Common/Theme.qml
 // (MIT, Copyright (c) 2025 Avenge Media LLC). No wallpaper-derived palette:
-// every colour is a haseen token (primary = accent, surfaceText =
+// every color is a haseen token (primary = accent, surfaceText =
 // foreground, surfaceVariantText = muted, error = urgent, …).
 Singleton {
     id: root
 
     readonly property bool isLightMode: Haseen.Theme.mode === "light"
 
-    // ------------------------------------------------------------ colours
+    // ------------------------------------------------------------ colors
     readonly property color primary: Haseen.Theme.accent
     readonly property color primaryText: Haseen.Theme.accentFg
     readonly property color onPrimary: Haseen.Theme.accentFg

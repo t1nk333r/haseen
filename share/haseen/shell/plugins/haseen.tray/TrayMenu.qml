@@ -1,7 +1,7 @@
 // Adapted from Omarchy shell/plugins/bar/widgets/Tray.qml (tray menu popup).
 // MIT, Copyright (c) David Heinemeier Hansson.
 // haseen: own file, a plain PopupWindow with a Hyprland focus grab instead of
-// Omarchy's PopupCard/bar popout coordinator; theme tokens for every colour.
+// Omarchy's PopupCard/bar popout coordinator; theme tokens for every color.
 import QtQuick
 import QtQuick.Controls
 import Quickshell

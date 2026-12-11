@@ -7,8 +7,8 @@
 - **Risk**: MEDIUM. Every surface here is one the owner opens many times a
   day: SUPER + SPACE, SUPER + D, ALT + V, the emoji and image pickers, and
   every background change. The host is untouched (below); what a user sees
-  at once is that the launcher, clipboard and emoji picker open as centred
-  cards on the menu's colours, Enter in the clipboard and the emoji picker
+  at once is that the launcher, clipboard and emoji picker open as centered
+  cards on the menu's colors, Enter in the clipboard and the emoji picker
   pastes (where it cannot, it copies and says so), the menu's root reads
   "Appearance" third, and a new background arrives with Omarchy's slanted
   wipe.
@@ -61,7 +61,7 @@ options.
   one), `Theme.radius`, and `contentTop/Right/Bottom/Left` insets of the
   border plus panelPadding (18 px, `Menu.qml:126`).
 - `MenuEmptyState` (new): Omarchy's empty state, a glyph at display-large in
-  the selected-text colour at 0.8 over one title-size line at 0.7
+  the selected-text color at 0.8 over one title-size line at 0.7
   (`Menu.qml:1672-1697`, `plugins/clipboard/Clipboard.qml:586-607`,
   `plugins/emojis/Emojis.qml:316-337`).
 - Every query line is a `FilterInput` (plan 219), so fcitx5's composed text
@@ -70,7 +70,7 @@ options.
 - The launcher, clipboard and emoji picker take the menu's `placement`
   "overlay" (the default in their manifests): a full-screen window, no fade
   (`PanelCard.qml` runs no motion for an overlay, plan 219) and no
-  compositor animation (the `haseen-overlay` layer rule), the card centred,
+  compositor animation (the `haseen-overlay` layer rule), the card centered,
   a click outside closing it. Omarchy's cards appear in one frame
   (`default/hypr/apps/omarchy-shell.lua:12`, `no_anim`; audit 4). "center"
   and "bar" still draw the rows in a panel card.
@@ -88,7 +88,7 @@ options.
   `qs.Ui` for `BorderSurface` and `Border` (`git show
   origin/main:share/haseen/shell/plugins/haseen.launcher/Panel.qml`, lines
   5-6, 56, 321, 334); it now uses only `qs.Haseen` and `qs.Haseen.Widgets`.
-- No colour animation on the selected row (it had a 120 ms ColorAnimation,
+- No color animation on the selected row (it had a 120 ms ColorAnimation,
   same file, lines 335-339; audit 4), and no fade (the overlay above).
 - Descriptions only while a query is typed, in Omarchy's 58 px detail row,
   at the foreground's 0.52 (`Menu.qml:157-160,1576`; audit 21). The list's
@@ -109,7 +109,7 @@ options.
 
 ### 3. The menu
 
-- Colours from `Theme.menu.*` (it hard-coded `Theme.background`,
+- Colors from `Theme.menu.*` (it hard-coded `Theme.background`,
   `Theme.foreground` and `Theme.accent`, audit 16); the card is `MenuCard`,
   so a theme's gradient border draws.
 - Search leaves disabled rows out (`Menu.qml:588-592`; audit 17): they stay
@@ -134,7 +134,7 @@ options.
   first (Backspace, Ctrl+Backspace, Ctrl+U, Escape, the arrows).
 - The header text sits flush with the card's edge, as Omarchy's
   (`Menu.qml:1403-1424`; audit 5), and haseen's mark (plan 070) moved to the
-  header's far end in the selected-text colour, so it needs no indent. In a
+  header's far end in the selected-text color, so it needs no indent. In a
   right-to-left menu both mirror.
 - Root order and label as Omarchy's (`default/omarchy/omarchy-menu.jsonc:24-33`;
   audit 15): Apps, Learn, Appearance, Trigger, …. The row keeps the id
@@ -144,7 +144,7 @@ options.
 
 ### 4. The clipboard
 
-Omarchy's card (`Clipboard.qml:38-40,329-564`; audit 6-8): centred,
+Omarchy's card (`Clipboard.qml:38-40,329-564`; audit 6-8): centered,
 875 x 600 at the base size, a borderless heading-size query line, the list
 on the left in 50 px rows of title-size text (images as a square thumbnail
 and their line at 0.72), the selected entry in full on the right behind a

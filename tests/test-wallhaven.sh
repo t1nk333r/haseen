@@ -326,7 +326,7 @@ EOF
     qml_out="$(cd "$harness" && QT_QPA_PLATFORM=offscreen QT_FORCE_STDERR_LOGGING=1 timeout 30 "$QML_BIN" Harness.qml 2>&1 | sed -n 's/^.*RESULT //p')"
     r() { sed -n "s/^$1 //p" <<<"$qml_out"; }
     assert_eq "model: the sorts are the CLI's" "true" "$(r sorts)"
-    assert_eq "model: sort chips" '["Top","Latest","Random","Relevance","Views","Favourites"]' "$(r labels)"
+    assert_eq "model: sort chips" '["Top","Latest","Random","Relevance","Views","Favorites"]' "$(r labels)"
     assert_eq "model: the search argv" '["/b/haseen","wallhaven","search","--query","mountains","--sort","toplist","--page","1","--json"]' "$(r search)"
     assert_eq "model: no query, a seed only for random" '["/b/haseen","wallhaven","search","--sort","views","--page","1","--json"]' "$(r searchEmpty)"
     assert_eq "model: reads the CLI's page" '[true,1,2,5,"3q797y lygg6r 216y9y","3840x2160",true]' "$(r page1)"

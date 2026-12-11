@@ -1,10 +1,10 @@
-// haseen: rebuild the boot splash in the current theme's colours without a
+// haseen: rebuild the boot splash in the current theme's colors without a
 // password (plan 110). Installed in /etc/polkit-1/rules.d by `haseen plymouth
 // follow on` (and `haseen plymouth set`) after haseen-splash@.service, removed
 // by `haseen plymouth follow off` before it.
 //
 // It allows one thing: a member of wheel starting an instance of that template
-// whose name is three colours of six lowercase hex digits and one of haseen's
+// whose name is three colors of six lowercase hex digits and one of haseen's
 // marks (share/haseen/branding). The unit runs `haseen plymouth apply` as root,
 // which parses the name again.
 //

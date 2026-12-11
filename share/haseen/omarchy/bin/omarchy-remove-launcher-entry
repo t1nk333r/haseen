@@ -5,7 +5,7 @@
 # `haseen remove`. Adapted from Omarchy bin/omarchy-remove-launcher-entry (MIT,
 # Copyright (c) David Heinemeier Hansson): the lookup order, the kinds and the
 # exit codes are Omarchy's. Changes: haseen's web apps (Exec with --app=) and
-# TUI launchers (X-Haseen-TUI) are recognised too; `sudo pacman -Rns` in a
+# TUI launchers (X-Haseen-TUI) are recognized too; `sudo pacman -Rns` in a
 # floating terminal -> `haseen remove package` (which opens its own terminal
 # and asks before removing), `flatpak uninstall` -> `haseen remove flatpak`;
 # the owning package is read from the local pacman database; nothing outside

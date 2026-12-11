@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# omarchy-plymouth-set-by-theme — colours the boot splash from THEME: haseen
+# omarchy-plymouth-set-by-theme — colors the boot splash from THEME: haseen
 # plymouth set --theme THEME. Adapted from Omarchy
 # bin/omarchy-plymouth-set-by-theme (MIT, Copyright (c) David Heinemeier
 # Hansson): the background and foreground come from the theme's colors.toml,

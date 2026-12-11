@@ -5,7 +5,7 @@
 - **Priority**: P1
 - **Effort**: M
 - **Risk**: LOW. The plugin stays off by default and its new setting
-  (`newWindow`) is off. Two behaviours change for a user who has turned the
+  (`newWindow`) is off. Two behaviors change for a user who has turned the
   picker on: flags other than the five launch modes no longer reach the
   browser, and a link that arrives while the plugin is turned off gives the
   default back to the browser `--default` replaced. A rules or rankings file
@@ -30,7 +30,7 @@ port was taken from (plan 096, `UPSTREAM.md`).
 
 Upstream is the read-only clone of K53N0/omarchy-browser-picker; every
 citation below is `browser-picker@377a275:<path>:<line>` unless it names
-another commit. Each fix is ported as behaviour onto haseen's code, which
+another commit. Each fix is ported as behavior onto haseen's code, which
 already differs from upstream (desktop-entry discovery, the service and FIFO
 handshake of plan 096, the queue of plan 198), never by copying files.
 
@@ -142,7 +142,7 @@ handshake of plan 096, the queue of plan 198), never by copying files.
    unless the caller passed `--new-window` or `--new-tab`, and only for the
    Chromium and Firefox families (`Model.js:465`); a browser of unknown family
    gets no flag it did not ask for, the rule the port already applies to
-   private flags. The shim's fallback honours it from `shell.json`
+   private flags. The shim's fallback honors it from `shell.json`
    (`bin/haseen-browser-picker:243`). The panel has a row for it among the
    other settings (`Panel.qml:245`), not a new on-screen element.
 
@@ -171,7 +171,7 @@ version is 1.1.0.
   its dry-run output is asserted by other tests. Recorded as a follow-up
   below.
 - **`--new-window` for every family.** Unknown families keep today's
-  behaviour; a guessed flag can stop a browser from opening the link at all.
+  behavior; a guessed flag can stop a browser from opening the link at all.
 
 ## Follow-up
 
@@ -193,7 +193,7 @@ replaced is recorded for the day the plugin is turned off.
   `--default` (slot, record, router, desktop list, dry run), the plugin-off
   hand-back, loop guard and notice, and the service's load guards and
   newWindow in the real engine. 46/46. Against `main`'s shim, scanner,
-  service, model and manifest: 20/46, every new behaviour failing; with only
+  service, model and manifest: 20/46, every new behavior failing; with only
   `Service.qml` reverted: 39/46 (the load-guard and newWindow cases).
 - `tests/model.test.js` 49 passed (5 new; red on `main`'s `Model.js`), and
   `tests/scan.test.sh` 29 passed (2 new; the unreadable-`profiles.ini` case
@@ -202,7 +202,7 @@ replaced is recorded for the day the plugin is turned off.
   stubbed.
 - Offscreen render of the panel (`qs`, software renderer, scratch HOME): the
   new row sits with the other four and matches them; the status line shows a
-  `--default` error in the urgent colour, wrapped to two lines with the
+  `--default` error in the urgent color, wrapped to two lines with the
   browser's name first.
 - `tests/run.sh --affected origin/main` (75 files; the i18n catalogs,
   `NOTICE.md` and the plugin globs widen it): 6942/6948. The six failures:

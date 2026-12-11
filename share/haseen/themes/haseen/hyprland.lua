@@ -9,7 +9,7 @@
 --   - up to 10 s a turn, Hyprland's own `borderangle` animation turns it, in
 --     `loop` style, one turn per `speed` deciseconds. Hyprland refuses a speed
 --     above 100, so 10 s is as slow as it goes. borderangle sits under
---     `global` beside `border` (the colour fade), not under it, so the two
+--     `global` beside `border` (the color fade), not under it, so the two
 --     are set apart; "linear" is built in;
 --   - slower than that (36 s, the pace the owner runs on luna), borderangle
 --     stays off and haseen-sidecar pushes the angle over Hyprland's socket,
@@ -45,8 +45,8 @@ end
 
 local wipe = wipe_keys()
 local wipe_colors = {}
-for colour in (wipe.border_wipe or ""):gmatch("%S+") do
-  table.insert(wipe_colors, colour)
+for color in (wipe.border_wipe or ""):gmatch("%S+") do
+  table.insert(wipe_colors, color)
 end
 if #wipe_colors == 0 then
   -- No colors.toml beside this file: the accent, standing still.

@@ -93,7 +93,7 @@ closes at once.
   `MenuMetrics.headerHeight` tall, its hint at 0.58; the hairline under it is
   the clipboard card's (`Theme.alpha(Theme.menu.border, 0.28)`,
   `Theme.normalBorderWidth`).
-- Colours are [menu] tokens: section names `Theme.menu.selectedText`, keys
+- Colors are [menu] tokens: section names `Theme.menu.selectedText`, keys
   `Theme.menu.text`, descriptions and the empty text `Theme.menu.text` at
   0.52 (Omarchy's detail alpha). The rows' sizes and fonts are unchanged.
 
@@ -140,7 +140,7 @@ says "a new element, submenus only"). The launcher's rows change text only.
 - **FilterInput for the sheet's field** (input method text): not asked for;
   the field keeps its own scroll keys.
 - **The sheet's rows on the menu font**: changing the row font would change
-  plan 160's column measure; only the colours moved to [menu].
+  plan 160's column measure; only the colors moved to [menu].
 
 ## Owner steps
 

@@ -6,7 +6,7 @@
 # Run through tests/run.sh: it sources tests/lib.sh, whose sandbox moves HOME
 # off the live machine. Run directly, the fixtures land in the real ~/.config.
 [[ -v TESTS_RUN ]] || { echo "run it as: tests/run.sh ${BASH_SOURCE[0]}" >&2; return 2 2>/dev/null || exit 2; }
-# Themes from Omarchy 4.5 (plan 106): the Starship theme ships its colours
+# Themes from Omarchy 4.5 (plan 106): the Starship theme ships its colors
 # only; the image pin moves to v4.5.0-rc1 (Starship's photographs, Liftoff
 # first in Tokyo Night); each theme gets back the background it last showed,
 # through every way a theme becomes current; migration 1792681032 renames
@@ -34,9 +34,9 @@ img() {
 shown() { readlink "$CUR/background" 2>/dev/null || true; }
 remembered() { cat "$MEM/$1" 2>/dev/null || true; }
 
-# --- Starship: colours only, never the photographs ---------------------------
+# --- Starship: colors only, never the photographs ---------------------------
 star="$HASEEN_PATH/themes/starship"
-assert_eq "Starship ships colours and its licence only" "LICENSE colors.toml" "$(ls "$star" | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')"
+assert_eq "Starship ships colors and its license only" "LICENSE colors.toml" "$(ls "$star" | LC_ALL=C sort | tr '\n' ' ' | sed 's/ $//')"
 assert_contains "the palette is Omarchy's" "$(cat "$star/colors.toml")" 'accent = "#ff9f0a"'
 assert_contains "the palette names its origin" "$(head -6 "$star/colors.toml")" "Starship To Orbit"
 assert_contains "Erik Johansson's notice is kept" "$(cat "$star/LICENSE")" "Copyright (c) 2026 Erik Johansson"

@@ -104,7 +104,7 @@ if [[ $(uname -m) != aarch64 ]]; then
         echo "release-sidecar: no qemu-aarch64-static; the arm64 helpers are published untried" >&2
     fi
 fi
-# The palette ports BSD-licensed Go code, whose licence a binary release
+# The palette ports BSD-licensed Go code, whose license a binary release
 # must carry: it goes up beside the binaries (plan 167).
 install -m 0644 "$REPO/core/palette/LICENSE-GO" "$TMP/haseen-palette-LICENSE-GO"
 (cd "$TMP" && sha256sum haseen-*-linux-* >SHA256SUMS)
@@ -118,7 +118,7 @@ if $DRY_RUN; then
     exit 0
 fi
 
-NOTES="Prebuilt static haseen-sidecar (core/sidecar/) and haseen-palette (core/palette/), both Rust, for linux/amd64 and linux/arm64, built at $(git -C "$REPO" rev-parse --short HEAD). A machine without the toolchains downloads these when install.sh runs (tools/build-sidecar.sh, plan 127); SHA256SUMS is checked before anything is installed. haseen-palette ports BSD-3-Clause code from Go; its licence is haseen-palette-LICENSE-GO."
+NOTES="Prebuilt static haseen-sidecar (core/sidecar/) and haseen-palette (core/palette/), both Rust, for linux/amd64 and linux/arm64, built at $(git -C "$REPO" rev-parse --short HEAD). A machine without the toolchains downloads these when install.sh runs (tools/build-sidecar.sh, plan 127); SHA256SUMS is checked before anything is installed. haseen-palette ports BSD-3-Clause code from Go; its license is haseen-palette-LICENSE-GO."
 if ! gh release view "$TAG" >/dev/null 2>&1; then
     gh release create "$TAG" \
         --title "haseen-sidecar $VERSION" \

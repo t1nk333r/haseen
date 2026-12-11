@@ -16,7 +16,7 @@ import "IdleLogic.js" as Logic
 //   suspendAfter:     `haseen system suspend`, the menu's System > Suspend
 //                     (0 = never, the default; plan 082).
 // With respectInhibitors, an idle inhibitor (mpv, a browser playing video)
-// keeps the monitors from firing; the suspend monitor honours inhibitors
+// keeps the monitors from firing; the suspend monitor honors inhibitors
 // even when respectInhibitors is false. The `idle-off` flag (`haseen toggle
 // idle`, Stay Awake, the game and present contexts) removes every monitor;
 // `screensaver-off` removes only the screensaver one. settings.onBattery
@@ -150,7 +150,7 @@ Scope {
         // 78: no session bus; 69: no PyGObject. Neither gets better by itself.
         if (code === 78 || code === 69) {
             _helperGaveUp = true;
-            Plugins.warnOnce(pluginId + ":inhibit", "haseen.idle: the org.freedesktop.ScreenSaver helper cannot run (" + (code === 69 ? "install python-gobject" : "no session bus") + "); D-Bus idle inhibits are not honoured");
+            Plugins.warnOnce(pluginId + ":inhibit", "haseen.idle: the org.freedesktop.ScreenSaver helper cannot run (" + (code === 69 ? "install python-gobject" : "no session bus") + "); D-Bus idle inhibits are not honored");
         } else if (dbusInhibit) {
             helperRestart.restart();
         }

@@ -37,7 +37,7 @@ Asked "Check omarchy 4.5 and what worth adopting", the owner read the survey
   boot menu", "New binds".
 
 Earlier standing decisions: adopt all Omarchy commands except Apple-hardware
-ones (plan 093); a new built-in plugin or optional behaviour is off by default
+ones (plan 093); a new built-in plugin or optional behavior is off by default
 unless the owner approved it on; no dock, titlebars, video wallpapers, theme
 intros or blur.
 
@@ -96,7 +96,7 @@ Verified, not taken from the survey:
   repeats).
 - **Omasnap**, cloned read-only (omacom/omasnap), tag `v1.21.0` = 3ee643c, the
   version `[omarchy]` packages:
-  - licence: `LICENSE` is MIT, Copyright (c) 2026 Tobi Lütke; the fonts in
+  - license: `LICENSE` is MIT, Copyright (c) 2026 Tobi Lütke; the fonts in
     `assets/` are OFL-1.1 (`assets/OFL.txt`, `assets/Inter-OFL.txt`,
     `assets/JetBrainsMono-OFL.txt`);
   - command line (`src/main.cpp@v1.21.0`): positional `smart|region|windows|fullscreen|scroll`
@@ -147,7 +147,7 @@ Verified, not taken from the survey:
   - `omasnap_use` (`:35`): Omasnap is used when installed, unless
     `HASEEN_SCREENSHOT_TOOL=grim` (never) or `=omasnap` (required, else a
     clear error). The switch exists so a test, or a user, can have the old
-    behaviour on a machine that has Omasnap.
+    behavior on a machine that has Omasnap.
   - `omasnap_env` (`:89`): `OMASNAP_SCREENSHOT_DIR` is haseen's folder
     (`$HASEEN_SCREENSHOT_DIR`, else `xdg-user-dir PICTURES`, `screenshot_dir`
     `:24`, moved here from the screenshot command) unless the user set
@@ -215,7 +215,7 @@ Verified, not taken from the survey:
   CSS link (`share/haseen/seeds/80-capture.sh:1-12`), and
   `share/haseen/default/tensaku/config.toml` and
   `share/haseen/themed/tensaku.css.tpl` are gone (with `tensaku.css` from
-  `THEME_COLOUR_ONLY`, `share/haseen/layers/theme/theme-lib.sh:66`). Files
+  `THEME_COLOR_ONLY`, `share/haseen/layers/theme/theme-lib.sh:66`). Files
   already seeded stay the user's: the link dangles once a theme is set again,
   which Tensaku 0.29.0 treats as no overrides (plan 041).
 - Docs: `AGENTS.md` (the one line), `handoff.md` (map rows), `NOTICE.md` (two
@@ -236,7 +236,7 @@ an Omarchy bar widget reaches the same answer.
   three lines above; the two changes do not overlap.
 - `share/haseen/default/hypr/windowrules.lua`: one layer rule.
 - `share/haseen/layers/theme/theme-lib.sh:66` (`tensaku.css` out of
-  `THEME_COLOUR_ONLY`) and `tests/test-theme.sh:16`, with the template.
+  `THEME_COLOR_ONLY`) and `tests/test-theme.sh:16`, with the template.
 - `tests/test-desktop.sh` (the omarchy: warning and install lines name
   omasnap), `tests/test-omarchy-system.sh` and `tests/test-capture-upload.sh`
   (`HASEEN_SCREENSHOT_TOOL=grim` where they test the pre-Omasnap paths; the

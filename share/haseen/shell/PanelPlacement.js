@@ -4,7 +4,7 @@
 // tests/test-panel-placement.sh runs it headless.
 //
 // An opener is the bar widget a click landed on, as Bar.qml reports it:
-// { screen, position, centre, extent, time, id }, with `centre` the widget's
+// { screen, position, center, extent, time, id }, with `center` the widget's
 // middle along the bar and `extent` the bar's length, both measured on the
 // bar's edge without the pixel it reaches under the frame at each end,
 // `time` from Date.now() and `id` the widget's plugin id.
@@ -16,7 +16,7 @@
 // when that widget is on the bar, as Omarchy's panels always hang under
 // their icon (KeyboardPanel.qml:240-265): the widget whose click last opened
 // it, else the widget of the same plugin (home()), measured now by the bar
-// (BarStrip.openerFor). With neither on the bar it is centred on the bar
+// (BarStrip.openerFor). With neither on the bar it is centered on the bar
 // edge, as before (plan 219).
 const OPENER_MS = 1500;
 
@@ -29,21 +29,21 @@ function opener(press, now) {
     return press;
 }
 
-// Start of a popup of `size` centred on `centre`, kept `margin` inside a bar
+// Start of a popup of `size` centered on `center`, kept `margin` inside a bar
 // of length `extent`. A popup wider than the room left starts at `margin`.
-function offset(centre, size, extent, margin) {
-    return Math.round(Math.max(margin, Math.min(centre - size / 2, extent - size - margin)));
+function offset(center, size, extent, margin) {
+    return Math.round(Math.max(margin, Math.min(center - size / 2, extent - size - margin)));
 }
 
 // Layer-shell anchors and margins for a popup of width x height on a bar at
 // `position`. The bar's edge is always anchored, `margin` off it. With an
 // opener on that bar, the start of the bar (left for a top/bottom bar, top
-// for a left/right one) is anchored too, with the popup centred on the
+// for a left/right one) is anchored too, with the popup centered on the
 // widget. The popup and the bar measure from the same origin: Hyprland lays
 // both out in the area the surfaces arranged before them leave (the frame's
 // strips, which sit on the bottom layer). Without an opener the compositor
-// centres the popup along the bar edge. A panel whose `placement` setting is
-// "center" anchors nothing, so the compositor centres it on the screen. One
+// centers the popup along the bar edge. A panel whose `placement` setting is
+// "center" anchors nothing, so the compositor centers it on the screen. One
 // whose placement is "overlay" anchors every edge: it gets the whole screen
 // and draws its own scrim and card, as Omarchy's menu does.
 function place(position, press, width, height, margin, placement) {
@@ -71,10 +71,10 @@ function place(position, press, width, height, margin, placement) {
     const vertical = edge === "left" || edge === "right";
     if (vertical) {
         r.top = true;
-        r.marginTop = offset(press.centre, height, press.extent, margin);
+        r.marginTop = offset(press.center, height, press.extent, margin);
     } else {
         r.left = true;
-        r.marginLeft = offset(press.centre, width, press.extent, margin);
+        r.marginLeft = offset(press.center, width, press.extent, margin);
     }
     return r;
 }
@@ -105,9 +105,9 @@ function maxHeight(position, screenHeight, barThickness, margin) {
 // Where a card of width x height grows from, in its own coordinates: the
 // point on its bar-facing edge nearest the widget it hangs under (Omarchy's
 // growOrigin, KeyboardPanel.qml:267-276), the middle of that edge without an
-// opener, the card's centre for a "center" or "overlay" placement. `r` is
+// opener, the card's center for a "center" or "overlay" placement. `r` is
 // place()'s answer for the window; `inset` is how far the card sits into
-// that window along the bar (a left or right bar centres the card in a
+// that window along the bar (a left or right bar centers the card in a
 // taller window while its height animates).
 function growOrigin(position, press, r, width, height, placement, inset) {
     if (placement === "center" || placement === "overlay")
@@ -118,7 +118,7 @@ function growOrigin(position, press, r, width, height, placement, inset) {
     let along = size / 2;
     if (press && press.position === edge && press.extent > 0 && r && (vertical ? r.top : r.left)) {
         const start = (vertical ? r.marginTop : r.marginLeft) + (inset || 0);
-        along = Math.max(0, Math.min(size, press.centre - start));
+        along = Math.max(0, Math.min(size, press.center - start));
     }
     if (edge === "top")
         return { x: along, y: 0 };

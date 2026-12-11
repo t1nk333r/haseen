@@ -130,12 +130,12 @@ pkg_present() {
 }
 
 # flatpak_installed ID — the Flatpak app is in the user or the system
-# installation (the same file probe haseen's catalogue uses).
+# installation (the same file probe haseen's catalog uses).
 flatpak_installed() {
     [[ -d ${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/app/$1 || -d $(sysroot_path /var/lib/flatpak/app)/$1 ]]
 }
 
-# remove_flatpak_app NAME ID — haseen's catalogue installs NAME as the Flatpak
+# remove_flatpak_app NAME ID — haseen's catalog installs NAME as the Flatpak
 # ID; remove it when that is installed (haseen remove app NAME).
 remove_flatpak_app() {
     flatpak_installed "$2" || return 0

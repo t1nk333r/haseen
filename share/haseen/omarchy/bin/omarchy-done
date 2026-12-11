@@ -3,7 +3,7 @@
 # ~/.local/state/haseen/done; Omarchy's own in ~/.local/state/omarchy/done
 # record Omarchy's provisioning and are not carried over. Adapted from Omarchy
 # bin/omarchy-done (MIT, Copyright (c) David Heinemeier Hansson): the name
-# rule and the exit codes are Omarchy's; mark and ensure honour --dry-run
+# rule and the exit codes are Omarchy's; mark and ensure honor --dry-run
 # (plan 093).
 set -Eeuo pipefail
 # shellcheck source=../lib.sh

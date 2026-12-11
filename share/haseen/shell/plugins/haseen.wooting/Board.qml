@@ -124,8 +124,8 @@ ColumnLayout {
                 // The firmware names a pressed key by usage, so a disagreement
                 // with the transcribed label is worth showing.
                 readonly property string liveLabel: hit && hit.code ? Model.hidName(hit.code) : ""
-                readonly property bool relabelled: !root.fnView && liveLabel !== "" && liveLabel !== modelData.label
-                readonly property string shown: root.fnView ? fn.label : (relabelled ? liveLabel : modelData.label)
+                readonly property bool relabeled: !root.fnView && liveLabel !== "" && liveLabel !== modelData.label
+                readonly property string shown: root.fnView ? fn.label : (relabeled ? liveLabel : modelData.label)
                 readonly property bool lit: actuated || (isFn && root.fnView)
 
                 x: modelData.x * root.unit + root.keyGap / 2
@@ -151,7 +151,7 @@ ColumnLayout {
                     // Learned labels are the keyboard's own truth; documented
                     // ones are Wooting's defaults and are dimmed, as is the ▪
                     // standing for an action the firmware will not name.
-                    color: key.relabelled ? Theme.urgent : (root.fnView && (key.fn.source === "documented" || key.fn.source === "internal") ? Theme.subtle(Theme.surfaceAlt) : (root.fnView && key.fn.source === "learned" ? Theme.accent : Theme.foreground))
+                    color: key.relabeled ? Theme.urgent : (root.fnView && (key.fn.source === "documented" || key.fn.source === "internal") ? Theme.subtle(Theme.surfaceAlt) : (root.fnView && key.fn.source === "learned" ? Theme.accent : Theme.foreground))
                     font.family: Theme.fontFamily
                     font.pixelSize: key.shown.length > 3 ? Theme.font.caption : Theme.font.body
                     font.bold: key.actuated

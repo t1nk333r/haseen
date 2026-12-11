@@ -14,7 +14,7 @@ const IMAGE = /\.(jpe?g|png|gif|bmp|webp)$/i;
 
 // Each place a theme's image can come from, best first. The user's theme
 // comes first, as in Omarchy. The fetched cache and the Omarchy install hold
-// the same stock themes: the cache matches the commit haseen's stock colours
+// the same stock themes: the cache matches the commit haseen's stock colors
 // come from, and any stock preview is a better picture of a theme than a
 // stock background.
 const TIER = {
@@ -27,12 +27,12 @@ const TIER = {
 };
 
 // Reads find's output, one path per line, under the three roots in
-// `roots` ({user, cache, omarchy}). Returns {previews, colours}:
-// previews maps a theme name to the path of its best image, and colours
+// `roots` ({user, cache, omarchy}). Returns {previews, colors}:
+// previews maps a theme name to the path of its best image, and colors
 // lists the user themes that have their own colors.toml.
 function index(text, roots) {
     const best = {};
-    const colours = {};
+    const colors = {};
     const places = [["user", roots.user], ["cache", roots.cache], ["omarchy", roots.omarchy]];
     for (const path of text.split("\n")) {
         const place = places.find(p => p[1] && path.startsWith(p[1] + "/"));
@@ -44,7 +44,7 @@ function index(text, roots) {
         if (parts.length === 2) {
             if (parts[1] === "colors.toml") {
                 if (place[0] === "user")
-                    colours[name] = true;
+                    colors[name] = true;
                 continue;
             }
             const which = PREVIEWS.indexOf(parts[1].toLowerCase());
@@ -69,6 +69,6 @@ function index(text, roots) {
         previews[name] = best[name].path;
     return {
         previews: previews,
-        colours: colours
+        colors: colors
     };
 }

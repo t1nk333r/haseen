@@ -1,7 +1,7 @@
 import QtQuick
 import qs.Haseen
 
-// A labelled switch row; the whole row is the click target. `clicked` asks
+// A labeled switch row; the whole row is the click target. `clicked` asks
 // for the change, the owner flips `checked`, as upstream's Toggle.
 //
 // Adapted from SettingsView.qml in omARR (MIT, Copyright (c) 2026 luccast),

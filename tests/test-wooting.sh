@@ -77,8 +77,8 @@ assert_not_contains "it asks for no network" "$OUTPUT" "warning:"
 DEFAULT="$HASEEN_PATH/default/shell.json"
 assert_eq "haseen.wooting is off by default (in no default section or service)" "false" \
     "$(jq '[.bar.left, .bar.center, .bar.right, .bar.overflow, .bar.pinned, .services] | add | index("haseen.wooting") != null' "$DEFAULT")"
-assert_eq "the plugin keeps the owner's licence" "MIT License|Copyright (c) 2026 t1nk33r" "$(sed -n '1p;3p' "$PLUGIN/LICENSE" | paste -sd'|')"
-assert_eq "the daemon keeps the owner's licence" "$(cat "$PLUGIN/LICENSE")" "$(cat "$REPO/core/wootingd/LICENSE")"
+assert_eq "the plugin keeps the owner's license" "MIT License|Copyright (c) 2026 t1nk33r" "$(sed -n '1p;3p' "$PLUGIN/LICENSE" | paste -sd'|')"
+assert_eq "the daemon keeps the owner's license" "$(cat "$PLUGIN/LICENSE")" "$(cat "$REPO/core/wootingd/LICENSE")"
 assert_contains "UPSTREAM.md names the source and plan" "$(cat "$PLUGIN/UPSTREAM.md")" "commit \`184f6fabf7f9b54c9bd48870cfd64596f086cfc7\`"
 assert_contains "UPSTREAM.md names plan 099" "$(cat "$PLUGIN/UPSTREAM.md")" "plan \`plans/099-adopt-wooting.md\`"
 NOTICE="$(cat "$REPO/NOTICE.md")"
@@ -103,7 +103,7 @@ assert_eq "the manifest keeps the original's settings and defaults" '{"hideWhenA
 assert_eq "no compat module" "" "$(grep -rnE '^import qs\.(Commons|Ui|Common|Services|Widgets|Modules)\b' "$PLUGIN" --include='*.qml' || true)"
 assert_eq "no Omarchy command or path in code" "" \
     "$(grep -rnE '"omarchy[a-z-]*"|OMARCHY_PATH|omarchy-shell|\.config/omarchy' "$PLUGIN" --include='*.qml' --include='*.js' | grep -vE '^[^:]+:[0-9]+:\s*//' || true)"
-assert_eq "no colour literal in the plugin's QML" "" "$(grep -rnE '"#[0-9a-fA-F]{3,8}"|Qt\.rgba\(' "$PLUGIN" --include='*.qml' || true)"
+assert_eq "no color literal in the plugin's QML" "" "$(grep -rnE '"#[0-9a-fA-F]{3,8}"|Qt\.rgba\(' "$PLUGIN" --include='*.qml' || true)"
 assert_eq "no privilege escalation" "" "$(grep -rnE '"(sudo|pkexec|run0|doas)"' "$PLUGIN" --include='*.qml' --include='*.js' || true)"
 assert_eq "outside text is never rich text" "" "$(grep -rn 'Text.RichText\|Text.StyledText' "$PLUGIN" --include='*.qml' || true)"
 assert_eq "one Timer, a marked bounded retry" "1|// haseen:ui-timeout" \
@@ -329,7 +329,7 @@ else
 
     fake_start cli8 --error 'device did not answer'
     wrun status
-    assert_eq "an unrecognised daemon error is exit 1" "1|wooting: device did not answer" "$STATUS|$WERR"
+    assert_eq "an unrecognized daemon error is exit 1" "1|wooting: device did not answer" "$STATUS|$WERR"
     fake_start cli9 --silent
     start=$(date +%s%N)
     WOOTING_IPC_TIMEOUT=0.5 wrun get
@@ -874,10 +874,10 @@ QML
     assert_eq "no keyboard: the widget takes no room" '{"shown":false,"width":0}' "$(result before)"
     # hideWhenAbsent off keeps the cell, dimmed as its siblings dim (plan 237).
     assert_eq "hideWhenAbsent off, no keyboard: the glyph stays, dimmed" '{"shown":true,"muted":true}' "$(result kept-absent)"
-    assert_eq "and in the bar colour once the keyboard is there" '{"shown":true,"live":true}' "$(result kept-present)"
+    assert_eq "and in the bar color once the keyboard is there" '{"shown":true,"live":true}' "$(result kept-present)"
     assert_eq "the daemon appears: the widget shows the short name, the panel lists the stored profiles" \
         '{"shown":true,"text":"Typing","profiles":["1 Typing Profile","Profile 2","Profile 3","Profile 4"],"active":0}' "$(result after)"
-    assert_eq "each profile row shows its own settings and colour, and nothing it does not know (plan 153)" \
+    assert_eq "each profile row shows its own settings and color, and nothing it does not know (plan 153)" \
         '["Actuation 2.50 mm · Rapid Trigger off|","Actuation 1.00 mm · Continuous Rapid Trigger 0.40 mm|","Actuation 1.60 mm · Rapid Trigger off · Tachyon Mode|#ffd45c","|"]' \
         "$(result rows)"
     assert_eq "a switch from the panel reaches the bar through the daemon" '{"text":"Profile 3","widget":2,"panel":2,"pending":-1}' "$(result switched)"

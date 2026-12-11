@@ -65,7 +65,7 @@ exit 0'
     stub rclone 'echo "rclone $*" >>"$CALLS"; [ "$1" = link ] && echo "https://r2.example.com/shot.png"; exit 0'
     # Like the real one, it reads the whole picture before it answers when
     # the picture comes on stdin, so grim never writes into a closed pipe.
-    stub tesseract 'echo "tesseract $*" >>"$CALLS"; [ "$1" = stdin ] && cat >/dev/null; printf "%s" "${TESS_TEXT:-recognised text}"'
+    stub tesseract 'echo "tesseract $*" >>"$CALLS"; [ "$1" = stdin ] && cat >/dev/null; printf "%s" "${TESS_TEXT:-recognized text}"'
     # Records argv, the bytes of each quoted file part (-F name=@"path"), the
     # path of a header file it is asked to write, and the curl config read on
     # stdin; answers with $CURL_BODY and $CURL_HEADERS. -w (used only by the
@@ -302,7 +302,7 @@ link_expire = "1d"'
 capture haseen upload "$SHOT" --backend rclone
 assert_eq "rclone returns the link" "https://r2.example.com/shot.png" "$OUTPUT"
 assert_contains "rclone copies first" "$(calls)" "rclone copyto $SHOT r2:bucket/shots/shot.png"
-assert_contains "rclone link honours the expiry" "$(calls)" "rclone link r2:bucket/shots/shot.png --expire 1d"
+assert_contains "rclone link honors the expiry" "$(calls)" "rclone link r2:bucket/shots/shot.png --expire 1d"
 assert_not_contains "rclone needs no curl" "$(calls)" "curl "
 
 # --- a world-readable credentials file is reported ---------------------------
@@ -556,9 +556,9 @@ capture haseen capture text --image "$SHOT"
 assert_status "capture text on an image succeeds" 0 "$STATUS"
 assert_contains "the real OCR argv matches the plan" "$(calls)" \
     "tesseract $SHOT stdout $OCR_ARGV"
-assert_contains "the text lands on the clipboard" "$(calls)" "wl-copy : recognised text"
-assert_not_contains "the recognised text is never put in a notification" \
-    "$(grep notify-send "$CALLS")" "recognised text"
+assert_contains "the text lands on the clipboard" "$(calls)" "wl-copy : recognized text"
+assert_not_contains "the recognized text is never put in a notification" \
+    "$(grep notify-send "$CALLS")" "recognized text"
 TESS_TEXT="   " capture haseen capture text --image "$SHOT"
 assert_status "empty OCR output fails" 1 "$STATUS"
 
@@ -587,21 +587,21 @@ assert_status "an unknown provider is a usage error" 2 "$STATUS"
 cap_sandbox search-text
 capture haseen search screen --print
 assert_status "the local path succeeds" 0 "$STATUS"
-assert_eq "it prints what it read" "recognised text" "$OUTPUT"
+assert_eq "it prints what it read" "recognized text" "$OUTPUT"
 assert_contains "it froze the screen" "$(calls)" "hyprpicker -r -z"
 assert_contains "the OCR argv is the measured one" "$(calls)" "tesseract stdin stdout $OCR_ARGV"
-assert_contains "the text is copied" "$(calls)" "wl-copy : recognised text"
+assert_contains "the text is copied" "$(calls)" "wl-copy : recognized text"
 assert_not_contains "nothing was uploaded" "$(calls)" "curl"
 assert_not_contains "and no browser was opened" "$(calls)" "xdg-open"
 capture haseen search screen --search
 assert_status "--search succeeds" 0 "$STATUS"
 assert_eq "--search says nothing on stdout" "" "$OUTPUT"
-assert_contains "--search opens a text search" "$(calls)" "xdg-open https://www.google.com/search?q=recognised%20text"
+assert_contains "--search opens a text search" "$(calls)" "xdg-open https://www.google.com/search?q=recognized%20text"
 # A grim that writes late still reaches the OCR under pipefail (the tesseract
 # stub, like the real one, reads all of stdin before it answers).
 GRIM_DELAY=0.3 capture haseen search screen --geometry "0,0 10x10" --print
 assert_status "a slow grim still reaches the OCR" 0 "$STATUS"
-assert_eq "and its text is read" "recognised text" "$OUTPUT"
+assert_eq "and its text is read" "recognized text" "$OUTPUT"
 # Its notifications are in the interface language (plan 200).
 mkdir -p "$XDG_CONFIG_HOME/haseen"
 echo ar >"$XDG_CONFIG_HOME/haseen/language"
@@ -818,7 +818,7 @@ CURL_RC=22 CURL_BODY=refused TMPDIR=$tmp capture haseen capture screenshot --geo
 assert_status "a failed upload fails the capture" 1 "$STATUS"
 assert_eq "a failed upload leaves no temporary file" "" "$(find "$tmp" -mindepth 1)"
 TMPDIR=$tmp capture haseen capture screenshot --geometry "0,0 10x10" --edit --no-save
-assert_eq "a cancelled edit leaves no temporary file" "" "$(find "$tmp" -mindepth 1)"
+assert_eq "a canceled edit leaves no temporary file" "" "$(find "$tmp" -mindepth 1)"
 
 # --- the seed ----------------------------------------------------------------
 cap_sandbox capture-seed

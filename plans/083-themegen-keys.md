@@ -1,4 +1,4 @@
-# Plan 083: theme generator keys, Wallhaven scroll, bigger previews, centred
+# Plan 083: theme generator keys, Wallhaven scroll, bigger previews, centered
 
 ## Status
 
@@ -28,7 +28,7 @@
   its height (`Panel.qml:56`). The palette mock spans two thumbnails at 2:1 (`mockWidth`, :59; was 26 × 13 em).
   At 1536 × 864 the card is 193 px (height cap). `ImageCard.qml:47-48` now decodes both sides at the card's size
   × `pixelRatio`, so a crop of a wide picture is never scaled up from a width-only decode.
-- **Centred.** `manifest.json` `placement` (string, default `center`, as haseen.menu declares it);
+- **Centered.** `manifest.json` `placement` (string, default `center`, as haseen.menu declares it);
   `PanelPopup.qml:27` → `PanelPlacement.js:56` anchors nothing for `center`.
 - **Keys** (`Panel.qml:83-230`, header comment :19-30). Three stages, `stage` = search | images | palette:
   - search: the field has the focus; every letter, h/j/k/l included, is text. Enter (on Wallhaven a search
@@ -78,7 +78,7 @@ images (no network), matugen stubbed, keys from the nest-only virtual keyboard: 
 ## Rejected
 
 - Restoring contentY by hand after a reassignment: keeps the cause and flickers.
-- Downloading on every arrow (the old behaviour): a download per key press; Enter now downloads.
+- Downloading on every arrow (the old behavior): a download per key press; Enter now downloads.
 - Shift+Tab as "back": Tab already flips the mode; Backspace is the one back key.
 - Switching to Wallhaven's larger thumbnails: a CLI change (plan 072); see below.
 

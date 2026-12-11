@@ -36,10 +36,10 @@ logo in all of these places. Three original marks were drawn for haseen
   `share/haseen/lib/branding.sh` and `share/haseen/shell/Haseen/Branding.qml`
   read the setting with one rule: anything but the three names is kufic. A
   broken user file does not stop `haseen about --logo` or the splash.
-- **Colour from the theme.** The shell uses the software renderer, so it has no
-  shader recolouring (the reason is noted in
+- **Color from the theme.** The shell uses the software renderer, so it has no
+  shader recoloring (the reason is noted in
   `share/haseen/shell/plugins/haseen.tray/TrayIcon.qml:3`).
-  `Haseen/Widgets/BrandImage.qml` writes a `Theme` colour into the SVG text and
+  `Haseen/Widgets/BrandImage.qml` writes a `Theme` color into the SVG text and
   loads it as a data URL.
 - **Where it shows:**
   - the menu header (the symbolic mark in `Theme.accent` at the top level);
@@ -48,7 +48,7 @@ logo in all of these places. Three original marks were drawn for haseen
   - `haseen about --logo` (logo, then facts);
   - the screensaver default, in both the ttfx and the native style;
   - the boot splash: `haseen plymouth set` renders `mark.svg` in the accent
-    colour to `logo.png` with ImageMagick and installs it beside the script.
+    color to `logo.png` with ImageMagick and installs it beside the script.
     The script draws it above the password prompt. Dry run prints the render
     and the install, and runs nothing;
   - the app icon: `install.sh` installs `hicolor/scalable/apps/haseen.svg`
@@ -66,7 +66,7 @@ logo in all of these places. Three original marks were drawn for haseen
 ## Rejected
 
 - **One mark only.** The owner asked for all three.
-- **MultiEffect/ColorOverlay recolouring.** Needs shaders; the shell renders
+- **MultiEffect/ColorOverlay recoloring.** Needs shaders; the shell renders
   with `QT_QUICK_BACKEND=software`.
 - **PNG assets in the repository.** The splash has shipped no binary assets
   since plan 036; the PNG is rendered at install time instead.

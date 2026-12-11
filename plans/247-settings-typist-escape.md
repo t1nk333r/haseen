@@ -132,7 +132,7 @@ Runs:
 - `tools/lint.sh`: lint OK; `tools/check-docs.sh`: check-docs OK; `tools/i18n.py check`: fresh and complete for en, ar.
 - Rendered offscreen (`grabToImage`, software renderer): the open question
   sits under the header with Keep and Discard on its right and the hint below,
-  in Theme colours and Omarchy type roles (`body`, `bodySmall`).
+  in Theme colors and Omarchy type roles (`body`, `bodySmall`).
 
 ## Owner steps
 

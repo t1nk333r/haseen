@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# haseen:summary Keep the boot splash in the current theme's colours and mark, rebuilt in the background
+# haseen:summary Keep the boot splash in the current theme's colors and mark, rebuilt in the background
 # haseen:args [on|off|status|now] [--dry-run] [--yes]
 #
 # Plan 110 (owner, 2026-10-22: "In the background"). lib/plymouth.sh says how
@@ -19,7 +19,7 @@ usage() {
     cat <<EOF
 Usage: haseen plymouth follow [on|off|status|now] [--dry-run] [--yes]
 
-Keeps the boot splash in the current theme's colours and haseen's mark.
+Keeps the boot splash in the current theme's colors and haseen's mark.
 Once a theme or mark has stayed applied about 2 minutes, the boot image is
 rebuilt in the background at idle priority, without a password: quick theme
 flicking rebuilds nothing, a shutdown waits for a rebuild that has begun,
@@ -38,7 +38,7 @@ and only a failure is notified.
           reboot and shutdown run it first, so the next boot shows the theme
           in use.
 
-The root side reads nothing in your home: the colours and the mark travel
+The root side reads nothing in your home: the colors and the mark travel
 in the unit's name (haseen-splash@BG-FG-ACCENT-MARK.service), which it parses
 again. It is not set up from a tree a user can write (install haseen as root),
 nor on a machine that checks its boot files (Secure Boot on, sbctl keys, an
@@ -160,7 +160,7 @@ now() {
     info "rebuilding the boot splash in the current theme first"
     if have notify-send; then
         run notify-send -a haseen -i haseen "$(i18n "Updating the boot splash")" \
-            "$(i18n "The current theme's colours go into the boot image first.")" || true
+            "$(i18n "The current theme's colors go into the boot image first.")" || true
     fi
     run timeout 5m systemctl --user start "${PLYMOUTH_FOLLOW_TIMER%.timer}.service"
 }

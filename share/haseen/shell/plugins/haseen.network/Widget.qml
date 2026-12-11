@@ -1,8 +1,8 @@
 // Adapted from Omarchy shell/plugins/panels/network/Panel.qml (the bar
 // button). MIT, Copyright (c) David Heinemeier Hansson.
-// haseen: BarButton, optional name. Disconnected keeps the bar colour and
+// haseen: BarButton, optional name. Disconnected keeps the bar color and
 // shows its own glyph; a limited or captive-portal link takes the bar's
-// active colour, as Omarchy 4.6 marks it `active` (Panel.qml:1286-1291;
+// active color, as Omarchy 4.6 marks it `active` (Panel.qml:1286-1291;
 // WidgetButton activeColor is bar.active; plan 220). Its hover text says
 // why, as Omarchy's tooltipText does (Panel.qml:1292-1293; plan 243).
 import QtQuick

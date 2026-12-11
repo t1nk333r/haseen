@@ -294,8 +294,8 @@ assert_dry_pure "mirror with no phone" "$OUTPUT"
 
 stub adb 'echo "List of devices attached"; echo "1A2B3C4D	unauthorized"'
 capture env HASEEN_SYSROOT="$APPLIED" haseen mobile mirror --dry-run
-assert_status "mirror with an unauthorised phone" 1 "$STATUS"
-assert_contains "mirror names the authorisation prompt" "$OUTPUT" "has not authorised this computer"
+assert_status "mirror with an unauthorized phone" 1 "$STATUS"
+assert_contains "mirror names the authorization prompt" "$OUTPUT" "has not authorized this computer"
 
 stub adb 'echo "List of devices attached"; echo "1A2B3C4D	device"'
 capture env HASEEN_SYSROOT="$APPLIED" haseen mobile mirror --dry-run
@@ -311,7 +311,7 @@ capture env HASEEN_SYSROOT="$APPLIED" haseen mobile mirror --dry-run
 assert_status "mirror refuses to guess between phones" 1 "$STATUS"
 assert_contains "mirror asks for --serial" "$OUTPUT" "pick one with --serial ID"
 capture env HASEEN_SYSROOT="$APPLIED" haseen mobile mirror --serial 9Z8Y7X --dry-run
-assert_eq "mirror honours --serial" "DRYRUN: scrcpy --serial 9Z8Y7X" "$OUTPUT"
+assert_eq "mirror honors --serial" "DRYRUN: scrcpy --serial 9Z8Y7X" "$OUTPUT"
 capture env HASEEN_SYSROOT="$APPLIED" haseen mobile mirror --serial nope --dry-run
 assert_status "mirror checks the serial" 1 "$STATUS"
 assert_contains "mirror names the unknown serial" "$OUTPUT" "device 'nope' is not in adb's list"
@@ -378,7 +378,7 @@ assert_contains "mirror loads v4l2loopback through run_root" "$OUTPUT" \
     "DRYRUN: sudo modprobe v4l2loopback exclusive_caps=1 card_label=haseen-phone"
 assert_contains "mirror predicts the next free index" "$OUTPUT" "webcam sink: /dev/video2"
 capture env HASEEN_SYSROOT="$APPLIED" haseen mobile mirror --v4l2=/dev/video9 --dry-run
-assert_contains "mirror honours an explicit sink" "$OUTPUT" "DRYRUN: scrcpy --v4l2-sink=/dev/video9"
+assert_contains "mirror honors an explicit sink" "$OUTPUT" "DRYRUN: scrcpy --v4l2-sink=/dev/video9"
 
 # --- haseen mobile backup -----------------------------------------------------
 sandbox mobile-backup
@@ -423,14 +423,14 @@ assert_contains "backup runs idevicebackup2 --full" "$OUTPUT" \
     "DRYRUN: idevicebackup2 --udid 00008110-001234567890ABCD backup --full $HOME/Backups/ios"
 assert_contains "backup prints the restore command" "$OUTPUT" "Restore with: idevicebackup2 --udid"
 capture haseen mobile backup "$SANDBOX/elsewhere" --dry-run
-assert_contains "backup honours a directory argument" "$OUTPUT" "backup --full $SANDBOX/elsewhere"
+assert_contains "backup honors a directory argument" "$OUTPUT" "backup --full $SANDBOX/elsewhere"
 
 stub idevice_id 'echo 00008110-001234567890ABCD; echo 00008120-00FEDCBA098765'
 capture haseen mobile backup --dry-run
 assert_status "backup refuses to guess between iPhones" 1 "$STATUS"
 assert_contains "backup asks for --udid" "$OUTPUT" "pick one with --udid UDID"
 capture haseen mobile backup --udid 00008120-00FEDCBA098765 --dry-run
-assert_contains "backup honours --udid" "$OUTPUT" "--udid 00008120-00FEDCBA098765 backup --full"
+assert_contains "backup honors --udid" "$OUTPUT" "--udid 00008120-00FEDCBA098765 backup --full"
 capture haseen mobile backup --udid nope --dry-run
 assert_status "backup checks the udid" 1 "$STATUS"
 assert_contains "backup names the unknown udid" "$OUTPUT" "device 'nope' is not attached"

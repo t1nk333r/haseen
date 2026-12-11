@@ -77,11 +77,11 @@ Standing decisions kept: nothing new on screen, no new plugin, no setting.
   each binding on a null service, because the preview's loader sets
   `service` only after it creates the window (`Service.qml` LazyLoader).
 - `Service.qml:464-467`: the lock surface builds a `ServiceLockView` with
-  `service: root` and keeps its own `onAttemptCancelled` (Escape during a
+  `service: root` and keeps its own `onAttemptCanceled` (Escape during a
   check).
 - `PreviewWindow.qml:29-34`: the preview builds a `ServiceLockView` with
-  `service: win.service`, `preview: true` and keeps its own `onCancelled`
-  (Escape closes the preview). Each view's behaviour is unchanged. Before,
+  `service: win.service`, `preview: true` and keeps its own `onCanceled`
+  (Escape closes the preview). Each view's behavior is unchanged. Before,
   the surface's bindings had no null guard, because `root` was always there.
   Now they share the preview's guarded form, which gives the same values
   whenever the service is set.

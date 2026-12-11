@@ -20,7 +20,7 @@ haseen's themes like the LazyVim config does.
 
 ## The owner's repository (read at `e6ef714`, 2025-12-23)
 
-- **Licence:** none. The repo has no LICENSE file, and the GitHub API reports
+- **License:** none. The repo has no LICENSE file, and the GitHub API reports
   `"license": null`.
 - **Not LazyVim.** It is a plain lazy.nvim config:
   - `init.lua` requires `core`, which loads `options`, `keymap` (leader `,`)
@@ -38,7 +38,7 @@ haseen's themes like the LazyVim config does.
     (format on save), nvim-lint, schemastore, navic, trouble.
   - Git: gitsigns, lazygit.
   - Markdown: render-markdown.
-  - Colours: `colourscheme.lua` loads everforest at startup and makes the
+  - Colors: `colourscheme.lua` loads everforest at startup and makes the
     window separators transparent.
 - **Personal parts:**
   - Two `BufWritePost` autocommands, each defined twice: `aliasesrc.fish`
@@ -76,7 +76,7 @@ haseen.nvim replaces it only if the owner runs `haseen setup nvim --replace`.
 ## Decision
 
 - **Fetched at a pinned commit, not vendored.**
-  - Without a licence, haseen (MIT) cannot carry the files. A clone on the
+  - Without a license, haseen (MIT) cannot carry the files. A clone on the
     user's machine ships none of them.
   - The owner's repo stays the one source for his machines and for haseen,
     and a new pin picks up his changes.
@@ -109,7 +109,7 @@ haseen.nvim replaces it only if the owner runs `haseen setup nvim --replace`.
   re-applies never seed, so deleting `~/.config/nvim` is respected.
 - **Theme bridge** `share/haseen/default/nvim/haseen-colorscheme.lua`
   (haseen's own code, linked):
-  - haseen's theme specs carry the colourscheme on a `LazyVim/LazyVim`
+  - haseen's theme specs carry the colorscheme on a `LazyVim/LazyVim`
     entry. The bridge returns `{ "LazyVim/LazyVim", enabled = false }`, so
     lazy never clones LazyVim.
   - On `User LazyDone` it applies `opts.colorscheme` from `plugins.theme`.
@@ -129,7 +129,7 @@ haseen.nvim replaces it only if the owner runs `haseen setup nvim --replace`.
 
 Rejected:
 
-- **Vendoring:** there is no licence (see above).
+- **Vendoring:** there is no license (see above).
 - **Seeding from the desktop layer:** a layer re-apply would clone again
   after the user deleted the config. A fresh install is the moment the
   owner asked for.
@@ -154,7 +154,7 @@ Rejected:
       left;
     - a later `theme set` changes no link.
   - Headless nvim with a stub lazy.nvim (imports `lua/plugins` sorted, loads
-    the theme's colours from `ColorSchemePre`, fires `LazyDone`): every spec
+    the theme's colors from `ColorSchemePre`, fires `LazyDone`): every spec
     is imported, `g:colors_name` is the theme's, LazyVim is disabled, and
     there is no error. With `nested` removed this check fails with `E185`.
   - Existing config:

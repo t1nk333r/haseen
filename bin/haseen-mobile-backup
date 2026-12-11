@@ -127,7 +127,7 @@ false) warn "backup encryption: OFF on this phone, so the backup is plaintext. T
 *) warn "backup encryption: unknown (the phone did not report WillEncrypt); haseen does not change it" ;;
 esac
 info "a first full backup copies everything on the phone and can take a long time; leave it plugged in and unlocked"
-confirm "Back up $udid to $dir?" || die "cancelled"
+confirm "Back up $udid to $dir?" || die "canceled"
 
 # umask 077: idevicebackup2 creates its directories 0755 and its files with
 # the default mode, so the mask is what keeps them private.

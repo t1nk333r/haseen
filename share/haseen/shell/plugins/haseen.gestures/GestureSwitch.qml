@@ -1,7 +1,7 @@
 import QtQuick
 import qs.Haseen
 
-// A labelled on/off row in the gestures panel, with an optional one-line
+// A labeled on/off row in the gestures panel, with an optional one-line
 // explanation under the label. The whole row takes the click (plan 231), as
 // the display panel's rows do, not only the track. Theme tokens only.
 Item {

@@ -3,7 +3,7 @@
 #
 # Three original marks ship in share/haseen/branding/<mark>/ (kufic, shield,
 # gate), each as mark.svg, symbolic.svg (16 px grid), symbolic-24.svg and
-# wordmark.svg, filled with currentColor so the reader colours them, plus a
+# wordmark.svg, filled with currentColor so the reader colors them, plus a
 # terminal rendering in share/haseen/branding/logo-<mark>.txt. The choice is
 # `branding.mark` in shell.json, read here and in Haseen/Branding.qml with the
 # same rule: an unknown or missing value is kufic.
@@ -49,13 +49,13 @@ branding_file() {
 }
 
 # branding_svg KIND COLOR [MARK] — the SVG with currentColor replaced by COLOR,
-# for readers that cannot colour it themselves (plymouth, the app icon).
+# for readers that cannot color it themselves (plymouth, the app icon).
 branding_svg() {
     sed "s/currentColor/$2/g" "$(branding_file "$1" "${3:-}")"
 }
 
 # branding_accent — the current theme's accent as #rrggbb (the app icon's
-# colour), or a neutral grey readable on light and dark backgrounds.
+# color), or a neutral gray readable on light and dark backgrounds.
 branding_accent() {
     local colors="$HASEEN_USER_STATE/current/theme/colors.toml" accent=""
     [[ -r $colors ]] &&

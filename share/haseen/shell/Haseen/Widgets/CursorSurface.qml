@@ -16,7 +16,7 @@ Rectangle {
     property bool bordered: false
     property color foreground: Theme.foreground
     property color accent: Theme.accent
-    // The row's colour at rest: transparent on a plain card, or a panel's
+    // The row's color at rest: transparent on a plain card, or a panel's
     // surface where its rows sat on one before (kblayout).
     property color background: "transparent"
 

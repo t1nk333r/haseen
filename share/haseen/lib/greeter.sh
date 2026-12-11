@@ -24,7 +24,7 @@ GREETER_CHOICE_FILE=/etc/haseen/greeter
 # shellcheck disable=SC2034  # read by bin/haseen-greeter and bin/haseen-setup-greeter
 GREETER_STATE_DIR=/var/lib/haseen/greeter
 # Same marker layers/desktop stamps on the files it owns: `haseen setup
-# greeter` and a layer apply write this file, and both must recognise it.
+# greeter` and a layer apply write this file, and both must recognize it.
 GREETER_MARKER="# Written by haseen layers/desktop"
 
 GREETER_AUTOLOGIN_FILE=/etc/haseen/autologin

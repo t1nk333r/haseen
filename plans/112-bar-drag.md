@@ -39,7 +39,7 @@ because "outside it every press belongs to the widget"
 (`plans/051-io-round-5.md:31-32`; `docs/architecture.md:366-369` at 6cdaf97).
 Both now coexist: the bar move starts only on a 200 ms hold or a drag past
 the threshold, a double click is two short presses and a right click another
-button, and a widget drag starts only once a press has travelled past the
+button, and a widget drag starts only once a press has traveled past the
 threshold, so a press that does not travel stays the widget's.
 
 ## Problem
@@ -75,7 +75,7 @@ A read-only sparse clone of `v4.5.0-rc1` (03ff1eff3812933f7088484533784d2f63eaf1
   (`:2064`), `pressAndHoldInterval: 200` (`:2066`) or the threshold;
   `beginBarMove`…`finishBarMove` (`:589-616`); the edge from
   `nearestScreenEdge` (`:577`), which splits the screen along its diagonals in
-  normalised space; a preview per edge in an input-less overlay
+  normalized space; a preview per edge in an input-less overlay
   (`BarMoveGhostPanel` `:1805`).
 
 haseen keeps its widgets' own pointer handling (and that of Omarchy and DMS
@@ -236,7 +236,7 @@ and `position` now names the drags.
   `TestEvent`: left, right, middle clicks and the wheel on a native,
   BarButton, TapHandler, Omarchy-hosted and DMS-hosted widget; a press moving
   6 px stays a click; double clicks; drag within a section (room, folded cell,
-  cancelled press, ghost, the move), across sections (same instance, built
+  canceled press, ghost, the move), across sections (same instance, built
   once, nothing destroyed), onto the chevron, out of and into a stand-in
   overflow panel (the real `BarOverflowCell`s), cancel by letting go off the
   bar and by Escape's path; `drag.target`, `preventStealing`, a `Slider` and

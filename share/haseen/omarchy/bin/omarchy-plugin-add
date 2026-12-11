@@ -60,7 +60,7 @@ done
 if [[ -z $url ]]; then
     interactive ||
         fail "a git URL is required (e.g. omarchy-plugin-add https://github.com/acme/omarchy-weather.git)"
-    read -r -p "Git URL of the plugin repo: " url || fail "cancelled"
+    read -r -p "Git URL of the plugin repo: " url || fail "canceled"
     [[ -n $url ]] || fail "a git URL is required"
 fi
 

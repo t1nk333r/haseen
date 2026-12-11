@@ -15,7 +15,7 @@
 ## Why
 
 Plan 122 made the launcher's card the menu's size. Its *place* still differed:
-`haseen.menu` opens in overlay mode and centres its card,
+`haseen.menu` opens in overlay mode and centers its card,
 `centeredTop = max(gapsOut, (areaHeight - cardHeight) / 2)`
 (`plugins/haseen.menu/Panel.qml:171-175`), while the launcher declared no
 `placement`, so `PanelPlacement.place()` anchored it to the bar's edge with
@@ -27,9 +27,9 @@ the middle.
 
 - `haseen.launcher`'s manifest declares `placement`, default **`center`**.
   `PanelPlacement.place()` returns no anchors for it
-  (`PanelPlacement.js:52-53`), so the compositor centres the card on the
+  (`PanelPlacement.js:52-53`), so the compositor centers the card on the
   screen — the same middle the menu's formula computes.
-- `"bar"` stays available as the old behaviour (a panel under the bar) for
+- `"bar"` stays available as the old behavior (a panel under the bar) for
   anyone who preferred it; no other value is documented.
 
 ## Evidence

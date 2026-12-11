@@ -66,7 +66,7 @@ function restricted(connectivity) {
 }
 
 // The bar button's hover text: behind a portal or on a limited link it says
-// why the icon took the active colour; otherwise nothing (Omarchy's
+// why the icon took the active color; otherwise nothing (Omarchy's
 // network/Panel.qml:1292-1293, plan 243).
 function barHint(connectivity) {
     if (connectivity === "portal")
@@ -533,7 +533,7 @@ function parseQr(raw) {
 }
 
 // One SVG path for the dark modules, a rectangle per horizontal run, so a
-// single Shape fills them together: no seams between neighbours at a
+// single Shape fills them together: no seams between neighbors at a
 // fractional scale, where a Canvas or a layer draws wrong (plan 156).
 function qrPath(rows, module) {
     const m = Number(module) || 0;

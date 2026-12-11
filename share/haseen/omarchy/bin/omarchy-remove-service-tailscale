@@ -5,7 +5,7 @@
 # shell when the user enabled it there, and remove the Tailscale web app.
 # Adapted from Omarchy bin/omarchy-remove-service-tailscale (MIT, Copyright
 # (c) David Heinemeier Hansson): the steps are Omarchy's; sudo systemctl and
-# omarchy-pkg-drop -> haseen's catalogue removal (which disables tailscaled),
+# omarchy-pkg-drop -> haseen's catalog removal (which disables tailscaled),
 # omarchy-plugin-disable -> haseen plugin disable; the receiver unit is only
 # disabled, its file is Omarchy's; --dry-run prints the plan (plan 093).
 set -Eeuo pipefail

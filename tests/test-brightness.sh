@@ -16,7 +16,7 @@
 # (plan 077): list/get over a fixture sysfs tree under HASEEN_SYSROOT, the
 # brightnessctl and ddcutil calls recorded by stubs (the brightnessctl stub
 # writes the fixture as the real one writes sysfs; the ddcutil stub answers
-# detect/getvcp from files), the percent maths and clamping, the DDC bus
+# detect/getvcp from files), the percent math and clamping, the DDC bus
 # cache, the dry run, the setup step, the manifest and default, the panel's
 # Model.js under the real Qt JS engine, and the panel itself in the real
 # Quickshell engine against the same fixture.
@@ -204,7 +204,7 @@ assert_eq "no connector: the bus names it" "ddc:i2c-9${T}ddc${T}40${T}40${T}100$
 detect_output 9
 capture haseen brightness list --kind ddc --rescan
 
-# --- set: percent maths and clamping (brightnessctl gets raw values) ---------------------
+# --- set: percent math and clamping (brightnessctl gets raw values) ---------------------
 last_call() { calls | tail -n1; }
 setb() { printf '%s\n' "$1" >"$BL/brightness" && printf '%s\n' "$1" >"$BL/actual_brightness"; }
 reset_log

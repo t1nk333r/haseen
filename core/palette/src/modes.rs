@@ -103,7 +103,7 @@ pub fn generate_by_mode(
     }
 }
 
-/// Every ANSI colour (1-6) reaches WCAG AA against the background.
+/// Every ANSI color (1-6) reaches WCAG AA against the background.
 pub fn normalize_brightness(mut p: Palette) -> Palette {
     for i in 1..=6 {
         if color::contrast_ratio(&p[0], &p[i]) < MIN_CONTRAST_RATIO {
@@ -136,7 +136,7 @@ fn pull_hue_toward(hue: f64, target: f64, strength: f64) -> f64 {
     fmod(hue + diff * strength + 360.0, 360.0)
 }
 
-/// The hue of the most chromatic dominant colour (0 when all are grey).
+/// The hue of the most chromatic dominant color (0 when all are gray).
 fn dominant_hue(dominant: &[String]) -> f64 {
     let mut hue = 0.0;
     let mut best = 0.0;
@@ -150,7 +150,7 @@ fn dominant_hue(dominant: &[String]) -> f64 {
     hue
 }
 
-/// A grey for comments (slot 8) that reads against the background.
+/// A gray for comments (slot 8) that reads against the background.
 pub fn comment_color(bg: &str) -> String {
     let bg_lab = color::hex_to_oklab(bg);
     let bg_lch = color::oklab_to_oklch(bg_lab);
@@ -227,7 +227,7 @@ fn extract_chromatic_hues(dominant: &[String], weights: Option<&[f64]>, light: b
     p[7] = fg;
     let assignments = find_optimal_ansi_assignment(dominant, &used, light);
     for (i, a) in assignments.iter().enumerate() {
-        // At least 8 colours and at most 2 taken: all six are filled.
+        // At least 8 colors and at most 2 taken: all six are filled.
         let pi = a.expect("every ANSI slot is assigned");
         p[i + 1] = dominant[pi].clone();
         used[pi] = true;
@@ -260,7 +260,7 @@ struct HueCluster {
     hue: f64,
 }
 
-/// 30-degree bands of the chromatic dominant colours, weighted by coverage,
+/// 30-degree bands of the chromatic dominant colors, weighted by coverage,
 /// that carry at least MIN_ACCENT_HUE_SUPPORT of the frame.
 fn supported_hue_clusters(dominant: &[String], weights: Option<&[f64]>) -> Vec<HueCluster> {
     const BINS: usize = 12;
@@ -580,7 +580,7 @@ fn synthesize_mono_bg_if_muddy(bg: &str, light: bool) -> String {
     color::oklch_to_hex(lch(0.14, gomath::min(l.c, 0.06), l.h))
 }
 
-/// The chroma-weighted mean hue of mostly grey colours, if the image has a
+/// The chroma-weighted mean hue of mostly gray colors, if the image has a
 /// cast above JPEG noise.
 fn detect_monochrome_tint(colors: &[String]) -> Option<f64> {
     if colors.is_empty() {
@@ -609,7 +609,7 @@ fn detect_monochrome_tint(colors: &[String]) -> Option<f64> {
     ))
 }
 
-/// About the 90th percentile chroma of the dominant colours.
+/// About the 90th percentile chroma of the dominant colors.
 fn salient_chroma(colors: &[String]) -> f64 {
     if colors.is_empty() {
         return 0.0;
@@ -684,7 +684,7 @@ fn monochromatic(colors: &[String], light: bool) -> Palette {
     }
 }
 
-/// The first neutral grey lightness, scanning away from the background in
+/// The first neutral gray lightness, scanning away from the background in
 /// steps of 0.01, that reaches the ratio.
 fn neutral_readable_l(bg: &str, light: bool, ratio: f64) -> f64 {
     let gray = |l: f64| color::oklch_to_hex(lch(l, 0.0, 0.0));

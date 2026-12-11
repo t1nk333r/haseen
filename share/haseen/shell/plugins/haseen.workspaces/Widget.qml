@@ -12,8 +12,8 @@ import "Workspaces.js" as Ws
 //   - workspaces 1..persistent always show; other existing ones up to 10 join;
 //   - the active workspace shows Omarchy's tiling glyph, drawn at the bar's
 //     icon size (OpticalGlyph), empty ones are dimmed to 0.5 and the change
-//     fades over 140 ms, 10 is labelled "0", urgent ones take the bar's
-//     active colour (Theme.bar.active; Omarchy has no urgent state);
+//     fades over 140 ms, 10 is labeled "0", urgent ones take the bar's
+//     active color (Theme.bar.active; Omarchy has no urgent state);
 //   - Omarchy's cells (Workspaces.qml:242-280, v4.6.0-rc2; plan 220): 20 px
 //     each, 1 px apart (2 px in a side bar), 1.5 px after the last, a press
 //     that shrinks the label to 0.9 and a pointing hand, no hover fill. Its
@@ -28,7 +28,7 @@ import "Workspaces.js" as Ws
 //   - click focuses, wheel walks e-1/e+1 like SUPER+wheel.
 //   - with per-monitor workspaces on (plan 105, `haseen toggle
 //     monitor-workspaces`), each bar shows its own monitor's block of ten,
-//     labelled 1-0, then any workspace only visiting from an unplugged
+//     labeled 1-0, then any workspace only visiting from an unplugged
 //     monitor, set apart by a gap; the wheel walks that row.
 // Everything comes from Hyprland's event socket (Quickshell.Hyprland); the
 // only requests are a monitor refresh on an `activespecial` event while the
@@ -184,7 +184,7 @@ Item {
                 }
             }
 
-            // Centred on the figures, not the line box, as Omarchy's labels.
+            // Centered on the figures, not the line box, as Omarchy's labels.
             Text {
                 visible: !cell.icon
                 anchors.centerIn: parent

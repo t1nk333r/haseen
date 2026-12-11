@@ -4,7 +4,7 @@ import QtQuick
 // DMS asks the compositor to blur a region behind a window; haseen draws no
 // blur (architecture 6), so this keeps the properties and functions of
 // DankMaterialShell's quickshell/Widgets/WindowBlur.qml (MIT, Copyright (c)
-// 2025 Avenge Media LLC) and does nothing. The window's own colours show.
+// 2025 Avenge Media LLC) and does nothing. The window's own colors show.
 Item {
     id: root
 

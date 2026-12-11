@@ -17,7 +17,7 @@ function canonicalHostname(raw) {
   // last label "looks like a number" - not only plain decimal ("127.0.0.1"),
   // but also 0x-prefixed hex ("0x7f.0x0.0x0.0x1" -> 127.0.0.1) and
   // leading-zero octal ("0177.0.0.1"), which a browser's URL parser (and any
-  // library replicating it) will canonicalise to a numeric/private address
+  // library replicating it) will canonicalize to a numeric/private address
   // even though this label-shape check alone would pass it through as an
   // ordinary hostname. Octal is already all-decimal-digit and so already
   // matched by the plain digit alternative; hex needs its own alternative.

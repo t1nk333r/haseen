@@ -151,6 +151,6 @@ Two ways to close the gap, for a later plan:
   forgotten stub fail inside the test instead of reaching tailscaled.
 - **Point the CLI at a dead socket instead** (`tailscale --socket=`). The
   remover calls `tailscale` with no flags, and there is no sandbox-wide
-  setting that every call would honour.
+  setting that every call would honor.
 - **Fix the survey's commands in this change.** The owner asked for the
   tailscale fix alone and a list of the rest to decide on.

@@ -36,7 +36,7 @@ assert_eq "todoist provides" "todoist" "$(jq -r '.provides | join(",")' "$M")"
 assert_eq "todoist debugIpc defaults off" "false" "$(jq -r .settings.debugIpc.default "$M")"
 assert_eq "todoist is off by default: not in the default shell.json" "" \
     "$(jq -r '[.bar.left, .bar.center, .bar.right, .services, (.plugins | keys)] | add | map(select(. == "haseen.todoist")) | .[]' "$HASEEN_PATH/default/shell.json")"
-assert_eq "todoist keeps the upstream licence" "yes" "$([[ -f $P/LICENSE && -f $P/UPSTREAM.md ]] && echo yes)"
+assert_eq "todoist keeps the upstream license" "yes" "$([[ -f $P/LICENSE && -f $P/UPSTREAM.md ]] && echo yes)"
 assert_contains "todoist LICENSE is upstream MIT" "$(cat "$P/LICENSE")" "Copyright (c) 2026 aryan-techie"
 assert_contains "NOTICE.md lists todoist" "$(cat "$REPO/NOTICE.md")" "share/haseen/shell/plugins/haseen.todoist/"
 
@@ -45,7 +45,7 @@ assert_contains "NOTICE.md lists todoist" "$(cat "$REPO/NOTICE.md")" "share/hase
 code() { (cd "$P" && grep -rnI --include='*.qml' --include='*.js' --include='*.sh' --include='*.json' --exclude-dir=tests -v -E '^\s*(//|#)' .); }
 assert_eq "todoist code has no Omarchy identifiers or imports" "" \
     "$(code | grep -E 'qs\.(Commons|Ui)\b|OMARCHY_PATH|omarchy-|"t1nk33r\.todoist"' || true)"
-assert_eq "todoist QML has no hex colours" "" "$(grep -nE '"#[0-9a-fA-F]{3,8}"' "$P"/*.qml || true)"
+assert_eq "todoist QML has no hex colors" "" "$(grep -nE '"#[0-9a-fA-F]{3,8}"' "$P"/*.qml || true)"
 assert_eq "every todoist Text is plain text" "" \
     "$(for f in "$P"/*.qml; do awk -v f="${f##*/}" '/^[[:space:]]*Text[[:space:]]*\{/ { open = FNR; plain = 0 } open && /textFormat: Text.PlainText/ { plain = 1 } open && /^[[:space:]]*\}/ { if (!plain) print f ":" open; open = 0 }' "$f"; done)"
 assert_eq "no token or header in any argv the shell builds" "" \
@@ -320,7 +320,7 @@ ShellRoot {
                 s.submitQuickAdd("pay rent @err");
                 probe.step = 21;
             } else if (probe.step === 21 && s.quickAddDone > 1 && !s.quickAddSubmitting && !s.loading) {
-                probe.seen.labelled = { error: s.errorText };
+                probe.seen.labeled = { error: s.errorText };
                 // The task is made but its labels are refused (503): the
                 // warning must outlive the refresh that follows.
                 probe.stamp = s.lastSyncedAt;
@@ -398,7 +398,7 @@ EOF
     assert_eq "engine: only the two quick adds with an @word ask for the labels" "2" "$(grep -c 'GET https://api.todoist.com/api/v1/labels?limit=200 ' "$LOG")"
     assert_contains "engine: the matched @word leaves the text Todoist parses" "$(cat "$LOG")" '--data-binary {"text":"pay rent today"}'
     assert_contains "engine: the matched label is set on the new task" "$(grep 'POST https://api.todoist.com/api/v1/tasks/104 ' "$LOG")" '{"labels":["errands"]}'
-    assert_eq "engine: and no error after the labelled quick add" "" "$(r .labelled.error)"
+    assert_eq "engine: and no error after the labeled quick add" "" "$(r .labeled.error)"
     assert_eq "engine: refused labels leave a warning that outlives the list's refresh" \
         "Added the task, but couldn't set its labels: Todoist is failing right now (HTTP 503). down|true" \
         "$(r '[.warned.error, .warned.failure] | map(tostring) | join("|")')"

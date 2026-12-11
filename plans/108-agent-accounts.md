@@ -35,7 +35,7 @@ Asked "Check omarchy 4.5 and what worth adopting", the owner read the survey
 
 This plan implements "Multiple Claude/Codex accounts", off by default.
 Earlier standing decisions it keeps: adopt all Omarchy commands except the
-Apple-hardware ones (plan 093); a new built-in behaviour is off by default
+Apple-hardware ones (plan 093); a new built-in behavior is off by default
 unless the owner approved it on.
 
 The owner also has a standing credential rule, kept in their private agent
@@ -104,7 +104,7 @@ A bash and jq rewrite of Omarchy's registry rules, under its MIT notice:
   Omarchy's format (`active`, `switch`, `threshold`, `alert`, `accounts`),
   so either side can read the other's. Added homes live beside it.
 - Identity (`acct_identity`, `:168`) reads only display-safe fields: Claude's
-  `oauthAccount` (account id, email, organisation) and the plan name from
+  `oauthAccount` (account id, email, organization) and the plan name from
   `.credentials.json`; Codex's account id, and the email and plan claims
   decoded from the id token's payload; Grok's user id, email and cached plan
   name. jq picks those fields inside its own process, so no token reaches a
@@ -116,7 +116,7 @@ A bash and jq rewrite of Omarchy's registry rules, under its MIT notice:
   to 0600 after its login. Every change goes through `run`,
   `replace_user_file` and `write_user_file` (dry-run contract); a dry run
   creates nothing and takes no lock.
-- One `flock` per provider (`acct_lock`, `:262`) serialises the panel, a
+- One `flock` per provider (`acct_lock`, `:262`) serializes the panel, a
   typed command and an Omarchy caller.
 - A registry that exists but does not parse, or whose accounts are not a
   list of objects with ids (`acct_registry_broken`, `:136`), is never

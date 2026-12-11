@@ -38,7 +38,7 @@ PanelWindow {
     // The widget as it was in the bar; its outline until its picture is
     // taken, and if it never is. Omarchy's ghost (Bar.qml, v4.6.0-rc2,
     // lines 2280-2300; plan 220): the RoomOutline the rooms in the bar have,
-    // in the bar's colours, nearly opaque.
+    // in the bar's colors, nearly opaque.
     Item {
         visible: overlay.ghostShown
         x: Math.round(overlay.stripItem.dragScreenAt.x - overlay.stripItem.dragGrip.x)

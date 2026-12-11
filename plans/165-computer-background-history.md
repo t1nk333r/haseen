@@ -8,7 +8,7 @@
   `system` readings to the sidecar sample the bar widget already asks for
   every 3 s, and holds the last 90 s per graph (31 samples while every
   consumer asks for 3 s, as all shipped ones do). A short lock in the sidecar
-  (`sampleMu`) serialises samples that could already overlap.
+  (`sampleMu`) serializes samples that could already overlap.
 - **Depends on**: 032 (haseen-sidecar), 075 (appending a default service to
   a user's own list), 162 (the Your computer panel)
 - **Category**: shell, sidecar
@@ -46,7 +46,7 @@ and that two samples at the same moment crash the daemon (below).
    theirs, and binds its three histories to it. With the service present it
    makes no subscription of its own. Without it (a user's own `services`
    list that the migration did not reach, or a test hosting the panel alone)
-   it falls back to plan 162's behaviour: its own subscription while shown
+   it falls back to plan 162's behavior: its own subscription while shown
    and a history that starts when it opens.
 3. **On by default.** `share/haseen/default/shell.json` lists
    `haseen.computer` last in `services`. Migration

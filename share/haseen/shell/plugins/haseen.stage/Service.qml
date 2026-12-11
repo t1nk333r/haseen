@@ -7,9 +7,9 @@ import "Stage.js" as Stage
 
 // haseen.stage, a Stage Manager (plan 163): push the pointer against the
 // left edge of a screen and that monitor's other workspaces slide in as
-// small stacks of their windows, turned towards the middle of the screen,
+// small stacks of their windows, turned toward the middle of the screen,
 // each with its app's icon and its number; click one to go there; move away
-// or press Escape and they slide out. Behaviour taken from pocket-dots'
+// or press Escape and they slide out. Behavior taken from pocket-dots'
 // Stage Manager (GPL-3.0, reference only, nothing copied).
 //
 // At rest only the hot strips exist, one per screen (EdgeStrip.qml): a

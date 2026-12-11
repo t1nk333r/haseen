@@ -28,7 +28,7 @@
     "placement": {
       "type": "string",
       "default": "overlay",
-      "description": "Where the panel opens: overlay (Omarchy's clipboard card centred over the desktop, which Escape or a click outside it closes; no dim behind it), center (a panel in the middle of the screen) or bar (a panel under the bar)"
+      "description": "Where the panel opens: overlay (Omarchy's clipboard card centered over the desktop, which Escape or a click outside it closes; no dim behind it), center (a panel in the middle of the screen) or bar (a panel under the bar)"
     },
     "width": {
       "type": "integer",

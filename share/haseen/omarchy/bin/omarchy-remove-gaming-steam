@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# omarchy-remove-gaming-steam — remove Steam through haseen's catalogue entry
+# omarchy-remove-gaming-steam — remove Steam through haseen's catalog entry
 # (the steam package), then, after asking, its game libraries, configs and
 # caches. Adapted from Omarchy bin/omarchy-remove-gaming-steam (MIT, Copyright
 # (c) David Heinemeier Hansson): the data paths are Omarchy's;

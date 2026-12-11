@@ -1,6 +1,6 @@
 .pragma library
 
-// haseen.gestures: the action catalogue and the axis helpers, free of QML.
+// haseen.gestures: the action catalog and the axis helpers, free of QML.
 //
 // Adapted from omagesture's Model.js (github.com/heroesofcode/omagesture,
 // MIT, Copyright (c) 2026 Pedro Henrique). Upstream repeats its defaults here

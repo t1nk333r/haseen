@@ -143,7 +143,7 @@ also checks that no bar widget addresses IPC by config path.
 - Refreshing the count from the updates widget (a file watch on the
   `haseen update` unit, or a faster tick): it would mean more polling for a
   count the update itself can write.
-- A behavioural engine check for the sysusage panel with a fake sidecar
+- A behavioral engine check for the sysusage panel with a fake sidecar
   stream: the text checks are the report's own proposal and catch a Text
   added later without a format.
 

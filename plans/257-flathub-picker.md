@@ -32,7 +32,7 @@ picker among its Omarchy-style commands. Its header calls it "the Flathub
 counterpart of omarchy-pkg-aur-install": it is shaped after Omarchy's AUR
 picker (MIT), not after a GPL script. haseen's own pickers are already
 adapted from that Omarchy pair, with the notice in `bin/haseen-install:5-6`.
-Nothing of the waydots code is copied; the behaviour is reimplemented in
+Nothing of the waydots code is copied; the behavior is reimplemented in
 `bin/haseen-install`. No new NOTICE.md row: no new third-party code.
 
 What it did: list every Flathub app once (`flatpak remote-ls --cached
@@ -45,7 +45,7 @@ What changes in haseen, and why:
 | waydots | haseen | Why |
 |---|---|---|
 | a separate command | `haseen install flatpak` with no id, or `--search [QUERY]` | the existing install surface; `flatpak ID` keeps working |
-| the whole catalogue only | also `flatpak search QUERY` (names, summaries, keywords) | the brief asks for search results; a query is faster to answer than 3 000 rows |
+| the whole catalog only | also `flatpak search QUERY` (names, summaries, keywords) | the brief asks for search results; a query is faster to answer than 3 000 rows |
 | tab-separated `--columns` text | `--json`, read with jq | a tab or newline inside a summary is a character, not a field or a row |
 | fzf `{3} {4}` placeholders in the preview | the preview gets only `{n}` (the row number) and a temp file's path; awk prints the fields | the app's text never reaches a shell, even quoted |
 | `--user` or `--system` | the user installation only | haseen's Flatpak convention (`share/haseen/lib/catalog.sh:19-21`) |
@@ -95,7 +95,7 @@ What changes in haseen, and why:
 - **Menu.** One row, Install › Flathub ("search every Flathub app",
   `share/haseen/default/menu.jsonc:279`), with its English and Arabic
   catalog entries. Reason under "no visual clutter": the Install menu
-  reached the catalogue's apps, repo packages and the AUR, but an arbitrary
+  reached the catalog's apps, repo packages and the AUR, but an arbitrary
   Flathub app only from the command line with its exact id. The row lives in
   a panel opened on demand; nothing new is always visible.
 - **Docs.** `--help`, the `haseen:args` header and the end-user skill's

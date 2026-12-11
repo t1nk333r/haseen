@@ -37,7 +37,7 @@ pocket-dots' panel (its `media/system.webp`, the frame in the session's
 · Battery 67 %": a processor card with its percentage, the load and the
 thread count and a 90-second line graph; memory with "6,5 of 15,4 GiB" and
 its own graph; a temperature card with a word ("Cool") and a graph; and a
-storage card with a bar and "49,6 GiB free of 176,1". Behaviour taken from
+storage card with a bar and "49,6 GiB free of 176,1". Behavior taken from
 pocket-dots (GPL-3.0, reference only, nothing copied): its
 `PerformancePanel.qml` and README were read for what the panel shows; no
 code, string or comment was taken, and NOTICE.md gains no row.
@@ -124,7 +124,7 @@ Under 60 °C Cool, 60 to 79 Warm, 80 and over Hot (`Computer.js:158-173`).
 Processors idle between about 35 and 55 °C and run in the 60s and 70s
 under sustained load; Intel parts throttle at 100 °C and AMD's at 95 °C
 (Tctl), with fans at full speed from about 80 °C. Warm turns the word and
-the line the warning colour, Hot the urgent one. When the sidecar reports
+the line the warning color, Hot the urgent one. When the sidecar reports
 -1 (no sensor) the card says "Unknown", draws no graph and records nothing.
 
 ### Look
@@ -139,7 +139,7 @@ in its accent). Numbers go through `I18n.formatNumber`; sizes show one
 decimal, none when the total reaches 1000 GiB ("592 GiB free of 1861"). The
 panel is `Theme.fontSize * 54` wide (648 px at 12), two columns: processor
 and memory on the left, temperature over storage on the right. There is no
-"Control Centre" back button: haseen has no control centre.
+"Control Center" back button: haseen has no control center.
 
 In Arabic the panel mirrors (PanelPopup's `LayoutMirroring`): the header,
 the headings and the cards swap sides and the storage bar fills from the

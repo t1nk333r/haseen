@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # omarchy-hyprland-window-pop — pop the focused tile out: float it at a size,
-# centre or place it, pin it on top; run again to put it back. Adapted from
+# center or place it, pin it on top; run again to put it back. Adapted from
 # Omarchy bin/omarchy-hyprland-window-pop (MIT, Copyright (c) David Heinemeier
 # Hansson): the same dispatches, in the form Hyprland's config takes, and the
 # numbers are checked before they reach a Lua expression. The window gets the
@@ -34,7 +34,7 @@ usage() {
 Usage: omarchy-hyprland-window-pop [width height [x y]] [--dry-run]
 
 haseen's answer to Omarchy's command: floats the focused window at width x
-height (default 1300x900), at x,y or centred, pinned and raised. On a window
+height (default 1300x900), at x,y or centered, pinned and raised. On a window
 it popped, it unpins and tiles it again.
 USAGE
 }

@@ -6,7 +6,7 @@
 # bin/omarchy-dev-theme-preview (MIT, Copyright (c) David Heinemeier Hansson):
 # the current theme is haseen's (~/.local/state/haseen/current/theme), names
 # are looked up in ~/.config/haseen/themes and haseen's stock themes, and the
-# colour resolver and OSC writer are haseen's adopted omarchy-theme-color and
+# color resolver and OSC writer are haseen's adopted omarchy-theme-color and
 # omarchy-theme-osc (haseen's colors.toml reader when the resolver is not
 # there) (plan 093). Read-only, but for the OSC palette (--no-osc).
 set -o pipefail

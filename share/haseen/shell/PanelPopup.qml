@@ -6,10 +6,10 @@ import qs.Haseen.Widgets
 import "PanelPlacement.js" as Placement
 
 // The popup window for one open panel plugin: a PanelCard (Omarchy's panel
-// card, plan 115, and its motion, plan 219) on the bar edge, centred under
+// card, plan 115, and its motion, plan 219) on the bar edge, centered under
 // (or beside) the bar widget whose click opened it, or under that panel's own
-// widget when a key or the CLI opened it, or centred on the bar edge when
-// that widget is not on the bar, or centred on the screen when the panel's
+// widget when a key or the CLI opened it, or centered on the bar edge when
+// that widget is not on the bar, or centered on the screen when the panel's
 // `placement` setting is "center" (PanelPlacement.js). Escape or a click
 // outside closes it.
 //

@@ -5,7 +5,7 @@
 - **Priority**: P2
 - **Effort**: S
 - **Risk**: LOW. A new method no one has saved yet; every existing method
-  computes the same times (the engine suites pass unchanged). One behaviour
+  computes the same times (the engine suites pass unchanged). One behavior
   change, only with notifications on and no `notifyBeforeMinutes` saved: the
   advance reminder comes at the accent lead (15 minutes by default) instead
   of the old default 10 (below). A saved `notifyBeforeMinutes` keeps its time.
@@ -59,13 +59,13 @@ numbers are its own and do not mean it had upstream 2.4.0 or 2.5.0.
   only Nojumi fixes Asr; the saved `hanafi` and `midnightMode` are never
   rewritten, the value in effect is derived (`omaprayers@e101d4c:Engine.js:568`
   `hanafiSupported`, `effectiveSchool`, `effectiveMidnightMode`); Maghrib 4.5°
-  for `Asia/Tehran`, 3.75° elsewhere (`:615`); the panel greys the Asr choice
+  for `Asia/Tehran`, 3.75° elsewhere (`:615`); the panel grays the Asr choice
   and shows a note (`omaprayers@e101d4c:PanelDisplay.qml:300`, `:314`); 12-hour
   clocks keep the Horizon timetable readable
   (`omaprayers@e101d4c:PanelHorizon.qml:373`, `:409`, `:522`).
 - `omaprayers@4a4ae4e` (2.4.0): one lead for the bar accent and the advance
   reminder (`omaprayers@e101d4c:Panel.qml:452`); upstream drops `notifyBeforeMinutes`
-  (haseen still honours a saved one, below).
+  (haseen still honors a saved one, below).
 
 ## Change
 
@@ -86,7 +86,7 @@ numbers are its own and do not mean it had upstream 2.4.0 or 2.5.0.
   (`:533`).
 - **Panel.** The Asr chips are disabled at half opacity under Nojumi, as
   `PrayerButton.qml` dims, and the note shows beneath them in the caption
-  role and the faint colour (`PanelDisplay.qml:301`, `:317`). No new
+  role and the faint color (`PanelDisplay.qml:301`, `:317`). No new
   always-visible element: the note shows only inside the settings fold, and
   only while Nojumi is selected.
 - **Horizon, 12-hour clocks.** The clock column grows to its text
@@ -114,7 +114,7 @@ reminder. Notifications are off by default, so a default setup changes
 nothing; with them on and no saved `notifyBeforeMinutes`, the reminder comes
 15 minutes ahead instead of the old default 10.
 
-### Unlike upstream, a saved `notifyBeforeMinutes` is still honoured
+### Unlike upstream, a saved `notifyBeforeMinutes` is still honored
 
 Upstream 2.4.0 ignores a saved `notifyBeforeMinutes`. The review of pull
 request #185 asked haseen to keep it: people do have it saved in shell.json
@@ -133,7 +133,7 @@ declaration (default 10) every user would read as having saved 10.
 
 - **Nojumi as method 24 with Qum and Tehran losing Hanafi** (`omaprayers@7ec587c`):
   upstream reverted it in `omaprayers@182dd52` because it changed existing
-  methods' behaviour.
+  methods' behavior.
 - **Upstream's `setCalculationMethod()`.** Upstream added it so changing the
   method wrote nothing else. haseen's picker already writes only
   `calculationMethod` (`PanelDisplay.qml:279`), and `tests/Nojumi.test.js`
@@ -156,7 +156,7 @@ declaration (default 10) every user would read as having saved 10.
 
 - `tests/Engine.test.js`: upstream's two Nojumi cases with its reference
   clocks (Fajr 05:17, Maghrib 19:39, midnight 00:21 in Stafford, Virginia on
-  2026-09-11), plus the 3.75° angle outside Iran; the catalogue now 25
+  2026-09-11), plus the 3.75° angle outside Iran; the catalog now 25
   methods; the property matrix expects equal Asr under Nojumi. 15 scenarios
   pass (13 before).
 - `tests/Model.test.js`: Nojumi's labels, short name, description and
@@ -188,7 +188,7 @@ declaration (default 10) every user would read as having saved 10.
   Hyprland caps `decoration.shadow.render_power` at 4). Those four files from
   short checkouts: 452/454 on `main` (e36d543d) and 452/454 on this branch,
   the same two failing.
-- Second head (review round, legacy key honoured), `tests/run.sh --affected
+- Second head (review round, legacy key honored), `tests/run.sh --affected
   origin/main` from a short-path checkout: 6266/6268; the two failures are
   `test-theme-haseen`'s Hyprland checks above, which fail on `main` too.
 - `tools/lint.sh`: lint OK. `tools/check-docs.sh`: OK. gitleaks on the

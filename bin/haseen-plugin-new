@@ -12,7 +12,7 @@ Usage: haseen plugin new <id> --kind <kind> [--kind <kind>...] [--name <name>] [
 Kinds: ${PLUGIN_KINDS[*]}
 The id is <you>.<name> (lowercase, digits, dashes; haseen.* is reserved for
 built-ins). Writes manifest.json plus one QML file per kind that reads its
-colours and fonts from qs.Haseen Theme.
+colors and fonts from qs.Haseen Theme.
 EOF
 }
 parse_common_flags "$@"

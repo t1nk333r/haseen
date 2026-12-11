@@ -12,7 +12,7 @@ import "../../Haseen/BorderGeometry.js" as Geometry
 // Hansson) and hyprlock.
 //
 // The field is Omarchy's (LockView.qml:23-30,120-218, plan 117; v4.6.0-rc2
-// LockView.qml:26-45,159-275, plan 221): 381 x 67 px, centred on the screen,
+// LockView.qml:26-45,159-275, plan 221): 381 x 67 px, centered on the screen,
 // a 3 px outline that is `[lock]`'s border-active, or border-error after a
 // failure, with its gradient where the theme has one; the `[lock]` fill, a
 // heading*1.125 label, password dots at heading*1.33 with heading*0.19 letter
@@ -41,7 +41,7 @@ Rectangle {
     property string messageText: message
     property bool preview: false
     // Fingerprint unlock is armed: show the hint. fingerprintError: the last
-    // scan did not match, so the hint turns to the error colour until the
+    // scan did not match, so the hint turns to the error color until the
     // next one. fingerprintUnavailable: the reader kept failing, so the hint
     // is crossed out and a line under the field says why.
     property bool fingerprint: false
@@ -84,14 +84,14 @@ Rectangle {
     // feedback (LockView.qml:29-31,153-154).
     readonly property real passwordDotScale: dotMetrics.advanceWidth > 0 ? Math.min(1, (input.width - 4) / dotMetrics.advanceWidth) : 1
 
-    // Room kept clear on both sides for the hint, so the centred dots stay
-    // centred and never run under it.
+    // Room kept clear on both sides for the hint, so the centered dots stay
+    // centered and never run under it.
     readonly property bool fingerprintShown: fingerprint || fingerprintUnavailable
     readonly property real fingerprintReserve: fingerprintShown ? Math.ceil(fingerprintHint.implicitWidth + Theme.space(12)) : 0
 
     signal submitted(string password)
-    signal cancelled
-    signal attemptCancelled
+    signal canceled
+    signal attemptCanceled
     // Typing after a failure: the field goes back to its resting state.
     signal failureCleared
 
@@ -119,7 +119,7 @@ Rectangle {
         }
     }
 
-    // `[lock]`'s border spec with every colour at the section's border-alpha,
+    // `[lock]`'s border spec with every color at the section's border-alpha,
     // which Omarchy reads for all three border keys (v4.6.0-rc2
     // LockView.qml:43-45); Theme.surfaceSpec reads <key>-alpha.
     function _lockBorder(key: string, fallback: color): var {
@@ -322,7 +322,7 @@ Rectangle {
             // fonts-ignore: the field's sizes above
             font.pixelSize: text.length > 0 ? Math.max(1, Math.floor(root.passwordDotFontSize * root.passwordDotScale)) : root.fieldFontSize
             font.letterSpacing: text.length > 0 ? root.passwordDotLetterSpacing * root.passwordDotScale : 0
-            // Omarchy's cursor: 2 px in the text colour, only once something
+            // Omarchy's cursor: 2 px in the text color, only once something
             // is typed (v4.6.0-rc2 LockView.qml:208-213).
             cursorVisible: activeFocus && !root.busy && !root.errorState && text.length > 0
             cursorDelegate: Rectangle {
@@ -341,9 +341,9 @@ Rectangle {
             Keys.onPressed: event => root.dropsAutoRepeat(event)
             Keys.onEscapePressed: {
                 if (root.preview)
-                    root.cancelled();
+                    root.canceled();
                 else if (root.busy)
-                    root.attemptCancelled();
+                    root.attemptCanceled();
                 else
                     text = "";
             }

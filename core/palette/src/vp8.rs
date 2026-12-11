@@ -1,4 +1,4 @@
-// Ported from Go (Copyright 2009 The Go Authors; BSD-3-Clause, the licence
+// Ported from Go (Copyright 2009 The Go Authors; BSD-3-Clause, the license
 // in core/palette/LICENSE-GO).
 //! VP8 (lossy WebP), a port of golang.org/x/image/vp8 (v0.46.0). VP8's
 //! reconstruction is normative, so its Y, Cb and Cr planes are what any

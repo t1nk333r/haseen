@@ -10,7 +10,7 @@
 # (K53N0/omarchy-browser-picker). The shim forwards only launch-mode flags,
 # --default records the browser it replaces and reports a desktop-specific
 # list that keeps links away, a picker turned off hands links back to that
-# browser without looping, the fallback honours newWindow, and the service
+# browser without looping, the fallback honors newWindow, and the service
 # writes neither file before it has loaded. Stubs stand in for xdg-settings,
 # xdg-mime, xdg-open, notify-send and qs; nothing opens a browser.
 

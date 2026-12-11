@@ -132,7 +132,7 @@ sshd keeps the first value it reads, and Arch's `sshd_config` includes
 1. `pkg_source` returns `chaotic` for every entry no official repo carries
    when a dry run applies the chaotic layer before the current one
    (`_layer_applied_before chaotic`, the old `_omarchy_repo_applied_before`
-   generalised). Chaotic's database cannot be read before it exists, so
+   generalized). Chaotic's database cannot be read before it exists, so
    `pkg_install_aur` says so: "planned from Chaotic-AUR, which this run
    enables first: ... (a package it does not carry goes on to [omarchy] or
    the AUR)".

@@ -135,7 +135,7 @@ fn failures_exit_1() {
     let (_, err, code) = run(&[&img]);
     assert_eq!(
         (err.as_str(), code),
-        ("haseen-palette: extract colours: failed to decode image: unsafe image dimensions 30000x10\n", 1)
+        ("haseen-palette: extract colors: failed to decode image: unsafe image dimensions 30000x10\n", 1)
     );
 }
 

@@ -139,7 +139,7 @@ boot_cmdline_words() {
 
 # boot_cmdline_states NAME TEXT — TEXT sets kernel parameter NAME: a word
 # NAME or NAME=…. A word that opens with a quote, or root= inside another
-# parameter's quoted value, does not count: the check errs towards "not
+# parameter's quoted value, does not count: the check errs toward "not
 # stated", whose cost is one pin too many.
 boot_cmdline_states() {
     local w

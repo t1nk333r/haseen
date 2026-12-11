@@ -163,7 +163,7 @@ range. For a `shell.json` that names an old id:
 
 It never reads, changes or removes `~/.config/omarchy/plugins` or
 `~/.config/haseen/plugins`, does not change the default browser, writes
-atomically under the shell config lock, honours `DRY_RUN`, and a second run
+atomically under the shell config lock, honors `DRY_RUN`, and a second run
 changes nothing.
 
 ## Tests (1a635a2)
@@ -171,7 +171,7 @@ changes nothing.
 `tests/test-adopted-tools.sh`, 239 checks, all passing with
 `HASEEN_REQUIRE_ENGINE=1`:
 
-- manifests validate; off by default; licences, `UPSTREAM.md`, `NOTICE.md`
+- manifests validate; off by default; licenses, `UPSTREAM.md`, `NOTICE.md`
   and `CLAUDE.md` rows; no compat module, omarchy command or Omarchy path;
   no privilege escalation; no rich text from outside;
 - the forks' own suites: browser picker model (41) and scanner (27), VPN

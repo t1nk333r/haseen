@@ -33,7 +33,7 @@ Singleton {
     readonly property int barThickness: barHeight
     readonly property bool barTransparent: bar.transparent === true
     // A soft mist behind a transparent bar whose wallpaper strip neither
-    // theme colour can carry (plan 211, from Omarchy 4.6). Off unless
+    // theme color can carry (plan 211, from Omarchy 4.6). Off unless
     // shell.json turns it on, and nothing without bar.transparent.
     readonly property bool barMist: bar.mist === true
     // Overflow panel (Bar.qml): ids always in it, and ids never moved there

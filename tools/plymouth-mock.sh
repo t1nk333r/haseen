@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# tools/plymouth-mock.sh OUT.png [THEME] — a labelled MOCK of the splash's LUKS
+# tools/plymouth-mock.sh OUT.png [THEME] — a labeled MOCK of the splash's LUKS
 # prompt (plan 036), for review without a reboot. The layout is the real one:
-# the theme script, rendered in THEME's colours (default: haseen), runs under
+# the theme script, rendered in THEME's colors (default: haseen), runs under
 # tests/fixtures/plymouth-harness.js, and every sprite it shows is drawn with
 # ImageMagick at the position and opacity the script gave it. The pixels are
 # not Plymouth's: text is the system's fontconfig monospace standing in for the label plugin's
@@ -26,7 +26,7 @@ plymouth_script "$bg" "$fg" "$accent" >"$tmp/haseen.script"
 node tests/fixtures/plymouth-harness.js "$tmp/haseen.script" >"$tmp/report.json"
 
 # draw STATE — ImageMagick draw arguments, one per line, for STATE's visible
-# sprites. Colours are the script's own 0..1 floats; text baselines sit 17 px
+# sprites. Colors are the script's own 0..1 floats; text baselines sit 17 px
 # below the 22 px cell's top.
 draw() {
     jq -r --arg state "$1" '

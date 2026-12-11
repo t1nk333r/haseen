@@ -72,8 +72,8 @@ Item {
         eq("edge: near the bottom", "bottom", D.edgeAt({ x: 800, y: 850 }, s));
         eq("edge: near the left", "left", D.edgeAt({ x: 40, y: 450 }, s));
         eq("edge: near the right", "right", D.edgeAt({ x: 1560, y: 450 }, s));
-        eq("edge: the diagonals in normalised space, not pixels", "left", D.edgeAt({ x: 200, y: 200 }, s));
-        eq("edge: the centre counts as the top", "top", D.edgeAt({ x: 800, y: 450 }, s));
+        eq("edge: the diagonals in normalized space, not pixels", "left", D.edgeAt({ x: 200, y: 200 }, s));
+        eq("edge: the center counts as the top", "top", D.edgeAt({ x: 800, y: 450 }, s));
         eq("edge: a point off the screen counts on its border", "bottom", D.edgeAt({ x: 800, y: 5000 }, s));
         eq("edge: off the left", "left", D.edgeAt({ x: -300, y: 450 }, s));
         eq("edge: no size", "top", D.edgeAt({ x: 1, y: 1 }, null));
@@ -92,7 +92,7 @@ Item {
         eq("rows: the room in front of a widget", ["a", D.ROOM, "b"], D.rows(["a", "b"], "left", { section: "left", before: "b" }));
         eq("rows: the room at the end", ["a", "b", D.ROOM], D.rows(["a", "b"], "left", { section: "left", before: "" }));
         eq("rows: an empty section gets the room", [D.ROOM], D.rows([], "center", { section: "center", before: "" }));
-        eq("rows: an unknown neighbour means the end", ["a", D.ROOM], D.rows(["a"], "left", { section: "left", before: "x" }));
+        eq("rows: an unknown neighbor means the end", ["a", D.ROOM], D.rows(["a"], "left", { section: "left", before: "x" }));
         eq("rows: the panel opens no room in the bar", ["a"], D.rows(["a"], "left", { section: "overflow", before: "" }));
         eq("the room is no plugin id", false, /^[a-z0-9-]+(\\.[a-z0-9-]+)+$/.test(D.ROOM));
 
@@ -155,7 +155,7 @@ assert_contains "after 700 ms" "$slot" "interval: 700"
 assert_contains "only for the left button" "$slot" "press.point.pressedButtons & Qt.LeftButton"
 assert_contains "and travel cancels the hold" "$slot" "p.position.x - p.pressPosition.x"
 assert_contains "the strip runs haseen bar edit" "$strip" 'Quickshell.execDetached(["haseen", "bar", "edit", id])'
-assert_eq "no colour literals in the drag's files" "" \
+assert_eq "no color literals in the drag's files" "" \
     "$(grep -nE '"#[0-9a-fA-F]{3,8}"' "$SHELL_DIR"/{Bar,BarStrip,BarSlot,BarSection,BarDragOverlay}.qml || true)"
 assert_eq "no blur or shader in the drag's files" "" \
     "$(grep -nE 'MultiEffect|ShaderEffect|FastBlur|GaussianBlur|layer\.effect' "$SHELL_DIR"/{Bar,BarStrip,BarSlot,BarSection,BarDragOverlay}.qml || true)"
@@ -397,7 +397,7 @@ ShellRoot {
             if (JSON.stringify(res[k]) !== JSON.stringify(Config._ids(b[k])))
                 Config.setRuntime(["bar", k], res[k]);
     }
-    // Empty bar space between the left and the centre sections.
+    // Empty bar space between the left and the center sections.
     function emptyPoint() {
         const l = slot("me.tap").mapToItem(strip, slot("me.tap").width, 0).x;
         const c = slot("me.button").mapToItem(strip, 0, 0).x;
@@ -798,7 +798,7 @@ QML
         assert_eq "the section opens a room where it would land" '["me.a","me.b","ROOM","me.tap"]' "$(g .leftRows)"
         assert_eq "the room is the widget's length" '[40,40]' "$(jq -c '[.dragLength, .roomWidth]' <<<"$R")"
         assert_eq "the lifted widget's cell folds away" 0 "$(g .liftedWidth)"
-        assert_eq "the widget's own press is cancelled: no click" '"cancel"' "$(g .aDuringDrag)"
+        assert_eq "the widget's own press is canceled: no click" '"cancel"' "$(g .aDuringDrag)"
         assert_eq "nor a click when it lands" '""' "$(g .aAfterDrop)"
         assert_eq "the chevron shows during the drag" true "$(g .chevronDuringDrag)"
         assert_eq "a ghost picture is taken" true "$(g .ghost)"
@@ -833,7 +833,7 @@ QML
         assert_eq "the move into the panel, in front of me.c" '["me.d","overflow","me.c",false]' "$(g .intoPanelMove)"
         assert_eq "closed, the widget is back in its bar cell" true "$(g .cBackInBar)"
 
-        # Cancelling.
+        # Canceling.
         assert_eq "let go of off the bar: no target" null "$(g .offBarDrop)"
         assert_eq "… nothing saved" 0 "$(g .offBarMoves)"
         assert_eq "… and the drag is over" '""' "$(g .offBarDragId)"

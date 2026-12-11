@@ -13,7 +13,7 @@ mod theme;
 
 pub use frame::{pace_for, Frame, Pace, MIN_FRAME};
 pub use hypr::{animations_on, has_focus, native_loop, socket_paths};
-pub use theme::{read_theme, Theme, ERR_BAD_COLOUR};
+pub use theme::{read_theme, Theme, ERR_BAD_COLOR};
 
 use crate::json::Obj;
 use hypr::{Event, Hypr, REQ_ACTIVE_WINDOW, REQ_ANIMATIONS, REQ_ANIMATIONS_ON, REQ_RELOAD};
@@ -520,7 +520,7 @@ impl Loop {
                 self.full();
                 // The reload handed the border back (a theme without a wipe,
                 // or one borderangle turns). A frame of ours in flight may
-                // have landed after it, with the old theme's colours; one more
+                // have landed after it, with the old theme's colors; one more
                 // reload makes the new config stand as written. That reload's
                 // own event finds nothing sent.
                 if sent && (self.state == STATE_OFF || self.state == STATE_NATIVE) {

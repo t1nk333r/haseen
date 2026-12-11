@@ -62,13 +62,13 @@ function reading(device) {
     };
 }
 
-// cancelled: the countdown was called off (Cancel, or a charger came) or
+// canceled: the countdown was called off (Cancel, or a charger came) or
 // could not be offered (its notification was not shown). acted: the action
 // ran. Either way this crossing's countdown is spent: it does not come back
 // until the charge recovers. low: the charge at the last discharging reading
 // (-1: none yet).
 function initial() {
-    return { warned: false, critical: false, armed: false, cancelled: false, acted: false, deadline: 0, low: -1 };
+    return { warned: false, critical: false, armed: false, canceled: false, acted: false, deadline: 0, low: -1 };
 }
 
 function copy(state) {
@@ -83,7 +83,7 @@ function copy(state) {
 //              this crossing's countdown is not spent)
 //   "disarm"   stop the countdown: a charger came, the charge recovered,
 //              the battery went away or criticalAction became none
-// One critical notification per crossing: a countdown that was cancelled,
+// One critical notification per crossing: a countdown that was canceled,
 // called off by a charger or not shown, or whose action ran, stays spent
 // until the level resets. A charger resets both levels once the charge has
 // risen on it (above `low`): a charger that comes and goes without charging
@@ -120,7 +120,7 @@ function step(state, r, cfg, nowMs) {
         // Called off, and it stays called off: coming back would take a
         // second Cancel notification for the same crossing.
         if (next.armed)
-            next.cancelled = true;
+            next.canceled = true;
         disarm();
         return { state: next, events: events };
     }
@@ -131,7 +131,7 @@ function step(state, r, cfg, nowMs) {
     if (next.critical && r.percent >= cfg.criticalAt + HYSTERESIS) {
         disarm();
         next.critical = false;
-        next.cancelled = false;
+        next.canceled = false;
         next.acted = false;
     }
     if (next.warned && !next.critical && r.percent >= cfg.warnAt + HYSTERESIS)
@@ -144,7 +144,7 @@ function step(state, r, cfg, nowMs) {
         events.push("critical");
         if (action)
             arm();
-    } else if (next.critical && action && !next.armed && !next.cancelled && !next.acted && r.percent <= cfg.criticalAt) {
+    } else if (next.critical && action && !next.armed && !next.canceled && !next.acted && r.percent <= cfg.criticalAt) {
         arm();
     } else if (!next.warned && r.percent <= cfg.warnAt) {
         next.warned = true;
@@ -161,7 +161,7 @@ function step(state, r, cfg, nowMs) {
 function cancel(state) {
     const next = copy(state);
     next.armed = false;
-    next.cancelled = true;
+    next.canceled = true;
     next.deadline = 0;
     return next;
 }
@@ -248,9 +248,9 @@ function message(event, info, cfg, tr) {
         return { summary: t(N_("Battery critical")), body: level + " " + t(N_("Plug in now.")), urgency: "critical" };
     case "disarm": {
         const body = {
-            suspend: N_("haseen cancelled the suspend."),
-            hibernate: N_("haseen cancelled the hibernation."),
-            poweroff: N_("haseen cancelled the shutdown.")
+            suspend: N_("haseen canceled the suspend."),
+            hibernate: N_("haseen canceled the hibernation."),
+            poweroff: N_("haseen canceled the shutdown.")
         }[cfg.criticalAction];
         return body ? { summary: t(N_("Battery")), body: t(body), urgency: "low" } : null;
     }

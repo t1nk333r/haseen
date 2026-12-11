@@ -29,7 +29,7 @@ ShaderEffect {
     readonly property point oldScale: Qt.point(_oldCover.x, _oldCover.y)
     readonly property point newScale: Qt.point(_newCover.x, _newCover.y)
     // The tint of a contagion cell that has just switched, and the outline's
-    // line colour (TransitionCover.qml picks both from Theme).
+    // line color (TransitionCover.qml picks both from Theme).
     property color glow: "transparent"
     property color pencil: "transparent"
     // Only Error is trusted. Qt keeps a compiled shader by URL, and an effect

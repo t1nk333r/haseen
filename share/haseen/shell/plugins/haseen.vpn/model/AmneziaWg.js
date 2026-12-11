@@ -64,8 +64,8 @@ function confDirective(line) {
 // carrying one are listed but refused at connect time rather than silently
 // stripped, so the user sees why rather than wondering why nothing happened.
 //
-// awg-quick only honours these inside `[Interface]`; this ignores sections and
-// blocks the profile wherever the line appears, erring towards refusing one the
+// awg-quick only honors these inside `[Interface]`; this ignores sections and
+// blocks the profile wherever the line appears, erring toward refusing one the
 // tool would have ignored rather than running one it would have executed.
 function hasDangerousHooks(confText) {
   var lines = String(confText || "").split("\n")

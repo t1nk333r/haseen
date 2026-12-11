@@ -18,7 +18,7 @@ import "../haseen.imagepicker/Images.js" as Images
 // (plan 072, WallhavenGrid.qml): a search, sort chips and a paged grid whose
 // pick is downloaded with `haseen wallhaven get` and then previewed the same.
 // Both sources show two rows of thumbnails in an area of one height, and the
-// preview keeps its place while it is made, so the centred panel never
+// preview keeps its place while it is made, so the centered panel never
 // changes size under the pointer. The header names the active stage's keys
 // on a line of their own; notes and errors sit beside the title.
 // Keys (plans 083, 086) go in three stages, the active one framed in the accent.
@@ -36,7 +36,7 @@ import "../haseen.imagepicker/Images.js" as Images
 // middle of the screen (`placement` "center"). Open with `haseen shell ipc
 // panel toggle haseen.themegen` or menu Appearance › Theme Generator.
 //
-// Every colour comes from the CLI's --json preview: the mapping and the
+// Every color comes from the CLI's --json preview: the mapping and the
 // readability clamp live in bin/haseen-theme-generate only. Nothing runs
 // until the panel opens: one `find`, then one matugen run per change of
 // image, scheme or mode. A change while a run is busy waits for it and then
@@ -212,7 +212,7 @@ Column {
             win.closeRequested();
     }
 
-    // The header note: an error in the urgent colour, anything else muted.
+    // The header note: an error in the urgent color, anything else muted.
     function say(text: string, error: bool): void {
         notice = text;
         noticeIsError = error && text !== "";

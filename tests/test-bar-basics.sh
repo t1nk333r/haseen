@@ -16,7 +16,7 @@
 # Plan 095: four of the owner's plugins adopted as first-party, off by
 # default: haseen.active-window, haseen.power, haseen.updates, haseen.nook.
 # Manifests and defaults; what the code may and may not use (no Omarchy, no
-# hex colours, Apps.launch for the updater); the pure JS (Title.js, both
+# hex colors, Apps.launch for the updater); the pure JS (Title.js, both
 # Model.js, Overflow.fit's `never`) under the real Qt JS engine; `haseen
 # update check` against stub checkupdates and paru; the four widgets and the
 # updates panel in the real Quickshell engine (haseen.power on a fake UPower,
@@ -67,8 +67,8 @@ assert_eq "permissions" "|exec files:write|exec files:read|" \
 # --- what the code may use -----------------------------------------------------
 assert_eq "no Omarchy command, path, module or updater" "" \
     "$(grep -rnE 'omarchy-|OMARCHY_PATH|qs\.Commons|qs\.Ui|import qs\.(Common|Services|Widgets|Modules)\b' "${DIRS[@]}" "$REPO/bin/haseen-update-check" || true)"
-assert_eq "no hex colour literals" "" "$(grep -rnE '#[0-9a-fA-F]{3,8}\b' "${DIRS[@]}" --include='*.qml' --include='*.js' || true)"
-assert_eq "colours come from Theme only" "" \
+assert_eq "no hex color literals" "" "$(grep -rnE '#[0-9a-fA-F]{3,8}\b' "${DIRS[@]}" --include='*.qml' --include='*.js' || true)"
+assert_eq "colors come from Theme only" "" \
     "$(grep -rnE '(^|[^a-zA-Z])color(\.[a-z]+)?:' "${DIRS[@]}" --include='*.qml' | grep -vE 'Theme\.' || true)"
 assert_eq "no privilege escalation" "" "$(grep -rnE '\b(sudo|pkexec|run_root)\b' "${DIRS[@]}" "$REPO/bin/haseen-update-check" || true)"
 assert_eq "no blur or shader" "" "$(grep -rnE 'MultiEffect|ShaderEffect|FastBlur|GaussianBlur|layer\.effect' "${DIRS[@]}" || true)"
@@ -251,7 +251,7 @@ printf 'linux 6.17.1-1 -> 6.17.2-1\n\033[1mmesa\033[0m 25.2-1 -> 25.3-1\n'"
 stub paru "printf 'paru %s\n' \"\$*\" >>'$LOG'; echo 'helium-browser-bin 0.5 -> 0.6'"
 capture haseen update check
 assert_status "check exits 0" 0 "$STATUS"
-assert_eq "repo and AUR counted, colours stripped, AUR marked" \
+assert_eq "repo and AUR counted, colors stripped, AUR marked" \
     '{"repo":2,"aur":1,"lines":["linux 6.17.1-1 -> 6.17.2-1","mesa 25.2-1 -> 25.3-1","helium-browser-bin 0.5 -> 0.6  (AUR)"],"errors":[],"haseen":null,"cached":false}' "$OUTPUT"
 assert_contains "checkupdates uses its own database" "$(cat "$LOG")" "checkupdates --nocolor db=$XDG_RUNTIME_DIR/haseen/updates-db"
 assert_contains "the AUR is compared with -Qua" "$(cat "$LOG")" "paru -Qua"

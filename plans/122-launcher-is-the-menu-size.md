@@ -5,7 +5,7 @@
 - **Priority**: P1
 - **Effort**: S
 - **Risk**: LOW. The launcher's card is computed from the menu's numbers; its
-  behaviour, IPC and providers do not change.
+  behavior, IPC and providers do not change.
 - **Depends on**: 115, 117
 - **Category**: shell
 - **Planned at**: 2026-10-25

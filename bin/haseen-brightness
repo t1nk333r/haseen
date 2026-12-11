@@ -12,7 +12,7 @@
 # change there detects again. A monitor that does not answer, or a map with
 # none, is looked for again at most every DDC_RETRY seconds, never per call.
 #
-# The percentage maths is done here and brightnessctl/ddcutil get raw values,
+# The percentage math is done here and brightnessctl/ddcutil get raw values,
 # so one rule covers all three kinds and the tests can check it. The shell's
 # OSD (haseen.osd) watches a backlight's actual_brightness, so it shows a
 # backlight whatever writes it. A keyboard backlight's LED file sends no
@@ -64,7 +64,7 @@ DDC monitors need ddcutil and the i2c-dev module: 'haseen setup ddc on'.
 EOF
 }
 
-# --- maths (awk: the shell has no floats) ----------------------------------------
+# --- math (awk: the shell has no floats) ----------------------------------------
 
 # percent VALUE MAX — the linear percentage, rounded.
 percent() { awk -v v="$1" -v m="$2" 'BEGIN { printf "%d\n", (m > 0 ? int(v * 100 / m + 0.5) : 0) }'; }

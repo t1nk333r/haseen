@@ -2676,7 +2676,7 @@ Scope {
                                     service.hoverKey = String(model.key);
                                 }
                                 onReplySent: text => service.sendReply(model.key, text)
-                                onReplyCancelled: service.replyingKey = ""
+                                onReplyCanceled: service.replyingKey = ""
                                 onActionInvoked: identifier => service.invokeAction(model.key, identifier)
                                 onOfferTaken: (kind, value) => service.takeOffer(kind, value, model.key)
                                 onExpired: service.closeToast(model.key, "expired")

@@ -7,7 +7,7 @@
 # Plan 252: `haseen install list FILE`, a personal package manifest installed
 # through haseen's own routes: plain/aur:/omarchy: entries through
 # pkg_install_manifest's source order, flatpak:, app: and dev: through the
-# Flathub, catalogue and mise routes. Hermetic: a copy of the
+# Flathub, catalog and mise routes. Hermetic: a copy of the
 # desk-cachyos-amd fixture, stub PATH, scratch HOME.
 
 LIST="$FIXTURES/install-list/extras.txt"
@@ -40,14 +40,14 @@ list_root
 capture haseen install list "$LIST" --dry-run
 assert_status "list: exit" 0 "$STATUS"
 assert_dry_pure "list" "$OUTPUT"
-assert_contains "list: says what it installs" "$OUTPUT" "4 package(s), 1 Flatpak(s), 2 catalogue app(s), 1 toolchain(s)"
+assert_contains "list: says what it installs" "$OUTPUT" "4 package(s), 1 Flatpak(s), 2 catalog app(s), 1 toolchain(s)"
 assert_contains "repo entry: pacman" "$OUTPUT" "DRYRUN: sudo pacman -S --needed htop"
 assert_contains "aur entry Chaotic-AUR carries: prebuilt from it" "$OUTPUT" "DRYRUN: sudo pacman -S --needed chaotic-aur/visual-studio-code-bin"
 assert_contains "aur entry nobody carries: the AUR, last" "$OUTPUT" "DRYRUN: paru -S --needed hyprmod"
 assert_not_contains "aur entry Chaotic-AUR carries: not built" "$OUTPUT" "paru -S --needed visual-studio-code-bin"
 assert_contains "omarchy entry: [omarchy] only" "$OUTPUT" "DRYRUN: sudo pacman -S --needed omarchy/herdr"
 assert_contains "flatpak entry: the user installation" "$OUTPUT" "DRYRUN: flatpak install --user flathub com.github.tchx84.Flatseal"
-assert_contains "app entry from pacman: the catalogue route" "$OUTPUT" "installing Kitty (pacman: kitty)"
+assert_contains "app entry from pacman: the catalog route" "$OUTPUT" "installing Kitty (pacman: kitty)"
 assert_contains "app entry from pacman: installed" "$OUTPUT" "DRYRUN: sudo pacman -S --needed kitty"
 assert_contains "app entry from Flathub: installed" "$OUTPUT" "DRYRUN: flatpak install --user flathub org.mozilla.firefox"
 assert_contains "dev entry: mise" "$OUTPUT" "DRYRUN: mise use --global python@latest"
@@ -98,9 +98,9 @@ check_bad "bad package name" $'Bad;Name\n' "bad.txt:2: invalid package name 'Bad
 check_bad "bad aur name" $'aur:\n' "bad.txt:2: invalid package name ''"
 check_bad "bad flatpak id" $'flatpak:notanid\n' "bad.txt:2: invalid flatpak entry 'notanid'"
 check_bad "empty prefix" $':foo\n' "bad.txt:2: unknown source prefix in ':foo'"
-check_bad "unknown app" $'app:kitty\napp:no-such-app\n' "bad.txt:3: 'no-such-app' is not in the catalogue"
-check_bad "unknown language" $'dev:cobol\n' "bad.txt:2: 'cobol' is not in the catalogue (development)"
-check_bad "app is not a dev toolchain" $'dev:kitty\n' "bad.txt:2: 'kitty' is not in the catalogue (development)"
+check_bad "unknown app" $'app:kitty\napp:no-such-app\n' "bad.txt:3: 'no-such-app' is not in the catalog"
+check_bad "unknown language" $'dev:cobol\n' "bad.txt:2: 'cobol' is not in the catalog (development)"
+check_bad "app is not a dev toolchain" $'dev:kitty\n' "bad.txt:2: 'kitty' is not in the catalog (development)"
 
 capture haseen install list "$SANDBOX/missing.txt" --dry-run
 assert_status "missing file: refused" 1 "$STATUS"

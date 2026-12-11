@@ -322,10 +322,10 @@ pub fn generate_with_cache(
             let (dominant, counts) =
                 match extract_dominant_colors(image, DOMINANT_COLORS_TO_EXTRACT) {
                     Ok(v) => v,
-                    Err(e) => return (None, Some(format!("extract colours: {e}"))),
+                    Err(e) => return (None, Some(format!("extract colors: {e}"))),
                 };
             if dominant.len() < 8 {
-                return (None, Some(format!("not enough colours in {shown}")));
+                return (None, Some(format!("not enough colors in {shown}")));
             }
             let weights = modes::normalize_counts(&counts);
             let p = modes::normalize_brightness(modes::generate_by_mode(
@@ -354,7 +354,7 @@ pub fn generate_with_cache(
     )
 }
 
-/// Dominant colours and their pixel counts, most first.
+/// Dominant colors and their pixel counts, most first.
 pub fn extract_dominant_colors(
     image: impl AsRef<Path>,
     n: usize,
@@ -453,7 +453,7 @@ mod go_tests {
     use super::*;
     use crate::testutil::{write_png, TempDir};
 
-    /// A few flat bands: enough for the extractor's dominant colours.
+    /// A few flat bands: enough for the extractor's dominant colors.
     fn write_bands(path: &str, bands: &[[u8; 3]]) {
         let height = 120 / bands.len();
         write_png(Path::new(path), 120, 120, |_, y| {
@@ -487,7 +487,7 @@ mod go_tests {
         for (i, c) in first.palette.iter().enumerate() {
             assert!(
                 c.starts_with('#') && c.len() == 7,
-                "colour {i} = {c:?}, want #rrggbb"
+                "color {i} = {c:?}, want #rrggbb"
             );
         }
         let second = run(&image, false, "normal", &cache);
@@ -569,7 +569,7 @@ mod go_tests {
         let (_, err) = generate_with_cache(&path, false, "normal", &dir.path("cache"));
         assert_eq!(
             err.as_deref(),
-            Some("extract colours: failed to decode image: decode image header: image: unknown format")
+            Some("extract colors: failed to decode image: decode image header: image: unknown format")
         );
     }
 
@@ -599,7 +599,7 @@ mod go_tests {
         assert_eq!(out.matches("\ncolor").count(), 16);
         assert!(
             out.contains(&result.palette[0]),
-            "the background colour is not in the output"
+            "the background color is not in the output"
         );
         // The clamped selection, not a fresh derivation, is what gets written.
         assert!(out.contains(&format!(

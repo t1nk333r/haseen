@@ -25,7 +25,7 @@ function threshold(startDragDistance) {
 }
 
 // The screen edge nearest a point on a screen, split along the screen's
-// diagonals in normalised space, so a wide screen does not favour its left
+// diagonals in normalized space, so a wide screen does not favor its left
 // and right edges. point { x, y } and size { width, height } in the same
 // units; a point off the screen counts as on its border.
 function edgeAt(point, size) {

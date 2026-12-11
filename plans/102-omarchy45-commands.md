@@ -37,7 +37,7 @@ and chose:
   boot menu", "New binds".
 
 Earlier standing decisions: adopt all Omarchy commands except Apple-hardware
-ones (plan 093); a new built-in plugin or optional behaviour is off by default
+ones (plan 093); a new built-in plugin or optional behavior is off by default
 unless the owner approved it on; no dock, titlebars, video wallpapers, theme
 intros or blur.
 
@@ -122,7 +122,7 @@ package ships (plan 093). So:
   or translated (its header cites it), Omarchy's `default/i18n/` catalog
   layout and `plural.jq`, the input-method presets
   (`default/input-methods/presets.json`) that `omarchy-setup-input` maps to
-  fcitx5 engines, and the `omarchy-ascii` font's missing licence.
+  fcitx5 engines, and the `omarchy-ascii` font's missing license.
 - Taken from the survey without re-deriving: the 194-changed tally and its
   A.1.4/A.1.5 split (the 52 argument drifts are not this plan's), and the
   reach notes (which of haseen's binds load Omarchy's Lua helpers).
@@ -210,7 +210,7 @@ scripts for the rest. The table's per-command list is under Inventory below.
 | Session and update (`system`, `update-pacman`) | `omarchy-system <verb>` goes to the `omarchy-system-<verb>` rows, dropping Omarchy's internal `--execute`/`--inhibited`; `update-pacman` runs upgrades only (`-Su`-style), as root in a `systemd-run --scope`, and refuses `-S <pkg>`, removals and `--overwrite` |
 | Desktop settings (`hyprland-window-transparency`, `hyprland-workspace-layout-default`, `toggle-fullscreen-desktop`, `theme-bg-intro`, `toggle-animations`, `setup-security-ssh-agent`) | onto haseen's toggles: opaque only (glassy needs blur); the default layout is Hyprland's and stays, per-workspace layouts go through `haseen toggle workspace-layout`; full screen is `omarchy-toggle-bar` plus `haseen toggle gaps`; theme intros are off and stay off; two shims |
 | Theme sync to herdr machines (`theme-set-herdr-machines`, `toggle-theme-sync`) | ported, off by default (the flag in haseen's toggle store); only a theme name travels over SSH |
-| `ascii` | runs Omarchy's installed copy: its FIGlet font comes with no licence, so haseen ships none |
+| `ascii` | runs Omarchy's installed copy: its FIGlet font comes with no license, so haseen ships none |
 | Refused outright | `dock` (no dock), `pkg-defaults` (`haseen layer list`), `provision-hardware` (`haseen hw apply`), `kernel` (`haseen boot list`; haseen never edits Limine's config) |
 | Inert | `lifecycle-dispatch`, `update-boot` (platform boot packages, no-ops on x86), `theme-set-glass` (no blur), `theme-bg-boot-intro` (no intro videos), `hyprland-window-minimize` (no dock) |
 | Apple | `hw-aarch64-apple`, `hw-apple-silicon`: recorded, not provided |
@@ -337,7 +337,7 @@ also touches:
   fontconfig drop-ins, files haseen seeds and must not edit afterwards; the
   locale needs Omarchy's passwordless rule; haseen's language is plan 109.
 - **Shipping the `omarchy-ascii` font.** Delta Corps Priest 1 carries no
-  licence (`bin/omarchy-ascii@v4.5.0-rc1`, its embedded header).
+  license (`bin/omarchy-ascii@v4.5.0-rc1`, its embedded header).
 - **Editing `bin/haseen-menu-select` or `bin/haseen-toggle-workspace-layout`
   for the 4.5 flags.** The first is the menu's own interface, the second plan
   105's; translating in `share/haseen/omarchy/` fixes the callers without
@@ -414,7 +414,7 @@ The 94 rows added (`share/haseen/omarchy/commands.tsv`):
 | `omarchy-install-dictation-superwhisper` | refuse | `omarchy-install-dictation-voxtype (local dictation)` | Superwhisper is a proprietary cloud dictation service whose setup links an Omarchy plugin into ~/.config/omarchy/plugins, which haseen never writes. |
 | `omarchy-install-dictation-voxtype` | translate | own script | installs Voxtype (omarchy-voxtype-install) and makes it the dictation backend |
 | `omarchy-install-service-microsoft` | port | `haseen-webapp-install` | adds Microsoft Outlook, Word, Excel, PowerPoint, Teams and OneDrive as web apps |
-| `omarchy-install-t3code-app` | translate | `haseen-install app t3-code` | stable installs T3 Code from haseen's catalogue; the nightly AppImage is refused |
+| `omarchy-install-t3code-app` | translate | `haseen-install app t3-code` | stable installs T3 Code from haseen's catalog; the nightly AppImage is refused |
 | `omarchy-install-video-decode` | port | own script | on a Snapdragon, sets mpv and Chromium up for its video decoder; elsewhere nothing |
 | `omarchy-kernel` | refuse | `haseen boot list (Limine's entries)` | It rewrites BOOT_ORDER in /etc/default/limine and rebuilds the boot entries; haseen never edits Limine's configuration. |
 | `omarchy-language` | translate | own script | prints Omarchy's language, its list or a locale; setting it is refused |
@@ -446,7 +446,7 @@ The 94 rows added (`share/haseen/omarchy/commands.tsv`):
 | `omarchy-theme-set-fcitx5` | port | own script | publishes the theme to fcitx5's candidate window |
 | `omarchy-theme-set-glass` | inert | — | it writes see-through backgrounds for glassy windows, which haseen never turns on (no blur) |
 | `omarchy-theme-set-herdr-machines` | port | own script | with theme sync on, sets your theme on your herdr machines over SSH |
-| `omarchy-theme-set-hunk` | port | own script | nudges running hunk sessions to repaint in the new colours |
+| `omarchy-theme-set-hunk` | port | own script | nudges running hunk sessions to repaint in the new colors |
 | `omarchy-toggle-animations` | shim | `haseen-toggle-animations` | turns Hyprland animations on or off |
 | `omarchy-toggle-fullscreen-desktop` | translate | own script | hides the bar and removes the gaps together, or brings both back |
 | `omarchy-toggle-theme-sync` | port | own script | flips theme sync to your herdr machines (off by default) |
@@ -525,13 +525,13 @@ After the review of #58 and the merge of main at a4ad91b (plan 101):
 
 ## Not done
 
-- The 52 argument and behaviour drifts in older ports (survey A.1.4): a later
+- The 52 argument and behavior drifts in older ports (survey A.1.4): a later
   re-sync.
 - haseen's own agent accounts (plan 108) and language (plan 109): the
   pass-through and refused rows above change with them.
 - `haseen theme set` does not run the herdr mirror yet; only
   `omarchy-theme-set-herdr-machines` does.
-- Claude desktop has no catalogue entry, so the app menu does not list it;
+- Claude desktop has no catalog entry, so the app menu does not list it;
   `omarchy-install-ai-claude` installs it through `haseen install aur`.
 
 ## Follow-up (plan 111)

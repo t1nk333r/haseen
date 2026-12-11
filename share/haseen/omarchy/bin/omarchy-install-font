@@ -2,7 +2,7 @@
 # omarchy-install-font — install a Nerd Font package and switch to its family
 # (Omarchy's font menu). Translates Omarchy bin/omarchy-install-font (MIT,
 # Copyright (c) David Heinemeier Hansson): a package that is one of haseen's
-# catalogue fonts installs as that entry (haseen install font, which also
+# catalog fonts installs as that entry (haseen install font, which also
 # switches to its family); any other installs with haseen install package
 # and then switches with haseen font set FAMILY. Omarchy's two-second pause
 # before the switch is dropped (plan 093).
@@ -17,7 +17,7 @@ usage() {
 Usage: omarchy-install-font <display-name> <package> <family> [--dry-run] [--yes]
 
 haseen's answer to Omarchy's command: installs the font <package> and switches
-to <family>: 'haseen install font' for a catalogue font, else 'haseen install
+to <family>: 'haseen install font' for a catalog font, else 'haseen install
 package <package>' and 'haseen font set <family>'.
 EOF
 }

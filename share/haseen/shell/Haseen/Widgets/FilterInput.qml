@@ -1,6 +1,6 @@
 // Adapted from Omarchy shell/Ui/FilterInput.qml. MIT, Copyright (c) David
 // Heinemeier Hansson.
-// haseen: the theme's font, size and colour by default.
+// haseen: the theme's font, size and color by default.
 import QtQuick
 import qs.Haseen
 

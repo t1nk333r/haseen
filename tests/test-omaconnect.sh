@@ -52,7 +52,7 @@ done
 assert_eq "keeps upstream's setting names (the migration copies them)" \
     "defaultPingMessage showActionClipboard showActionFile showActionPing showActionRing showActionSms showActionText showBarBattery showBatteryStats showDeviceTypeIcons showMediaPlayer showNetworkStats showRemoteCommands showTailscale showTroubleshooting" \
     "$(jq -r '.settings | keys - ["debugIpc"] | join(" ")' "$PLUGIN/manifest.json")"
-assert_eq "no hex colour literals" "" "$(grep -rnE '#[0-9a-fA-F]{3,8}\b' "$PLUGIN" --include='*.qml' --include='*.js' || true)"
+assert_eq "no hex color literals" "" "$(grep -rnE '#[0-9a-fA-F]{3,8}\b' "$PLUGIN" --include='*.qml' --include='*.js' || true)"
 assert_eq "no Omarchy dependency" "" "$(grep -rnE 'omarchy-|OMARCHY_PATH|qs\.Commons|qs\.Ui' "$PLUGIN" || true)"
 assert_eq "no sudo outside common.sh" "" "$(grep -nE '\bsudo\b' "$REPO/bin/haseen-kdeconnect" "$REPO/bin/haseen-setup-kdeconnect" | grep -v '^[^:]*:[0-9]*:#' || true)"
 assert_eq "no shell strings: every command is an argv" "" "$(grep -rnE '"(ba)?sh", *"-l?c"' "$PLUGIN" || true)"

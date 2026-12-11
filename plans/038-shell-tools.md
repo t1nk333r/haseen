@@ -25,7 +25,7 @@ mise and left it off `PATH`. Of the nine documented shell tools only `fzf`,
 - **Three haseen-owned files** under `share/haseen/default/shell/`
   (`aliases.sh`, `functions.sh`, `init.sh`), pulled in by one include line
   that `share/haseen/seeds/60-shell.sh` appends to `~/.bashrc`, and to
-  `~/.zshrc` only when that file exists. haseen's behaviour lives in
+  `~/.zshrc` only when that file exists. haseen's behavior lives in
   `default/` and upgrades without touching the rc again.
 - **Owner decision (owner, 2026-10-08; confirmed 2026-10-13): haseen may
   append that one include line to an existing `~/.bashrc`/`~/.zshrc`, once.**
@@ -76,7 +76,7 @@ mise and left it off `PATH`. Of the nine documented shell tools only `fzf`,
 - **Packages (owner, 2026-10-08; confirmed 2026-10-13): `zoxide`, `eza` and
   `bat` go into the base layer** (`share/haseen/layers/base/packages.txt:17-19`),
   because the fragment wires them into every shell. `github-cli`, `lazygit`,
-  `dua-cli`, `yt-dlp`, `tealdeer` and `mise` are catalogue entries
+  `dua-cli`, `yt-dlp`, `tealdeer` and `mise` are catalog entries
   (`haseen install app gh|lazygit|dua|yt-dlp|tealdeer|mise`), guarded in the
   fragment by `command -v`; `mise_install_tools` still installs `mise` on first
   use. `tmux` (base) and `herdr` (desktop) are plan 044's, `yazi` plan 037's.
@@ -89,7 +89,7 @@ mise and left it off `PATH`. Of the nine documented shell tools only `fzf`,
 - **fastfetch, walker, elephant**: duplicates of `bin/haseen-about`
   (`share/haseen/default/menu.jsonc:42`) and `haseen.launcher` / `haseen.menu`
   (`/tmp/haseen-research/OmarchyManual.md` §6).
-- **`tldr` (Python, `extra 3.4.4-1`)** in favour of `tealdeer` (Rust, same
+- **`tldr` (Python, `extra 3.4.4-1`)** in favor of `tealdeer` (Rust, same
   `tldr` binary): the owner asked for the Rust client.
 - **Aliasing `cd` to zoxide**, as Omarchy does: landing somewhere else after a
   typo is a bad default in a shell that also runs scripts. `z` / `zi` exist.

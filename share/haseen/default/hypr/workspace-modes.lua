@@ -30,15 +30,15 @@
 --
 -- From Omarchy 4.6 (default/hypr/workspace-modes.lua at v4.6.0-rc2, plan 207):
 -- a floated window keeps its tiled spot (cd5958025, #20795), and the rest
--- cascade down from the centre (02aa81bf4, #20801). With no titlebars here,
+-- cascade down from the center (02aa81bf4, #20801). With no titlebars here,
 -- nothing is lowered to make room for one. Omarchy's open rule, which floats a
--- new window at the centre before it tiles, is not ported: a window that
--- opens, arrives or leaves fullscreen is floated afterwards, centred and
+-- new window at the center before it tiles, is not ported: a window that
+-- opens, arrives or leaves fullscreen is floated afterwards, centered and
 -- cascaded, never in its passing tiled spot (float_for_mode).
 
 local FLOATED_TAG = "haseen-mode-floated"
 -- Omarchy's values (v4.6.0-rc2 :32-35): a step down and right per cascaded
--- window, four of them before the cascade starts over at the centre; a window
+-- window, four of them before the cascade starts over at the center; a window
 -- floated in place is drawn in by the inset; and one taking more than this
 -- share of both sides had the screen to itself.
 local CASCADE_STEP = 36
@@ -100,8 +100,8 @@ local function anything_floats()
   return false
 end
 
--- How far a cascaded window sits from the centre of its monitor, each one a
--- step down and to the right of the last. The cascade starts at the centre and
+-- How far a cascaded window sits from the center of its monitor, each one a
+-- step down and to the right of the last. The cascade starts at the center and
 -- only goes down: a step up would lift a window under the bar on a short
 -- screen (Omarchy 02aa81bf4).
 local function cascade_offset()
@@ -212,8 +212,8 @@ end
 -- from fullscreen tiles alone there for a moment, and under the 1:1
 -- single-window ratio or scrolling's half-width column that lone spot shares
 -- the screen: floated in place, every such window would land on the same
--- spot. Omarchy floats those with an open rule at the centre and cascades
--- them; here they are centred and cascaded the same way.
+-- spot. Omarchy floats those with an open rule at the center and cascades
+-- them; here they are centered and cascaded the same way.
 local function float_for_mode(windows, in_place)
   local claiming = {}
 

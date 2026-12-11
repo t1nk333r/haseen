@@ -71,7 +71,7 @@ if [[ -z $id ]]; then
     interactive || fail "a plugin-id is required"
     names="$(user_names)"
     [[ -n $names ]] || fail "no plugins installed in $PLUGIN_USER_DIR"
-    id="$(printf '%s\n' "$names" | "$HASEEN_BIN/haseen-menu-select" "Remove which plugin?")" || fail "cancelled"
+    id="$(printf '%s\n' "$names" | "$HASEEN_BIN/haseen-menu-select" "Remove which plugin?")" || fail "canceled"
     [[ -n $id ]] || fail "nothing selected"
 fi
 [[ $id =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && $id != *..* ]] || fail "invalid plugin id '$id'"

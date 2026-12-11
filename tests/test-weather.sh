@@ -16,7 +16,7 @@
 # status and icon commands run against a fake GeoClue client and a fake curl;
 # `haseen setup geoclue` is checked as a dry run; the service runs in the real
 # Quickshell engine against the same fakes. Coordinates are public city
-# centres (Berlin, Paris), never a real machine's position.
+# centers (Berlin, Paris), never a real machine's position.
 
 PLUGIN="$HASEEN_PATH/shell/plugins/haseen.weather"
 QML=${QML_BIN:-/usr/lib/qt6/bin/qml}
@@ -45,7 +45,7 @@ DEFAULT_CFG="$HASEEN_PATH/default/shell.json"
 assert_eq "on by default: not switched off in the shipped shell.json" "null" \
     "$(jq -c '.plugins["haseen.weather"].enabled' "$DEFAULT_CFG")"
 # Plan 220: beside the clock, as in Omarchy's bar.
-assert_eq "in the default bar's centre and services" "true true" \
+assert_eq "in the default bar's center and services" "true true" \
     "$(jq -r '[(.bar.center | index("haseen.weather") != null), (.services | index("haseen.weather") != null)] | join(" ")' "$DEFAULT_CFG")"
 assert_eq "no location in the shipped default" "" "$(jq -r '.plugins["haseen.weather"].settings.location' "$DEFAULT_CFG")"
 
@@ -282,7 +282,7 @@ Window {
         eq("a range bar on it", { start: 0.25, width: 0.75 }, M.rangeBar(scaled[1], M.daysScale(scaled, false), false));
         eq("no scale for one number", null, M.daysScale([{ mintempC: "10", maxtempC: "10" }], false));
         const c = M.curve(["20", "30", "10"], 300, 10, 100, 120);
-        eq("curve points: slot centres, warmest at the top", [[50, 60], [150, 10], [250, 110]], c.points);
+        eq("curve points: slot centers, warmest at the top", [[50, 60], [150, 10], [250, 110]], c.points);
         eq("the line starts at the first point", "M 50 60 C", c.line.slice(0, 9));
         eq("the area closes at the bottom", true, /L 250 120 L 50 120 Z$/.test(c.area));
         eq("a flat curve sits in the middle", [60, 60], M.curve(["5", "5"], 100, 10, 100, 120).points.map(p => p[1]));

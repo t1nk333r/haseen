@@ -66,7 +66,7 @@ slides down from the top, or up from the bottom bar.
 At the bottom a card is drawn bottom-anchored (`Toast.qml:351`): its bottom
 edge stays put, so a card that grows (buttons, the reply field) grows
 upwards, away from the bar. Its scale origin moves to `Item.Bottom`
-(`Toast.qml:355`), so the cards behind the front one shrink towards the bar
+(`Toast.qml:355`), so the cards behind the front one shrink toward the bar
 and peek out above it. The card's own content still lays out top-down; its
 words rise with the card as it grows.
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # omarchy-menu-input — asks for one line of text and prints it; exit 1 when
-# cancelled or left empty. Adapted from Omarchy bin/omarchy-menu-input (MIT,
+# canceled or left empty. Adapted from Omarchy bin/omarchy-menu-input (MIT,
 # Copyright (c) David Heinemeier Hansson), which summons its shell's menu in
 # an input mode. haseen's menu has a list mode only (haseen menu select), so
 # the prompt is a line read in haseen's floating terminal (app-id
@@ -18,7 +18,7 @@ source "$HASEEN_PATH/lib/terminal.sh"
 omarchy_help "Usage: omarchy-menu-input <prompt> [--width N]
 
 haseen's answer to Omarchy's command: reads one line (in a floating terminal
-when not started from one) and prints it. Exits 1 when cancelled or empty." "$@"
+when not started from one) and prints it. Exits 1 when canceled or empty." "$@"
 
 prompt="${1:-Input}"
 (($# == 0)) || shift

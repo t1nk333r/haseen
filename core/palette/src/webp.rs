@@ -1,4 +1,4 @@
-// Ported from Go (Copyright 2009 The Go Authors; BSD-3-Clause, the licence
+// Ported from Go (Copyright 2009 The Go Authors; BSD-3-Clause, the license
 // in core/palette/LICENSE-GO).
 //! WebP, a port of golang.org/x/image/webp and its riff reader (v0.46.0):
 //! a lossy VP8 frame is a 4:2:0 YCbCr image, with an ALPH chunk an

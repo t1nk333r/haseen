@@ -23,7 +23,7 @@ These are the Trigger groups the owner chose. Screen recording also drives the r
   - `bin/haseen-capture-screenrecord`: the same command starts and stops.
     - A detached supervisor (`setsid -f "$0" --supervise`) runs gpu-screen-recorder. It writes `flags/recording` and keeps an EXIT trap that removes the flag however the recorder ends.
     - The supervisor uses `set -m`. Without job control, bash starts background jobs with SIGINT ignored, and the stub recorder never saw the stop signal.
-    - Stopping sends SIGINT to the recorder (finalises the file), then waits 5 s before KILL.
+    - Stopping sends SIGINT to the recorder (finalizes the file), then waits 5 s before KILL.
     - When a start or `--stop` finds a flag or pid file whose supervisor is dead, it removes them ("Cleared a stale recording flag").
     - Options: `--desktop-audio`/`--microphone` (one merged track), `--webcam` (mpv overlay, app-id `haseen-webcam`), `--fullscreen` and `--geometry`.
     - The region is passed as `-w WxH+X+Y`. The `-region` flag is deprecated in gsr 6.1.0, and the live run warned about it.
@@ -53,7 +53,7 @@ These are the Trigger groups the owner chose. Screen recording also drives the r
   - `tests/run.sh tests/test-trigger.sh` → 179/179. It covers:
     - dry-run plans for every command, with purity: the HOME tree is unchanged and the fakes record no calls;
     - `--help` and the summary header on every command;
-    - the recording lifecycle with a stub recorder: start → flag, second call → SIGINT-finalised file and no flag;
+    - the recording lifecycle with a stub recorder: start → flag, second call → SIGINT-finalized file and no flag;
     - a recorder SIGKILL → the trap removes the flag;
     - a supervisor SIGKILL → the flag is stale, a dry run only plans the cleanup, a real run clears it;
     - reminders with fake systemd;

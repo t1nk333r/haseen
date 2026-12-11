@@ -67,7 +67,7 @@ Item {
 
     readonly property bool _alongSide: position === "left" || position === "right"
     // How far down the card sits in a window taller than it: against a top
-    // or bottom bar, centred along a left or right one and on the screen.
+    // or bottom bar, centered along a left or right one and on the screen.
     readonly property real cardOffset: {
         const spare = Math.max(0, height - surface.height);
         if (placementSetting === "center" || _alongSide)

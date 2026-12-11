@@ -81,7 +81,7 @@ collinear, which shows as a corner.
 
 ## Review
 
-A Sonnet subagent reviewed `dcd7959`: REQUEST_CHANGES. The maths was
+A Sonnet subagent reviewed `dcd7959`: REQUEST_CHANGES. The math was
 correct; the gaps were taken:
 
 1. At width 0 every x was equal, so the path held NaN (Catmull-Rom never

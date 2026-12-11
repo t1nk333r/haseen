@@ -46,13 +46,13 @@ Item {
     property var themes: []
     property string currentTheme: ""
     property string notice: ""
-    // previewOf maps a theme name to the picture it shows. userColours
+    // previewOf maps a theme name to the picture it shows. userColors
     // lists the user themes that ship their own colors.toml.
     property var previewOf: ({})
-    property var userColours: ({})
+    property var userColors: ({})
 
     function colorFileFor(name: string): string {
-        return (userColours[name] ? userThemes : Paths.haseenPath + "/themes") + "/" + name + "/colors.toml";
+        return (userColors[name] ? userThemes : Paths.haseenPath + "/themes") + "/" + name + "/colors.toml";
     }
 
     // Reads scanProc's output, one path per line.
@@ -63,7 +63,7 @@ Item {
             omarchy: omarchyThemes
         });
         previewOf = found.previews;
-        userColours = found.colours;
+        userColors = found.colors;
     }
 
     function close(): void {

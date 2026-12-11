@@ -511,7 +511,7 @@ shell_merged_json() {
 # The staging name carries the writer's pid, so two writers never stage into
 # one file and rename each other's bytes. shell_config_lock is called here as
 # well: callers take it before their read (that is the part that needs it),
-# and this keeps the rename serialised even if one forgets.
+# and this keeps the rename serialized even if one forgets.
 shell_config_write() {
     local existed=true tmp="$SHELL_USER_CONFIG.new" content
     content="$(cat)"

@@ -19,7 +19,7 @@ import "Carousel.js" as Carousel
 // its parent.
 //
 // Omarchy's picker shades every slice but the selected one with the
-// background colour at 0.42 (ImagePicker.qml:822-825); it draws nothing
+// background color at 0.42 (ImagePicker.qml:822-825); it draws nothing
 // over the screen behind it. The owner asked for the carousel "without the
 // diming" (2026-11-01, plan 152), so no slice is shaded and it opens over the
 // desktop as it is, as the menu does.
@@ -226,7 +226,7 @@ Item {
     }
 
     // The label sits over whatever is behind the picker. An outline in the
-    // theme's background colour keeps it readable on any wallpaper
+    // theme's background color keeps it readable on any wallpaper
     // (ImagePicker.qml:557-558).
     Text {
         id: label

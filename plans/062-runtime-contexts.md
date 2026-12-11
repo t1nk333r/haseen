@@ -49,7 +49,7 @@ what was on before (the night light that should come back after a talk).
   present → normal ends exactly where it began. The same context twice does
   nothing. A change made by hand during a context is undone on leaving: the
   record wins.
-- A lock (`context/lock`, `flock`) serialises switches: the watcher and a menu
+- A lock (`context/lock`, `flock`) serializes switches: the watcher and a menu
   click can race, and two records taken at once would restore the wrong state.
 - The night light's schedule waits during present: `haseen.nightlight` skips a
   sunset/sunrise crossing while `Flags.context` is `present`, and applies it at

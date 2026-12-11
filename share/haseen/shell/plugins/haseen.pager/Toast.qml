@@ -65,7 +65,7 @@ Item {
     signal actionInvoked(string identifier)
     signal replyRequested
     signal replySent(string text)
-    signal replyCancelled
+    signal replyCanceled
 
     // "now" for the first minute, then minutes, then the clock time, then
     // the day.
@@ -318,7 +318,7 @@ Item {
         if (!expanded)
             menuOpen = false;
     }
-    // Sent, cancelled or closed with the card: only then is the typed
+    // Sent, canceled or closed with the card: only then is the typed
     // reply let go of (plan 234).
     onReplyingChanged: {
         if (!replying)
@@ -327,7 +327,7 @@ Item {
 
     // Position, size and opacity all come from the scene clock. The scene's y
     // counts from the edge the deck stacks against (plan 157): against a
-    // bottom bar the card is turned over and shrinks towards that edge.
+    // bottom bar the card is turned over and shrinks toward that edge.
     y: scene ? Layout.fromEdge(scene.at(row.key, "y"), drawnHeight, scene.deckHeight, scene.atBottom === true) : 0
     z: place.z
     scale: scene ? scene.at(row.key, "scale") : 1
@@ -681,7 +681,7 @@ Item {
                         width: parent.width
                         visible: !bodyBox.overflow
                         textFormat: Text.RichText
-                        text: Markup.colourLinks(String(card.row.bodyRich || ""), String(Theme.notifications.countdown))
+                        text: Markup.colorLinks(String(card.row.bodyRich || ""), String(Theme.notifications.countdown))
                         color: card.bodyColor
                         font.family: Theme.fontFamily
                         font.pixelSize: card.titleSize
@@ -904,7 +904,7 @@ Item {
                         onAccepted: card.replySent(text)
                         Keys.onEscapePressed: {
                             text = "";
-                            card.replyCancelled();
+                            card.replyCanceled();
                         }
                     }
 

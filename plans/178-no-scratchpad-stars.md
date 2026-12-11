@@ -49,7 +49,7 @@ a setting, because that answers the complaint fully and loses nothing.
 ## Rejected
 
 - **Hiding only the console's star.** The scratchpad's star is just as
-  unlabelled. The owner's question was about the star itself, not about
+  unlabeled. The owner's question was about the star itself, not about
   which workspace it stood for.
 - **Removing the stars and their code.** The setting costs one property,
   and someone who uses several scratchpads may want them.

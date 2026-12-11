@@ -10,7 +10,7 @@ import "NightlightLogic.js" as Logic
 // On: if a hyprsunset already answers `hyprctl hyprsunset` (started by the
 // user or another desktop), it is set to the temperature and set back to
 // identity when the light goes off; otherwise this service runs its own
-// `hyprsunset -t <K>` child and stops it again, which restores the colours.
+// `hyprsunset -t <K>` child and stops it again, which restores the colors.
 // The flag is the single state, so the bar, the menu and the CLI agree.
 //
 // Schedule (settings.sunset/sunrise, fixed times, no geolocation): at start

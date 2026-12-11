@@ -4,7 +4,7 @@
 
 - **Priority**: P2
 - **Effort**: L
-- **Risk**: MEDIUM. Every panel's body is touched; behaviour must not move.
+- **Risk**: MEDIUM. Every panel's body is touched; behavior must not move.
 - **Depends on**: 115, 117
 - **Category**: shell
 - **Planned at**: 2026-10-25
@@ -30,7 +30,7 @@ before this plan, and 19 panels still paint rows with `Theme.surfaceAlt` and
 | haseen.agents, haseen.imagepicker, haseen.settings | 2 |
 | haseen.ai, haseen.display, haseen.kblayout, haseen.media, haseen.network, haseen.sysusage, haseen.todoist | 1 |
 
-`Theme.selection` is also the text-selection colour, so each hit is checked
+`Theme.selection` is also the text-selection color, so each hit is checked
 before it is replaced: only row and button fills move to a control.
 
 ## Done 2026-10-26: rows paint through `CursorSurface`
@@ -39,7 +39,7 @@ before it is replaced: only row and button fills move to a control.
 row that hand-rolled a hover/selection rectangle, so hover, keyboard cursor
 and the current item use the theme's state fills and borders instead of
 `Theme.surfaceAlt` (the hover-cursor fill) and `Theme.selection` (the
-*text-selection* colour, which was never the selected row's fill):
+*text-selection* color, which was never the selected row's fill):
 
 | Panel | Row |
 | --- | --- |
@@ -56,17 +56,17 @@ and the current item use the theme's state fills and borders instead of
 | haseen.vpn | the toggle row and the server row |
 
 `CursorSurface` gained a `background` property for the one panel whose rows
-sat on `Theme.surface` at rest (kblayout); everywhere else the rest colour is
+sat on `Theme.surface` at rest (kblayout); everywhere else the rest color is
 transparent, exactly as before.
 
 `CursorSurface` rather than `PanelButton` for these: the rows carry an icon
-column and one or two text columns, and `PanelButton` centres a lone label
+column and one or two text columns, and `PanelButton` centers a lone label
 (submenu-style) — Omarchy's own list rows use `CursorSurface` too. No string,
 command or IPC reply changed.
 
 Still hand-rolled after this: the search/filter fields (browser-picker,
 clipboard, emoji, imagepicker, settings, themegen, typist, vpn), text
-selection colours (ai, launcher), the media cover placeholder, the sysusage
+selection colors (ai, launcher), the media cover placeholder, the sysusage
 meter track, the weather graphs, network's action-icon hover ring and
 todoist's delete-confirm card.
 

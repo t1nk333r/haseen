@@ -112,7 +112,7 @@ pkg_refuse_denied() {
 
 # Packages whose pull of omarchy and omarchy-settings the owner approved, so
 # that --yes may answer pkg_guard_closure for them. Filled by catalog.sh from
-# the catalogue entries marked "pullsOmarchy" (flea: owner, 2026-10-05,
+# the catalog entries marked "pullsOmarchy" (flea: owner, 2026-10-05,
 # confirmed 2026-10-08 and 2026-10-13).
 PKG_OMARCHY_APPROVED=()
 

@@ -4,7 +4,7 @@
 # Adapted from Omarchy bin/omarchy-windows-vm (MIT,
 # Copyright (c) David Heinemeier Hansson): the privilege design and every check
 # in it are Omarchy's. Changes under haseen (plan 093):
-#   - docker comes from haseen's catalogue (haseen install app docker: the
+#   - docker comes from haseen's catalog (haseen install app docker: the
 #     docker.socket, never the docker group, which is root-equivalent);
 #     freerdp and gum through haseen install; openbsd-netcat, which nothing
 #     here runs, is not installed;
@@ -1218,7 +1218,7 @@ check_prerequisites() {
 
 install_windows() {
     # Set up trap to handle Ctrl+C
-    trap "echo ''; echo 'Installation cancelled by user'; exit 1" INT
+    trap "echo ''; echo 'Installation canceled by user'; exit 1" INT
 
     local pkg_flags=()
     $DRY_RUN && pkg_flags+=(--dry-run)
@@ -1271,17 +1271,17 @@ EOF
 
     SELECTED_RAM=$(echo $RAM_OPTIONS | tr ' ' '\n' | gum choose --selected="4G" --header="How much RAM would you like to allocate to Windows VM?")
 
-    # Check if user cancelled
+    # Check if user canceled
     if [[ -z $SELECTED_RAM ]]; then
-        echo "Installation cancelled by user"
+        echo "Installation canceled by user"
         exit 1
     fi
 
     SELECTED_CORES=$(gum input --placeholder="Number of CPU cores (1-$TOTAL_CORES)" --value="2" --header="How many CPU cores would you like to allocate to Windows VM?" --char-limit=2)
 
-    # Check if user cancelled (Ctrl+C in gum input returns empty string)
+    # Check if user canceled (Ctrl+C in gum input returns empty string)
     if [[ -z $SELECTED_CORES ]]; then
-        echo "Installation cancelled by user"
+        echo "Installation canceled by user"
         exit 1
     fi
 
@@ -1319,9 +1319,9 @@ EOF
 
     SELECTED_DISK=$(echo $DISK_OPTIONS | tr ' ' '\n' | gum choose --selected="$DEFAULT_DISK" --header="How much disk space would you like to give Windows VM? (64GB+ recommended)")
 
-    # Check if user cancelled
+    # Check if user canceled
     if [[ -z $SELECTED_DISK ]]; then
-        echo "Installation cancelled by user"
+        echo "Installation canceled by user"
         exit 1
     fi
 
@@ -1372,7 +1372,7 @@ EOF
     # Ask for confirmation
     echo ""
     if ! gum confirm "Proceed with this configuration?"; then
-        echo "Installation cancelled by user"
+        echo "Installation canceled by user"
         exit 1
     fi
 
@@ -1429,7 +1429,7 @@ EOF
 
 remove_windows() {
     if ! $DRY_RUN && ! $ASSUME_YES && ! gum confirm --default=false "Remove Windows VM and delete all associated data?"; then
-        echo "Removal cancelled by user"
+        echo "Removal canceled by user"
         exit 1
     fi
 

@@ -26,7 +26,7 @@ fi
 sandbox mw
 MW_FAKE="$SANDBOX/fake.lua"
 cat >"$MW_FAKE" <<'LUA'
--- Monitors, workspaces and windows, with the parts of Hyprland's behaviour the
+-- Monitors, workspaces and windows, with the parts of Hyprland's behavior the
 -- module leans on: workspaces are created on the focused monitor, moving a
 -- visible workspace away leaves its monitor on another one or a fresh number,
 -- focusing a workspace visible elsewhere on the current monitor swaps the two,
@@ -34,8 +34,8 @@ cat >"$MW_FAKE" <<'LUA'
 -- (MIT, Copyright (c) David Heinemeier Hansson); haseen's `haseen` table in
 -- place of Omarchy's `o`.
 
--- Neighbours map a monitor to the one in each direction, l, r, u or d.
-world = { monitors = {}, workspaces = {}, windows = {}, neighbours = {}, focused = nil, active_window = nil, swaps = 0,
+-- Neighbors map a monitor to the one in each direction, l, r, u or d.
+world = { monitors = {}, workspaces = {}, windows = {}, neighbors = {}, focused = nil, active_window = nil, swaps = 0,
   handlers = {}, subscriptions = 0, binds = {}, unbinds = 0 }
 
 haseen = {
@@ -163,8 +163,8 @@ hl = {
     return list
   end,
   get_monitor = function(selector)
-    local neighbours = world.neighbours[world.focused] or {}
-    if selector:match("^[lrud]$") then return monitor_object(monitor_named(neighbours[selector])) end
+    local neighbors = world.neighbors[world.focused] or {}
+    if selector:match("^[lrud]$") then return monitor_object(monitor_named(neighbors[selector])) end
     return monitor_object(monitor_named(selector))
   end,
   get_active_monitor = function() return monitor_object(monitor_named(world.focused)) end,
@@ -470,7 +470,7 @@ check(world.windows["0xc"].workspace == 6 and world.windows["0xd"].workspace == 
   "the workspaces follow the laptop'"'"'s own, in order")
 
 hl.dispatch(hl.dsp.focus({ workspace = "8" }))
-world.neighbours = { ["eDP-1"] = { u = "DP-2" } }
+world.neighbors = { ["eDP-1"] = { u = "DP-2" } }
 hl.dispatch(m.move_to_monitor("u"))
 check(world.windows["0xe"].workspace == 28 and on(28) == "DP-2", "moved by hand, it joined the block above")
 local moved = world.windows["0xe"].workspace
@@ -500,7 +500,7 @@ check(world.windows["0xb"].workspace == 2, "workspace 12 was renumbered into the
 mw window_to_monitor "a window moves to the monitor in a direction, and nowhere when there is none" '
 plug("eDP-1", 0, "Panel", 1)
 plug("DP-1", 1, "LG", 11)
-world.neighbours = { ["eDP-1"] = { u = "DP-1" }, ["DP-1"] = { d = "eDP-1" } }
+world.neighbors = { ["eDP-1"] = { u = "DP-1" }, ["DP-1"] = { d = "eDP-1" } }
 world.focused = "eDP-1"
 local m = load_disabled()
 window("0xa", 1)
@@ -637,9 +637,9 @@ check(world.rules["3"] == "dwindle", "with dwindle as its rule")
 
 # Omarchy 4.6 (plan 207): a window sharing the screen floats where it tiled,
 # drawn in 10 px (cd5958025, #20795); one that had the screen to itself or was
-# scrolled out of view is centred, and those cascade down from the centre,
+# scrolled out of view is centered, and those cascade down from the center,
 # never up under the bar, four steps before starting over (02aa81bf4, #20801).
-modes "floating keeps a shared window where it tiled; a lone or scrolled-away one is centred" '
+modes "floating keeps a shared window where it tiled; a lone or scrolled-away one is centered" '
 local m = load_modes()
 local left = win("0xa", 3, { at = { x = 0, y = 30 }, size = { x = 960, y = 1050 } })
 local right = win("0xb", 3, { at = { x = 960, y = 30 }, size = { x = 960, y = 1050 } })
@@ -649,13 +649,13 @@ haseen.workspace_mode({ workspace = "3", mode = "floating" })
 check(left.floating and not left.centered and left.at.x == 10 and left.at.y == 40 and left.size.x == 940 and left.size.y == 1030,
   "the left column floats in its spot, drawn in: " .. left.at.x .. "," .. left.at.y .. " " .. left.size.x .. "x" .. left.size.y)
 check(not right.centered and right.at.x == 970 and right.at.y == 40 and right.size.x == 940, "and the right one in its own")
-check(away.centered and away.size.x == 1100 and away.nudged[1] == 0 and away.nudged[2] == 0, "a column scrolled out of view is centred, the first slot")
+check(away.centered and away.size.x == 1100 and away.nudged[1] == 0 and away.nudged[2] == 0, "a column scrolled out of view is centered, the first slot")
 haseen.workspace_mode({ workspace = "4", mode = "floating" })
-check(alone.centered and alone.size.x == 1100 and alone.size.y == 714, "a window that had the screen is centred at the comfortable size")
+check(alone.centered and alone.size.x == 1100 and alone.size.y == 714, "a window that had the screen is centered at the comfortable size")
 check(alone.nudged[1] == 36 and alone.nudged[2] == 36, "one step down and right of the last: " .. alone.nudged[1] .. "," .. alone.nudged[2])
 '
 
-modes "the cascade starts at the centre, only steps down, and starts over after four" '
+modes "the cascade starts at the center, only steps down, and starts over after four" '
 local m = load_modes()
 local windows = {}
 for i = 1, 5 do windows[i] = win("0x" .. i, 3) end
@@ -668,8 +668,8 @@ check(table.concat(steps, " ") == "0,0 36,36 72,72 108,108 0,0", "the cascade: "
 # Review of PR 161: a window opening, carried in or leaving fullscreen tiles
 # alone for a moment, and under the 1:1 single-window ratio or scrolling that
 # lone spot shares the screen. It must not float there: each would land on the
-# same spot. They are centred and cascaded, as Omarchy's open rule places them.
-modes "windows opening, carried in or back from fullscreen cascade from the centre, never in their passing spot" '
+# same spot. They are centered and cascaded, as Omarchy's open rule places them.
+modes "windows opening, carried in or back from fullscreen cascade from the center, never in their passing spot" '
 local m = load_modes()
 haseen.workspace_mode({ workspace = "3", mode = "floating" })
 local opened = {}
@@ -681,7 +681,7 @@ local got = {}
 for i = 1, 3 do
   local w = opened[i]
   check(w.floating and w.centered and w.size.x == 1100 and w.size.y == 714,
-    "opened window " .. i .. " is centred at the comfortable size: " .. w.size.x .. "x" .. w.size.y)
+    "opened window " .. i .. " is centered at the comfortable size: " .. w.size.x .. "x" .. w.size.y)
   got[i] = w.nudged[1] .. "," .. w.nudged[2]
 end
 check(table.concat(got, " ") == "0,0 36,36 72,72", "and they cascade: " .. table.concat(got, " "))
@@ -694,7 +694,7 @@ fire("window.fullscreen", back)
 check(back.centered and back.nudged[1] == 0, "one back from fullscreen starts the cascade over: " .. back.nudged[1])
 '
 
-modes "a window with no size is centred; a column flush with a scaled edge floats in place" '
+modes "a window with no size is centered; a column flush with a scaled edge floats in place" '
 local m = load_modes()
 local bare = { width = 1920, height = 1080, scale = 1, transform = 0, reserved = {} }
 local unmapped = win("0xa", 3, { at = { x = 0, y = 0 }, size = { x = 0, y = 0 }, monitor = bare })

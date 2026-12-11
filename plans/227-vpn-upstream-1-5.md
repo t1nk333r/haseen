@@ -42,7 +42,7 @@ lines 115 and 136, `_statusEvery`), the code 7aad652 replaced
 
 ## What changed
 
-All behaviour is upstream's, ported onto haseen's files (plans 096, 109, 119,
+All behavior is upstream's, ported onto haseen's files (plans 096, 109, 119,
 185-201 and 218-225 kept); upstream's files were not copied over haseen's.
 
 - **Cloudflare WARP** (`WarpBackend.qml`, `model/Warp.js`): `warp-cli --json`
@@ -63,7 +63,7 @@ All behaviour is upstream's, ported onto haseen's files (plans 096, 109, 119,
     at once instead of one poll interval (15 s by default) later. Found by the
     engine test below;
   - warp-cli is never installed. `haseen install app cloudflare-warp` is a new
-    catalogue entry (`source: aur`, `cloudflare-warp-bin`) that applies the
+    catalog entry (`source: aur`, `cloudflare-warp-bin`) that applies the
     package-source order; no layer installs it, and `haseen vpn warp` names it
     when warp-cli is missing.
 - **AmneziaWG** (`AmneziaWgBackend.qml`, `model/AmneziaWg.js`): `*.conf`
@@ -92,7 +92,7 @@ All behaviour is upstream's, ported onto haseen's files (plans 096, 109, 119,
 - **Clickable setup hint** (48efd31): a backend may offer `setupCommand`
   beside `setupHint`; `Shared.pickSetup` takes both from the first visible,
   undetected backend (`Service.qml:134`). The panel draws that hint in the
-  foreground colour, underlines it on hover, and a click runs it in `haseen
+  foreground color, underlines it on hover, and a click runs it in `haseen
   config terminal` and closes (`Service.qml:144` `runSetup`,
   `Panel.qml:75`); IPC `setup` does the same. Upstream ran
   `omarchy-launch-floating-terminal-with-presentation`
@@ -111,7 +111,7 @@ All behaviour is upstream's, ported onto haseen's files (plans 096, 109, 119,
 
 - Installing warp-cli or amneziawg-tools from a layer: the owner approves
   defaults; WARP is AUR-only, so it is an install hint at most.
-- A catalogue entry for AmneziaWG: a working tunnel also needs the kernel
+- A catalog entry for AmneziaWG: a working tunnel also needs the kernel
   module (amneziawg-dkms or a kernel that carries it), which a one-package
   entry cannot promise. The panel's install line names AmneziaWG.
 - Keeping upstream's `sudo -n` fast path: it puts sudo in plugin QML and a
@@ -132,7 +132,7 @@ All behaviour is upstream's, ported onto haseen's files (plans 096, 109, 119,
   against stubbed warp-cli, sudo, systemctl, awg-quick and pkexec (usage,
   `--dry-run` runs nothing, hook refusal in up and down including lower case
   and tabs, a hook only in a comment allowed, path and name checks); the
-  catalogue entry; both backends in the real engine on a PATH of stubs (WARP's
+  catalog entry; both backends in the real engine on a PATH of stubs (WARP's
   rows, AmneziaWG's blocked and outside-started rows, a blocked connect
   refused before anything runs, the disconnect through polkit, no private key
   in the output, and the setup command for unaccepted terms).
@@ -146,7 +146,7 @@ All behaviour is upstream's, ported onto haseen's files (plans 096, 109, 119,
 - `tools/lint.sh`: lint OK (shellcheck 0.11.0); `tools/check-docs.sh` OK;
   gitleaks and the privacy patterns over the branch: nothing found.
 - Seen offscreen: the panel in the AmneziaWG state (blocked row muted) and in
-  the WARP-terms state (hint in the foreground colour), rendered with
+  the WARP-terms state (hint in the foreground color), rendered with
   `grabToImage` from a scratch harness.
 
 ## Owner steps

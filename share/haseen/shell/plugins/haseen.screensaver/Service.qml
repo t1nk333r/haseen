@@ -65,7 +65,7 @@ Scope {
     property string _focusedMonitor: ""
     readonly property int windowCount: !active ? 0 : (style === "ttfx" ? _windowCount : (style === "omarchy" && !omarchyRun.running ? 0 : Quickshell.screens.length))
 
-    // The idle path: honours the screensaver-off flag.
+    // The idle path: honors the screensaver-off flag.
     function start(): void {
         if (Flags.screensaverOff)
             return;
@@ -350,7 +350,7 @@ Scope {
     }
 
     // Test hook (settings.debugIpc): end the screensaver and read its state
-    // without input, and exercise the idle path (`startIdle` honours the
+    // without input, and exercise the idle path (`startIdle` honors the
     // screensaver-off flag like haseen.idle does).
     IpcHandler {
         target: "haseen.screensaver"

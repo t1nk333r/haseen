@@ -66,7 +66,7 @@ connectivity word to the hover text: `portal` to "Sign in to network",
 connectivity exactly as the panel does, through `Model.connectivityState`
 with NetworkManager's check flags (`haseen.network/Panel.qml:86-92`), so with
 checking off, when NetworkManager keeps a stale answer, the hover text claims
-nothing. The icon's active colour still follows the raw `limited` flag, as
+nothing. The icon's active color still follows the raw `limited` flag, as
 before (plan 220).
 
 "Sign in to network" was already in the catalog (the panel's row). "Limited
@@ -154,7 +154,7 @@ click skips an input it cannot reach, as the panel does.
   panel's switcher shares the pick (`Media.selectIndex`); changing it would
   move the panel's default too.
 - **Coloring the network icon from the same checked connectivity**: it would
-  change plan 220's behaviour with checking off; out of this item's scope.
+  change plan 220's behavior with checking off; out of this item's scope.
 - **The right click muting only the output**: that is the middle click's job
   already; Omarchy's mutes both, and the brief asks for Omarchy's.
 - **Translating the kblayout hover text**: the layout name is xkb's own

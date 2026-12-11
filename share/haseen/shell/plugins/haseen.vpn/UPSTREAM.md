@@ -46,7 +46,7 @@ and NordVPN stay.
   `--dry-run`, systemctl through `run_root`) instead of the raw warp-cli and
   `sudo systemctl` lines; the settle re-reads every 2 s for 10 s (was every
   1 s); the probe reads the settings with the status. warp-cli is never
-  installed: `haseen install app cloudflare-warp` (catalogue, AUR last).
+  installed: `haseen install app cloudflare-warp` (catalog, AUR last).
 - **AmneziaWG** (`AmneziaWgBackend.qml`, `model/AmneziaWg.js`; 89679ff,
   496ec1c, 77afbc5, fdab93c): `*.conf` profiles brought up with awg-quick.
   haseen: the profiles live in `~/.config/haseen/vpn/awg-profiles`

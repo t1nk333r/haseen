@@ -8,7 +8,7 @@ import "Model.js" as Model
 // The recording pill (plan 150): while a screen or sound recording runs, a
 // small pill beside the bar on the screen that was focused when it started,
 // with a red dot, the elapsed time, what it records and a stop button, in
-// the original toolbar's look and the theme's colours (`shape` as the
+// the original toolbar's look and the theme's colors (`shape` as the
 // toolbar's). It exists only while
 // a recording runs (the service's LazyLoader) and takes no keyboard. A file
 // of its own, loaded by URL, so Service.qml compiles where no PanelWindow

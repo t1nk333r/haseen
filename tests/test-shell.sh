@@ -61,10 +61,10 @@ for dir in "$SHELL_DIR"/plugins/*/; do
     fi
 done
 assert_eq "built-in plugins declare exec and files:write when their code needs them" "" "$undeclared"
-# Widgets take colours from Theme only.
+# Widgets take colors from Theme only.
 # Bundled third-party icon artwork (haseen.omarr's Dashboard Icons) keeps its
-# own colours; the rule is about how widgets are drawn.
-assert_eq "no hex colour literals in built-in plugins/widgets" "" \
+# own colors; the rule is about how widgets are drawn.
+assert_eq "no hex color literals in built-in plugins/widgets" "" \
     "$(grep -rnE --exclude='*.svg' '"#[0-9a-fA-F]{3,8}"' "$SHELL_DIR/plugins" "$SHELL_DIR/Haseen/Widgets" "$SHELL_DIR/templates" || true)"
 # No polling timers in the shell (architecture 6). Two kinds of Timer are
 # allowed, each marked on the line directly above:
@@ -254,7 +254,7 @@ for kind in bar-widget panel service launcher-provider overlay; do
 done
 assert_eq "no staging dirs left behind" "" "$(find "$P" -mindepth 1 -maxdepth 1 -name '.*' -print)"
 # Bar text keeps BarButton's Theme.barForeground (architecture 5.3).
-assert_not_contains "bar-widget scaffold keeps the bar's text colour" "$(cat "$P/me.bar-widget/Widget.qml")" "Theme.foreground"
+assert_not_contains "bar-widget scaffold keeps the bar's text color" "$(cat "$P/me.bar-widget/Widget.qml")" "Theme.foreground"
 capture haseen plugin new me.multi --kind bar-widget --kind panel --kind panel
 assert_status "multi-kind new" 0 "$STATUS"
 assert_eq "multi-kind manifest kinds (deduplicated)" '["bar-widget","panel"]' "$(jq -c .kinds "$P/me.multi/manifest.json")"

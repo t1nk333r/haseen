@@ -4,7 +4,7 @@
 
 - **Priority**: P2
 - **Effort**: M
-- **Risk**: LOW (a plugin is refused only for a requirement it declares; colours of wallpaper themes move only where contrast was too low)
+- **Risk**: LOW (a plugin is refused only for a requirement it declares; colors of wallpaper themes move only where contrast was too low)
 - **Depends on**: 005 011 034
 - **Category**: shell, plugins, theme
 - **Planned at**: 2026-10-07, owner request: two ideas from aphotic-hypr (GPL-3.0, ideas only; no code or text taken)
@@ -21,7 +21,7 @@
 2. Themes generated from a wallpaper (`haseen-palette`, `core/internal/palette`)
    had no floor on contrast. A scan of 132 synthetic images × 23 modes × light
    and dark found the light-mode selection under the foreground down to 3.52:1
-   (image "grey-wash": `#696080` on `#c8cbb1`), below the 4.5:1 theme-lib
+   (image "gray-wash": `#696080` on `#c8cbb1`), below the 4.5:1 theme-lib
    already demands for `shell_selection`
    (`share/haseen/layers/theme/theme-lib.sh` `_theme_shell_selection`).
 
@@ -89,7 +89,7 @@
   formula as `_theme_contrast`. The background never moves. Each anchor keeps
   its OKLCH hue and chroma and only its OKLab lightness moves: 24 bisections
   toward the far end (white or black) find the smallest change that passes;
-  chroma is lowered only when the colour leaves sRGB. Passing colours are
+  chroma is lowered only when the color leaves sRGB. Passing colors are
   returned unchanged; the bright twins (`color15`, `color12`) are rebuilt when
   their anchor moved.
 - `oklab.go` had a wrong third row in the linear-sRGB→LMS matrix
@@ -138,7 +138,7 @@
   notification is critical so it stays until read, as `DmsStartupGate`'s.
 - `core/internal/palette/anchors_test.go`: five low-contrast images × 23
   modes × light/dark through `Generate` meet the three floors with the
-  background fixed and OKLab hue shift ≤ 0.01; hand-made sets (mid-grey
+  background fixed and OKLab hue shift ≤ 0.01; hand-made sets (mid-gray
   background `#6e6e6e`: foreground 1.81 → 4.51, accent 1.51 → 3.02; light
   pastel `#e9dff0`: foreground 1.44 → 4.53, accent 1.35 → 3.00) check
   direction, minimality and idempotence; passing palettes come back

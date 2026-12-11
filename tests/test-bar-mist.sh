@@ -6,7 +6,7 @@
 # Run through tests/run.sh: it sources tests/lib.sh, whose sandbox moves HOME
 # off the live machine. Run directly, the fixtures land in the real ~/.config.
 [[ -v TESTS_RUN ]] || { echo "run it as: tests/run.sh ${BASH_SOURCE[0]}" >&2; return 2 2>/dev/null || exit 2; }
-# The transparent bar from Omarchy 4.6 (plan 211): the text colour script's
+# The transparent bar from Omarchy 4.6 (plan 211): the text color script's
 # point-sampled contrast decision and its "mist" answer against light, dark
 # and low-contrast fixture wallpapers, its resource bounds, `haseen bar mist`,
 # the defaults (a solid bar and no mist, nothing sampled), and under the real
@@ -26,7 +26,7 @@ ipc_calls() {
     : >"$SANDBOX/qs.log"
 }
 
-# ppm FILE W H "R G B" — one colour.
+# ppm FILE W H "R G B" — one color.
 ppm() {
     local file="$1" w="$2" h="$3" x y
     {
@@ -113,13 +113,13 @@ assert_contains "the bar IPC target answers mist()" "$shell_qml" "function mist(
 assert_contains "and saves through the CLI without an echo" "$shell_qml" \
     'applySetting(["bar", "mist"], want, ["bar", "mist", want ? "on" : "off"]);'
 
-# --- the text colour script: decisions -----------------------------------------
+# --- the text color script: decisions -----------------------------------------
 sandbox mist-script
 W="$SANDBOX/wall"
 mkdir -p "$W"
 ppm "$W/dark.ppm" 16 9 "16 16 24"
 ppm "$W/light.ppm" 16 9 "244 241 232"
-ppm "$W/grey.ppm" 16 9 "97 97 97" # low contrast for both Tokyo Night colours
+ppm "$W/gray.ppm" 16 9 "97 97 97" # low contrast for both Tokyo Night colors
 stripes "$W/stripes.ppm" 320 18
 split "$W/split.ppm" 16 18
 tc() { capture haseen bar text-color "$@"; }
@@ -127,15 +127,15 @@ if [[ -n $REAL_MAGICK ]]; then
     tc top 28 "$FG" "$BG" --background "$W/dark.ppm" --screen 320x180 --mist
     assert_eq "dark wallpaper: the light theme text, no mist" "$FG" "$OUTPUT"
     tc top 28 "$FG" "$BG" --background "$W/light.ppm" --screen 320x180 --mist
-    assert_eq "light wallpaper: the dark contrast colour, no mist" "$BG" "$OUTPUT"
-    tc top 28 "$FG" "$BG" --background "$W/grey.ppm" --screen 320x180 --mist
+    assert_eq "light wallpaper: the dark contrast color, no mist" "$BG" "$OUTPUT"
+    tc top 28 "$FG" "$BG" --background "$W/gray.ppm" --screen 320x180 --mist
     assert_eq "low-contrast wallpaper: mist" mist "$OUTPUT"
-    tc top 28 "$FG" "$BG" --background "$W/grey.ppm" --screen 320x180
+    tc top 28 "$FG" "$BG" --background "$W/gray.ppm" --screen 320x180
     assert_eq "without --mist it never answers mist" "$FG" "$OUTPUT"
     tc top 28 "$FG" "$BG" --background "$W/stripes.ppm" --screen 320x180 --mist
-    assert_eq "1 px stripes are not averaged into a readable grey" mist "$OUTPUT"
+    assert_eq "1 px stripes are not averaged into a readable gray" mist "$OUTPUT"
     tc top 28 "$FG" "$BG" --background "$W/stripes.ppm" --screen 320x180
-    assert_eq "and without --mist pick a theme colour" true \
+    assert_eq "and without --mist pick a theme color" true \
         "$([[ $OUTPUT == "$FG" || $OUTPUT == "$BG" ]] && echo true || echo false)"
     # The light top half is under a top bar, the dark bottom under a bottom one.
     tc top 28 "$FG" "$BG" --background "$W/split.ppm" --screen 320x180 --mist
@@ -218,7 +218,7 @@ mist_harness() {
     ln -s "$SHELL_DIR/FrameTextColor.qml" "$H/FrameTextColor.qml"
     printf 'import QtQuick\nItem {\n    property bool shown: false\n}\n' >"$H/BarMist.qml"
     printf '{"foreground": "%s", "background": "%s"}\n' "$FG" "$BG" >"$STATE/current/theme/shell.json"
-    ppm "$W/grey.ppm" 16 9 "97 97 97"
+    ppm "$W/gray.ppm" 16 9 "97 97 97"
     ppm "$W/light.ppm" 16 9 "244 241 232"
     stub hyprctl 'echo "[{\"width\":640,\"height\":360,\"scale\":2,\"transform\":0}]"'
     stub magick "echo run >>'$SANDBOX/magick.log'; exec '$REAL_MAGICK' \"\$@\""
@@ -281,7 +281,7 @@ runs() { grep -c run "$SANDBOX/magick.log" || true; }
 
 # 1. The default: nothing is sampled, the text is the theme's, no mist.
 mist_harness mist-shell-default
-ln -s "$W/grey.ppm" "$STATE/current/background"
+ln -s "$W/gray.ppm" "$STATE/current/background"
 mist_run <<'STEPS'
 if (probe.ticks === 30) {
     probe.out.idle = probe.snap();
@@ -295,15 +295,15 @@ assert_eq "and no mist window" "false false" "$(r '"\(.idle.barMist) \(.idle.loa
 assert_eq "and the wallpaper is never sampled" 0 "$(runs)"
 
 # 2. Transparent with the mist: a low-contrast wallpaper gets the mist, a
-# light one a colour; writes beside current/ sample nothing; turning the mist
-# off asks for a colour again, and a solid bar goes back to the theme text.
+# light one a color; writes beside current/ sample nothing; turning the mist
+# off asks for a color again, and a solid bar goes back to the theme text.
 mist_harness mist-shell-on
-ln -s "$W/grey.ppm" "$STATE/current/background"
+ln -s "$W/gray.ppm" "$STATE/current/background"
 printf '{"bar": {"transparent": true, "mist": true}}\n' >"$(CFG)"
 cfg="$(CFG)"
 mist_run <<STEPS
 if (probe.step === 0 && tc.active && probe.ticks >= 25) {
-    probe.out.grey = probe.snap();
+    probe.out.gray = probe.snap();
     probe.sh("echo mark >>'$SANDBOX/magick.log'; echo x >'$STATE/.tmp' && mv -f '$STATE/.tmp' '$STATE/monitor-settings.json'; echo y >>'$STATE/theme-fetch.log'; mkdir -p '$STATE/flags'; : >'$STATE/flags/dnd'");
     probe.step = 1;
     probe.ticks = 0;
@@ -312,7 +312,7 @@ if (probe.step === 0 && tc.active && probe.ticks >= 25) {
     probe.step = 2;
 } else if (probe.step === 2 && tc.active && !tc.mist && probe.hex(Theme.barForeground) === "$BG") {
     probe.out.light = probe.snap();
-    probe.sh("echo mark >>'$SANDBOX/magick.log'; ln -sfn '$W/grey.ppm' '$STATE/current/background'; printf '{\"bar\": {\"transparent\": true, \"mist\": false}}\\\\n' >'$cfg.tmp' && mv -f '$cfg.tmp' '$cfg'");
+    probe.sh("echo mark >>'$SANDBOX/magick.log'; ln -sfn '$W/gray.ppm' '$STATE/current/background'; printf '{\"bar\": {\"transparent\": true, \"mist\": false}}\\\\n' >'$cfg.tmp' && mv -f '$cfg.tmp' '$cfg'");
     probe.step = 3;
     probe.ticks = 0;
 } else if (probe.step === 3 && !Config.barMist && probe.ticks > 15 && probe.hex(Theme.barForeground) === "$FG") {
@@ -326,11 +326,11 @@ if (probe.step === 0 && tc.active && probe.ticks >= 25) {
 STEPS
 assert_eq "the harness ran" "" "$(r '.error // .timeout // empty')"
 assert_eq "a low-contrast wallpaper under a transparent bar gets the mist" "true true true true" \
-    "$(r '"\(.grey.active) \(.grey.mist) \(.grey.loaded) \(.grey.shown)"')"
-assert_eq "over it the text is the theme's" "$FG" "$(r .grey.fg)"
-assert_eq "a light wallpaper takes the dark colour and no mist" "$BG false true false" \
+    "$(r '"\(.gray.active) \(.gray.mist) \(.gray.loaded) \(.gray.shown)"')"
+assert_eq "over it the text is the theme's" "$FG" "$(r .gray.fg)"
+assert_eq "a light wallpaper takes the dark color and no mist" "$BG false true false" \
     "$(r '"\(.light.fg) \(.light.mist) \(.light.loaded) \(.light.shown)"')"
-assert_eq "with bar.mist off, a low-contrast strip gets a colour and no mist window" "false false" \
+assert_eq "with bar.mist off, a low-contrast strip gets a color and no mist window" "false false" \
     "$(r '"\(.noMist.mist) \(.noMist.loaded)"')"
 assert_eq "a solid bar has its theme text and no mist" "false $FG false" \
     "$(r '"\(.solid.active) \(.solid.fg) \(.solid.loaded)"')"
@@ -341,4 +341,4 @@ assert_contains "the start sampled" "$(phase 1)" "run"
 assert_eq "writes in the state directory sample nothing" "" "$(phase 2)"
 assert_eq "moving the wallpaper link samples once" "run" "$(phase 3)"
 assert_not_contains "the mist logs no QML warning" "$OUTPUT" "BarMist.qml:"
-assert_not_contains "nor the text colour" "$OUTPUT" "FrameTextColor.qml:"
+assert_not_contains "nor the text color" "$OUTPUT" "FrameTextColor.qml:"

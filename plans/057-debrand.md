@@ -147,7 +147,7 @@ owner's home. Each row gives the command that hides or removes it.
 
 | Window | Before | After / note |
 |---|---|---|
-| Presentation terminal (`omarchy-launch-floating-terminal-with-presentation`) | class `org.omarchy.terminal`, title "Omarchy" (shown by `t1nk33r.active-window`); haseen has no rule for that class, so it tiled | class `haseen.floating`, title "haseen": floats and centres under `haseen_floating_terminal`, and gets the `terminal` tag |
+| Presentation terminal (`omarchy-launch-floating-terminal-with-presentation`) | class `org.omarchy.terminal`, title "Omarchy" (shown by `t1nk33r.active-window`); haseen has no rule for that class, so it tiled | class `haseen.floating`, title "haseen": floats and centers under `haseen_floating_terminal`, and gets the `terminal` tag |
 | Vigil reviews (`omarchy-launch-tui --app-id=org.omarchy.vigil`), omastats `btop` (`org.omarchy.btop`) | class `org.omarchy.*`, no haseen rule, not tagged `terminal` (universal copy/paste treat it as an app) | unchanged: no haseen equivalent of `omarchy-launch-tui`; the plugin chooses the class. A `haseen launch tui` could give `haseen.tui.<cmd>` and the terminal tag |
 | haseen's own rules (`share/haseen/default/hypr/windowrules.lua`) | no `org.omarchy.*` match | — |
 

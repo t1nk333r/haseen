@@ -61,7 +61,7 @@ offered="$(cat "$PICKER_IN")"
 assert_contains "the crafted label is offered as text" "$offered" '$(touch pwned)`touch pwned2`;touch pwned3'$'\t''/dev/sdb1 · 512M · vfat'
 assert_contains "a label with a tab and a newline stays one row" "$offered" 'My Photos\tand\nmore'$'\t''/dev/sdb2 · 58.1G · exfat'
 assert_contains "the locked USB container is offered" "$offered" $'Backup vault\t/dev/sdc1 · 931.5G · LUKS'
-assert_contains "the SD card is offered by its bus, unlabelled" "$offered" $'Drive\t/dev/mmcblk0p1 · 29.7G · ext4'
+assert_contains "the SD card is offered by its bus, unlabeled" "$offered" $'Drive\t/dev/mmcblk0p1 · 29.7G · ext4'
 assert_eq "four rows, nothing else" 4 "$(wc -l <"$PICKER_IN")"
 assert_not_contains "an internal partition is not offered" "$offered" nvme0n1p3
 assert_not_contains "the unlocked system container is not offered" "$offered" nvme0n1p2

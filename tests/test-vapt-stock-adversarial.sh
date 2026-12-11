@@ -124,7 +124,7 @@ adv_case vapt-adv-admin-same-basename
 mkdir -p "$ROOT/etc/pacman.d/hooks"
 ln -s /dev/null "$ROOT/etc/pacman.d/hooks/11-glibc-ldconfig.hook"
 adv_archive nmap 7.99-1 "$LDCONF"
-adv_review 'admin /dev/null mask of the stock ldconfig hook is honoured (control)' 0 "$ADV_ARCHIVE"
+adv_review 'admin /dev/null mask of the stock ldconfig hook is honored (control)' 0 "$ADV_ARCHIVE"
 rm "$ROOT/etc/pacman.d/hooks/11-glibc-ldconfig.hook"
 printf '%s\n' "$LDCONFIG_HOOK" >"$ROOT/etc/pacman.d/hooks/11-glibc-ldconfig.hook"
 adv_review 'admin hook overriding a stock basename with the reviewed Exec is not stock-trusted' 1 "$ADV_ARCHIVE"

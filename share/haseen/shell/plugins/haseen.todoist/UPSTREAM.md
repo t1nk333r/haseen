@@ -1,7 +1,7 @@
 # UPSTREAM — haseen.todoist
 
 `haseen.todoist` is a port of **omarchy-todoist**, MIT, Copyright (c) 2026
-aryan-techie. `LICENSE` in this directory is the upstream licence, unchanged.
+aryan-techie. `LICENSE` in this directory is the upstream license, unchanged.
 
 | | |
 |---|---|
@@ -44,7 +44,7 @@ aryan-techie. `LICENSE` in this directory is the upstream licence, unchanged.
   lost. The bar count drops an answer fetched for a mode changed meanwhile
   and asks for the new mode (plan 193).
 - **Theme.** Theme tokens and the shared `Pill` instead of `qs.Ui` and
-  `qs.Commons`. Todoist's fixed priority colours (`#eb5757`, `#f2b84b`,
+  `qs.Commons`. Todoist's fixed priority colors (`#eb5757`, `#f2b84b`,
   `#4a90d2`) become the theme's urgent, warning and accent roles
   (`Model.priorityTone`).
 - **Opening.** Tasks and todoist.com open with `xdg-open` through
@@ -91,7 +91,7 @@ aryan-techie. `LICENSE` in this directory is the upstream licence, unchanged.
   decoration (architecture 6). The header shows the view and the sync time.
   Upstream 1.16's switch for them (`2488cad`) has nothing to switch here.
 - **Omarchy host plumbing.** `KeyboardPanel`, popout switching, Tab to the
-  neighbouring panel, `centerOnBar`: haseen's panel host places and closes
+  neighboring panel, `centerOnBar`: haseen's panel host places and closes
   panels itself.
 - **Assets and docs.** The hero banner, preview, theme screenshot, Todoist SVG
   (unused by the fork, which draws a glyph), CHANGELOG, CONTRIBUTING, CODE OF

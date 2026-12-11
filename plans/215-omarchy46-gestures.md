@@ -34,7 +34,7 @@ window, and fullscreen; the update leaves custom gestures alone, or set
 them off." (`v4.6.0-rc2.md:60` in the survey's directory).
 
 Standing decisions kept:
-- A new optional behaviour is off unless the owner approved it (CLAUDE.md,
+- A new optional behavior is off unless the owner approved it (CLAUDE.md,
   "Never ship optional plugins by default"). haseen.gestures itself is
   approved on (CLAUDE.md:51, the bar list, plan 048); Omarchy's new default
   set is not, so it ships off.
@@ -130,14 +130,14 @@ not the set; any gesture it imports holds the set out at the next apply.
 ## Rejected options
 
 - **On by default, as 4.6 does.** Not approved; the standing rule keeps a new
-  behaviour off. haseen.gestures' own defaults stay as they are.
+  behavior off. haseen.gestures' own defaults stay as they are.
 - **A second toggle file (`toggles/hypr/default-gestures.lua`).** It would
   register gestures beside `gestures.lua` on the same directions, and
   Hyprland keeps the first and refuses the second. One renderer decides.
 - **Writing `omarchy_default_gestures = false` or anything else into the
   user's `hyprland.lua`, as Omarchy's migration does.** The ground rule
   forbids editing user files; the check is read-only and runs on every apply
-  instead. Honouring Omarchy's flag was rejected too: it lives in the user's
+  instead. Honoring Omarchy's flag was rejected too: it lives in the user's
   file, which loads after haseen's toggles, so it cannot gate them.
 - **Checking for user gestures inside Hyprland on every reload** (an
   `io.popen` grep from the rendered Lua). That reads the user's tree on every
@@ -146,7 +146,7 @@ not the set; any gesture it imports holds the set out at the next apply.
   adds later needs one `haseen gestures apply`, which the skill says.
 - **Omarchy's unanimated workspace switch** (`hl.dsp.focus` with `r±1` on each
   half). haseen's `workspace` action is Hyprland's native swipe, which follows
-  the fingers and honours the panel's reach and swipe-forever settings; a
+  the fingers and honors the panel's reach and swipe-forever settings; a
   second, different workspace switch would make those settings lie.
 - **Plain Lua functions as gesture actions** (Omarchy's form). The renderer's
   table form (`start`/`update`/`finish`) is what haseen already ships and
@@ -194,7 +194,7 @@ not the set; any gesture it imports holds the set out at the next apply.
   user's pick for the rest.
 - Commands run (2026-12-02): `tests/run.sh tests/test-gestures.sh` 203/203;
   `tests/run.sh --affected origin/main` (67 files, widened by the plugin
-  manifest and the Arabic catalogue) 6144/6148, its failures three aborts on
+  manifest and the Arabic catalog) 6144/6148, its failures three aborts on
   the worktree's long socket path (test-media, test-menu-back, test-wooting)
   and one engine-timing check in test-omarr; those four files 474/474 from a
   short bind mount. `tools/lint.sh` lint OK, `tools/check-docs.sh` OK,

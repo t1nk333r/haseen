@@ -287,7 +287,7 @@ function nmDetails(profiles) {
     rows.push(Shared.detail(N_("Profile"), profiles[i].name))
     rows.push(Shared.detail(N_("Type"), nmKindLabel(profiles[i])))
     // Which gateway an interactive or concentrator-backed profile reached,
-    // since an organisation commonly has several and the profile name rarely
+    // since an organization commonly has several and the profile name rarely
     // says which one.
     if ((isOpenConnect(profiles[i]) || isVpnc(profiles[i])) && profiles[i].gateway) {
       rows.push(Shared.detail(N_("Gateway"), profiles[i].gateway))

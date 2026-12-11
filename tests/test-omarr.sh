@@ -47,7 +47,7 @@ assert_contains "NOTICE.md lists the Apache-2.0 icons" "$(cat "$REPO/NOTICE.md")
 code() { (cd "$P" && grep -rnI --include='*.qml' --include='*.js' --include='*.json' --exclude-dir=tests -v -E '^\s*(//|#)' .); }
 assert_eq "omarr code has no Omarchy commands or imports" "" \
     "$(code | grep -E 'qs\.(Commons|Ui)\b|OMARCHY_PATH|omarchy-|"omarchy"|"t1nk33r\.omarr"' || true)"
-assert_eq "omarr QML has no hex colours" "" "$(grep -nE '"#[0-9a-fA-F]{3,8}"' "$P"/*.qml || true)"
+assert_eq "omarr QML has no hex colors" "" "$(grep -nE '"#[0-9a-fA-F]{3,8}"' "$P"/*.qml || true)"
 assert_eq "omarr QML has no shader effects or endless animations" "" "$(grep -nE 'MultiEffect|layer\.effect|Animation\.Infinite' "$P"/*.qml | grep -v ':[0-9]*: *//' || true)"
 assert_eq "every omarr Text is plain text" "" \
     "$(for f in "$P"/*.qml; do awk -v f="${f##*/}" '/^[[:space:]]*Text[[:space:]]*\{/ { open = FNR; plain = 0; depth = 0 } open { n = gsub(/\{/, "{"); m = gsub(/\}/, "}"); depth += n - m } open && /textFormat: Text.PlainText/ { plain = 1 } open && depth <= 0 && FNR > open - 1 && /\}/ { if (!plain) print f ":" open; open = 0 }' "$f"; done)"
@@ -293,7 +293,7 @@ ShellRoot {
                 rm.asked = d.confirmId;
                 rm.confirming = probe.count(probe.panel, "confirming");
                 d.confirmId = "";
-                rm.cancelled = d.confirmId;
+                rm.canceled = d.confirmId;
                 d.removeTorrent("$TORRENT", false);
                 d.removeTorrent("$TORRENT", false);
                 rm.after = d.confirmId;
@@ -323,7 +323,7 @@ ShellRoot {
                 rq.asked = d.confirmId;
                 rq.confirming = probe.count(probe.panel, "confirming");
                 d.confirmId = "";
-                rq.cancelled = d.confirmId;
+                rq.canceled = d.confirmId;
                 d.declineRequest("7");
                 d.declineRequest("7");
                 rq.after = d.confirmId;
@@ -430,8 +430,8 @@ EOF
     assert_eq "engine: the download card follows the job" "Fixture.Show.S01E02|7" "$(r '[.loaded.job, .loaded.noteId] | join("|")')"
     assert_contains "engine: the card is a waiting haseen notification with the client's icon" "$(cat "$NOTES")" "-a omARR -u low -i $harness/plugins/haseen.omarr/icons/sabnzbd.svg -t 0 -p -A exec=Hide -- Fixture.Show.S01E02 42% · 3.1 MB/s · 4m left · SABnzbd"
     assert_eq "engine: the scroll marks sit on their views' right edge" "end,end,end" "$(r .marks)"
-    assert_eq "engine: a torrent's remove asks first, on its row, and can be cancelled" "1|$TORRENT|1|" \
-        "$(r '[.remove.rows, .remove.asked, .remove.confirming, .remove.cancelled] | map(tostring) | join("|")')"
+    assert_eq "engine: a torrent's remove asks first, on its row, and can be canceled" "1|$TORRENT|1|" \
+        "$(r '[.remove.rows, .remove.asked, .remove.confirming, .remove.canceled] | map(tostring) | join("|")')"
     assert_eq "engine: the second click removes it" "" "$(r .remove.after)"
     # No login asked for, so no cookie jar: the delete still goes out.
     assert_eq "engine: removed once keeping the files, once deleting them, never all" \
@@ -442,7 +442,7 @@ EOF
     assert_eq "engine: each says what was asked for and by whom" "Seasons 1, 2 · 4K · by bob|Movie · by Alice" "$(r .requests.lines)"
     assert_eq "engine: the answered ones below, with their state" "Fight Club (1999): Processing · Movie · by dana|Breaking Bad (2008): Declined · Season 1" "$(r .requests.answered)"
     assert_eq "engine: the fleet row counts them, the detail shows the version" "3 pending|3.5.1" "$(r '[.requests.fleet, .requests.status] | join("|")')"
-    assert_eq "engine: a decline asks first, on its row, and can be cancelled" "7|1|" "$(r '[.requests.asked, .requests.confirming, .requests.cancelled] | map(tostring) | join("|")')"
+    assert_eq "engine: a decline asks first, on its row, and can be canceled" "7|1|" "$(r '[.requests.asked, .requests.confirming, .requests.canceled] | map(tostring) | join("|")')"
     assert_eq "engine: the second click declines it" "" "$(r .requests.after)"
     assert_eq "engine: approved once, declined once, nothing else" "1|1|0" \
         "$(grep -c -- '-X POST.*:5055/api/v1/request/9/approve' "$LOG")|$(grep -c -- '-X POST.*:5055/api/v1/request/7/decline' "$LOG")|$(grep -cE ':5055/api/v1/request/(all|1)/' "$LOG")"

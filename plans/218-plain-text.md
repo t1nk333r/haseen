@@ -5,7 +5,7 @@
 - **Priority**: P2
 - **Effort**: M
 - **Risk**: LOW. Strings, prose and their tests change; no logic, IPC,
-  config key or plugin manifest field does. The one behaviour change is the
+  config key or plugin manifest field does. The one behavior change is the
   browser picker's row label, which loses its icon (below).
 - **Depends on**: 109 (the keyed-by-English catalogs), 088 (the Security
   panel)
@@ -47,7 +47,7 @@ the text people read:
   the browser picker's row label (`bin/haseen-browser-scan:617`);
 - the `haseen.security` panel's copy, the densest prose in the tree:
   passive voice that hides the actor (haseen, or the terminal helper),
-  "may" as a hedge, and nominalised jargon ("executable-byte attestation",
+  "may" as a hedge, and nominalized jargon ("executable-byte attestation",
   "selected usage evidence", "not installed evidence");
 - passive messages with a hidden actor elsewhere: omaconnect's nine "That X
   was refused", its "Pairing timed out or was rejected", battery's "The
@@ -124,7 +124,7 @@ Other plugins:
   (`haseen.omaconnect/Model.js:295-303`). The pairing watchdog fires after
   30 s (`Service.qml:424`) whether the phone said no or never answered; it
   now says "The device did not accept pairing within 30 seconds".
-- battery: the disarm notification names the actor: "haseen cancelled the
+- battery: the disarm notification names the actor: "haseen canceled the
   suspend." (`haseen.battery/BatteryLogic.js:251-253`).
 - prayers: its own English/Arabic pairs in `Model.js` ("Detected from your
   connection. Confirm it.", "At this latitude the times use a nearer latitude

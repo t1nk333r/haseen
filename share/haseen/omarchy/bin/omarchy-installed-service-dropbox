@@ -2,7 +2,7 @@
 # omarchy-installed-service-dropbox — exit 0 when Dropbox is running, else 1;
 # Omarchy's bar decides its defaults by this exit code (omarchy-bar). Adapted
 # from Omarchy bin/omarchy-installed-service-dropbox (MIT, Copyright (c) David
-# Heinemeier Hansson): unchanged. haseen's catalogue Dropbox is the Flathub
+# Heinemeier Hansson): unchanged. haseen's catalog Dropbox is the Flathub
 # com.dropbox.Client, which has no host dropbox-cli; its daemon still shows
 # up as a dropbox process. The process table is the live machine's: under a
 # fixture sysroot only dropbox-cli is asked (plan 093).

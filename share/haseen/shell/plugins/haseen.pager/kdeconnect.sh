@@ -26,9 +26,9 @@ readonly PATH_RE='^/modules/kdeconnect/devices/[A-Za-z0-9_]+/notifications/[0-9]
 
 call() { timeout 5 busctl --user "$@" 2>/dev/null; }
 
-# normalise TEXT - comparable text: typographic quotes and dashes folded,
+# normalize TEXT - comparable text: typographic quotes and dashes folded,
 # whitespace collapsed, lower case.
-normalise() {
+normalize() {
     jq -rn --arg t "$1" '$t
         | gsub("[\u2018\u2019]"; "'"'"'") | gsub("[\u201c\u201d]"; "\"")
         | gsub("[\u2013\u2014]"; "-") | gsub("\u2026"; "...")
@@ -38,8 +38,8 @@ normalise() {
 # find APP BODY - print the single match as JSON; nothing when none or several.
 find_note() {
     local want_app want_body path props matches=()
-    want_app="$(normalise "$1")"
-    want_body="$(normalise "$2")"
+    want_app="$(normalize "$1")"
+    want_body="$(normalize "$2")"
     [[ -n $want_app && -n $want_body && ${#want_app} -le 256 && ${#want_body} -le 32768 ]] || return 0
     local n=0
     while read -r path; do

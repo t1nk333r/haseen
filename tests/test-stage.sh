@@ -13,7 +13,7 @@
 # rules that keep the edge quiet), the service in the real Quickshell engine
 # (no compositor: nothing to show, the game context keeps the edge quiet),
 # and the stage drawn headless on the software renderer at scales 1 and
-# 1.25: hidden until shown, inside its column, and turned towards the middle
+# 1.25: hidden until shown, inside its column, and turned toward the middle
 # (the near side taller than the far side) on either edge, flat at tilt 0.
 
 PLUGIN="$HASEEN_PATH/shell/plugins/haseen.stage"
@@ -177,7 +177,7 @@ QtObject {
         // sizes
         const m = S.metrics(1536, 840, 4, 3, 30);
         eq("a 1536 px screen: plane and steps", [200, 124, 16, 14], [m.planeWidth, m.planeHeight, m.step, m.rise]);
-        eq("four stacks fit, centred", [4, true], [m.shown, m.top > 0]);
+        eq("four stacks fit, centered", [4, true], [m.shown, m.top > 0]);
         eq("the stack's width holds the fan", m.planeWidth + 2 * m.step, m.stackWidth);
         eq("a wide screen caps the plane", 260, S.metrics(3840, 2000, 2, 3, 30).planeWidth);
         eq("a narrow screen keeps a floor", 160, S.metrics(800, 2000, 2, 3, 30).planeWidth);
@@ -203,7 +203,7 @@ QtObject {
         eq("on the left a card steps right", 16, S.cardX("left", 16, 100, 232));
         eq("on the right it steps left", 116, S.cardX("right", 16, 100, 232));
 
-        // the turn towards the middle
+        // the turn toward the middle
         eq("left edge: positive, far side away", 50, S.tilt("left", 50, false));
         eq("right edge: mirrored", -50, S.tilt("right", 50, false));
         eq("under the pointer it turns part way back", [28, -28], [S.tilt("left", 50, true), S.tilt("right", 50, true)]);
@@ -545,7 +545,7 @@ for edge in left right; do
         near_run="$(red_run "$SANDBOX/shown.png" "$near_x")"
         far_run="$(red_run "$SANDBOX/shown.png" "$far_x")"
         assert_eq "the front card is drawn$at" "true" "$(awk -v n="$near_run" -v s="$scale" 'BEGIN { print (n > 60 * s) ? "true" : "false" }')"
-        assert_eq "it turns towards the middle: its far side is shorter$at" "true" \
+        assert_eq "it turns toward the middle: its far side is shorter$at" "true" \
             "$(awk -v n="$near_run" -v f="$far_run" 'BEGIN { print (f > 0 && f < n * 0.95) ? "true" : "false" }')"
         assert_eq "nothing is drawn past the column$at" "0" "$(red_run "$SANDBOX/shown.png" "$outside_x")"
         assert_eq "a close before it slid in closes at once$at" "1" "$(result early)"

@@ -62,7 +62,7 @@ assert_contains "covers take no input" "$win" "mask: Region {}"
 assert_contains "one cover per screen" "$win" "model: Quickshell.screens"
 assert_contains "Hyprland does not fade the covers" "$(cat "$HASEEN_PATH/default/hypr/windowrules.lua")" \
     'match = { namespace = "^haseen-background-transition$" }'
-assert_eq "colours come from Theme" "" \
+assert_eq "colors come from Theme" "" \
     "$(grep -nE '"#[0-9a-fA-F]{3,8}"' "$BG"/*.qml "$BG"/*.js || true)"
 
 # The committed .qsb is the source compiled. qsb's output is deterministic
@@ -634,8 +634,8 @@ Window {
     }
 }
 EOF
-# pixel FILE X Y SCALE -> "r,g,b"; share FILE COLOUR -> fraction of pixels
-# within 12 % of COLOUR.
+# pixel FILE X Y SCALE -> "r,g,b"; share FILE COLOR -> fraction of pixels
+# within 12 % of COLOR.
 pixel() {
     local x y
     x=$(awk -v s="$4" -v v="$2" 'BEGIN { printf "%d", v * s }')
@@ -658,7 +658,7 @@ draw_run() { # draw_run EFFECT SCALE BACKEND [DISPLAY]
 # block where swaybg's fill puts it; MID is the middle frame's file.
 check_frames() { # check_frames EFFECT SCALE LABEL
     local f0="$draw/$1-0.png" f1="$draw/$1-1.png" f2="$draw/$1-2.png" f3="$draw/$1-3.png" at=" ($3)"
-    assert_eq "t=0 is the old image, centre$at" yes "$(near "$(pixel "$f0" 160 90 "$2")" 255,255,255)"
+    assert_eq "t=0 is the old image, center$at" yes "$(near "$(pixel "$f0" 160 90 "$2")" 255,255,255)"
     assert_eq "t=0 is the old image, corner$at" yes "$(near "$(pixel "$f0" 10 10 "$2")" 255,0,0)"
     assert_eq "t=0: inside the old block's top edge$at" yes "$(near "$(pixel "$f0" 160 52 "$2")" 255,255,255)"
     assert_eq "t=0: above it, as swaybg's fill crops the old image$at" yes "$(near "$(pixel "$f0" 160 47 "$2")" 255,0,0)"
@@ -693,8 +693,8 @@ for scale in 1 1.25; do
 
     # Omarchy's wipe (plan 223), without a shader on the software renderer.
     # At 0.6 on the 320x180 window the band slants 0.18 x 180 = 32.4 px and
-    # each edge has travelled 0.6 x (160 + 16.2 + 4) = 108.1 px from the
-    # centre line, which runs from x 176.2 at the top to 143.8 at the bottom:
+    # each edge has traveled 0.6 x (160 + 16.2 + 4) = 108.1 px from the
+    # center line, which runs from x 176.2 at the top to 143.8 at the bottom:
     # at y 90 the band spans x 52-268, at y 10 x 66-282, at y 170 x 38-254.
     draw_run omarchy "$scale" software
     assert_eq "software at $scale: the wipe creates no ShaderEffect" \

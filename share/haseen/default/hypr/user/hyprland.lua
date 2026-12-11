@@ -26,7 +26,7 @@ end
 -- haseen defaults (input, look and feel, binds, window rules, autostart).
 dofile(haseen_path .. "/default/hypr/init.lua")
 
--- The current theme's border colours, written by `haseen theme set`.
+-- The current theme's border colors, written by `haseen theme set`.
 haseen.include_optional(haseen.paths.state_home .. "/haseen/current/theme/hyprland.lua")
 
 -- Your own files; each is optional. Create them as you need them:

@@ -38,7 +38,7 @@ Asked "Check omarchy 4.5 and what worth adopting", the owner read the survey
   boot menu", "New binds".
 
 Earlier standing decisions: adopt all Omarchy commands except Apple-hardware
-ones (plan 093); a new built-in plugin or optional behaviour is off by default
+ones (plan 093); a new built-in plugin or optional behavior is off by default
 unless the owner approved it on; no dock, titlebars, video wallpapers, theme
 intros or blur.
 
@@ -53,7 +53,7 @@ The coordinator added, 2026-10-22: the check URL must be fixed, public and
 documented and open through haseen's existing browser launcher; the row shows
 only while NetworkManager reports a portal or limited connectivity, nothing
 polls at other times and anything periodic is at least 2 s and marked
-`// haseen:sample`; every Starship image's licence is checked, and an image
+`// haseen:sample`; every Starship image's license is checked, and an image
 that may not be redistributed is fetched, never vendored; the per-theme memory
 must not disturb plan 110's hook and must work on every path a theme becomes
 current.
@@ -107,7 +107,7 @@ Omarchy, cloned read-only for this plan and deleted afterwards:
 Each fact this plan rests on, as observed on 2026-10-22:
 
 1. **Today only the bar reacts to a portal**: `Widget.qml:27,31` at 3e28dfa
-   colours the glyph `Theme.warning` for `Limited` or `Portal`; the panel has
+   colors the glyph `Theme.warning` for `Limited` or `Portal`; the panel has
    no portal row (`grep -n Portal Panel.qml` at 3e28dfa: nothing).
 2. **NetworkManager's check page on Arch**: `pacman -Qo
    /usr/lib/NetworkManager/conf.d/20-connectivity.conf` → `networkmanager
@@ -141,7 +141,7 @@ Each fact this plan rests on, as observed on 2026-10-22:
    (quickshell 0.3.2.r7) declares `canCheckConnectivity`,
    `connectivityCheckEnabled`, `connectivity` and the method
    `checkConnectivity` (`:398-431`).
-8. **Licences of the images** (GitHub API, 2026-10-22):
+8. **Licenses of the images** (GitHub API, 2026-10-22):
    - Starship To Orbit (`erikrjohansson/omarchy-starship-to-orbit-theme`):
      `license.spdx_id` `MIT`; its `THIRD_PARTY_NOTICES.md`: "SpaceX retains
      all rights to the original photographs. None of the background images
@@ -187,7 +187,7 @@ Each fact this plan rests on, as observed on 2026-10-22:
   connectivity into `portal`, `limited`, `full`, `none` or `unknown`
   (Omarchy's rule: disconnected is `none`; with checking turned off a cached
   answer reads `unknown`). `restricted()` is portal or limited.
-  `internetPingReadable()` makes Ping and Packet Loss read `--`, uncoloured,
+  `internetPingReadable()` makes Ping and Packet Loss read `--`, uncolored,
   while restricted or offline (3357f9059). `heroMeta()` says `SIGN-IN
   REQUIRED` or `LIMITED INTERNET ACCESS` instead of the rotating phrase;
   `rowStatus()` says "Sign-in required" on the connected Wi-Fi row behind a
@@ -357,7 +357,7 @@ Each fact this plan rests on, as observed on 2026-10-22:
   NetworkManager reporting `Portal` and a browser landing on a portal page.
 - **The live bar and panel.** The panel was loaded once in the real engine
   offscreen (it reported the development machine's NetworkManager state,
-  `full`, read-only); the row, its colours and the 5 s re-check on screen
+  `full`, read-only); the row, its colors and the 5 s re-check on screen
   were not seen.
 - **`omarchy-launch-browser` with NeverSSL** in each browser haseen offers.
 
@@ -370,7 +370,7 @@ Each fact this plan rests on, as observed on 2026-10-22:
 2. Optional: `haseen theme set starship` (its images download in the
    background).
 3. Behind a hotel or airport portal: open the network panel, press "Sign in
-   to network", sign in in the browser; the bar's warning colour should clear
+   to network", sign in in the browser; the bar's warning color should clear
    within a few seconds. Report anything else (a limited link that never
    clears, a browser that does not come forward).
 4. The per-theme memory starts with the next switch: pick a background, switch

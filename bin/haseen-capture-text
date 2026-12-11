@@ -24,7 +24,7 @@ usage() {
     cat <<EOF
 Usage: haseen capture text [--geometry "X,Y WxH" | --image FILE] [--lang LANGS] [--print] [--dry-run]
 
-Pick a region (or pass one), recognise its text with tesseract and copy it.
+Pick a region (or pass one), recognize its text with tesseract and copy it.
 --image reads an existing picture instead of the screen. --print also writes
 the text to stdout. LANGS defaults to \$HASEEN_OCR_LANGS or ara+eng, which is
 what mixed Arabic/English screen text needs.

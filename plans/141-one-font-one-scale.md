@@ -145,7 +145,7 @@ Some sizes are exempt from the scale, marked `// fonts-ignore: <why>`:
   - the lock's clock, its field and its password dots (sized like hyprlock's);
   - the screensaver's branding, clock and date.
 - **haseen.omarr's fallback letter**, which fills its tile at any tile size.
-- **The emoji grid**, whose glyphs need the colour emoji face: a monospace
+- **The emoji grid**, whose glyphs need the color emoji face: a monospace
   primary family splits ZWJ sequences. It is drawn at `display`.
 - **haseen.pager's toast**, multiplied by the pager's own `fontScale`
   setting. At its default of 1 its sizes are the tokens.
@@ -317,7 +317,7 @@ home, so the bar font is the theme's default, JetBrainsMono Nerd Font:
   JavaScript.
 - `iconOnly()` knows the private-use areas only. An icon outside them (the
   power symbols at U+23FB to U+23FE, an emoji) counts as text: 12 px in the
-  bar font, so a colour emoji reaches its face through fontconfig's
+  bar font, so a color emoji reaches its face through fontconfig's
   fallback.
 - The checker resolves a bare property name, when neither its file nor its
   directory defines it, from any file in scope. An unrelated property of the

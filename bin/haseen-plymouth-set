@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# haseen:summary Install the boot splash, coloured by the current theme
+# haseen:summary Install the boot splash, colored by the current theme
 # haseen:args [--theme NAME] [--no-rebuild] [--no-follow] [--dry-run]
 #
-# Behaviour from omarchy bin/omarchy-plymouth-set (MIT, David Heinemeier
-# Hansson): colour the splash from the active theme, make it the default, and
+# Behavior from omarchy bin/omarchy-plymouth-set (MIT, David Heinemeier
+# Hansson): color the splash from the active theme, make it the default, and
 # rebuild the initramfs so the next boot shows it. The splash is where the
 # disk password is typed, so it has to be readable before it is pretty.
 set -Eeuo pipefail
@@ -15,7 +15,7 @@ usage() {
     cat <<EOF
 Usage: haseen plymouth set [--theme NAME] [--no-rebuild] [--no-follow] [--dry-run]
 
-Installs haseen's boot screen into $PLYMOUTH_THEME_DIR, in the colours of the
+Installs haseen's boot screen into $PLYMOUTH_THEME_DIR, in the colors of the
 current theme (or of NAME) with haseen's mark (haseen branding mark), adds the
 plymouth hook to the initramfs, puts 'quiet splash' on the kernel command line
 and rebuilds the initramfs.
@@ -23,7 +23,7 @@ and rebuilds the initramfs.
 Then the splash follows the theme (haseen plymouth follow on): once a theme
 or mark has stayed applied about 2 minutes, the boot image is rebuilt in the
 background, without a password. --no-follow leaves following as it is, and
---theme NAME does not turn it on (NAME's colours would last only until the
+--theme NAME does not turn it on (NAME's colors would last only until the
 next theme change or login). On a machine that checks its boot files (Secure
 Boot, sbctl keys, an enrolled Limine config) the splash does not follow:
 $(plymouth_signed_hint).
@@ -65,7 +65,7 @@ plymouth_installed || die "plymouth is not installed (pacman -S plymouth)"
 # must not read as "missing" (plan 101).
 boot_hooks_known
 
-# The colours: the named theme's shipped file, or what `haseen theme set`
+# The colors: the named theme's shipped file, or what `haseen theme set`
 # rendered into the current theme.
 if [[ -n $theme ]]; then
     colors="$HASEEN_PATH/themes/$theme/colors.toml"
@@ -76,14 +76,14 @@ fi
 [[ -r $colors ]] || die "no colors.toml for ${theme:-the current theme} ($colors)"
 read -r bg fg accent <<<"$(plymouth_theme_colors "$colors")"
 mark="$(branding_mark)"
-info "splash colours: background $bg, text $fg, accent $accent"
+info "splash colors: background $bg, text $fg, accent $accent"
 while IFS= read -r line; do
     [[ -n $line ]] && info "$line"
 done < <(plymouth_readability_note "$bg" "$fg" "$accent")
 
 plymouth_install_theme "$bg" "$fg" "$accent" "$mark"
 
-# The initramfs needs the hook, or there is no splash to colour. `plymouth`
+# The initramfs needs the hook, or there is no splash to color. `plymouth`
 # goes right after `base udev`/`systemd`, before any hook that may ask for a
 # password, so the password prompt is the one this theme draws.
 if ! plymouth_hook_present; then
@@ -115,7 +115,7 @@ fi
 
 if [[ -n $theme ]]; then
     plymouth_follow_on &&
-        warn "the splash follows the current theme: $theme's colours last until the next theme change or login (haseen plymouth follow off keeps them)"
+        warn "the splash follows the current theme: $theme's colors last until the next theme change or login (haseen plymouth follow off keeps them)"
     follow=false
 fi
 if $follow; then

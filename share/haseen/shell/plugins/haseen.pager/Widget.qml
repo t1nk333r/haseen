@@ -72,8 +72,8 @@ BarButton {
     implicitWidth: visible ? contentWidth : 0
     // nf-md-monitor-share for a sharing offer, bell-off for silenced,
     // bell-sleep for snoozed, a plain bell otherwise. The glyph alone tells
-    // silenced and snoozed apart, in the bar's colour; a sharing offer waits
-    // on an answer and takes the bar's active colour, as Omarchy colours a
+    // silenced and snoozed apart, in the bar's color; a sharing offer waits
+    // on an answer and takes the bar's active color, as Omarchy colors a
     // state that wants attention (plan 220).
     glyph: sharingOfferPending ? "\u{f1483}" : silenced ? "\u{f009b}" : (globalSnoozed || snoozedSources > 0) ? "\u{f00a0}" : "\u{f009a}"
     color: sharingOfferPending ? Theme.bar.active : Theme.barForeground

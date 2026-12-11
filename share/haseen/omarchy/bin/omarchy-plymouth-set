@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# omarchy-plymouth-set — colours haseen's boot splash with BACKGROUND and
+# omarchy-plymouth-set — colors haseen's boot splash with BACKGROUND and
 # TEXT and rebuilds the initramfs. Adapted from Omarchy
 # bin/omarchy-plymouth-set (MIT, Copyright (c) David Heinemeier Hansson):
 # the arguments and their checks are Omarchy's. Omarchy writes its own
 # plymouth theme and SDDM theme as root; this installs haseen's script splash
 # with the steps of haseen plymouth set (theme files, the plymouth hook
 # through a mkinitcpio drop-in, 'quiet splash' through the boot drop-ins,
-# rebuild), which takes a theme rather than colours, so they are done here
-# with the given colours; TEXT is also the accent. The logo is checked as
+# rebuild), which takes a theme rather than colors, so they are done here
+# with the given colors; TEXT is also the accent. The logo is checked as
 # Omarchy checks it but the mark stays haseen's (haseen branding mark).
 # --refresh-default is haseen plymouth set; --refresh-sddm-default is
 # refused: haseen logs in with greetd (ADR 0001). Never writes
@@ -24,8 +24,8 @@ usage() {
 Usage: omarchy-plymouth-set <background-hex> <text-hex> <path-to-logo.png> [--dry-run]
        omarchy-plymouth-set --refresh-default [--dry-run]
 
-haseen's answer to Omarchy's command: haseen's boot splash in these colours
-(the text colour is also the accent; the logo stays haseen's mark), then the
+haseen's answer to Omarchy's command: haseen's boot splash in these colors
+(the text color is also the accent; the logo stays haseen's mark), then the
 initramfs is rebuilt. --refresh-default: haseen plymouth set.
 USAGE
 }
@@ -79,9 +79,9 @@ plymouth_installed || die "plymouth is not installed (haseen install package ply
 # add a second plymouth drop-in (plan 101's guard, plan 102).
 boot_hooks_known
 bg="#$bg_hex" fg="#$text_hex"
-info "splash colours: background $bg, text $fg"
+info "splash colors: background $bg, text $fg"
 
-# haseen plymouth set's steps, with these colours.
+# haseen plymouth set's steps, with these colors.
 install_root_file "$PLYMOUTH_SOURCE_DIR/haseen.plymouth" "$PLYMOUTH_THEME_DIR/haseen.plymouth"
 plymouth_script "$bg" "$fg" "$fg" | write_root_file "$PLYMOUTH_THEME_DIR/haseen.script"
 plymouth_install_logo "$fg"

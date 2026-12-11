@@ -72,7 +72,7 @@ capture haseen theme generate "$img" --name ../escape --json
 assert_status "a name that could leave the themes dir is refused" 1 "$STATUS"
 assert_eq "argument errors never ran matugen" "" "$(cat "$LOG" 2>/dev/null || true)"
 
-# --- colour mapping ------------------------------------------------------------
+# --- color mapping ------------------------------------------------------------
 capture haseen theme generate "$img" --json
 assert_status "--json previews" 0 "$STATUS"
 J="$OUTPUT"
@@ -80,7 +80,7 @@ c() { jq -r --arg k "$1" '.colors[$k]' <<<"$J"; }
 assert_eq "the default name is the file name, slugged" "blue-hour-2" "$(jq -r .name <<<"$J")"
 assert_eq "a new name" "new" "$(jq -r .target <<<"$J")"
 assert_eq "tonal-spot, dark by default" "tonal-spot dark" "$(jq -r '.scheme + " " + .mode' <<<"$J")"
-assert_eq "the source colour is matugen's" "$(role source_color dark)" "$(jq -r .source <<<"$J")"
+assert_eq "the source color is matugen's" "$(role source_color dark)" "$(jq -r .source <<<"$J")"
 assert_eq "background = surface" "$(role surface dark)" "$(c background)"
 assert_eq "foreground = on_surface" "$(role on_surface dark)" "$(c foreground)"
 assert_eq "accent = primary" "$(role primary dark)" "$(c accent)"
@@ -97,7 +97,7 @@ for h in red yellow green cyan blue magenta; do
 done
 # Halfway from red (tone 80) to on_red_container (tone 90): #ffb3ae + #ffdad7.
 assert_eq "bright_red is halfway to its on-container tone" "#ffc7c3" "$(c bright_red)"
-assert_eq "every colour is #rrggbb" "22" "$(jq '[.colors[] | select(test("^#[0-9a-f]{6}$"))] | length' <<<"$J")"
+assert_eq "every color is #rrggbb" "22" "$(jq '[.colors[] | select(test("^#[0-9a-f]{6}$"))] | length' <<<"$J")"
 assert_eq "a readable palette is not clamped" "[]" "$(jq -c .clamped <<<"$J")"
 assert_eq "--json writes nothing" "" "$(ls "$THEMES" 2>/dev/null || true)"
 
@@ -105,8 +105,8 @@ first="$(sed -n 1p "$LOG")"
 assert_contains "matugen reads the image" "$first" "image $img -t scheme-tonal-spot -m dark"
 assert_contains "matugen runs as a dry run (JSON only)" "$first" "--json hex --dry-run"
 assert_contains "with haseen's config, never the user's" "$first" "-c $HASEEN_PATH/layers/theme/matugen.toml"
-assert_contains "without the interactive colour prompt" "$first" "--source-color-index 0"
-assert_contains "the hues come from the source colour, tonal-spot" "$(sed -n 2p "$LOG")" \
+assert_contains "without the interactive color prompt" "$first" "--source-color-index 0"
+assert_contains "the hues come from the source color, tonal-spot" "$(sed -n 2p "$LOG")" \
     "color hex $(role source_color dark) -t scheme-tonal-spot -m dark --json hex --dry-run"
 
 : >"$LOG"
@@ -199,7 +199,7 @@ assert_eq "and previews as taken" "taken" "$(jq -r .target <<<"$OUTPUT")"
 # matugen missing or failing.
 capture env MATUGEN_FAIL="Failed to open image" haseen theme generate "$img" --json
 assert_status "a matugen failure is an error" 1 "$STATUS"
-assert_contains "with matugen's cause" "$OUTPUT" "matugen could not read colours from $img: Failed to open image"
+assert_contains "with matugen's cause" "$OUTPUT" "matugen could not read colors from $img: Failed to open image"
 capture env PATH="$REPO/bin:/usr/bin:/bin" bash -c \
     'command -v matugen >/dev/null && exit 3; exec haseen theme generate "$1" --json' _ "$img"
 if [[ $STATUS == 3 ]]; then
@@ -277,7 +277,7 @@ Item {
         const c = T.parsePreview(D.clamped);
         out("parsedClamped", c.clamped.map(s => s.split(" ")[0]));
         out("rows", T.swatchRows(p.colors).map(r => r.map(s => s.key).join(",")));
-        out("rowColour", T.swatchRows(p.colors)[0][0].color === p.colors.background);
+        out("rowColor", T.swatchRows(p.colors)[0][0].color === p.colors.background);
         const broken = JSON.parse(D.preview); delete broken.colors.bright_cyan;
         out("broken", [T.parsePreview("").ok, T.parsePreview("{").error, T.parsePreview(JSON.stringify(broken)).error, T.parsePreview('{"colors":null}').ok]);
         out("notes", [T.targetNote("new", "a"), T.targetNote("generated", "a"), T.targetNote("stock", "nord"), T.targetNote("taken", "mine")]);
@@ -308,7 +308,7 @@ EOF
     assert_eq "model: reads the clamp report" '["foreground","accent","selection"]' "$(r parsedClamped)"
     assert_eq "model: swatch rows" \
         '["background,lighter_background,foreground,dark_foreground,muted,accent,selection","red,yellow,green,cyan,blue,magenta","bright_red,bright_yellow,bright_green,bright_cyan,bright_blue,bright_magenta"]' "$(r rows)"
-    assert_eq "model: swatches carry the colours" "true" "$(r rowColour)"
+    assert_eq "model: swatches carry the colors" "true" "$(r rowColor)"
     assert_eq "model: half a palette is no preview" '[false,"no preview","preview is missing bright_cyan",false]' "$(r broken)"
     assert_eq "model: what Save does to the name" \
         '["","replaces your generated theme a","nord is a stock theme: pick another name","mine is a theme of yours: pick another name"]' "$(r notes)"

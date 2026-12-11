@@ -54,7 +54,7 @@ Rectangle {
             ctx.reset();
             if (!root.showsImage || width <= 0 || height <= 0)
                 return;
-            // PreserveAspectCrop: the largest centred square of the image.
+            // PreserveAspectCrop: the largest centered square of the image.
             const iw = probe.implicitWidth, ih = probe.implicitHeight;
             const side = Math.min(iw, ih);
             ctx.save();

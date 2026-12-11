@@ -3,7 +3,7 @@ import qs.Haseen
 
 // A small desktop drawn in the previewed palette: the bar with its accent
 // workspace and clock, a window framed in the accent, and a terminal in it
-// with a prompt, a selected row, a comment and the six hues. Every colour
+// with a prompt, a selected row, a comment and the six hues. Every color
 // here is the preview's own (`colors`, from `haseen theme generate --json`);
 // only sizes and fonts come from Theme. A picture of the desktop, whose bar
 // and windows a right-to-left interface does not mirror, with a terminal in

@@ -223,22 +223,22 @@ assert_contains "gpu-lib32: says so" "$OUTPUT" "no GPU here needs 32-bit drivers
 
 # --- installers through haseen's commands ----------------------------------
 setup omarchy-launch-installers
-capture fake omarchy-install-app "Obsidian" "obsidian not-in-catalogue"
-assert_contains "install-app: a catalogue word through haseen install app" "$(calls)" "haseen-install [app] [obsidian]"
-assert_contains "install-app: the rest through haseen install aur" "$(calls)" "haseen-install [aur] [not-in-catalogue]"
+capture fake omarchy-install-app "Obsidian" "obsidian not-in-catalog"
+assert_contains "install-app: a catalog word through haseen install app" "$(calls)" "haseen-install [app] [obsidian]"
+assert_contains "install-app: the rest through haseen install aur" "$(calls)" "haseen-install [aur] [not-in-catalog]"
 : >"$LOG"
 capture fake omarchy-install-terminal foot
 assert_eq "install-terminal: install, then make it the default" \
     "haseen-install [app] [foot]"$'\n'"haseen-setup-default [terminal] [foot]" "$(calls)"
 : >"$LOG"
 capture fake omarchy-install-browser zen
-assert_eq "install-browser: the catalogue browser" "haseen-install [app] [zen]" "$(calls)"
+assert_eq "install-browser: the catalog browser" "haseen-install [app] [zen]" "$(calls)"
 : >"$LOG"
 capture fake omarchy-install-dev-env node
 assert_contains "install-dev-env: haseen install dev" "$(calls)" "haseen-install [dev] [node]"
 : >"$LOG"
 capture fake omarchy-install-docker-dbs PostgreSQL
-assert_contains "install-docker-dbs: the catalogue container" "$(calls)" "haseen-install [app] [postgresql]"
+assert_contains "install-docker-dbs: the catalog container" "$(calls)" "haseen-install [app] [postgresql]"
 : >"$LOG"
 capture fake omarchy-install-font "JetBrains Mono" ttf-jetbrains-mono-nerd "JetBrainsMono Nerd Font"
 assert_contains "install-font: haseen install font" "$(calls)" "haseen-install [font]"

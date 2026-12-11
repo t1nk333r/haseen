@@ -1,6 +1,6 @@
 // Adapted from test/test_model.js of the owner's fork t1nk33r.browser-picker of
 // K53N0/omarchy-browser-picker (MIT, Copyright (c) 2026 K53N0); see ../LICENSE.
-// Behaviour tests for Model.js; tests/test-browser-picker.sh runs them with node.
+// Behavior tests for Model.js; tests/test-browser-picker.sh runs them with node.
 //
 // No framework on purpose: the plugin ships no node_modules, and a plugin the
 // user is asked to trust should be readable end to end without one.

@@ -2,10 +2,10 @@
 # user's ~/.config/matugen/config.toml (templates, hooks) never takes part, and
 # matugen always runs with --dry-run: it only prints JSON.
 #
-# Material You has no terminal colours, so the six ANSI hues are custom colours:
-# fixed seeds, blended toward the wallpaper's source colour and given Material
+# Material You has no terminal colors, so the six ANSI hues are custom colors:
+# fixed seeds, blended toward the wallpaper's source color and given Material
 # tones for the mode. haseen asks for them from a tonal-spot scheme of the
-# source colour, so red stays red under every scheme (expressive rotates hues,
+# source color, so red stays red under every scheme (expressive rotates hues,
 # monochrome drops them).
 [config]
 

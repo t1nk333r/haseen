@@ -284,7 +284,7 @@ capture haseen theme bg run --dry-run
 assert_eq "bg run shows the link" "DRYRUN: swaybg --mode fill --image $HOME/.config/haseen/backgrounds/tokyo-night/0-mine.png" "$OUTPUT"
 rm "$CUR/background"
 capture haseen theme bg run --dry-run
-assert_eq "bg run without an image paints the theme colour" "DRYRUN: swaybg --color #1a1b26" "$OUTPUT"
+assert_eq "bg run without an image paints the theme color" "DRYRUN: swaybg --color #1a1b26" "$OUTPUT"
 
 haseen theme set catppuccin >/dev/null 2>&1
 capture haseen theme bg next

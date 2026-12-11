@@ -3,7 +3,7 @@ import qs.Commons
 import qs.Commons as Commons
 
 // qs.Ui.OpticalGlyph for Omarchy plugins (architecture 5.4): one icon glyph
-// centred on its painted bounds rather than its advance width.
+// centered on its painted bounds rather than its advance width.
 //
 // Adapted from Omarchy's shell/Ui/OpticalGlyph.qml
 // (MIT, Copyright (c) David Heinemeier Hansson); the debug outlines are left out.

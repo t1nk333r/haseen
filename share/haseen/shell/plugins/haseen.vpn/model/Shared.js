@@ -161,7 +161,7 @@ function applyPendingToggles(toggles, pending) {
   })
 }
 
-// The favourite-countries setting, split and upper-cased. Shared because every
+// The favorite-countries setting, split and upper-cased. Shared because every
 // tool reads the same setting, though not in the same way: Proton and Mullvad
 // take the two-letter codes literally, while Windscribe names regions rather
 // than countries and matches these against those names. The parsing is common

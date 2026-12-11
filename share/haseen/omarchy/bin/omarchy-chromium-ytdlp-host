@@ -116,7 +116,7 @@ download_url() {
     if [[ -n $filepath ]]; then
         [[ -n $title ]] || title=$(title_from_file "$filepath")
         ((${#title} > 50)) && title="${title:0:50}…"
-        # A square, centre-cropped thumbnail, so the preview is not stretched.
+        # A square, center-cropped thumbnail, so the preview is not stretched.
         local preview
         preview="$(mktemp --suffix=.jpg)"
         ffmpeg -y -i "$filepath" -ss 00:00:00.1 -vframes 1 \

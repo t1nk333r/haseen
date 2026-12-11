@@ -27,7 +27,7 @@ All under `share/haseen/shell/plugins/`, plus `tests/test-widgets-a.sh`.
     - amdgpu: `gpu_busy_percent`.
     - NVIDIA: one long-running `nvidia-smi --query-gpu=utilization.gpu … -i <pci> -l 3` Process, only while active.
     - Intel i915/xe: the idle-residency counter (`gt/gt0/rc6_residency_ms`, `power/rc6_residency_ms`, or xe `device/tile0/gt0/gtidle/idle_residency_ms`), with busy = 1 − Δidle/Δwall. This needs no root.
-    - Intel fallback when no residency file is readable: `gt_act_freq_mhz/gt_max_freq_mhz`, labelled "GPU freq".
+    - Intel fallback when no residency file is readable: `gt_act_freq_mhz/gt_max_freq_mhz`, labeled "GPU freq".
   - `settings.gpu=auto` reads the boot-VGA card, so a hybrid laptop never wakes a runtime-suspended dGPU (reading amdgpu's busy file or running nvidia-smi does). `off` and `cardN` are also accepted.
   - The panel shows meters for CPU, memory, swap and GPU, and the top 8 processes from `top -b -n 2 -d 1 -o %CPU` (the last frame, `LC_ALL=C`). It opens on a click of the widget.
 - **`haseen.privacy`** (new; bar-widget).
@@ -41,9 +41,9 @@ All under `share/haseen/shell/plugins/`, plus `tests/test-widgets-a.sh`.
   - Location: `geoclue-watch.sh` checks `ListActivatableNames`. It reads `InUse` only if GeoClue already has an owner, because a Get would D-Bus-activate it. It then `exec`s `gdbus monitor` on the Manager, which is event-driven and does not activate GeoClue. It prints `unavailable` and exits when GeoClue is not installed.
   - Hover shows a PopupWindow listing apps per dot. It opens away from the bar edge in any of the four positions.
   - Settings: `showCamera|showMicrophone|showScreen|showLocation`, `ignore[]`, and `debugIpc`, which exposes IPC `haseen.privacy summary()`.
-  - The design follows the owner's `t1nk33r.privacy` (bind only the interesting groups; key on the source node). The colours and the extra location/camera split follow this plan's brief, as theme tokens, not the owner's literal iOS hex values.
+  - The design follows the owner's `t1nk33r.privacy` (bind only the interesting groups; key on the source node). The colors and the extra location/camera split follow this plan's brief, as theme tokens, not the owner's literal iOS hex values.
 - **`haseen.workspaces`** (replaced; v2.0.0). This is a port of Omarchy's `shell/plugins/bar/widgets/Workspaces.qml` (MIT notice in both file headers).
-  - It shows persistent 1..`persistent` (default 5) plus any existing workspace up to 10. The active workspace gets Omarchy's glyph U+F14FB, empty ones are at 0.5 opacity, 10 is labelled "0", and urgent ones use `Theme.urgent`.
+  - It shows persistent 1..`persistent` (default 5) plus any existing workspace up to 10. The active workspace gets Omarchy's glyph U+F14FB, empty ones are at 0.5 opacity, 10 is labeled "0", and urgent ones use `Theme.urgent`.
   - Added on top of Omarchy's version:
     - special workspaces as stars, bright while shown on this monitor; a click runs `hl.dsp.workspace.toggle_special(name)`;
     - the wheel sends `e-1`/`e+1`, like SUPER+wheel;
@@ -101,7 +101,7 @@ All under `share/haseen/shell/plugins/`, plus `tests/test-widgets-a.sh`.
 
 - **Intel i915 PMU (intel_gpu_top's source):** `perf_event_paranoid` is 2 here, so it needs root or CAP_PERFMON.
 - **Per-client DRM fdinfo scanning:** it means walking `/proc/*/fdinfo` every tick (polling).
-- **Frequency ratio as the primary Intel source:** that is clock, not load. It is kept only as the labelled fallback.
+- **Frequency ratio as the primary Intel source:** that is clock, not load. It is kept only as the labeled fallback.
 - **Detecting V4L2-direct camera use (`/dev/video*` opened outside PipeWire):** this needs polling `/proc/*/fd` or `fuser` (architecture 6). Privacy covers PipeWire cameras only.
 - **GeoClue client names:** Client objects belong to the requesting peer. The blue dot's tooltip says "Location in use" without an app.
 - **A shared privacy service:** each bar runs its own widget. PipeWire bindings are in-process and shared. The GeoClue watcher runs per bar, and only when GeoClue is installed.

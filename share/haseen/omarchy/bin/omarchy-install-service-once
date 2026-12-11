@@ -2,7 +2,7 @@
 # omarchy-install-service-once — install ONCE, enable its background service
 # and start its TUI. Translates Omarchy bin/omarchy-install-service-once (MIT,
 # Copyright (c) David Heinemeier Hansson): haseen install app once installs
-# once-bin; haseen's catalogue has no service step for it, so this enables
+# once-bin; haseen's catalog has no service step for it, so this enables
 # once-background.service, and docker.socket, which once-bin's Docker needs
 # and haseen enables only for its own docker entry (plan 093).
 set -Eeuo pipefail

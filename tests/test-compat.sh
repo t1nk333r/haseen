@@ -502,6 +502,6 @@ EOF
     else
         _fail "compat palette probe produced no result" "$OUTPUT"
     fi
-    assert_not_contains "no compat control reads an undefined colour" "$OUTPUT" "of undefined"
-    assert_not_contains "no compat control assigns an undefined colour" "$OUTPUT" "Unable to assign [undefined]"
+    assert_not_contains "no compat control reads an undefined color" "$OUTPUT" "of undefined"
+    assert_not_contains "no compat control assigns an undefined color" "$OUTPUT" "Unable to assign [undefined]"
 fi

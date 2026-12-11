@@ -14,7 +14,7 @@
 # Omarchy's link, never touching a file of the user's) with haseen's
 # hot-reload and theme list beside it; `haseen import omarchy` swaps Omarchy's
 # twins; every theme's spec names a plugin the list installs; and the
-# hot-reload switches a running nvim's colourscheme on LazyReload.
+# hot-reload switches a running nvim's colorscheme on LazyReload.
 
 NVIM_SRC="$(readlink -f "$HASEEN_PATH/default/nvim")"
 OMARCHY_LINK=../../../../.local/state/omarchy/current/theme/neovim.lua
@@ -170,9 +170,9 @@ assert_eq "re-run changes nothing in nvim" "$before" "$(nvim_tree)"
 
 # A theme list of the user's own (no Omarchy in it) stays beside haseen's.
 import_nvim_sandbox nvim-import-own-list
-printf 'return { { "my/colours.nvim", lazy = true } }\n' >"$P/all-themes.lua"
+printf 'return { { "my/colors.nvim", lazy = true } }\n' >"$P/all-themes.lua"
 capture "$REPO/bin/haseen-import-omarchy"
-assert_eq "user's all-themes.lua kept" 'return { { "my/colours.nvim", lazy = true } }' "$(cat "$P/all-themes.lua")"
+assert_eq "user's all-themes.lua kept" 'return { { "my/colors.nvim", lazy = true } }' "$(cat "$P/all-themes.lua")"
 assert_eq "haseen's list added beside it" "$NVIM_SRC/haseen-all-themes.lua" "$(link_of "$P/haseen-all-themes.lua")"
 
 # Before any haseen theme: the Omarchy link would be swapped for a dangling one.
@@ -222,7 +222,7 @@ EOF
         label="${file#"$HASEEN_PATH/"}"
         [[ $file == "$CUR/neovim.lua" ]] && label="rendered neovim.lua.tpl"
         [[ $cs != -* && $cs != ERROR* ]] && _pass || _fail "$label sets a colorscheme" "$cs"
-        [[ -n $plugins ]] && _pass || _fail "$label names a colourscheme plugin"
+        [[ -n $plugins ]] && _pass || _fail "$label names a colorscheme plugin"
         for p in $plugins; do
             assert_contains "$label: $p is in haseen-all-themes.lua" " $list " " $p "
         done
@@ -241,7 +241,7 @@ fi
 
 # --- the hot-reload switches a running nvim ---------------------------------------
 # Lazy's change detection fires User LazyReload after theme.lua changed; the
-# lazy internals the hot-reload calls are stubbed, the colourschemes are real.
+# lazy internals the hot-reload calls are stubbed, the colorschemes are real.
 # lazy runs the file on every spec load, so it runs twice here: one switch
 # (one loader call) means the autocmd did not pile up, and the spec is empty
 # so it cannot merge into another local plugin.
@@ -273,5 +273,5 @@ vim.wait(2000, function() return vim.g.colors_name == "haseen_b" end, 10)
 print(vim.g.colors_name .. " " .. table.concat(calls, ",") .. " spec=" .. #spec)
 EOF
     capture nvim --clean --headless -l "$SANDBOX/hotreload.lua" "$root" "$NVIM_SRC/haseen-theme-hotreload.lua"
-    assert_eq "LazyReload applies the new colourscheme, once" "haseen_b haseen_b spec=0" "$OUTPUT"
+    assert_eq "LazyReload applies the new colorscheme, once" "haseen_b haseen_b spec=0" "$OUTPUT"
 fi

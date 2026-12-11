@@ -13,7 +13,7 @@ import "Model.js" as Model
 // rows and would otherwise drop it. Drawn as Omarchy's row (plan 222,
 // network/Panel.qml:1969-2335): the hover-cursor fill under the pointer, the
 // selected fill while connected, the signal glyph at title size, a lock or,
-// on a saved network under the pointer, Forget in the urgent colour.
+// on a saved network under the pointer, Forget in the urgent color.
 CursorSurface {
     id: row
 

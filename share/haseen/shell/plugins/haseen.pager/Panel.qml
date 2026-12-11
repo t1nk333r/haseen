@@ -3,7 +3,7 @@ import Quickshell.Io
 import qs.Haseen
 import qs.Haseen.Widgets
 
-// The notification centre: quiet state and its switches, a screen-sharing
+// The notification center: quiet state and its switches, a screen-sharing
 // snooze offer, Recent (this session), Held Back / Snoozed Sources, and the
 // disk History. Open with `haseen shell ipc panel toggle haseen.pager` or the
 // bar indicator.
@@ -625,7 +625,7 @@ Column {
                         }
                     }
 
-                    // What it caught: one line each, for recognising what you
+                    // What it caught: one line each, for recognizing what you
                     // missed, not reading it.
                     Column {
                         visible: line.expanded

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# haseen:summary Rebuild the boot splash in the colours a request names (run as root by haseen-splash@.service)
+# haseen:summary Rebuild the boot splash in the colors a request names (run as root by haseen-splash@.service)
 # haseen:args <BG-FG-ACCENT-MARK> [--dry-run]
 # haseen:hidden
 #
@@ -7,7 +7,7 @@
 # the two sides meet). Its only input is the instance name of
 # haseen-splash@.service, which wheel members may start without a password,
 # so it is parsed strictly and nothing else is read from anyone's home: the
-# colours come from the name, the mark's drawing and the script from this
+# colors come from the name, the mark's drawing and the script from this
 # root-owned tree (plymouth_follow_trusted). It installs exactly what
 # `haseen plymouth set` installs and rebuilds the initramfs the same way.
 set -Eeuo pipefail
@@ -22,14 +22,14 @@ usage() {
 Usage: haseen plymouth apply BG-FG-ACCENT-MARK [--dry-run]
 
 Run as root by haseen-splash@BG-FG-ACCENT-MARK.service (haseen plymouth
-follow): installs haseen's splash in those colours (six lowercase hex digits
+follow): installs haseen's splash in those colors (six lowercase hex digits
 each) with that mark ($(
         IFS='|'
         echo "${BRANDING_MARKS[*]}"
     )), rebuilds the initramfs and records it
 in $PLYMOUTH_STAMP. Nothing when the boot image already carries them. When
-\`haseen setup boot-menu colours\` gave Limine's menu the splash's colours,
-the menu is recoloured too.
+\`haseen setup boot-menu colors\` gave Limine's menu the splash's colors,
+the menu is recolored too.
 
 Refused when haseen's splash is not the one plymouthd shows, on a machine
 that checks its boot files (Secure Boot, sbctl keys, an enrolled Limine
@@ -38,7 +38,7 @@ arrives during the rebuild waits for it.
 EOF
 }
 
-# Rebuilds a wheel member may ask for in an hour, across every colour set
+# Rebuilds a wheel member may ask for in an hour, across every color set
 # (the unit's StartLimit* counts per instance).
 RATE_MAX=6
 RATE_FILE=/run/haseen/splash-rebuilds
@@ -73,7 +73,7 @@ if why="$(plymouth_signed_boot)"; then
 fi
 boot_hooks_known
 
-# One rebuild at a time, whichever colours each was asked for. A stop while
+# One rebuild at a time, whichever colors each was asked for. A stop while
 # another one runs ends the wait with nothing changed.
 if $DRY_RUN; then
     echo "DRYRUN: lock $LOCK_FILE"
@@ -90,28 +90,28 @@ if [[ $(plymouth_built_request) == "$request" ]]; then
     exit 0
 fi
 
-# limine_colours BG FG ACCENT — Limine's menu in the splash's colours, when
-# `haseen setup boot-menu colours` made them haseen's (its record exists;
+# limine_colors BG FG ACCENT — Limine's menu in the splash's colors, when
+# `haseen setup boot-menu colors` made them haseen's (its record exists;
 # plan 175). After the rebuild, which rewrites limine.conf's entries under the
 # same lock. Never fatal: the splash is already built. No config hash can be
 # enrolled here (plymouth_signed_boot refused that above), so nothing has to
 # be enrolled again.
-limine_colours() {
+limine_colors() {
     local fg accent conf problems shadows
-    [[ -e $(sysroot_path "$BOOTMENU_COLOUR_RECORD") ]] || return 0
+    [[ -e $(sysroot_path "$BOOTMENU_COLOR_RECORD") ]] || return 0
     # For sb_limine_shadows; plymouth_follow_trusted covers its directory.
     # shellcheck source=../share/haseen/layers/secureboot/secureboot.sh
     source "$HASEEN_PATH/layers/secureboot/secureboot.sh"
     preflight_bootloader
     if [[ $BOOTLOADER != limine || -z $ESP_PATH ]]; then
-        warn "Limine's menu colours were not followed: this machine boots with ${BOOTLOADER/unknown/an undetected bootloader}"
+        warn "Limine's menu colors were not followed: this machine boots with ${BOOTLOADER/unknown/an undetected bootloader}"
         return 0
     fi
     conf="$(sysroot_path "$ESP_PATH/limine.conf")"
-    problems="$(bootmenu_colour_problems "$conf")"
+    problems="$(bootmenu_color_problems "$conf")"
     shadows="$(sb_limine_shadows)"
     if [[ -n $problems || -n $shadows ]]; then
-        warn "Limine's menu colours were not followed: ${problems:-Limine reads $(head -n1 <<<"$shadows") first}"
+        warn "Limine's menu colors were not followed: ${problems:-Limine reads $(head -n1 <<<"$shadows") first}"
         return 0
     fi
     fg="$(plymouth_readable "$1" "$2")"
@@ -119,8 +119,8 @@ limine_colours() {
     # One copy, replaced each time: following must not fill the state
     # directory with a backup per theme change.
     install_root_file "$ESP_PATH/limine.conf" "$BOOTMENU_DIR/limine.conf.followed" 0600 &&
-        run_root "$HASEEN_PATH/lib/limine-header.sh" colours "$ESP_PATH/limine.conf" "$1" "$fg" "$accent" ||
-        warn "Limine's menu colours were not followed (haseen setup boot-menu colours does it by hand)"
+        run_root "$HASEEN_PATH/lib/limine-header.sh" colors "$ESP_PATH/limine.conf" "$1" "$fg" "$accent" ||
+        warn "Limine's menu colors were not followed (haseen setup boot-menu colors does it by hand)"
 }
 
 # rate_ok — fewer than RATE_MAX rebuilds in the last hour; records this one.
@@ -157,6 +157,6 @@ if $PLYMOUTH_STOPPED; then
 fi
 boot_initramfs_rebuild
 plymouth_record_built "$request"
-limine_colours "$bg" "$fg" "$accent"
+limine_colors "$bg" "$fg" "$accent"
 $PLYMOUTH_STOPPED && info "a stop arrived during the rebuild; it finished first"
 info "boot splash rebuilt; it shows on the next boot"

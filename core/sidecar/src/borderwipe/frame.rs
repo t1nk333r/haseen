@@ -45,7 +45,7 @@ impl Pace {
     }
 }
 
-/// The request for one angle. The colours are fixed per theme, so everything
+/// The request for one angle. The colors are fixed per theme, so everything
 /// but the two angles is laid down once, and every frame writes into the same
 /// buffer: no allocation per frame.
 pub struct Frame {
@@ -165,7 +165,7 @@ mod tests {
 
     #[test]
     fn frame_is_the_eval_the_loop_on_luna_sent() {
-        let colours: Vec<String> = [
+        let colors: Vec<String> = [
             "rgba(F25623ff)",
             "rgba(F25623cc)",
             "rgba(F2562311)",
@@ -173,7 +173,7 @@ mod tests {
         ]
         .map(String::from)
         .to_vec();
-        let mut f = Frame::new(&colours);
+        let mut f = Frame::new(&colors);
         let list = r#"{"rgba(F25623ff)", "rgba(F25623cc)", "rgba(F2562311)", "rgba(F25623cc)"}"#;
         let want = format!(
             "eval hl.config({{ general = {{ col = {{ active_border = {{ colors = {list}, angle = 37 }} }} }}, \

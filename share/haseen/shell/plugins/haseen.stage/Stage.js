@@ -2,12 +2,12 @@
 
 // The pure half of haseen.stage (plan 163): the settings, which workspaces
 // the stage shows and in what order, which windows each stack holds, the
-// stack's per-card offsets, the turn towards the middle of the screen, the
+// stack's per-card offsets, the turn toward the middle of the screen, the
 // sizes for a screen and the rules that keep the edge quiet. Plain objects
 // in and out, so tests/test-stage.sh runs every function under Qt's own JS
 // engine without a compositor.
 //
-// The behaviour follows pocket-dots' Stage Manager (GPL-3.0, reference
+// The behavior follows pocket-dots' Stage Manager (GPL-3.0, reference
 // only, nothing copied).
 
 const EDGES = ["left", "right"];
@@ -169,10 +169,10 @@ function cardX(edge, dx, width, stackWidth) {
     return edge === "right" ? stackWidth - width - dx : dx;
 }
 
-// The turn towards the middle of the screen: a rotation about the vertical
+// The turn toward the middle of the screen: a rotation about the vertical
 // axis through the stack's edge side. Positive turns the far side away on
 // the left edge; the right edge mirrors it. Under the pointer the stack
-// turns part of the way back towards the viewer.
+// turns part of the way back toward the viewer.
 function tilt(edge, degrees, hovered) {
     const d = Math.max(0, Math.min(60, Number(degrees) || 0));
     const a = hovered ? Math.round(d * 0.55) : d;

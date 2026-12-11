@@ -3,8 +3,8 @@
 # floating terminal, then start it. Translates Omarchy
 # bin/omarchy-install-and-launch (MIT, Copyright (c) David Heinemeier
 # Hansson): the package words install as omarchy-install-app installs them (a
-# catalogue id or package ref as that catalogue entry, the rest through
-# haseen install aur, never matched by display name); a catalogue Flatpak
+# catalog id or package ref as that catalog entry, the rest through
+# haseen install aur, never matched by display name); a catalog Flatpak
 # then starts as `flatpak run <app-id>`, anything else by its desktop id with
 # gtk-launch, as Omarchy does. The launch is detached and goes through
 # uwsm-app only in a uwsm session (plan 093).
@@ -19,7 +19,7 @@ usage() {
 Usage: omarchy-install-and-launch <display-name> <packages> <desktop-id> [--dry-run] [--yes]
 
 haseen's answer to Omarchy's command: installs <packages> in haseen's floating
-terminal (as omarchy-install-app does), then starts the app: a catalogue
+terminal (as omarchy-install-app does), then starts the app: a catalog
 Flatpak with 'flatpak run', anything else with 'gtk-launch <desktop-id>'.
 EOF
 }

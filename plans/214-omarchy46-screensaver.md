@@ -49,8 +49,8 @@ Standing decisions kept:
 
 - haseen's screensaver service is approved on by default (CLAUDE.md), and so
   is its default style, `ttfx`.
-- New behaviour from 4.6 ships off unless CLAUDE.md lists it as approved
-  (the batch's wave 2 rule). So both new behaviours are opt-in, and the Owner
+- New behavior from 4.6 ships off unless CLAUDE.md lists it as approved
+  (the batch's wave 2 rule). So both new behaviors are opt-in, and the Owner
   steps below say how to turn them on.
 - Packages come from a repo, Chaotic-AUR or `[omarchy]`, never vendored and
   never the AUR. No blur. No polling under 2 s.
@@ -60,7 +60,7 @@ Standing decisions kept:
 1. **Nobody owns `org.freedesktop.ScreenSaver` on a haseen session.**
    `grep -rnI 'freedesktop.ScreenSaver\|/ScreenSaver' bin share tests docs`
    on `main` printed nothing. haseen installs no hypridle either: grep of
-   the layer package lists found none. haseen.idle honours only the Wayland
+   the layer package lists found none. haseen.idle honors only the Wayland
    idle-inhibit protocol, through `IdleMonitor.respectInhibitors`.
    Omarchy's commit message lists the clients that use the D-Bus name
    instead:
@@ -147,7 +147,7 @@ Standing decisions kept:
 
 - `share/haseen/shell/plugins/haseen.idle/inhibit.py` is new, adapted from
   Omarchy's `screensaver.py` (MIT notice in its header, NOTICE.md row). It
-  keeps upstream's behaviour:
+  keeps upstream's behavior:
   - both object paths are answered;
   - cookies are random, nonzero and never repeated;
   - only the caller that took an inhibit can release it;
@@ -170,7 +170,7 @@ Standing decisions kept:
 - `IdleLogic.timeouts` takes `flags.inhibited`. With `respectInhibitors`
   (the default), every timeout is 0. Without it, only suspend is 0: the
   same as a Wayland idle inhibitor, which haseen's suspend monitor always
-  honours (`IdleLogic.js:41-54`). The monitors are removed rather than
+  honors (`IdleLogic.js:41-54`). The monitors are removed rather than
   paused, so the existing removal path does the rest:
   - an inhibit that arrives during a screensaver cycle ends the cycle and
     dismisses the screensaver, as Omarchy's `onAppInhibitedChanged` does;
@@ -238,7 +238,7 @@ Standing decisions kept:
 - **Make `omarchy` the default style, or prefer the binary inside `ttfx`
   whenever it is installed.** Either one changes what the approved default
   shows without the owner choosing it. The wave 2 rule keeps new 4.6
-  behaviour off.
+  behavior off.
 - **Install `omarchy-screensaver` with the desktop or omarchy-repo layer.**
   The owner approves default packages one by one (CLAUDE.md), and this one
   is not on the list.
@@ -247,7 +247,7 @@ Standing decisions kept:
   dependencies stay clear of `PKG_DENY`.
 - **Port the binary's drawing to QML.** It would be a second full-screen
   120 fps animation to maintain, in QML. `native` already gives 4.6's
-  behaviour (every display at once, any input ends it) at a fraction of the
+  behavior (every display at once, any input ends it) at a fraction of the
   cost.
 - **Ship `dbusInhibit` on.** It changes what every video player and browser
   can do to the lock. The owner decides, per the wave 2 rule.
@@ -337,5 +337,5 @@ helper that gave up"); and the helper's path is URL-decoded, for an install
 path with spaces. The cost comparison with `ttfx` is now worded as
 expected, not measured. Left as recorded: a late exit of a dismissed
 `omarchy` run racing a fast re-show (harmless: it falls back to `native`),
-and the package's own behaviour (`force`, SIGTERM, the cursor), which is an
+and the package's own behavior (`force`, SIGTERM, the cursor), which is an
 owner step on a live session.

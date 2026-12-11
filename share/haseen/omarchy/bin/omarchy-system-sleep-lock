@@ -29,7 +29,7 @@ parse_common_flags "$@"
 oma="$HASEEN_OMARCHY_DIR/bin"
 
 # Overrunning the budget is the failure this path exists to prevent: logind
-# stops honouring the inhibitor and suspends mid-lock. Every call below is
+# stops honoring the inhibitor and suspends mid-lock. Every call below is
 # bounded by what is left of the budget.
 budget_cap_ms=12000
 lock_timeout_ms=1000

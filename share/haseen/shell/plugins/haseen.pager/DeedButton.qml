@@ -2,8 +2,8 @@ import QtQuick
 import qs.Haseen
 
 // One thing a notification can do: a segment of the card's button bar, its
-// name centred, filled on hover. It draws its own hairlines, above and on its
-// leading side, so the bar lets the card's colour through.
+// name centered, filled on hover. It draws its own hairlines, above and on its
+// leading side, so the bar lets the card's color through.
 // Adapted from omapager (https://github.com/njpatel/omapager, MIT,
 // Copyright (c) 2026 Neil Jagdish Patel), drawn as Omarchy 4.6's segment
 // (shell/plugins/notifications/DeedButton.qml at v4.6.0-rc2, MIT, Copyright

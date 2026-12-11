@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // From the owner's t1nk33r.wooting (t1nk333r/haseen-wooting tests/model.test.js
 // at 184f6fa, MIT, Copyright (c) 2026 t1nk33r); plan 099, unchanged otherwise
-// until plan 153 added the profiles' settings and colour.
+// until plan 153 added the profiles' settings and color.
 // Unit tests for Model.js (pure view-model logic behind the bar widget). The
 // file begins with `.pragma library` (a QML directive, invalid Node JS) —
 // strip it, evaluate, then assert against the exported functions.
 //
-// Every case here defends an observable behaviour of the widget, using the
+// Every case here defends an observable behavior of the widget, using the
 // exact JSON shapes wootingd emits (captured from a live run against a
 // Wooting 60HE+ on firmware v2.14.0).
 "use strict"
@@ -141,13 +141,13 @@ let threw = false
 try { M.applyMessage(M.emptyState(), { ok: true, profiles: [null] }) } catch (e) { threw = true }
 ok(!threw, "applyMessage: null profile entry does not throw")
 
-// ---- profile settings and colour (plan 153) ----------------------------
+// ---- profile settings and color (plan 153) ----------------------------
 eq(moved.profiles[0].actuation, 2.5, "applyMessage: bare active keeps the settings")
 eq(M.cloneState(live).profiles[0].sensitivity, 1, "cloneState: keeps the settings")
-// Built, not written out: the plugin tree keeps no colour literal
+// Built, not written out: the plugin tree keeps no color literal
 // (tests/test-shell.sh), and this one is keyboard data anyway.
 const firefly = "#" + "ffd45c"
-eq(M.profileEntry({ slot: 2, color: firefly.toUpperCase() }).color, firefly, "profileEntry: colour, lower case")
+eq(M.profileEntry({ slot: 2, color: firefly.toUpperCase() }).color, firefly, "profileEntry: color, lower case")
 const odd = M.profileEntry({
   slot: 2, actuation: "2.5", rapidTrigger: 1, sensitivity: 9, continuous: "no", tachyon: null, color: "gold"
 })
@@ -219,7 +219,7 @@ eq(M.shortName("Rapid Trigger Setup"), "Rapid Trigg…", "shortName: a long name
 eq(M.shortName("Rapid Trigger Setup").length, 12, "shortName: the rendered label never exceeds nameMaxChars")
 // Stripping must never empty the label: these names are all the user has.
 eq(M.shortName("Profile"), "Profile", "shortName: a name that is only the noun survives")
-eq(M.shortName("Profile 3"), "Profile 3", "shortName: the synthesised label for a nameless slot survives")
+eq(M.shortName("Profile 3"), "Profile 3", "shortName: the synthesized label for a nameless slot survives")
 eq(M.shortName("3"), "3", "shortName: a name that is only a number survives")
 eq(M.shortName("  4  Split  "), "Split", "shortName: surrounding whitespace is trimmed")
 eq(M.shortName(""), "", "shortName: nothing in, nothing out")
@@ -292,7 +292,7 @@ for (let r = 0; r < 6; r++) {
   const nulls = M.MATRIX[r].map((c, i) => c === null ? i : -1).filter(i => i >= 0)
   eq(nulls, NOLED[r], `matrix: row ${r} nulls match the SDK's NOLED cells`)
 }
-eq(M.MATRIX.flat().filter(c => c !== null).length, 110, "matrix: 110 labelled cells (126 minus 16 NOLED)")
+eq(M.MATRIX.flat().filter(c => c !== null).length, 110, "matrix: 110 labeled cells (126 minus 16 NOLED)")
 eq(M.MATRIX[0][0], "Esc", "matrix: (0,0) Esc")
 eq(M.MATRIX[1][13], "Bksp", "matrix: (1,13) Backspace")
 eq(M.MATRIX[2][1], "Q", "matrix: (2,1) Q")
@@ -385,7 +385,7 @@ eq(at(full, 5, 13).label, "Ctrl", "full-size keeps Ctrl at (5,13)")
 const fnDown = M.analogMap({ keys: [{ row: 5, col: 13, code: M.CODE_FN, value: 0.9, actuated: true }] })
 eq(M.CODE_FN, 0x409, "CODE_FN is the probed namespace-4 usage")
 eq(M.hidName(0x409), "Fn", "hidName: the Fn usage is named, not shown as hex")
-eq(M.hidName(0x502), "woot:5:2", "hidName: an unnameable namespaced usage is labelled Wooting-internal")
+eq(M.hidName(0x502), "woot:5:2", "hidName: an unnameable namespaced usage is labeled Wooting-internal")
 // Namespace 3 is the HID Consumer page; the sweep's media keys are its usages.
 eq(M.hidName(0x3B6), "\u23ee", "hidName: 0x3B6 is Scan Previous Track")
 eq(M.hidName(0x3CD), "\u23ef", "hidName: 0x3CD is Play/Pause")
@@ -403,7 +403,7 @@ eq(M.hidName(0x403), "\u21921", "hidName: 0x403 selects onboard slot 1 (PROBED)"
 eq(M.hidName(0x404), "\u21922", "hidName: 0x404 selects onboard slot 2 (PROBED)")
 eq(M.hidName(0x405), "\u21923", "hidName: 0x405 selects onboard slot 3 (PROBED, refused while empty)")
 // Recorded with Fn held from slot 2: the active slot did not move, so this is
-// not the missing slot-0 selector and must not be labelled as one.
+// not the missing slot-0 selector and must not be labeled as one.
 eq(M.hidName(0x40C), "woot:4:12", "hidName: 0x40C does something unnamed and is not dressed up")
 eq(M.hidName(0x603), "woot:6:3", "hidName: an unexplained namespace-6 usage stays raw")
 eq(M.hidName(0x6F), "F20", "hidName: 0x6F in namespace 0 is the keyboard page's F20, not a consumer usage")
@@ -613,7 +613,7 @@ eq(M.linkStep(M.emptyLink(false), "open").action, "none", "link: opening with no
 eq(M.hidName(0x1A), "W", "hidName: W")
 eq(M.hidName(0x29), "Esc", "hidName: Esc")
 eq(M.hidName(0xE1), "Shift", "hidName: left Shift")
-eq(M.hidName(0x0F01), "woot:15:1", "hidName: a namespaced usage is labelled Wooting-internal, not faked as a HID code")
+eq(M.hidName(0x0F01), "woot:15:1", "hidName: a namespaced usage is labeled Wooting-internal, not faked as a HID code")
 eq(M.hidName(0xFF), "0xff", "hidName: unknown code shown as hex")
 
 // ---- analog events -----------------------------------------------------

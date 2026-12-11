@@ -139,7 +139,7 @@ test("warpSummary says what the unable state is about", () => {
   eq(Warp.warpSummary(bound, null, null), "Port53 bound")
 })
 
-test("warpSummary names the data centre while connected", () => {
+test("warpSummary names the data center while connected", () => {
   const status = Warp.parseWarpStatus(CONNECTED)
   eq(Warp.warpSummary(status, Warp.parseWarpStats(STATS), null), "Cloudflare · DEL")
   eq(Warp.warpSummary(status, Warp.parseWarpStats(STATS_DOWN), null), "Connected")
@@ -181,7 +181,7 @@ test("warpDetails shows the tunnel only while connected", () => {
   const stats = Warp.parseWarpStats(STATS)
   const registration = Warp.parseWarpRegistration(REGISTRATION)
   eq(Warp.warpDetails(Warp.parseWarpStatus(CONNECTED), settings, stats, registration), [
-    { label: "Data centre", value: "DEL" },
+    { label: "Data center", value: "DEL" },
     { label: "Mode", value: "WARP" },
     { label: "Protocol", value: "MASQUE (HTTPS via UDP)" },
     { label: "Latency", value: "56 ms" },
@@ -274,7 +274,7 @@ test("warpSetupCommand runs what the hint names, and nothing once set up", () =>
   }
 })
 
-test("warp failures are recognised from warp-cli's own messages", () => {
+test("warp failures are recognized from warp-cli's own messages", () => {
   eq(Warp.warpNeedsTos(TOS), true)
   // The four daemon messages, as warp-cli 2026.7.1377 has them in its binary.
   // The OS errors after the colon are illustrative; the prefixes are verbatim.
@@ -287,7 +287,7 @@ test("warp failures are recognised from warp-cli's own messages", () => {
   eq(Warp.describeWarpFailure("", "WARP command failed"), "WARP command failed")
 })
 
-test("describeWarpFailure passes unrecognised errors through in warp-cli's words", () => {
+test("describeWarpFailure passes unrecognized errors through in warp-cli's words", () => {
   // warp-cli's own refusal text, from its binary. A loose "not allowed" match
   // used to stand in for a Zero Trust lock and would relabel errors like this.
   eq(Warp.describeWarpFailure("Operation not authorized in this context.", "x"), "Operation not authorized in this context.")

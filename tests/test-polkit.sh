@@ -53,10 +53,10 @@ ShellRoot {
         property var identities: []
         property var selectedIdentity: null
         property var submitted: []
-        property int cancelled: 0
+        property int canceled: 0
         signal authenticationFailed()
         function submit(text) { submitted = submitted.concat([text]); }
-        function cancelAuthenticationRequest() { cancelled += 1; }
+        function cancelAuthenticationRequest() { canceled += 1; }
     }
 
     function find(node, name) {
@@ -100,14 +100,14 @@ ShellRoot {
         flow.inputPrompt = "";
         r.noPrompt = placeholder.text;
 
-        // Which of PAM's words the empty field shows, and in which colour.
+        // Which of PAM's words the empty field shows, and in which color.
         // The flow keeps its last message until another replaces it, so a
         // question other than the password's comes before an error.
         const hint = () => ({
                 text: placeholder.text,
                 red: Qt.colorEqual(placeholder.color, Theme.polkit.textError)
             });
-        r.coloursDiffer = !Qt.colorEqual(Theme.polkit.text, Theme.polkit.textError);
+        r.colorsDiffer = !Qt.colorEqual(Theme.polkit.text, Theme.polkit.textError);
         flow.inputPrompt = "Password: ";
         r.plainDefault = hint();
         flow.supplementaryMessage = "Please wait";
@@ -184,7 +184,7 @@ ShellRoot {
 
         // Escape cancels.
         escape.activated();
-        r.cancelled = flow.cancelled;
+        r.canceled = flow.canceled;
     }
 
     Timer {
@@ -228,7 +228,7 @@ QML
     assert_eq "a second factor shows PAM's question" '"Verification code:"' "$(r .otherPrompt)"
     assert_eq "a bare password prompt also reads as Enter password" '"Enter password"' "$(r .barePrompt)"
     assert_eq "no prompt reads as Enter password" '"Enter password"' "$(r .noPrompt)"
-    assert_eq "the theme tells text from text-error" true "$(r .coloursDiffer)"
+    assert_eq "the theme tells text from text-error" true "$(r .colorsDiffer)"
     assert_eq "the plain password prompt, no message: Enter password" '{"text":"Enter password","red":false}' "$(r .plainDefault)"
     assert_eq "the plain password prompt shows PAM's message" '{"text":"Please wait","red":false}' "$(r .plainMessage)"
     assert_eq "and its error, in red" '{"text":"Failed to match fingerprint","red":true}' "$(r .plainError)"
@@ -262,7 +262,7 @@ QML
     assert_eq "then the field takes input again" false "$(r .readOnlyAfter)"
     assert_eq "still empty" '""' "$(r .textAfter)"
     assert_eq "asking for the password again" '"Enter password"' "$(r .placeholderAfter)"
-    assert_eq "Escape cancels the request" 1 "$(r .cancelled)"
+    assert_eq "Escape cancels the request" 1 "$(r .canceled)"
 else
     echo "  skip: quickshell not installed; the polkit prompt is not loaded" >&2
 fi

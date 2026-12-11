@@ -2,9 +2,9 @@
 # omarchy-install-docker-dbs — run development databases in Docker containers
 # bound to 127.0.0.1. Translates Omarchy bin/omarchy-install-docker-dbs (MIT,
 # Copyright (c) David Heinemeier Hansson): MySQL, PostgreSQL, Redis, MongoDB
-# and MariaDB are haseen catalogue entries with Omarchy's images and ports
+# and MariaDB are haseen catalog entries with Omarchy's images and ports
 # (haseen install app, which enables docker.socket and runs the container as
-# root; haseen adds nobody to the docker group). MSSQL has no catalogue entry
+# root; haseen adds nobody to the docker group). MSSQL has no catalog entry
 # and runs here the same way, with an SA password generated for this install
 # and printed once instead of Omarchy's fixed one. No arguments opens an fzf
 # picker (gum is not a haseen dependency); Esc installs nothing and exits 0,
@@ -58,7 +58,7 @@ for db in "${choices[@]}"; do
         ;;
     mssql)
         echo "Installing $db..."
-        # Docker itself through the catalogue, as the other databases get it.
+        # Docker itself through the catalog, as the other databases get it.
         HASEEN_INLINE=1 "$HASEEN_BIN/haseen-install" app docker "${flags[@]}"
         # SQL Server refuses a weak SA password: upper, lower, digit and symbol.
         if $DRY_RUN; then

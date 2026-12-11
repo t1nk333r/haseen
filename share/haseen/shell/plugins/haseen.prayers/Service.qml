@@ -52,7 +52,7 @@ Scope {
     // Location picker state. All session-only: nothing is written until the
     // user picks a row, and then only through commitLocation.
     property var locationChoices: []
-    // A Model.UI_LABELS key, labelled where it is shown, so a language
+    // A Model.UI_LABELS key, labeled where it is shown, so a language
     // switch relabels it.
     property string locationStatus: ""
     property string geocodePendingQuery: ""

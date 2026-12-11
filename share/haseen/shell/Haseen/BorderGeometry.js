@@ -1,7 +1,7 @@
 // Adapted from Omarchy shell/Commons/BorderGeometry.js.
 // MIT, Copyright (c) David Heinemeier Hansson.
 // haseen: the native copy (plan 115) that Theme and Widgets/BorderRing use for
-// colour specs, gradients and ring paths. Compat/Omarchy/Commons/ keeps an
+// color specs, gradients and ring paths. Compat/Omarchy/Commons/ keeps an
 // identical body for Omarchy plugins (their imports are relative to the
 // compat module); tests/test-shell-tokens.sh holds the two in step.
 .pragma library

@@ -12,7 +12,7 @@ import "Model.js" as Model
 // as the owner's fork t1nk33r.omarr 1.0.0; see LICENSE and UPSTREAM.md beside
 // this file. haseen changes: square image corners instead of a MultiEffect
 // mask, a still glyph instead of the endless spinner, overlay and progress
-// colours from theme tokens.
+// colors from theme tokens.
 Item {
     id: root
 
@@ -154,7 +154,7 @@ Item {
             }
         }
 
-        // The text sits on the background colour faded in under it, so it
+        // The text sits on the background color faded in under it, so it
         // reads over any art in light and dark themes alike.
         Rectangle {
             anchors.left: parent.left

@@ -5,7 +5,7 @@
 -- lazy.nvim's change detection stats every spec file every 2 s, following the
 -- theme.lua link, and fires `User LazyReload` once the new theme is in place.
 -- The autocmd below answers that event: it re-reads plugins.theme, reloads the
--- colourscheme plugin with the new opts and applies the colourscheme.
+-- colorscheme plugin with the new opts and applies the colorscheme.
 --
 -- Registered from the module body, and the spec is empty. Omarchy wraps the
 -- same code in a local plugin with dir = stdpath("config"), but lazy merges
@@ -16,7 +16,7 @@
 -- Adapted from Omarchy's omarchy-theme-hotreload.lua (MIT, Copyright (c)
 -- David Heinemeier Hansson): same trigger and reload steps, haseen's name.
 
--- A user file Omarchy's setup also honours: re-applied after the switch.
+-- A user file Omarchy's setup also honors: re-applied after the switch.
 local transparency_file = vim.fn.stdpath("config") .. "/plugin/after/transparency.lua"
 
 local function apply()
@@ -25,7 +25,7 @@ local function apply()
 		return
 	end
 
-	-- The first entry that is not LazyVim is the colourscheme plugin.
+	-- The first entry that is not LazyVim is the colorscheme plugin.
 	local theme_plugin_name, colorscheme = nil, nil
 	for _, spec in ipairs(theme_spec) do
 		if spec[1] == "LazyVim/LazyVim" then
@@ -42,12 +42,12 @@ local function apply()
 	if vim.fn.exists("syntax_on") == 1 then
 		vim.cmd("syntax reset")
 	end
-	-- A light colourscheme sets "light" itself.
+	-- A light colorscheme sets "light" itself.
 	vim.o.background = "dark"
 
 	local theme_plugin = theme_plugin_name and require("lazy.core.config").plugins[theme_plugin_name]
 	if theme_plugin then
-		-- Drop the plugin's modules so its colours are read again.
+		-- Drop the plugin's modules so its colors are read again.
 		require("lazy.core.util").walkmods(theme_plugin.dir .. "/lua", function(modname)
 			package.loaded[modname] = nil
 			package.preload[modname] = nil

@@ -17,7 +17,7 @@ assert.equal(S.restored({key:'test'}).restored, true);
 assert.equal(S.snapshot({hints:{transient:true}}, 't', {Normal:1}).transient, true);
 assert.equal(S.snapshot({hints:{transient:1}}, 't', {Normal:1}).transient, true);
 assert.equal(S.snapshot({}, 't', {Normal:1}).transient, false);
-assert.equal(S.normalise({key:'old'}).transient, false);
+assert.equal(S.normalize({key:'old'}).transient, false);
 // A transient row is never written to the live set, and takes an older
 // entry with its key out with it.
 assert.equal(S.putLive([], {key:'k', transient:true}).length, 0);

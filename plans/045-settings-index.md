@@ -57,7 +57,7 @@ The table:
   because `haseen toggle gaps on` is the no-gaps mode, `settings.sh:176`) or
   `none`. A word other than on/off is refused for the on/off rows, and a
   value is refused for a `none` row with the command to run instead.
-- **Setters honour `--dry-run`.** `bar.position` and `bar.transparent` route
+- **Setters honor `--dry-run`.** `bar.position` and `bar.transparent` route
   to `haseen bar position` and `haseen bar transparent`, which save
   `shell.json` and then call the running shell, and under `--dry-run` only
   print both steps (`bin/haseen-bar-position:46`,

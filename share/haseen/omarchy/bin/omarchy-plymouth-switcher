@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# omarchy-plymouth-switcher — picks the theme that colours the boot splash
-# and prints its name, or "default"; nothing, exit 0, when cancelled, as
+# omarchy-plymouth-switcher — picks the theme that colors the boot splash
+# and prints its name, or "default"; nothing, exit 0, when canceled, as
 # Omarchy's does through omarchy-menu-images. Adapted from Omarchy
 # bin/omarchy-plymouth-switcher (MIT, Copyright (c) David Heinemeier
 # Hansson): Omarchy shows preview-unlock.png thumbnails from ~/.cache/omarchy;
 # haseen's themes ship no splash previews (the splash is drawn by a script in
-# the theme's colours), so the names are listed in haseen's menu (haseen menu
+# the theme's colors), so the names are listed in haseen's menu (haseen menu
 # select), the current one first: "default" (follow the current theme), then
 # haseen theme list. The caller runs omarchy-plymouth-reset or
 # omarchy-plymouth-set-by-theme on the answer (plan 093). Read-only.

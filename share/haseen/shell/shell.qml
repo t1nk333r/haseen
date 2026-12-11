@@ -36,7 +36,7 @@ ShellRoot {
     // The last press on a bar widget (Bar.widgetPressed), and the one the
     // open panel was toggled from: the panel opens under that widget
     // (PanelPlacement.js), or under its own widget when a key or the CLI
-    // opened it, or centred on the bar edge (null) without one.
+    // opened it, or centered on the bar edge (null) without one.
     property var barPress: null
     property var panelOpener: null
     // Panel id -> { opener, screen } at its last opening: a panel fading out
@@ -244,7 +244,7 @@ ShellRoot {
         overflowState = next;
     }
 
-    // Picks the transparent bar's text colour; one for all screens.
+    // Picks the transparent bar's text color; one for all screens.
     FrameTextColor {
         id: barText
 

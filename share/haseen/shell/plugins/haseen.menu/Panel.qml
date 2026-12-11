@@ -9,13 +9,13 @@ import "MenuStyle.js" as Style
 import "../../Haseen/SecurityEvidence.js" as SecurityEvidence
 
 // haseen.menu: the command menu, a port of Omarchy's menu in look and
-// behaviour on haseen's data. A JSONC tree (default/menu.jsonc merged key by
+// behavior on haseen's data. A JSONC tree (default/menu.jsonc merged key by
 // key with ~/.config/haseen/menu.jsonc), with providers that fill a submenu
 // when it is entered and bash guards (`when`, `checked`, `disabled`)
 // answered by one asynchronous batch per open.
 //
-// Omarchy's menu: a card centred over the desktop (placement "overlay",
-// PanelPopup), no fade, on the theme's [menu] colours and border (MenuCard).
+// Omarchy's menu: a card centered over the desktop (placement "overlay",
+// PanelPopup), no fade, on the theme's [menu] colors and border (MenuCard).
 // Omarchy dims the screen behind it; haseen does not (owner, 2026-10-25,
 // plan 123; see the view section). The header reads "Go…" or the submenu's
 // title until you type, flush with the card's edge as Omarchy's, with
@@ -177,10 +177,10 @@ Item {
     property string pickSelectionFile: ""
     property string pickDoneFile: ""
 
-    // The card opens centred. The first search keystroke or submenu step
+    // The card opens centered. The first search keystroke or submenu step
     // freezes its top edge where it sits, and the rows' height with it, so
     // from then on the card grows and shrinks downward instead of
-    // re-centring on every change (Omarchy). An asynchronous answer freezes
+    // re-centering on every change (Omarchy). An asynchronous answer freezes
     // the top edge only: the rows it adds grow the card downward, and the
     // rows already shown stay where they are.
     property int cardTop: -1
@@ -259,7 +259,7 @@ Item {
     }
 
     // A step taken inside the open menu freezes the card first (Omarchy); a
-    // route opened from outside (open()) shows the menu centred as it is.
+    // route opened from outside (open()) shows the menu centered as it is.
     function setActiveMenu(id: string, push: bool, fromPointer: bool, rowId: string, restore: var): void {
         freezeCardTop(true);
         enter(id, push, fromPointer, rowId, restore);
@@ -520,7 +520,7 @@ Item {
     }
 
     // ListView.Contain alone parks the cursor row flush with the edge and
-    // hides its neighbour; keep the next hidden row peeking past the cursor
+    // hides its neighbor; keep the next hidden row peeking past the cursor
     // in the direction of travel.
     function revealCursor(): void {
         if (displayModel.count === 0)
@@ -1213,7 +1213,7 @@ Item {
                     visible: !root.picking && root.activeMenu !== "root"
                     anchors.left: parent.left
                     anchors.verticalCenter: parent.verticalCenter
-                    // Whole and odd, as Omarchy's, so the glyph sits centred.
+                    // Whole and odd, as Omarchy's, so the glyph sits centered.
                     width: Math.round(Math.max(root.space(22), root.headingSize + Theme.spacing.sm * 2)) | 1
                     height: width
                     radius: root.cornerRadius

@@ -6,7 +6,7 @@
 - **Effort**: M
 - **Risk**: MEDIUM. The `root=` guard and the boot menu decide what the next
   boot reads. The guard only ever adds a pin or refuses; the boot menu is
-  opt-in, edits two header lines in a layout it recognises, keeps a copy,
+  opt-in, edits two header lines in a layout it recognizes, keeps a copy,
   and enrolls the edited config again before it returns. Every new path is
   covered by dry runs on fixture sysroots and real runs on scratch files.
 - **Depends on**: 002 (Secure Boot: `haseen secureboot sign`), 033
@@ -39,7 +39,7 @@ This plan implements **"Faster boot & logout"** (survey B.2 #7, #10),
 **"1-second boot menu"** (B.2 #28) and, from **"Security & bug fixes
 (Recommended)"**, the Limine `root=` guard (B.2 #5). The boot menu is opt-in
 and off by default: haseen had never edited `/boot/limine.conf`, so the owner's
-choice of the feature is honoured as a command, not a default.
+choice of the feature is honored as a command, not a default.
 
 ## Problem
 

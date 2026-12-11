@@ -10,7 +10,7 @@ ENV_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/uwsm/env.d/60-haseen-defaults"
 TERMINALS_LIST="${XDG_CONFIG_HOME:-$HOME/.config}/xdg-terminals.list"
 
 # name -> what the setting stores (command or .desktop id). A browser lists
-# its desktop ids, native package first, then the Flathub app the catalogue
+# its desktop ids, native package first, then the Flathub app the catalog
 # installs; setting it picks the first one installed. haseen's default
 # browsers, in order: zen, chromium, helium (plan 070).
 declare -A BROWSERS=([zen]="zen.desktop app.zen_browser.zen.desktop"

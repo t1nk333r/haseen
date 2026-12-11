@@ -176,7 +176,7 @@ b("PRINT", "Capture toolbar or screenshot", "haseen capture toolbar")
 b("SHIFT + PRINT", "Screenshot window", "haseen capture screenshot window")
 b("CTRL + PRINT", "Screenshot monitor", "haseen capture screenshot output")
 b("ALT + PRINT", "Screen recording start/stop", "haseen capture screenrecord")
-b("SUPER + PRINT", "Colour picker", "haseen capture color")
+b("SUPER + PRINT", "Color picker", "haseen capture color")
 -- Screen search, on the keys the owner uses: read a region, or act on the
 -- picture itself. `haseen capture text` is the plain stock OCR and stays in
 -- the capture menu.
@@ -229,12 +229,12 @@ b("SUPER + Q", "Close window", hl.dsp.window.close())
 b("SUPER + W", "Close window", hl.dsp.window.close())
 b("SUPER + T", "Toggle floating", hl.dsp.window.float({ action = "toggle" }))
 -- Omarchy's pop-out (its default/hypr/bindings/tiling.lua:11): float, size,
--- centre and pin, so the window stays on top and follows you across
+-- center and pin, so the window stays on top and follows you across
 -- workspaces; the key again unpins and tiles it back. The command is one of
 -- the omarchy answers haseen ships; SUPER + T stays the plain toggle.
 b("SUPER + O", "Pop window out (float & pin)", "omarchy-hyprland-window-pop")
 b("SUPER + F", "Fullscreen", hl.dsp.window.fullscreen({ mode = "fullscreen" }))
-b("SUPER + ALT + F", "Maximise", hl.dsp.window.fullscreen({ mode = "maximized" }))
+b("SUPER + ALT + F", "Maximize", hl.dsp.window.fullscreen({ mode = "maximized" }))
 -- The bar hidden and the gaps gone together (Omarchy a7486beb6, #10672).
 b("SUPER + CTRL + ALT + F", "Full-screen desktop", "haseen toggle fullscreen-desktop")
 b("SUPER + P", "Pseudo-tile", hl.dsp.window.pseudo())
@@ -433,7 +433,7 @@ b(HYPER .. "BRACKETLEFT", "Snap top-left", snap("tl", 50, 50, "l", "u"))
 b(HYPER .. "BRACKETRIGHT", "Snap top-right", snap("tr", 50, 50, "r", "u"))
 b(HYPER .. "APOSTROPHE", "Snap bottom-left", snap("bl", 50, 50, "l", "d"))
 b(HYPER .. "BACKSLASH", "Snap bottom-right", snap("br", 50, 50, "r", "d"))
-b(HYPER .. "G", "Snap 80% centred", snap("big", 80, 80, "c", "c"))
--- F and M both maximise: the owner reaches for either.
-b(HYPER .. "F", "Snap maximise", snap("max", 100, 100, "l", "u"))
-b(HYPER .. "M", "Snap maximise", snap("max", 100, 100, "l", "u"))
+b(HYPER .. "G", "Snap 80% centered", snap("big", 80, 80, "c", "c"))
+-- F and M both maximize: the owner reaches for either.
+b(HYPER .. "F", "Snap maximize", snap("max", 100, 100, "l", "u"))
+b(HYPER .. "M", "Snap maximize", snap("max", 100, 100, "l", "u"))

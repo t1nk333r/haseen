@@ -47,7 +47,7 @@ Two parts, in two repositories:
      initramfs with `sd-encrypt`) and `/etc/default/limine` (the
      `rd.luks.name=` command line) *before* pacstrap, because
      limine-mkinitcpio-hook builds the first entry while the kernel installs;
-   - puts CachyOS's optimised repositories for this CPU (v4, v3 or none,
+   - puts CachyOS's optimized repositories for this CPU (v4, v3 or none,
      asked of the dynamic loader as CachyOS's own installer does) in front of
      `[cachyos]` and runs `pacstrap -K -P` (base, `linux-cachyos`, Limine and
      its hook, the CachyOS keyring, mirror lists, settings and hooks (the
@@ -69,7 +69,7 @@ Two parts, in two repositories:
    releng profile built in a CachyOS container, with CachyOS's
    `pacman.conf`, the installer's tools (`packages.extra`), a clean clone of
    haseen in `/opt/haseen`, and `~/.zlogin` starting the installer on tty1.
-   A drive labelled `HASEENCFG` holding `haseen-install.conf` makes it
+   A drive labeled `HASEENCFG` holding `haseen-install.conf` makes it
    unattended (the lab uses it). It lives apart because archiso and
    CachyOS-Live-ISO are GPL-3.0 and haseen is MIT (CLAUDE.md, License).
 

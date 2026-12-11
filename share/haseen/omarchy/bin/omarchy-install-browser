@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # omarchy-install-browser — install one of Omarchy's six browsers. Translates
 # Omarchy bin/omarchy-install-browser (MIT, Copyright (c) David Heinemeier
-# Hansson): the six names are haseen catalogue browsers, installed with
+# Hansson): the six names are haseen catalog browsers, installed with
 # haseen install app (Flathub, Brave Origin through haseen's source order).
 # Omarchy also writes /etc browser policy directories, copies its flags file
 # over ~/.config/*-flags.conf, installs its Copy URL and yt-dlp extension

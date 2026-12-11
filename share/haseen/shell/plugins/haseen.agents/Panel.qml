@@ -26,7 +26,7 @@ import "Agents.js" as Agents
 //                on the one in use starts a new session as it, and on a
 //                signed-out one signs it in again (plan 246);
 //   the head     Omarchy's PanelHero with 4.6's hero buttons (Ui/HeroButton.qml,
-//                plan 222): grey squares outlined in the accent under the
+//                plan 222): gray squares outlined in the accent under the
 //                pointer;
 //   Make something cool   the default agent on a new theme or shell plugin
 //                (`haseen agent make`);
@@ -512,7 +512,7 @@ Column {
         onLoaded: root.takeStatus(text())
     }
 
-    // The square in the hero's corner (Omarchy 4.6's Ui/HeroButton.qml): grey
+    // The square in the hero's corner (Omarchy 4.6's Ui/HeroButton.qml): gray
     // until hovered, then outlined in the accent with an accent glyph.
     component HeroButton: Rectangle {
         id: heroButton
@@ -523,7 +523,7 @@ Column {
         signal clicked
 
         readonly property bool hot: heroMouse.containsMouse
-        readonly property color grey: Qt.darker(Theme.foreground, 1.55)
+        readonly property color gray: Qt.darker(Theme.foreground, 1.55)
 
         implicitWidth: Theme.space(34)
         implicitHeight: implicitWidth
@@ -536,7 +536,7 @@ Column {
             anchors.centerIn: parent
             textFormat: Text.PlainText
             text: heroButton.glyph
-            color: heroButton.hot ? Theme.accent : heroButton.grey
+            color: heroButton.hot ? Theme.accent : heroButton.gray
             font.family: Theme.fontFamily
             font.pixelSize: Theme.font.heading
         }

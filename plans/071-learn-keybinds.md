@@ -162,6 +162,6 @@ in a throwaway server on its own socket:
 - **Parsing `hyprctl binds` text as Omarchy does.** Omarchy avoids `-j`
   because Hyprland 0.56.0 emitted invalid JSON; io's 0.56.2 emits valid JSON
   (`hyprctl -j binds | jq length` = 148) and the sheet already reads it.
-- **Replaying Lua-function binds** by synthesising key presses: it would
+- **Replaying Lua-function binds** by synthesizing key presses: it would
   send input to whatever is focused. They are listed, and Enter says why
   nothing runs.

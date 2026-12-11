@@ -61,7 +61,7 @@ TestCase {
     // Plan 103, under the engine that runs it: astral entities decode whole,
     // and only a browser names a site as the sender.
     function test_upstream_fixes() {
-        // Built from parts: the plugin's lint reads "#" + hex digits as a colour.
+        // Built from parts: the plugin's lint reads "#" + hex digits as a color.
         const amp = "&" + "#";
         compare(Markup.oneLine(amp + "128512; " + amp + "x1F600;"), "\u{1F600} \u{1F600}");
         const chat = Store.snapshot({

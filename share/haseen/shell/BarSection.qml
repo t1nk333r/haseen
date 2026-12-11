@@ -23,7 +23,7 @@ import "BarDrag.js" as BarDrag
 //
 // While a widget is dragged its cell folds away too (its ghost follows the
 // pointer) and the section the drop would land in opens a room of the
-// widget's length where it would land (BarDrag.rows), so its neighbours
+// widget's length where it would land (BarDrag.rows), so its neighbors
 // make way as the pointer moves. The room is Omarchy's RoomOutline
 // (shell/plugins/bar/Bar.qml, v4.6.0-rc2, lines 2636-2645; MIT, Copyright
 // (c) David Heinemeier Hansson; plan 220): a faint outline in the bar's
@@ -68,7 +68,7 @@ Grid {
     // a 1x1 grid and Qt warns.
     columns: vertical ? 1 : Math.max(1, rows.length)
     spacing: section.host.spacing
-    // Neighbours glide aside while a drag moves the room, and only then.
+    // Neighbors glide aside while a drag moves the room, and only then.
     move: host.dragId !== "" ? roomMove : null
 
     Transition {

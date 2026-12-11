@@ -10,7 +10,7 @@ import qs.Haseen
 // The property names and surface groups follow Omarchy's
 // shell/Commons/Color.qml (MIT, Copyright (c) David Heinemeier Hansson).
 // Since plan 115 Theme derives the same groups from the same values
-// (shellValues, rendered from Omarchy's shell.toml.tpl), so every colour here
+// (shellValues, rendered from Omarchy's shell.toml.tpl), so every color here
 // is Theme's: one source of truth for native panels and Omarchy plugins.
 Singleton {
     id: root
@@ -44,7 +44,7 @@ Singleton {
     }
 
     // Omarchy resolves palette role names ("accent", "text", …), shell value
-    // references and colour literals to colours.
+    // references and color literals to colors.
     function flatColor(value: var, fallback: var): var {
         return Theme.flatColor(value, fallback);
     }

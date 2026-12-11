@@ -73,7 +73,7 @@ installed() { # PKG... — the fixture's pacman database has them
 
 # The screenshot's lines: Qwen running, Nemotron downloading, an older Qwen
 # that stopped on an error, GLM loading, a stopped one, and an image model,
-# which gets no line. Made-up recipes, as Omarchy's catalogue names them.
+# which gets no line. Made-up recipes, as Omarchy's catalog names them.
 write_status() {
     cat >"$ENGINE_STATE/status.json" <<'EOF'
 {"models": {
@@ -127,7 +127,7 @@ assert_eq "memory, speed and context as Omarchy's line shows them" "42 GiB memor
 assert_eq "the maker comes from the engine" "nvidia" "$(jq -r '.[] | select(.recipe == "nemotron-3.5-bolt") | .vendor' <<<"$json")"
 assert_eq "no default yet: no star" "0" "$(jq '[.[] | select(.default)] | length' <<<"$json")"
 fake_agent claude
-assert_eq "the local lines follow the catalogue's agents" "claude local:gemma-4-12b" \
+assert_eq "the local lines follow the catalog's agents" "claude local:gemma-4-12b" \
     "$(jq -r '.[0:2] | map(.key) | join(" ")' <<<"$(haseen agent list --json)")"
 haseen agent order local:qwen3.8-27b claude >/dev/null
 assert_eq "and the saved order places them like any line" "local:qwen3.8-27b claude local:gemma-4-12b" \
@@ -159,7 +159,7 @@ cp "$ENGINE_STATE/list.json" "$SANDBOX/list.json"
 jq '(.[] | select(.id == "qwen3.8-27b") | .memory_gib) = "42"' "$SANDBOX/list.json" >"$ENGINE_STATE/list.json"
 capture haseen agent list --json
 assert_status "badly typed numbers still list" 0 "$STATUS"
-assert_eq "every line is there, the catalogue's too" "local:qwen3.8-27b claude local:gemma-4-12b" \
+assert_eq "every line is there, the catalog's too" "local:qwen3.8-27b claude local:gemma-4-12b" \
     "$(jq -r '.[0:3] | map(.key) | join(" ")' <<<"$OUTPUT")"
 assert_eq "the line keeps the facts that are numbers, from the listing" "24 tok/s · 256K context" \
     "$(jq -r '.[] | select(.key == "local:qwen3.8-27b") | .detail' <<<"$OUTPUT")"

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # omarchy-menu-images — picks an image from directories and prints its path
 # (or, with --print-name, its file name without the extension); nothing, exit
-# 0, when cancelled. Adapted from Omarchy bin/omarchy-menu-images (MIT,
+# 0, when canceled. Adapted from Omarchy bin/omarchy-menu-images (MIT,
 # Copyright (c) David Heinemeier Hansson): the arguments, the image search and
 # the output are Omarchy's. Omarchy hands the rows to its own shell's image
 # selector and blocks on the pick; haseen's image picker is a panel with no

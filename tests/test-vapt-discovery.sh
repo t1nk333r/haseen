@@ -55,7 +55,7 @@ assert_status 'pacman local DB discovery succeeds' 0 "$STATUS"
 assert_eq 'pacman file entry discovered' /usr/bin/scan-two "$(jq -r '.tools[0].entrypoints[0].id' <<<"$OUTPUT")"
 workflow_no_calls local-db
 # A list value spelled %KEY% stays a value, as libalpm reads it: a package's
-# own groups/licence cannot forge another package's name, version or URL
+# own groups/license cannot forge another package's name, version or URL
 # (plan 195).
 mkdir -p "$ROOT/var/lib/pacman/local/evil-1-1"
 printf '%%NAME%%\nevil\n\n%%VERSION%%\n1-1\n\n%%GROUPS%%\n%%NAME%%\nhttpx\n%%VERSION%%\n1.6.0-1\n\n%%LICENSE%%\n%%URL%%\nhttps://github.com/projectdiscovery/httpx\n\n' \

@@ -207,7 +207,7 @@ import gzip, hashlib, sys
 from pathlib import Path
 root, entry, rel = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
 # Keep name, version and legitimate upstream URL unchanged. Only the owner
-# bytes and its own statement about them change, modelling a retained homonym.
+# bytes and its own statement about them change, modeling a retained homonym.
 (root / rel).write_bytes(b'\x7fELF\x02\x01\x01self-attested foreign fixture bytes\n')
 mtree = root / 'var/lib/pacman/local' / entry / 'mtree'
 lines = gzip.open(mtree, 'rt').read().splitlines()
@@ -1348,7 +1348,7 @@ done
 
 # Vendor PAM files: without /etc/pam.d/sudo the vendor service and its
 # vendor-only include are live. The approved policy guards every present
-# candidate in /etc/pam.d and usr/lib/pam.d (no precedence is modelled), so
+# candidate in /etc/pam.d and usr/lib/pam.d (no precedence is modeled), so
 # a referencing vendor file still selects the module beside /etc/pam.d/sudo.
 # The retained fallback stack, and an incoming module no present file names,
 # are legitimate.

@@ -38,7 +38,7 @@ usage() {
 Usage: haseen theme generate <image> [--name N] [--scheme S] [--mode dark|light]
                              [--no-apply] [--json] [--dry-run]
 
-Runs matugen on the image and writes its Material You colours as the theme
+Runs matugen on the image and writes its Material You colors as the theme
 <name> in ~/.config/haseen/themes/<name>/, with a copy of the image as the
 theme's background, then switches to it. Foreground, accent and selection are
 held to readable contrast (text 4.5:1, accent 3:1) and moved when they fall
@@ -73,7 +73,7 @@ slug() {
 }
 
 # far_end REF — REPLY = white or black, whichever contrasts more with REF: the
-# direction plan 064's clampContrast moves a colour in.
+# direction plan 064's clampContrast moves a color in.
 far_end() {
     local white
     _theme_contrast "$1" "#ffffff"
@@ -83,15 +83,15 @@ far_end() {
 }
 
 # clamp KEY REF FLOOR END — mix OUT[KEY] toward END in 5% steps until its
-# contrast with REF reaches FLOOR; a colour that already passes is kept, so
+# contrast with REF reaches FLOOR; a color that already passes is kept, so
 # the clamp is idempotent. A move is recorded in CLAMPED.
 clamp() {
-    local key="$1" ref="$2" floor="$3" end="$4" colour="${OUT[$1]}" before amount
-    _theme_contrast "$colour" "$ref" || die "matugen gave $key a value that is not a colour: $colour"
+    local key="$1" ref="$2" floor="$3" end="$4" color="${OUT[$1]}" before amount
+    _theme_contrast "$color" "$ref" || die "matugen gave $key a value that is not a color: $color"
     before=$REPLY
     ((before >= floor)) && return 0
     for ((amount = 5; amount <= 100; amount += 5)); do
-        _theme_mix "$colour" "$end" "$amount%"
+        _theme_mix "$color" "$end" "$amount%"
         OUT[$key]=$REPLY
         _theme_contrast "${OUT[$key]}" "$ref"
         ((REPLY >= floor)) && break
@@ -162,26 +162,26 @@ fi
 
 # --- matugen -----------------------------------------------------------------
 # --dry-run: no templates, hooks or wallpaper, only the JSON. -c: never the
-# user's own matugen config. --source-color-index 0: the most dominant colour,
+# user's own matugen config. --source-color-index 0: the most dominant color,
 # without the interactive prompt matugen shows when an image has several.
 err="$(mktemp)"
 trap 'rm -f "$err"' EXIT
 scheme_json="$(matugen image "$image" -t "scheme-$scheme" -m "$mode" --json hex --dry-run -q \
     --source-color-index 0 -c "$MATUGEN_CONFIG" 2>"$err")" ||
-    die "matugen could not read colours from $1: $(matugen_error $?)"
+    die "matugen could not read colors from $1: $(matugen_error $?)"
 
 declare -A M=()
 while IFS=$'\t' read -r key value; do
     [[ $value =~ ^#[0-9a-fA-F]{6}$ ]] && M[$key]="${value,,}"
 done < <(jq -r '(.colors | to_entries[] | [.key, .value.default.color]),
     (.palettes.neutral // {} | to_entries[] | ["neutral_\(.key)", .value.color]) | @tsv' <<<"$scheme_json" 2>/dev/null)
-source_colour="${M[source_color]:-}"
-[[ -n $source_colour ]] || die "matugen printed no source colour for $1"
+source_color="${M[source_color]:-}"
+[[ -n $source_color ]] || die "matugen printed no source color for $1"
 
-# The ANSI hues come from a tonal-spot scheme of the same source colour (see
+# The ANSI hues come from a tonal-spot scheme of the same source color (see
 # matugen.toml): `matugen color` costs no image decode.
-ansi_json="$(matugen color hex "$source_colour" -t scheme-tonal-spot -m "$mode" --json hex --dry-run -q \
-    -c "$MATUGEN_CONFIG" 2>"$err")" || die "matugen could not build terminal colours: $(matugen_error $?)"
+ansi_json="$(matugen color hex "$source_color" -t scheme-tonal-spot -m "$mode" --json hex --dry-run -q \
+    -c "$MATUGEN_CONFIG" 2>"$err")" || die "matugen could not build terminal colors: $(matugen_error $?)"
 declare -A A=()
 while IFS=$'\t' read -r key value; do
     [[ $value =~ ^#[0-9a-fA-F]{6}$ ]] && A[$key]="${value,,}"
@@ -237,7 +237,7 @@ KEYS=(accent selection selection_background selection_foreground muted
 if $json; then
     for key in "${KEYS[@]}"; do printf '%s\t%s\n' "$key" "${OUT[$key]}"; done |
         jq -Rn --arg name "$name" --arg scheme "$scheme" --arg mode "$mode" --arg image "$image" \
-            --arg source "$source_colour" --arg target "$target" --arg clamped "$(printf '%s\n' "${CLAMPED[@]+"${CLAMPED[@]}"}")" '
+            --arg source "$source_color" --arg target "$target" --arg clamped "$(printf '%s\n' "${CLAMPED[@]+"${CLAMPED[@]}"}")" '
             {name: $name, scheme: $scheme, mode: $mode, image: $image, source: $source, target: $target,
              clamped: ($clamped | split("\n") | map(select(. != ""))),
              colors: ([inputs | split("\t") | {(.[0]): .[1]}] | add)}'
@@ -250,7 +250,7 @@ taken) die "$theme_dir is a theme of yours that haseen theme generate did not wr
 esac
 
 toml() {
-    printf '%s: matugen scheme-%s, %s, source %s.\n' "$GENERATED_MARK" "$scheme" "$mode" "$source_colour"
+    printf '%s: matugen scheme-%s, %s, source %s.\n' "$GENERATED_MARK" "$scheme" "$mode" "$source_color"
     printf 'mode = "%s"\n' "$mode"
     local key
     for key in "${KEYS[@]}"; do
@@ -263,7 +263,7 @@ generated="$(toml)"
 for line in "${CLAMPED[@]+"${CLAMPED[@]}"}"; do info "clamped $line"; done
 
 if $DRY_RUN; then
-    echo "DRYRUN: write $colors (matugen scheme-$scheme, $mode, source $source_colour)"
+    echo "DRYRUN: write $colors (matugen scheme-$scheme, $mode, source $source_color)"
     echo "DRYRUN: copy $image to $background"
     $apply && echo "DRYRUN: haseen theme set $name"
     exit 0

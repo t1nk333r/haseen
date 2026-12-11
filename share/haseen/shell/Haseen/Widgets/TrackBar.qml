@@ -37,7 +37,7 @@ Item {
         return steps > 0 ? Math.round(v * steps) / steps : v;
     }
 
-    // The track sits knobSize / 2 in from each end, so the knob's centre
+    // The track sits knobSize / 2 in from each end, so the knob's center
     // reaches both ends without the knob leaving the bar (PanelSlider.qml:
     // 47-60); x is measured from the bar's own left edge.
     function drag(x: real): void {

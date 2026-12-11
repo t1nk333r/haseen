@@ -54,7 +54,7 @@ skips it.
   `shell.json`.
 - **DMS plugins the owner asked for**: ScreenCapture Toolbar, Network-Indicator,
   tlp-power-profile, ModernClockDMS, virtualkeyboard, dms-conky. They are
-  installed as his user plugins, not enabled and not bundled (licences:
+  installed as his user plugins, not enabled and not bundled (licenses:
   virtualkeyboard GPL-3.0; dms-conky and the toolbar unlicensed; all reference
   only). Compat gained:
   - popouts (`PluginPopout`, `PopoutComponent`);
@@ -90,7 +90,7 @@ skips it.
   keyboard on io.
 - The virtual keyboard's bar pill has zero width under DMS too: it reads
   `parent.widgetThickness` from a Loader. This is an upstream bug.
-- cava and dgop are not installed on io, so conky's visualiser stays empty.
+- cava and dgop are not installed on io, so conky's visualizer stays empty.
 
 ## Addendum: the lock test that kept failing on CI
 

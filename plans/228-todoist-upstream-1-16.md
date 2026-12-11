@@ -53,7 +53,7 @@ plugin found only the comments recording the drop (`Service.qml:22`,
 
 ## Change
 
-All of it is upstream's behaviour moved onto haseen's files; haseen's own
+All of it is upstream's behavior moved onto haseen's files; haseen's own
 fixes stay (plan 097's helper that keeps the token out of the shell and out
 of argv, plan 193's action queue and stale-count drop).
 
@@ -105,7 +105,7 @@ of argv, plan 193's action queue and stale-count drop).
 - Requests still go through `haseen-todoist.sh api`, so the token stays out of
   the shell; the helper's path rule already admits `labels?limit=200` and
   `projects?limit=200`.
-- Upstream's two wordings for a labelling failure
+- Upstream's two wordings for a labeling failure
   (`omarchy-todoist@367fd54:Panel.qml:953,976`) are kept, translated, but not
   where upstream puts them. Upstream sets `errorText` and then calls
   `refresh()`, which clears `errorText` before the list loads (`6077410`'s
@@ -164,12 +164,12 @@ needs no change.
   (`omarchy-todoist@6077410:Panel.qml`, in `refresh()`) chose a cache; the
   token reset above covers the account change, which is the case that would
   show wrong names.
-- **Sending the labelling request through the action queue.** The queue
+- **Sending the labeling request through the action queue.** The queue
   orders close, edit and delete on tasks already in the list; the new task is
   not in it yet, so nothing can race it.
 - **The rotating-phrases switch and its Tab-chain entries (`2488cad`).**
   haseen has neither the phrases nor the Settings Tab chain (plan 097).
-- **A keybinding recorder, centring on the bar, and other Omarchy host
+- **A keybinding recorder, centering on the bar, and other Omarchy host
   plumbing.** Dropped in plan 097 and still out.
 
 ## Seeing it

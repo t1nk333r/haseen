@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # omarchy-display-text-size — Omarchy's one knob for text size, on the part
 # haseen can own: GTK's text-scaling-factor, set through gsettings with
-# Omarchy's anchor (12 px = 1.0) and its quantisation to a whole GTK point
+# Omarchy's anchor (12 px = 1.0) and its quantization to a whole GTK point
 # size. The owner's monitor-settings-extender plugin calls it with a size.
 # Adapted from Omarchy bin/omarchy-display-text-size (MIT, Copyright (c)
 # David Heinemeier Hansson) (plan 093). Not done here: Omarchy also writes the
@@ -49,7 +49,7 @@ theme_font_size() {
     printf '%s\n' "${size:-11}"
 }
 
-# The GTK interface font's point size, to quantise the factor; GNOME's 11
+# The GTK interface font's point size, to quantize the factor; GNOME's 11
 # when unreadable.
 gtk_font_pt() {
     local name pt
@@ -85,7 +85,7 @@ if [[ ! $size =~ ^[0-9]+$ ]] || ((10#$size < MIN || 10#$size > MAX)); then
     exit 1
 fi
 size=$((10#$size))
-# Quantised so the interface font lands on a whole point size: fractional
+# Quantized so the interface font lands on a whole point size: fractional
 # sizes clip GTK4 menus at the ascenders on scale-1 monitors.
 factor="$(awk -v s="$size" -v b="$DEFAULT_PX" -v f="$(gtk_font_pt)" \
     'BEGIN { printf "%.4f", int(f * s / b + 0.5) / f }')"

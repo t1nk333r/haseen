@@ -7,7 +7,7 @@ import "Model.js" as Model
 
 // The capture toolbar (plan 150): a floating bar near the bottom of the
 // screen, after the DMS ScreenCapture Toolbar the owner used (its look, none
-// of its code: it has no license, plan 052), drawn in the theme's colours
+// of its code: it has no license, plan 052), drawn in the theme's colors
 // and font. Start to end: the mode (screenshot, video, sound), what it
 // captures (for sound, its sources), the capture button, the options gear
 // and close. The gear opens a card above the bar with the mode's options: a
@@ -212,7 +212,7 @@ FocusScope {
         }
 
         // The waiting capture's countdown has left the screen: the capture
-        // follows in 300 ms, without this toolbar in it. A cancelled one
+        // follows in 300 ms, without this toolbar in it. A canceled one
         // drops `pending` first and keeps the toolbar.
         function onCountdownChanged(): void {
             if (root.service.pending && root.service.countdown === 0)
@@ -405,10 +405,10 @@ FocusScope {
                 // The card stands over the gear, as far as the stack allows;
                 // its nub points at the gear.
                 readonly property real gearFromEdge: root.inset + root.controlSize + bar.spacing + root.controlSize / 2
-                readonly property real gearCentre: stack.mirrored ? bar.x + gearFromEdge : bar.x + bar.width - gearFromEdge
+                readonly property real gearCenter: stack.mirrored ? bar.x + gearFromEdge : bar.x + bar.width - gearFromEdge
 
                 visible: root.cardShown
-                x: Math.max(0, Math.min(gearCentre - card.width / 2, stack.width - card.width))
+                x: Math.max(0, Math.min(gearCenter - card.width / 2, stack.width - card.width))
                 width: card.width
                 height: card.height + nub.height / 2
 
@@ -530,13 +530,13 @@ FocusScope {
 
                 // The nub under the card, pointing at the gear: a turned
                 // square, its upper half and the card's edge above it hidden
-                // by a patch of the card's colour.
+                // by a patch of the card's color.
                 Rectangle {
                     id: nub
 
                     readonly property real side: Theme.space(14)
 
-                    x: Math.max(card.radius, Math.min(cardBox.gearCentre - cardBox.x, card.width - card.radius)) - width / 2
+                    x: Math.max(card.radius, Math.min(cardBox.gearCenter - cardBox.x, card.width - card.radius)) - width / 2
                     y: card.height - height / 2
                     width: side
                     height: side

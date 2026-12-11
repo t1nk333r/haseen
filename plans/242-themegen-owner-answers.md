@@ -6,7 +6,7 @@
 - **Effort**: S
 - **Risk**: LOW. One panel key and a sharper Quick Look in `haseen.themegen`,
   which ships off; one new fetch-only CLI command that reuses the search's
-  thumbnail cache and its checks. Each behaviour has a check that fails on
+  thumbnail cache and its checks. Each behavior has a check that fails on
   `main`'s code and passes here.
 - **Depends on**: 072 083 233
 - **Category**: quality of life

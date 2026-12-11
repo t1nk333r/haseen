@@ -8,7 +8,7 @@ import qs.Haseen
 // The head of a panel (plan 219): a display-size status glyph, then a bold
 // title over an uppercase caption in the dimmed foreground, and an optional
 // control pinned to the trailing edge, a switch or a big number
-// (PanelHero.qml:5-112). The hero centres the control against the labels and
+// (PanelHero.qml:5-112). The hero centers the control against the labels and
 // reserves its room, so a panel never does the geometry. The title starts
 // past a fixed slot for the glyph, not past the glyph itself, so it lands at
 // the same place in every panel however wide the glyph (Bluetooth's is half

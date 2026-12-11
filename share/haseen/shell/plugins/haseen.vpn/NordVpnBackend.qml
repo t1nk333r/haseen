@@ -329,7 +329,7 @@ Item {
         root.applyStatus(output)
         return
       }
-      // Nothing recognisable and a failure: keep the last reading rather than
+      // Nothing recognizable and a failure: keep the last reading rather than
       // replacing it with a blank one that would report the tunnel as down.
       root.lastError = Shared.elide(output.trim() || I18n.mark("Could not read NordVPN status"), 140)
     }

@@ -11,7 +11,7 @@ import "Model.js" as Model
 // (checkupdates on a private database, the AUR helper's -Qua, haseen's own
 // copy of its repository) and answers one JSON object; this file only shows it. With nothing
 // pending the widget takes no room, as the original's empty text did; a
-// failed check stays visible in the urgent colour, so an understated count is
+// failed check stays visible in the urgent color, so an understated count is
 // never taken for the truth.
 //
 // A left click runs `haseen update` (which opens its own floating terminal)
@@ -53,7 +53,7 @@ BarButton {
     implicitWidth: active ? contentWidth : 0
     glyph: failed ? "\u{F0026}" : "\u{F0BAF}"
     text: Model.countLabel(result, settings.splitAur === true)
-    // A failed check wants attention: the bar's active colour (plan 220).
+    // A failed check wants attention: the bar's active color (plan 220).
     color: failed ? Theme.bar.active : Theme.barForeground
 
     // The tooltip the Omarchy widget had and the port dropped: the summary

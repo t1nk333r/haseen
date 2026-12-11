@@ -4,7 +4,7 @@ import qs.Haseen.Widgets
 import "Model.js" as Model
 
 // Gestures panel: what each swipe and pinch does, the workspace swipe's reach
-// and the touchpad's click and scroll behaviour.
+// and the touchpad's click and scroll behavior.
 //
 // Adapted from omagesture's Panel.qml (github.com/heroesofcode/omagesture,
 // MIT, Copyright (c) 2026 Pedro Henrique), rebuilt on haseen's panel host and

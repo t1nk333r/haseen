@@ -3,7 +3,7 @@
 # Discord, else as a web app. haseen keeps it out of its own menu (plan 068);
 # asked for by name it still opens. Adapted from Omarchy
 # bin/omarchy-launch-discord-community (MIT, Copyright (c) David Heinemeier
-# Hansson): a packaged discord still comes first, then haseen's catalogue
+# Hansson): a packaged discord still comes first, then haseen's catalog
 # Discord, the Flathub com.discordapp.Discord, as `flatpak run`; else haseen's
 # omarchy-launch-webapp. The launch goes through uwsm-app only in a uwsm
 # session (plan 093). DRY_RUN=true prints the launch instead.

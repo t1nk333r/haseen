@@ -28,7 +28,7 @@ plugin, through haseen's DMS compat host. The plugin has no license file
 (plan 052:58-59, plan 054:55-58), so haseen ships none of it and may adapt
 none of it. Through compat it runs as a foreign plugin:
 
-- compat maps the Material colour names it reads onto haseen's tokens
+- compat maps the Material color names it reads onto haseen's tokens
   (`share/haseen/shell/Compat/Dms/Common/Theme.qml:7-14`), but its controls, layout and type are
   DMS's own, not the Omarchy controls haseen's panels use (plan 115);
 - its strings are its own, outside haseen's English and Arabic catalogs
@@ -80,7 +80,7 @@ way to record sound alone and no clock for a running recording: the
   - `gamepad.py` is the controller listener (stdlib only). It finds
     controllers by the `BTN_SOUTH` bit in sysfs and reads their evdev nodes
     without grabbing them, so games still see every press. It maps buttons,
-    hats and the left stick (with hysteresis) to names. It reads analogue
+    hats and the left stick (with hysteresis) to names. It reads analog
     triggers only on pads that have no digital ones. It sleeps in `select()`
     with an inotify watch on `/dev/input`, and prints `connected N`,
     `press <button>` and `error <text>`. It runs only when `settings.controller`
@@ -97,7 +97,7 @@ way to record sound alone and no clock for a running recording: the
   (the default), desktop audio, or both mixed with `amix`, into
   `$(xdg-user-dir MUSIC)/audiorecording-<date>.<format>` in six formats. It
   toggles, writes an `audio-recording` flag that holds its start, and
-  finalises on SIGINT. It follows `screenrecord`'s supervisor and its
+  finalizes on SIGINT. It follows `screenrecord`'s supervisor and its
   stale-flag recovery, and takes `--dry-run`.
 - **`bin/haseen-capture-screenrecord`** writes `date +%s` into its flag, where
   it used to write an empty file, and gains `--window`: the focused window's
@@ -117,7 +117,7 @@ way to record sound alone and no clock for a running recording: the
   - `haseen plugin validate` and the manifest;
   - 41 `Model.js` cases under `qml`;
   - `gamepad.py` against a FIFO and a fake sysfs: presses in order, hotplug,
-    a digital trigger winning over the analogue axis, unplug, and the
+    a digital trigger winning over the analog axis, unplug, and the
     permission error;
   - `audiorecord`'s dry runs, formats and sources;
   - `audiorecord`'s lifecycle with a fake ffmpeg and a stale flag;
@@ -135,7 +135,7 @@ way to record sound alone and no clock for a running recording: the
   have failed on `main` since `VERSION` became the release 0.2.5 in #105
   (`20117/20120 passed` on da49e26), and #109 fixes them.
 - Rendered offscreen with the owner's theme in all three modes; the controls
-  are `PanelButton`s in the Theme's colours and fonts.
+  are `PanelButton`s in the Theme's colors and fonts.
 
 ## Rejected options
 

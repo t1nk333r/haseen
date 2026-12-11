@@ -1,4 +1,4 @@
-# Plan 174: the disk-password prompt draws no missing glyphs, centred
+# Plan 174: the disk-password prompt draws no missing glyphs, centered
 
 ## Status
 
@@ -13,7 +13,7 @@
 - **State**: DONE 2026-11-17 (`tests/test-plymouth.sh` 92/92 and
   `tests/test-splash-follow.sh` 285/285; the real plymouthd 26.134.222
   drew the old and new prompt under Xvfb with only its freetype label
-  plugin, as the initramfs has it, and the new one centred with six keys
+  plugin, as the initramfs has it, and the new one centered with six keys
   typed through XTest; IO's next boot is an owner check).
 
 ## Problem
@@ -57,15 +57,15 @@ UTF-8 itself, the old script drew correctly. That explains why a desktop
 test never showed the fault.
 
 A follow-up from the owner the same day: "center the password prompt as
-well make it calculate the absiliote center". The field was centred, but
+well make it calculate the absiliote center". The field was centered, but
 inside it the asterisks started at the left padding, so the typed line sat
-left of the screen's middle (the photo). The field's vertical centre was
-also `bar_y + bar_height / 2`, 2 px below the screen's centre.
+left of the screen's middle (the photo). The field's vertical center was
+also `bar_y + bar_height / 2`, 2 px below the screen's center.
 
 ## Decision
 
 - Every string the script draws is ASCII. Solid shapes come from
-  `block.png`, an 8 px square in the accent colour that `haseen plymouth
+  `block.png`, an 8 px square in the accent color that `haseen plymouth
   set` and `haseen plymouth apply` render with ImageMagick next to
   `logo.png` (`plymouth_install_block` in `share/haseen/lib/plymouth.sh`).
   The script stretches it into the scanner's track and segments, the caret
@@ -74,12 +74,12 @@ also `bar_y + bar_height / 2`, 2 px below the screen's centre.
 - Without magick, the script falls back to an ASCII underscore in place of
   the block. The splash then looks plainer, but nothing draws as a missing
   glyph, and the install warns.
-- The prompt is centred on the screen's exact centre, computed once in
-  whole pixels (`centre_x`, `centre_y`, with Plymouth's `Math.Int`). The
-  asterisks and the caret are laid out as one line centred on that point,
-  so the line grows both ways as keys are typed. The brackets are centred
+- The prompt is centered on the screen's exact center, computed once in
+  whole pixels (`center_x`, `center_y`, with Plymouth's `Math.Int`). The
+  asterisks and the caret are laid out as one line centered on that point,
+  so the line grows both ways as keys are typed. The brackets are centered
   on it and widen past the scanner's track for a long passphrase. The
-  scanner's track is centred on the same point, and the mark keeps its
+  scanner's track is centered on the same point, and the mark keeps its
   place 72 px above it.
 - The repository still ships no binary asset: the block is rendered at
   install time, like the mark.
@@ -92,7 +92,7 @@ also `bar_y + bar_height / 2`, 2 px below the screen's centre.
   locale data and an environment in the initramfs that haseen does not own.
   The mkinitcpio hook and the systemd units are Plymouth's.
 - **Shipping block.png.** The repository has no binary assets (plan 059),
-  and the colour has to follow the theme.
+  and the color has to follow the theme.
 
 ## Verification
 
@@ -105,7 +105,7 @@ also `bar_y + bar_height / 2`, 2 px below the screen's centre.
   a key, with three keys and with 120, the line's two side gaps differ by
   at most one pixel around x 960 and the caret's middle is on y 540 of the
   1920x1080 screen; the field is `[720,517,1200,563]` and the scanner's
-  track is centred on (960, 540). The
+  track is centered on (960, 540). The
   existing layout and blink checks still pass.
 - The real-plymouthd render above, repeated with the new script: a solid
   caret, solid corner brackets and a crisp scanner.

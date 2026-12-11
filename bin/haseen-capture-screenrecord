@@ -4,7 +4,7 @@
 #
 # Adapted from Omarchy bin/omarchy-capture-screenrecording (MIT, Copyright (c)
 # David Heinemeier Hansson): slurp region or full monitor, merged desktop and
-# microphone audio, mpv webcam overlay, SIGINT stop so the file is finalised.
+# microphone audio, mpv webcam overlay, SIGINT stop so the file is finalized.
 #
 # The recording runs under a detached supervisor (this script, internal mode
 # --supervise). The supervisor writes the `recording` flag the bar and privacy
@@ -157,7 +157,7 @@ supervise() {
     fi
 
     # Without job control bash starts background jobs with SIGINT ignored,
-    # and the recorder must see SIGINT to finalise the file.
+    # and the recorder must see SIGINT to finalize the file.
     set -m
     gpu-screen-recorder "$@" -o "$file" &
     gsr_pid=$!
@@ -187,7 +187,7 @@ stop_recording() {
         echo "DRYRUN: kill -INT ${gsr:-$sup} (stop gpu-screen-recorder, supervisor $sup removes $FLAG)"
         return 0
     fi
-    # SIGINT makes gpu-screen-recorder finalise the file.
+    # SIGINT makes gpu-screen-recorder finalize the file.
     if alive "$gsr"; then kill -INT "$gsr"; else kill -TERM "$sup" 2>/dev/null || true; fi
     for ((i = 0; i < 50; i++)); do
         alive "$sup" || break

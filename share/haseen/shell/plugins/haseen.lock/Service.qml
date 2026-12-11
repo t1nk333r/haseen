@@ -111,7 +111,7 @@ Scope {
             const held = text().trim().split(/\s+/);
             if (root.previewMode || held[0] !== "1" || root.locked)
                 return;
-            // A bare "1" predates the instance field; honour it, a lock that
+            // A bare "1" predates the instance field; honor it, a lock that
             // is not needed is safer than a crashed lock left on the red screen.
             if (held.length > 1 && held[1] !== root.compositorInstance) {
                 setText("0\n");
@@ -189,13 +189,13 @@ Scope {
 
     // Escape during "Checking…": a PAM module that never answers would
     // otherwise hold the field read-only until `haseen lock release` from a
-    // TTY. Cancelling only fails the attempt; the session stays locked.
+    // TTY. Canceling only fails the attempt; the session stays locked.
     function cancelAttempt(): void {
         if (!busy)
             return;
         if (pam.active)
             pam.abort();
-        _failed(I18n.mark("Cancelled"), "");
+        _failed(I18n.mark("Canceled"), "");
     }
 
     // Typing again after a failure: the field goes back to its resting state,
@@ -526,7 +526,7 @@ Scope {
             ServiceLockView {
                 anchors.fill: parent
                 service: root
-                onAttemptCancelled: root.cancelAttempt()
+                onAttemptCanceled: root.cancelAttempt()
             }
         }
     }

@@ -11,7 +11,7 @@
 #   vapt_environment_remove           delete the owned activation links only
 #   vapt_environment_status           "ok:"/"missing:"/"warn:" lines; returns
 #                                     0 healthy, 1 not applied, 2 degraded;
-#                                     honours engine VAPT_COAE_REQUIRED=1
+#                                     honors engine VAPT_COAE_REQUIRED=1
 #   vapt_coae_interpreter_ok          read-only gate for the native PyRIT
 #                                     adapter (see VAPT_COAE_STATUS below)
 #
@@ -114,7 +114,7 @@ _vapt_coae_record_state() {
     if [[ $ver == v1 && $dir == "$VAPT_COAE_DIR" && ($state == pending || $state == created) ]]; then
         echo "$state"
     else
-        warn "vapt-env: ignoring unrecognised ownership record $VAPT_COAE_RECORD"
+        warn "vapt-env: ignoring unrecognized ownership record $VAPT_COAE_RECORD"
         echo none
     fi
 }
@@ -385,7 +385,7 @@ vapt_coae_interpreter_ok() {
 
 # _vapt_link_journal DEST — prints "STATE<TAB>READLINK" for DEST's journal
 # entry, or nothing. Journal lines are "v1<TAB>STATE<TAB>DEST<TAB>READLINK";
-# unrecognised or duplicate destination entries return 2, as do a symlinked
+# unrecognized or duplicate destination entries return 2, as do a symlinked
 # journal/parent or a non-regular journal. None of these is ownership authority;
 # preserve the journal rather than silently deleting its unknown state.
 _vapt_link_journal() {
@@ -481,7 +481,7 @@ _vapt_link_apply() {
     seen="$(vapt_read_path "$dest")"
     entry="$(_vapt_link_journal "$dest")" || jrc=$?
     if ((jrc != 0)); then
-        warn "vapt-env: the link journal $VAPT_LINK_JOURNAL is unsafe or unrecognised; preserved, $dest not managed"
+        warn "vapt-env: the link journal $VAPT_LINK_JOURNAL is unsafe or unrecognized; preserved, $dest not managed"
         VAPT_ENV_DEGRADED=1
         return 0
     fi
@@ -551,7 +551,7 @@ _vapt_link_remove() {
     seen="$(vapt_read_path "$dest")"
     entry="$(_vapt_link_journal "$dest")" || jrc=$?
     if ((jrc != 0)); then
-        warn "vapt-env: the link journal $VAPT_LINK_JOURNAL is unsafe or unrecognised; $dest left in place"
+        warn "vapt-env: the link journal $VAPT_LINK_JOURNAL is unsafe or unrecognized; $dest left in place"
         VAPT_ENV_DEGRADED=1
         return 0
     fi
@@ -587,7 +587,7 @@ _vapt_link_status() {
     seen="$(vapt_read_path "$dest")"
     entry="$(_vapt_link_journal "$dest" 2>/dev/null)" || jrc=$?
     if ((jrc != 0)); then
-        echo "warn: link journal $VAPT_LINK_JOURNAL is unsafe or unrecognised"
+        echo "warn: link journal $VAPT_LINK_JOURNAL is unsafe or unrecognized"
         return 2
     fi
     if ! vapt_path_ancestors_safe "$dest" 2>/dev/null; then

@@ -113,7 +113,7 @@ assert_not_contains "a command satisfies a dependency" "$OUTPUT" "'sh' is"
 capture haseen plugin validate dms.no-deps-fixture
 assert_status "a DMS plugin without dependencies is not gated" 0 "$STATUS"
 capture haseen plugin validate me.omgated
-assert_contains "an Omarchy manifest's requires object is honoured" "$OUTPUT" "requires: command 'haseen-no-such-om-tool' is not on PATH"
+assert_contains "an Omarchy manifest's requires object is honored" "$OUTPUT" "requires: command 'haseen-no-such-om-tool' is not on PATH"
 capture haseen plugin validate me.omlist
 assert_status "an Omarchy requires array is read as tools" 0 "$STATUS"
 assert_contains "and listed" "$OUTPUT" "needs: tools sh"

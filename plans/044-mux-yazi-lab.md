@@ -31,12 +31,12 @@
   afterwards, the `~/.config/haseen/font` convention (architecture §7).
   `share/haseen/default/shell/functions.sh` (plan 038) resolves
   `HERDR_PANE_ID` → `TMUX` → that file → herdr installed → tmux installed.
-- **No colour literals in either multiplexer config.** herdr's
+- **No color literals in either multiplexer config.** herdr's
   `[theme] name = "terminal"` and tmux's ANSI names both ride the terminal
   palette the theme pipeline already renders into `current/theme/foot.ini`, so
   they follow `haseen theme set` with no template and no second copy of the
-  colours. A test asserts the tmux config contains no `#rrggbb` and no `colourN`.
-- **yazi's colours come from a symlinked `theme.toml`**, rendered from the new
+  colors. A test asserts the tmux config contains no `#rrggbb` and no `colorN`.
+- **yazi's colors come from a symlinked `theme.toml`**, rendered from the new
   `share/haseen/themed/yazi.toml.tpl` — yazi has no include directive, and a
   flavor would need a directory (`flavor.toml` + `tmtheme.xml`) per theme. This
   is the pattern `10-btop.sh` already uses for btop's `current.theme`. yazi
@@ -79,10 +79,10 @@
 
 - `tests/test-mux.sh` (96 checks): the seeds' plan and result, herdr chosen
   over tmux and tmux alone, user edits never overwritten, the strings the
-  shipped defaults must not carry (colour literals, tpm, yazi plugin binds,
+  shipped defaults must not carry (color literals, tpm, yazi plugin binds,
   tailnet addresses, home paths, keys), and the lab wrapper's report.
   `tests/test-theme.sh` and `tests/test-themes2.sh` cover `yazi.toml` in
-  `THEME_OUTPUTS` and `THEME_COLOUR_ONLY`.
+  `THEME_OUTPUTS` and `THEME_COLOR_ONLY`.
 - **herdr 0.9.3**: `herdr config check` → `config: ok`; because that check
   accepts anything, the config was also validated against herdr's canonical key
   reference fetched from the v0.9.3 tag — 50 keys used, 0 unknown, 0 duplicate
@@ -118,7 +118,7 @@ reports none.
   `tests/test-shelltools.sh` runs them against recording fakes.
 - `herdr` needs a package row in a layer that applies *after* `omarchy-repo`
   (the `base` layer runs before it, so a base row would fall through to the AUR
-  build — version 0.9.0+, AGPL-3.0-or-later, a different licence on the same
+  build — version 0.9.0+, AGPL-3.0-or-later, a different license on the same
   name). It is in `share/haseen/layers/desktop/packages.txt` as `omarchy:herdr`:
   without `[omarchy]` it is skipped with a warning (owner, 2026-10-08; plan 024
   amendment).
@@ -128,4 +128,4 @@ reports none.
 `share/haseen/default/{herdr/config.toml,tmux/tmux.conf,yazi/{yazi,keymap}.toml}`,
 `share/haseen/themed/yazi.toml.tpl`, `share/haseen/seeds/{65-mux,66-yazi}.sh`,
 `tools/lab.sh`, `tests/test-mux.sh`, `tests/test-theme.sh`,
-`share/haseen/layers/theme/theme-lib.sh` (`THEME_COLOUR_ONLY`).
+`share/haseen/layers/theme/theme-lib.sh` (`THEME_COLOR_ONLY`).

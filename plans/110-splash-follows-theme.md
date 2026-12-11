@@ -30,17 +30,17 @@ waits for a rebuild that is still running.
 
 Not chosen:
 - "Right away, with password": a terminal asks for sudo on every theme change.
-- "At the next update": colours catch up only when the initramfs is rebuilt
+- "At the next update": colors catch up only when the initramfs is rebuilt
   anyway.
 
 ## Problem
 
-1. **The splash is coloured from the theme only when `haseen plymouth set`
+1. **The splash is colored from the theme only when `haseen plymouth set`
    runs.** Its help said so: "the splash does not follow them by itself,
    because rewriting files under /usr needs root"
    (`bin/haseen-plymouth-set:23-24` at 439dcd3); the mark likewise
    (`bin/haseen-branding:30,49` at 439dcd3) and the contract
-   (`docs/architecture.md:671` at 439dcd3). The colours come from
+   (`docs/architecture.md:671` at 439dcd3). The colors come from
    `plymouth_theme_colors`, the script from `plymouth_script`, the mark from
    `plymouth_install_logo` (`share/haseen/lib/plymouth.sh`), and the image from
    `boot_initramfs_rebuild` (`share/haseen/lib/boot.sh:441`).
@@ -109,7 +109,7 @@ haseen theme set / haseen branding mark
   be the one plymouthd shows, a machine that does not check its boot files
   (`:67-69`) and an mkinitcpio configuration that evaluates; takes
   `/run/haseen/splash.lock` (`plymouth_lock`, `:72-83`), so concurrent
-  instances of different colours run one after the other; does nothing when
+  instances of different colors run one after the other; does nothing when
   the image already carries the request; allows 6 rebuilds an hour across all
   instances, because `StartLimit*` counts per instance (`:89-106`); installs
   through `plymouth_install_theme` exactly what `haseen plymouth set` installs
@@ -142,7 +142,7 @@ haseen theme set / haseen branding mark
 - `haseen plymouth set` turns following on after it installs the splash
   (`bin/haseen-plymouth-set:124`). `--no-follow` leaves it as it is;
   `--theme NAME` does not turn it on and, when following is on, warns that
-  NAME's colours last until the next theme change or login.
+  NAME's colors last until the next theme change or login.
 - `haseen plymouth follow on|off|status` (`bin/haseen-plymouth-follow`).
   `plymouth_follow_enable` (`share/haseen/lib/plymouth.sh:372`): refuses (3)
   on a machine that checks its boot files and (4) for a tree root does not
@@ -242,20 +242,20 @@ after it.
 
 The disk password is typed on this screen. The prompt (its brackets, caret
 and asterisks), the scanner and the mark are drawn in the accent
-(`share/haseen/default/plymouth/haseen.script:50,116,207`); the text colour
+(`share/haseen/default/plymouth/haseen.script:50,116,207`); the text color
 is passed in for later use. Nothing stopped a theme, a wallpaper's palette or
 a request from making them unreadable, the background and accent equal
 included. `plymouth_install_theme`, which both `haseen plymouth set` and
-root's side use, now draws a text or accent colour that reads at under 4.5:1
+root's side use, now draws a text or accent color that reads at under 4.5:1
 on the background (WCAG AA for text, `plymouth_contrast`) in white or black,
 whichever reads better (`plymouth_readable`, `:142`). Pure white and black,
 not near-white and near-black: one of the two always reaches 4.58:1, while
-`#f2f2f2` and `#141414` both stay near 4.06:1 on a mid grey; the test checks
-every grey step. `haseen plymouth set` and root's side say which colour was
+`#f2f2f2` and `#141414` both stay near 4.06:1 on a mid gray; the test checks
+every gray step. `haseen plymouth set` and root's side say which color was
 replaced and why, and `haseen plymouth status` adds a `readable:` line. The
-record keeps the theme's own colours, so following compares like with like.
+record keeps the theme's own colors, so following compares like with like.
 
-Rejected: refusing such a request in root's parser. The colours are a
+Rejected: refusing such a request in root's parser. The colors are a
 legitimate theme's (a low-contrast wallpaper palette), not an attack, so a
 refusal would leave that theme's owner with a failure notification at every
 change and the old splash, and `haseen plymouth set` would still need its own
@@ -347,7 +347,7 @@ sysroots with recording `systemctl` and `notify-send` fakes:
   so), another splash chosen, Secure Boot on (skipped,
   notified once), and each signal of a machine that checks its boot files;
 - root's side under `env -i` with an unreadable HOME and a different mark in
-  the user's `shell.json`: the colours and mark from the name only, the lock,
+  the user's `shell.json`: the colors and mark from the name only, the lock,
   the hourly count, the rebuild, the record after the rebuild; refused when
   malformed (not echoed), not root, another splash, Secure Boot on, an
   mkinitcpio configuration that does not evaluate; nothing when the image
@@ -367,10 +367,10 @@ sysroots with recording `systemctl` and `notify-send` fakes:
 - review round 1: an sbctl key directory, and then sbctl's state directory,
   that exists but cannot be read (mode 000 for root's 0700; skipped when the
   test runs as root): `follow on` refuses, a request is skipped and notified
-  once, status says why; `plymouth_contrast` (black on white 21:1, a colour
-  on itself 1:1), the replacement reaching 4.5:1 on every grey step,
+  once, status says why; `plymouth_contrast` (black on white 21:1, a color
+  on itself 1:1), the replacement reaching 4.5:1 on every gray step,
   `plymouth set` and status with background, text and accent all equal
-  (white), a light grey (black, and white text at 4.47:1 replaced too) and a
+  (white), a light gray (black, and white text at 4.47:1 replaced too) and a
   theme that reads well (unchanged), root's side with an unreadable request
   (applied readable, recorded as asked); `plymouth_as_root` leaves sudo(8)
   alone for a non-root caller and, in a user namespace as EUID 0 (skipped
@@ -435,7 +435,7 @@ On IO (and luna, where haseen's splash is installed), after deploying with
 - `haseen plymouth set` does not take root's lock: its steps are separate
   sudo calls, and holding a lock across them would mean a lock file users can
   open, which any local user could then hold. A manual `set` that overlaps a
-  background rebuild is serialised only by limine-mkinitcpio's own mutex
+  background rebuild is serialized only by limine-mkinitcpio's own mutex
   (`mkinitcpio -P` has none), and the record and the image can then disagree
   until the next rebuild; `haseen plymouth set` once more settles both.
 

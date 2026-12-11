@@ -26,10 +26,10 @@
   // answers `haseen vapt menu --enabled` from the shell's haseen.security
   // flag instead of running it.
   //
-  // Install and Remove list the catalogue (default/catalog.json) by category.
+  // Install and Remove list the catalog (default/catalog.json) by category.
   // The category submenus are declared here so they keep Omarchy's order; the
   // providers fill them, and a static row under one (install.gaming.xbox-cloud)
-  // sits beside the catalogue's.
+  // sits beside the catalog's.
   //
   // Your overlay ~/.config/haseen/menu.jsonc merges key by key: name an id
   // and the fields to change, or a new id to add an entry.
@@ -118,7 +118,7 @@
   "style.theme-generator": {"icon":"󰏘","label":"Theme Generator","aliases":["themegen","matugen","generate"],"description":"theme from an image (matugen)","when":"jq -e '.plugins[\"haseen.themegen\"].enabled == true' \"${XDG_CONFIG_HOME:-$HOME/.config}/haseen/shell.json\"","action":"haseen shell ipc panel toggle haseen.themegen"},
   "style.background": {"icon":"","label":"Background","aliases":["background","wallpaper"],"action":"haseen shell ipc panel toggle haseen.background"},
   "style.next-background": {"icon":"","label":"Next Background","action":"haseen theme bg next"},
-  "style.unlock": {"icon":"󰟵","label":"Unlock","aliases":["unlock","plymouth"],"description":"boot splash in the current theme's colours","action":"haseen config terminal -- haseen plymouth set"},
+  "style.unlock": {"icon":"󰟵","label":"Unlock","aliases":["unlock","plymouth"],"description":"boot splash in the current theme's colors","action":"haseen config terminal -- haseen plymouth set"},
   "style.font": {"icon":"","label":"Font","aliases":["font"],"provider":"fonts"},
   "style.bar": {"icon":"󰍜","label":"Menu Bar"},
   "style.bar.position": {"icon":"","label":"Position"},
@@ -275,13 +275,13 @@
   // Install
   "install.package": {"icon":"󰣇","label":"Package","action":"haseen install package"},
   "install.aur": {"icon":"󰣇","label":"AUR","description":"Chaotic-AUR first","action":"haseen install aur"},
-  // Any Flathub app, not only the catalogue's (plan 257).
+  // Any Flathub app, not only the catalog's (plan 257).
   "install.flathub": {"icon":"󰏖","label":"Flathub","description":"search every Flathub app","action":"haseen install flatpak"},
   "install.webapp": {"icon":"","label":"Web App","action":"haseen config terminal -- bash -c 'read -rp \"Name: \" n && read -rp \"URL: \" u && read -rp \"Icon URL (empty: the site'\\''s own): \" i && [[ -n $n && -n $u ]] && haseen webapp install \"$n\" \"$u\" ${i:+\"$i\"}'"},
   "install.style": {"icon":"","label":"Style"},
   "install.style.theme": {"icon":"󰸌","label":"Theme","aliases":["install.theme"],"description":"from a git repository (Omarchy theme format)","action":"haseen config terminal -- bash -c 'read -rp \"Theme git URL: \" u && [[ -n $u ]] && haseen theme install \"$u\"'"},
   "install.style.background": {"icon":"","label":"Background","action":"haseen config terminal -- bash -c 'read -r -e -p \"Image file: \" f && [[ -n $f ]] && haseen theme bg set \"${f/#\\~/$HOME}\"'"},
-  // The catalogue's Font category, shown under Style as Omarchy has it.
+  // The catalog's Font category, shown under Style as Omarchy has it.
   "install.font": {"icon":"","label":"Font","parent":"install.style","aliases":["install.style.font"]},
   "install.service": {"icon":"","label":"Service"},
   "install.development": {"icon":"󰵮","label":"Development"},

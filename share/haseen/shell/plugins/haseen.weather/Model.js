@@ -7,7 +7,7 @@
 // Adapted from Omarchy shell/plugins/panels/weather/Model.js and
 // bin/omarchy-weather-{icon,status} (MIT, Copyright (c) David Heinemeier
 // Hansson). haseen changes: the location comes from settings.location (a
-// city or "lat,lon", with settings.locationName labelling coordinates) or a
+// city or "lat,lon", with settings.locationName labeling coordinates) or a
 // GeoClue position instead of Omarchy's weather.json; URL and status-line
 // helpers live here so the service, panel and bar widget share them.
 
@@ -486,7 +486,7 @@ function rangeBar(day, scale, useImperial) {
     return { start: (min - scale.lo) / span, width: Math.max(0, max - min) / span };
 }
 
-// The temperature curve through `values`, one point per slot centre across
+// The temperature curve through `values`, one point per slot center across
 // `width`, between y = top (warmest) and top + height (coldest); flat values
 // sit in the middle. A monotone cubic through the points (Fritsch and
 // Carlson, 1980), as cubic Béziers: one tangent per point, so the line

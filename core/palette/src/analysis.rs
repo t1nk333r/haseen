@@ -1,4 +1,4 @@
-//! Picking colours out of the dominant set: background and foreground,
+//! Picking colors out of the dominant set: background and foreground,
 //! monochrome detection, the ANSI slot assignment, bright variants. A port of
 //! x_analysis.go and x_constants.go (omacom/aether, MIT, NOTICE.md).
 
@@ -62,7 +62,7 @@ pub fn hue_distance(h1: f64, h2: f64) -> f64 {
     }
 }
 
-/// Mostly achromatic, or chromatic hues in one narrow arc; every colour
+/// Mostly achromatic, or chromatic hues in one narrow arc; every color
 /// counts the same.
 pub fn is_monochrome_image(colors: &[String]) -> bool {
     if colors.is_empty() {
@@ -94,7 +94,7 @@ pub fn is_monochrome_image(colors: &[String]) -> bool {
     false
 }
 
-/// The coverage-weighted classifier the default mode uses: colour covers
+/// The coverage-weighted classifier the default mode uses: color covers
 /// less than MONO_CHROMATIC_COVERAGE_FLOOR of the frame, or sits in one hue.
 pub fn is_monochrome_weighted(colors: &[String], weights: Option<&[f64]>) -> bool {
     if colors.is_empty() {
@@ -127,8 +127,8 @@ pub fn is_monochrome_weighted(colors: &[String], weights: Option<&[f64]>) -> boo
     mag > HUE_CLUSTER_MAGNITUDE_THRESHOLD
 }
 
-/// The lightest (or darkest) colour, nudged toward coverage when weights are
-/// given. Returns the colour and its index.
+/// The lightest (or darkest) color, nudged toward coverage when weights are
+/// given. Returns the color and its index.
 fn by_perceptual_lightness(
     colors: &[String],
     weights: Option<&[f64]>,
@@ -164,7 +164,7 @@ pub fn find_background_color(
     by_perceptual_lightness(colors, weights, light, None)
 }
 
-/// The foreground: the opposite extreme, then the colour with the most
+/// The foreground: the opposite extreme, then the color with the most
 /// contrast, then a synthesized one (index None) when nothing reads.
 pub fn find_foreground_color(
     colors: &[String],
@@ -200,7 +200,7 @@ pub fn find_foreground_color(
     (color::oklab_to_hex(fg_lab), None)
 }
 
-/// How well a colour fits an ANSI slot's hue; lower is better.
+/// How well a color fits an ANSI slot's hue; lower is better.
 pub fn color_score(lch: OkLch, target_hue: f64, light: bool) -> f64 {
     let hue_score = hue_distance(lch.h, target_hue) * 2.0;
     let chroma_score = if lch.c < MIN_CHROMA_FOR_ANSI_MATCH {
@@ -289,8 +289,8 @@ pub fn sort_colors_by_lightness(colors: &[String]) -> Vec<LightnessInfo> {
     out
 }
 
-/// Global greedy assignment of pool colours to the six ANSI slots: at each
-/// step the best (slot, colour) pair left. Returns the pool index per slot.
+/// Global greedy assignment of pool colors to the six ANSI slots: at each
+/// step the best (slot, color) pair left. Returns the pool index per slot.
 pub fn find_optimal_ansi_assignment(
     pool: &[String],
     used: &[bool],

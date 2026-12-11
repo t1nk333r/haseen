@@ -7,7 +7,7 @@
 -- Copyright (c) David Heinemeier Hansson. Its per-app focus, fullscreen and
 -- idle fixes are not taken (plans/114-windows-like-omarchy.md lists them).
 
--- Apps asking to be maximised would otherwise fight the tiling layout.
+-- Apps asking to be maximized would otherwise fight the tiling layout.
 hl.window_rule({
   name = "haseen_suppress_maximize",
   match = { class = ".*" },
@@ -32,7 +32,7 @@ hl.window_rule({
 })
 
 -- Omarchy: the floating treatment (apps/system.lua:1-20): a viewer or a
--- dialog floats, centred, at 875 x 600. Portal windows are only ever dialogs.
+-- dialog floats, centered, at 875 x 600. Portal windows are only ever dialogs.
 hl.window_rule({
   name = "haseen_floating_window_tag",
   match = { class = "(org\\.gnome\\.NautilusPreviewer|org\\.gnome\\.Evince|imv|mpv|xdg-desktop-portal-gtk)" },
@@ -183,7 +183,7 @@ hl.window_rule({
 -- The "terminal" tag: one definition of what counts as a terminal, which the
 -- universal copy/paste binds (binds.lua) read. Adapted from Omarchy
 -- default/hypr/apps/terminals.lua (MIT, Copyright (c) David Heinemeier
--- Hansson). The class is matched in full, so foot's other app-id is spelt out.
+-- Hansson). The class is matched in full, so foot's other app-id is spelled out.
 hl.window_rule({
   name = "haseen_terminal_tag",
   match = { class = "^(Alacritty|kitty|com\\.mitchellh\\.ghostty|foot|footclient|org\\.codeberg\\.dnkl\\.foot|wezterm|org\\.wezfurlong\\.wezterm|haseen\\.floating)$" },

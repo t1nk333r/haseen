@@ -27,7 +27,7 @@ Item {
     // ring draws the border and the rectangle's own is 0 (plan 224).
     readonly property int borderInset: Math.max(0, cardBorder.widths ? Geometry.maxWidth(cardBorder.widths) : cardBorder.width || 0)
     // A gradient, or widths that differ per side: a BorderRing, since
-    // Rectangle.border paints one even colour (plan 224).
+    // Rectangle.border paints one even color (plan 224).
     readonly property bool ringBorder: Geometry.needsOverlay(cardBorder)
     readonly property string fontFamily: Theme.font.menuFamily
     property point firstPoint: Qt.point(-1, -1)

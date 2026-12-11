@@ -1,7 +1,7 @@
 # The vendor handler for text and source files: nvim in a window of
 # $TERMINAL, for the same reason as haseen-yazi.desktop (nvim.desktop is
 # Terminal=true; plan 037). TryExec hides the entry while neovim is not
-# installed: it is a catalogue app, not a default package.
+# installed: it is a catalog app, not a default package.
 [Desktop Entry]
 Type=Application
 Name=Neovim

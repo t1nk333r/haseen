@@ -6,14 +6,14 @@ import qs.Haseen.Widgets
 // active one, the full name, a click to switch. Written for the port, with
 // no upstream code: the original drew these rows with Omarchy's qs.Ui Button.
 // Plan 153 added a second line with the profile's own settings and a dot in
-// the colour the profile stores, each only when the keyboard reports it.
+// the color the profile stores, each only when the keyboard reports it.
 Item {
     id: root
 
     property string text
     // The settings line, already translated; empty draws a one-line row.
     property string detail: ""
-    // The profile's stored colour, "#rrggbb", or empty for none.
+    // The profile's stored color, "#rrggbb", or empty for none.
     property string swatch: ""
     property bool active: false
 
@@ -88,8 +88,8 @@ Item {
         height: width
         radius: width / 2
         visible: root.swatch !== ""
-        // The keyboard's own colour for the profile, not a theme colour; the
-        // ring keeps a dark or a surface-coloured one visible.
+        // The keyboard's own color for the profile, not a theme color; the
+        // ring keeps a dark or a surface-colored one visible.
         color: root.swatch !== "" ? root.swatch : Theme.surface
         border.width: 1
         border.color: Theme.border

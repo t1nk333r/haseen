@@ -5,7 +5,7 @@
 #
 #   shim     exec the haseen command in the target column, the caller's
 #            arguments after its fixed ones
-#   refuse   say why Omarchy's behaviour is not available and what the haseen
+#   refuse   say why Omarchy's behavior is not available and what the haseen
 #            way is; exit 1, so no caller mistakes it for success
 #   inert    nothing to do under haseen: say why on stderr, exit 0
 #

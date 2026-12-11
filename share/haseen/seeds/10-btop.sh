@@ -2,9 +2,9 @@
 # btop. Sourced by bin/haseen-seed-user.
 #
 # haseen:seed $CONFIG/btop/btop.conf|resource monitor settings
-# haseen:seed $CONFIG/btop/themes/current.theme|link to the theme pipeline's colours
+# haseen:seed $CONFIG/btop/themes/current.theme|link to the theme pipeline's colors
 #
-# The colours belong to the theme pipeline: `haseen theme set` renders
+# The colors belong to the theme pipeline: `haseen theme set` renders
 # share/haseen/themed/btop.theme.tpl to current/theme/btop.theme. The seed adds
 # btop's own settings and the link that makes `color_theme = "current"`
 # resolve to the rendered file.

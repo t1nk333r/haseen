@@ -12,7 +12,7 @@
 
 ## Problem
 
-haseen enrols Secure Boot keys for a Windows dual boot but had no way to start
+haseen enrolls Secure Boot keys for a Windows dual boot but had no way to start
 Windows: the user reboots, catches the firmware menu, and picks an entry by hand.
 It also had nothing to describe or re-key the encrypted disks it installs onto.
 
@@ -35,7 +35,7 @@ Port DankMaterialShell's `quickshell/Services/BootEntryService.qml` and
   `pkexec haseen-boot-next` and reboots only once that returned 0, the same split
   upstream uses. `settings.bootEntries` is `"auto"` (drop firmware and removable
   entries by label), `false`, or an explicit list of ids/labels.
-- The drive helpers keep Omarchy's behaviour, with fzf instead of gum (every
+- The drive helpers keep Omarchy's behavior, with fzf instead of gum (every
   other haseen picker uses fzf), `--luks` to list containers, and the new key
   reaching `cryptsetup` as a keyfile through `<(cat)` so the terminal stays free
   for the current-passphrase prompt.

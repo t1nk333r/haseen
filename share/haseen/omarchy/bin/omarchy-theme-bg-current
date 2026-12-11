@@ -13,7 +13,7 @@ omarchy_help "Usage: omarchy-theme-bg-current
 
 haseen's answer to Omarchy's command: prints the name of the current haseen
 background (file name without extension or leading number, dashes as spaces,
-words capitalised), or Unknown when none is set." "$@"
+words capitalized), or Unknown when none is set." "$@"
 
 if bg="$(haseen_cmd theme-bg current 2>/dev/null)" && [[ -n $bg ]]; then
     # Omarchy names the image the link chain ends at.

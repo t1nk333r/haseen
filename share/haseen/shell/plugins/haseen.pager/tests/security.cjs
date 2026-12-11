@@ -56,8 +56,8 @@ for (const body of ['Your verification code is 938271','Your code is 938 271','Y
  }
 }
 assert.equal(Store.snapshot({body:'x'.repeat(100000),summary:'y'.repeat(3000)},'test',{Normal:1}).body.length,32768);
-assert.equal(Store.normalise({image:'file:///etc/passwd',stored_image:'/etc/passwd'}).image,'');
-assert.equal(Store.normalise({body:'hello',bodyRich:'<img src="x">'}).bodyRich,'hello');
+assert.equal(Store.normalize({image:'file:///etc/passwd',stored_image:'/etc/passwd'}).image,'');
+assert.equal(Store.normalize({body:'hello',bodyRich:'<img src="x">'}).bodyRich,'hello');
 const start=Date.now();
 for (const text of ['<'.repeat(32768),'&amp;'.repeat(6500),'9'.repeat(32768), 'https://'.repeat(4000)]) { M.render(text); D.scan('',text); }
 assert.ok(Date.now()-start < 3000,'parsers exceeded 3-second budget');
@@ -94,15 +94,15 @@ for (const text of JSON.parse(fs.readFileSync(__dirname+'/corpus/codes.json'))) 
 // PR 4 review finding 4 (P2): canonicalHostname() only rejected a last label
 // of plain decimal digits ("127.0.0.1"), so a WHATWG-style numeric label
 // using 0x-prefixed hex ("0x7f.0x0.0x0.0x1") slipped through as if it were
-// an ordinary hostname, even though a real URL parser canonicalises it to a
+// an ordinary hostname, even though a real URL parser canonicalizes it to a
 // numeric address. Node's own URL implements the same WHATWG algorithm, so
 // it is used here to prove the risk is real - not just asserted - before
-// checking our policy rejects the un-canonicalised form outright.
+// checking our policy rejects the un-canonicalized form outright.
 {
   const NodeURL = require('node:url').URL;
   const hexQuad = 'http://0x7f.0x0.0x0.0x1/';
   const canon = new NodeURL(hexQuad).hostname;
-  assert.equal(canon, '127.0.0.1', 'sanity: this environment\'s URL parser must actually canonicalise hex-quad host forms, or this test proves nothing');
+  assert.equal(canon, '127.0.0.1', 'sanity: this environment\'s URL parser must actually canonicalize hex-quad host forms, or this test proves nothing');
   assert.equal(S.safeHttpUrl(hexQuad), '', 'review_p2_hex_ipv4_rejected');
   assert.equal(S.safeHttpUrl('http://0xa.0x0.0x0.0x1/'), '', 'review_p2_hex_ipv4_rejected');
   assert.equal(new NodeURL('http://0xa.0x0.0x0.0x1/').hostname, '10.0.0.1');
@@ -110,21 +110,21 @@ for (const text of JSON.parse(fs.readFileSync(__dirname+'/corpus/codes.json'))) 
 {
   const octalQuad = 'http://0177.0.0.1/';
   assert.equal(new (require('node:url').URL)(octalQuad).hostname, '127.0.0.1',
-    'sanity: this environment\'s URL parser must actually canonicalise octal host forms, or this test proves nothing');
+    'sanity: this environment\'s URL parser must actually canonicalize octal host forms, or this test proves nothing');
   assert.equal(S.safeHttpUrl(octalQuad), '', 'review_p2_octal_ipv4_rejected');
   assert.equal(S.safeHttpUrl('http://0177.00.00.01/'), '', 'review_p2_octal_ipv4_rejected');
 }
 {
   const NodeURL = require('node:url').URL;
   assert.equal(new NodeURL('http://2130706433/').hostname, '127.0.0.1',
-    'sanity: this environment\'s URL parser must actually canonicalise integer host forms, or this test proves nothing');
+    'sanity: this environment\'s URL parser must actually canonicalize integer host forms, or this test proves nothing');
   assert.equal(S.safeHttpUrl('http://2130706433/'), '', 'review_p2_integer_ipv4_rejected');
   assert.equal(S.safeHttpUrl('http://0x7f000001/'), '', 'review_p2_integer_ipv4_rejected');
 }
 {
   const NodeURL = require('node:url').URL;
   assert.equal(new NodeURL('http://10.0.0x0.0x1/').hostname, '10.0.0.1',
-    'sanity: this environment\'s URL parser must actually canonicalise mixed-radix host forms, or this test proves nothing');
+    'sanity: this environment\'s URL parser must actually canonicalize mixed-radix host forms, or this test proves nothing');
   assert.equal(S.safeHttpUrl('http://10.0.0x0.0x1/'), '', 'review_p2_mixed_numeric_ipv4_rejected');
   assert.equal(S.safeHttpUrl('http://10.0.00.01/'), '', 'review_p2_mixed_numeric_ipv4_rejected');
   assert.equal(S.safeHttpUrl('http://0X7F.0X0.0X0.0X1/'), '', 'review_p2_mixed_numeric_ipv4_rejected (uppercase 0X)');
@@ -170,7 +170,7 @@ for (const u of ['https://example.com/', 'https://sub.example.co.uk/', 'https://
 // cannot later assert its own capabilities - but restored() did not
 // recompute them, so "Open link"/"Copy number" never came back after a
 // restart even for an entirely ordinary notification. restored() now
-// re-runs Detect.scan() on the persisted summary/body and lets normalise()
+// re-runs Detect.scan() on the persisted summary/body and lets normalize()
 // re-validate the result, rather than persisting the derived fields again.
 {
   // A persisted entry as the Python store actually returns one: bounded

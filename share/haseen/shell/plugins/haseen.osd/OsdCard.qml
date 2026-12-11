@@ -13,7 +13,7 @@ import "Osd.js" as Osd
 // columns: 16 px padding and gap, two thirds of the gap between a glyph and
 // a message (:27-33); the glyph at display-large in a column as wide as its
 // ink, pinned on a level card to the widest volume glyph (:37-45, :154-167);
-// a square-ended level bar space(142) x 6 on a track of the text colour at
+// a square-ended level bar space(142) x 6 on a track of the text color at
 // 0.45, its fill easing over 140 ms (:168-186); the percent and the message
 // at title size, bold (:88-100, :187-200); and the [popups] border spec,
 // gradient included (:136-145).
@@ -94,7 +94,7 @@ Item {
         // The widest side, so the content clears a thicker one (plan 224).
         readonly property int borderInset: borderSpec ? Math.max(0, borderSpec.widths ? Geometry.maxWidth(borderSpec.widths) : borderSpec.width || 0) : 0
         // A gradient, or widths that differ per side: a BorderRing, since
-        // Rectangle.border paints one even colour (plan 224).
+        // Rectangle.border paints one even color (plan 224).
         readonly property bool ringBorder: Geometry.needsOverlay(borderSpec)
 
         // Whole pixels, so the window is exactly the card and no edge of the
@@ -132,7 +132,7 @@ Item {
                 width: root.iconWidth
                 height: parent.height
 
-                // The glyph's ink flush in its column, centred when the
+                // The glyph's ink flush in its column, centered when the
                 // column is pinned wider than this glyph.
                 Text {
                     x: Math.round((root.iconWidth - root.iconInkWidth) / 2 - iconMetrics.tightBoundingRect.x)
@@ -189,7 +189,7 @@ Item {
                 text: root.message
                 textFormat: Text.PlainText
                 font: messageMetrics.font
-                // "Caps Lock off" is the message: it stays in the text colour.
+                // "Caps Lock off" is the message: it stays in the text color.
                 color: root.level ? root.textColor : Theme.popups.text
                 elide: Text.ElideRight
                 maximumLineCount: 1

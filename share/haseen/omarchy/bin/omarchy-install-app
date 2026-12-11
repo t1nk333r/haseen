@@ -2,7 +2,7 @@
 # omarchy-install-app — install a packaged app for Omarchy's menu, showing the
 # install in a floating terminal. Translates Omarchy bin/omarchy-install-app
 # (MIT, Copyright (c) David Heinemeier Hansson): each package word that is a
-# catalogue id or package ref installs as that catalogue entry (haseen install
+# catalog id or package ref installs as that catalog entry (haseen install
 # app: Flathub first, haseen's source order); the rest go to haseen install
 # aur, which tries the repositories, Chaotic-AUR and [omarchy] before the AUR,
 # so a variant the menu chose (ollama-cuda, lmstudio-bin) is kept. Words are
@@ -19,7 +19,7 @@ usage() {
 Usage: omarchy-install-app <display-name> <packages> [--dry-run] [--yes]
 
 haseen's answer to Omarchy's command: installs <packages> (one or more words)
-in haseen's floating terminal. A word that names a catalogue app (its id or
+in haseen's floating terminal. A word that names a catalog app (its id or
 package) installs as 'haseen install app ID'; any other goes to
 'haseen install aur', which prefers a repository package over the AUR.
 EOF

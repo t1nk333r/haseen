@@ -8,7 +8,7 @@
   the rebuild that following would have run 2 minutes later. Any other
   reboot is unchanged, and a failure only warns.
 - **Depends on**: 104 (`haseen system`), 110 (the splash follows the theme),
-  175 (the menu colours ride on following)
+  175 (the menu colors ride on following)
 - **Category**: boot
 - **Planned at**: 2026-11-18, from the owner
 - **State**: DONE 2026-11-18 (`tests/test-splash-follow.sh` 304/304; a
@@ -19,8 +19,8 @@
 Following (plan 110) rebuilds the boot image once a theme has stayed
 applied for 2 minutes: `haseen-splash-follow.timer` has `OnActiveSec=2min`
 (`share/haseen/systemd/user/haseen-splash-follow.timer`), and
-`haseen theme set` restarts it. Since plan 175, Limine's menu colours are
-rewritten in that same root run (`limine_colours` in
+`haseen theme set` restarts it. Since plan 175, Limine's menu colors are
+rewritten in that same root run (`limine_colors` in
 `bin/haseen-plymouth-apply`). A reboot inside those 2 minutes therefore
 boots with the previous theme's splash and menu. The timer also fires 2
 minutes after the user manager starts, so the boot after that one catches
@@ -72,7 +72,7 @@ a pending change at reboot. The owner chose the third: "go for the 3rd".
 - **A systemd shutdown hook** (a unit ordered before `shutdown.target`). It
   would cover `systemctl reboot` too, but at that point the user's manager
   and session are being torn down. The request needs the user's theme, which
-  root never reads (plan 110: `ProtectHome=tmpfs`, the colours travel in the
+  root never reads (plan 110: `ProtectHome=tmpfs`, the colors travel in the
   unit's name), so it has to be made from the session, before the session
   ends.
 - **Running the rebuild after the apps close.** The machine would sit with

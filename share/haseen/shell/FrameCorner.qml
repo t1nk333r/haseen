@@ -1,15 +1,15 @@
 import QtQuick
 import qs.Haseen
 
-// One inner corner: a radius-sized square filled with the frame colour
+// One inner corner: a radius-sized square filled with the frame color
 // outside a quarter circle. Drawn as the border of a larger rounded
 // Rectangle, clipped to the square, so it needs no Canvas buffer or shader.
 //
-// The Rectangle's inner edge has radius `radius` and its arc centre sits on
+// The Rectangle's inner edge has radius `radius` and its arc center sits on
 // the square's corner that faces into the window area; its border is
 // `radius` wide, so it covers the rest of the square.
 //
-// `bleed` extends the square, in the frame colour, by that many px on its
+// `bleed` extends the square, in the frame color, by that many px on its
 // two outer sides, under the strip and the bar it meets (seams: Frame.qml).
 Item {
     id: root

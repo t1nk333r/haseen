@@ -77,7 +77,7 @@ Rectangle {
     // The widest side, so the content clears a thicker one (plan 224).
     readonly property int borderInset: borderSpec ? Math.max(0, borderSpec.widths ? Geometry.maxWidth(borderSpec.widths) : borderSpec.width || 0) : 0
     // A gradient, or widths that differ per side: a BorderRing, since
-    // Rectangle.border paints one even colour (plan 224).
+    // Rectangle.border paints one even color (plan 224).
     readonly property bool ringBorder: Geometry.needsOverlay(borderSpec)
     readonly property int paddingX: Theme.space(12)
     readonly property int paddingY: hasBody ? Theme.space(10) : Theme.space(7)

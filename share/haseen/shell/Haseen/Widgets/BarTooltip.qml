@@ -10,7 +10,7 @@ import qs.Haseen
 // - It waits 400 ms after `shown` turns true, so a pointer passing over the
 //   bar flashes nothing; while another bar tooltip shows, or hid less than
 //   400 ms ago, it shows at once (BarTooltipWarmth.qml).
-// - Omarchy's bubble: Theme.tooltip colours and border, 10 px by 7 px of
+// - Omarchy's bubble: Theme.tooltip colors and border, 10 px by 7 px of
 //   padding, 6 px from the widget.
 // `text` is already in the interface language (I18n.tr at the caller), one
 // line per state; past maxWidth it wraps.

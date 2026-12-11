@@ -2,7 +2,7 @@
 // so tests/test-syncthing.sh runs it under the real Qt JS engine.
 //
 // Adapted from ilyaZar's omarchy-syncthing (MIT, Copyright (c) 2026
-// IlyaZar), its session normalisation (core/internal/session) and status
+// IlyaZar), its session normalization (core/internal/session) and status
 // icon rules: a folder's state and completion, the overall state the bar
 // shows (offline, error, syncing, paused, idle), invitations, and the
 // recent file activity from ItemFinished events.

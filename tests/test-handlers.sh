@@ -43,7 +43,7 @@ assert_eq "vendor list: PDFs open in papers" "application/pdf" "$(vendor_mimes o
 assert_eq "vendor list: links open in Zen, then Helium (plan 248)" "x-scheme-handler/http"$'\n'"x-scheme-handler/https" \
     "$(vendor_mimes 'app\.zen_browser\.zen\.desktop;zen\.desktop;helium\.desktop;')"
 # Every desktop id the vendor list names comes from a package a default layer
-# installs, except haseen-nvim.desktop: neovim is catalogue-only, said in the
+# installs, except haseen-nvim.desktop: neovim is catalog-only, said in the
 # header.
 declare -A VENDOR_PKG=([haseen-yazi.desktop]=yazi [imv.desktop]=imv [mpv.desktop]=mpv
     [org.gnome.Papers.desktop]=papers [helium.desktop]=aur:helium-browser-bin

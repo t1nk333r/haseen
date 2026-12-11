@@ -3,7 +3,7 @@
 # list when no name is given. Adapted from Omarchy bin/omarchy-theme-remove
 # (MIT, Copyright (c) David Heinemeier Hansson): the themes are haseen's
 # (~/.config/haseen/themes), the picker is `haseen menu select`, the toast is
-# `haseen notification send`, and the name is normalised the way `haseen theme
+# `haseen notification send`, and the name is normalized the way `haseen theme
 # set` takes it ("Tokyo Night" -> tokyo-night, nothing that leaves the themes
 # directory). Given a name at a terminal it asks first (--yes skips that);
 # a pick from the list, or a call without a terminal (Omarchy's menu), is

@@ -151,12 +151,12 @@ capture haseen vpn awg down work
 assert_eq "awg: up and down by profile, down by interface, each through pkexec" \
     "pkexec awg-quick up $P/home.conf|pkexec awg-quick down $P/home.conf|pkexec awg-quick down work" "$(paste -sd'|' "$SANDBOX/calls")"
 
-# --- catalogue: WARP is an install hint, through haseen's source order ---------------
+# --- catalog: WARP is an install hint, through haseen's source order ---------------
 sandbox vpn-catalog
 capture haseen install app cloudflare-warp --dry-run
-assert_status "catalogue: cloudflare-warp resolves" 0 "$STATUS"
-assert_contains "catalogue: cloudflare-warp-bin, the AUR last" "$OUTPUT" "cloudflare-warp-bin"
-assert_eq "catalogue: no layer installs WARP" "" "$(grep -rl 'cloudflare-warp' "$HASEEN_PATH/layers" 2>/dev/null || true)"
+assert_status "catalog: cloudflare-warp resolves" 0 "$STATUS"
+assert_contains "catalog: cloudflare-warp-bin, the AUR last" "$OUTPUT" "cloudflare-warp-bin"
+assert_eq "catalog: no layer installs WARP" "" "$(grep -rl 'cloudflare-warp' "$HASEEN_PATH/layers" 2>/dev/null || true)"
 
 # --- the backends in the real engine ----------------------------------------------------
 harness() {
@@ -235,7 +235,7 @@ QML
     assert_eq "engine: no QML error or warning from the plugin" "" "$(grep -E 'haseen\.vpn/.*(Error|Unable|Cannot|is not defined|undefined)' <<<"$OUTPUT" || true)"
     assert_eq "engine: WARP and AmneziaWG are found, in chip order" '{"backends":["warp","amneziawg"],"setup":""}' "$(result seen)"
     assert_eq "engine: WARP reads warp-cli's JSON status, settings and stats" \
-        '{"connected":true,"summary":"Cloudflare · AMS","details":["Data centre=AMS","Mode=WARP","Protocol=MASQUE","Latency=12 ms","Account=Free"],"targets":["WARP","WARP with DNS over HTTPS"],"current":"mode:warp"}' "$(result warp)"
+        '{"connected":true,"summary":"Cloudflare · AMS","details":["Data center=AMS","Mode=WARP","Protocol=MASQUE","Latency=12 ms","Account=Free"],"targets":["WARP","WARP with DNS over HTTPS"],"current":"mode:warp"}' "$(result warp)"
     assert_eq "engine: AmneziaWG lists its profiles, blocks the hooked one, keeps the outside tunnel reachable" \
         '{"connected":true,"summary":"home","targets":["evil:blocked","home","work:external"],"current":"profile:home"}' "$(result awg)"
     assert_eq "engine: a blocked profile is refused before anything runs" \

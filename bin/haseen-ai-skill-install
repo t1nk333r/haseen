@@ -17,8 +17,8 @@ Usage: haseen ai skill install [--dry-run]
 Symlinks $HASEEN_PATH/agents/skills/haseen to <skills dir>/haseen for every
 AI agent whose home exists:
   ~/.agents            -> ~/.agents/skills
-  ~/.claude            -> ~/.claude/skills          ($CLAUDE_CONFIG_DIR honoured)
-  ~/.codex             -> ~/.codex/skills           ($CODEX_HOME honoured)
+  ~/.claude            -> ~/.claude/skills          ($CLAUDE_CONFIG_DIR honored)
+  ~/.codex             -> ~/.codex/skills           ($CODEX_HOME honored)
   ~/.pi/agent          -> ~/.pi/agent/skills
   ~/.gemini            -> ~/.gemini/config/skills
   ~/.hermes            -> ~/.hermes/skills and ~/.hermes/profiles/*/skills

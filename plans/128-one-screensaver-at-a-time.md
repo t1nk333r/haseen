@@ -15,7 +15,7 @@
 
 ## Why
 
-haseen's screensaver ends on a focus change — that is Omarchy's behaviour,
+haseen's screensaver ends on a focus change — that is Omarchy's behavior,
 and the ttfx loop enforces it (`bin/haseen-screensaver --ttfx-run` calls
 `ttfx_stop` as soon as the terminal is not the active window). Two
 screensavers opening at the same moment therefore fight: the second one takes

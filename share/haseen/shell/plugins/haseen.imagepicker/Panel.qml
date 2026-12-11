@@ -173,7 +173,7 @@ Item {
         onDismissed: root.close()
 
         // One image, decoded at the selected item's size, so selecting a
-        // slice needs no second decode. The theme's background colour fills
+        // slice needs no second decode. The theme's background color fills
         // the slice until the decode finishes.
         slice: Component {
             Item {

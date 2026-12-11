@@ -224,7 +224,7 @@ Column {
 
         // Panel buttons (plan 222): the keyboard's row has the hover-cursor
         // fill, the pointer moves it, an armed row asks again in the urgent
-        // colour.
+        // color.
         delegate: PanelButton {
             required property var modelData
             required property int index

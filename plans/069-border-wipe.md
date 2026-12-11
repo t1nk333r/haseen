@@ -70,7 +70,7 @@ haseen-sidecar). This is a port of the Python loop:
 - The pace is whole frames of at least 100 ms, at most one per degree. 36 s
   is 360 frames of 1° every 100 ms. 10 s is 100 frames of 3.6°. Each frame's
   angle is computed from its number, so the turn never drifts.
-- The colours come from `colors.toml`. They go into Lua source, so only
+- The colors come from `colors.toml`. They go into Lua source, so only
   `rgba(RRGGBBAA)`, `rgb(RRGGBB)` and `0xAARRGGBB` are accepted.
 - It runs only when the theme asks and `hyprctl -j animations` shows
   `borderangle` enabled with a `loop` style. A leaf that is not overridden
@@ -130,11 +130,11 @@ The owner removes them. Running both would push two angles.
 - **Native at 10 s as the default.** The owner's reference is the 36 s he
   lives with. The 10 s native path stays one key away
   (`border_wipe_seconds = 10`), with the CPU numbers below to choose by.
-- **Colours from the live config** (`getoption general:col.active_border`).
-  After a theme switch, a late frame can leave the old colours in the live
+- **Colors from the live config** (`getoption general:col.active_border`).
+  After a theme switch, a late frame can leave the old colors in the live
   config. The loop would then read those back and keep turning the wrong
   gradient. `colors.toml` is the theme's own record.
-- **A colour list only in `hyprland.lua`.** The sidecar cannot read Lua
+- **A color list only in `hyprland.lua`.** The sidecar cannot read Lua
   values, and `hyprctl eval` answers only `ok` or an error. Two copies would
   drift, so the theme reads `colors.toml` instead.
 - **The daemon deciding alone, with the shell always subscribed.** That would
@@ -147,7 +147,7 @@ The owner removes them. Running both would push two angles.
 
 - `core/internal/borderwipe` (`go test ./...`):
   - the pace and angle sequence for 36, 10, 1 and 72 s;
-  - the exact eval string from the colours, with zero allocations per frame;
+  - the exact eval string from the colors, with zero allocations per frame;
   - `colors.toml` parsing and the refusal of code;
   - `NativeLoop` on Hyprland 0.56.2's JSON (loop, off, inherited, missing);
   - `getoption` and `activewindow` answers.
@@ -155,7 +155,7 @@ The owner removes them. Running both would push two angles.
   Against a fake Hyprland, with unix request and event sockets that answer
   one request per connection:
   - it never runs beside a native loop;
-  - one degree a frame with the theme's colours;
+  - one degree a frame with the theme's colors;
   - pause and resume for the game context, animations off and focus lost,
     each continuing the angle;
   - reconnection after the socket files vanish and come back;
@@ -183,7 +183,7 @@ The owner removes them. Running both would push two angles.
 
 The nested config was looknfeel.lua plus the theme, with `current/theme`
 pointed at a scratch copy. The dim stop's position on the border ring was
-measured as a clockwise polar angle from the window centre, in screen
+measured as a clockwise polar angle from the window center, in screen
 coordinates.
 
 - **Native, `border_wipe_seconds = 10`.** Frames 2.5 s apart:

@@ -53,7 +53,7 @@ for both pickers. Nothing in them darkens the screen or a slice.
   into a layer with the inverse shear, then shears the layer back. The
   outline becomes a parallelogram, and the picture inside stays upright. A
   `Shape` draws the border. The same `Shape` is the `MouseArea`'s
-  `containmentMask`, so a click in a cut corner goes to the neighbouring
+  `containmentMask`, so a click in a cut corner goes to the neighboring
   slice.
 - **`SkewCarousel.qml`** lays out the slices. It takes a list of names and
   a `slice` component, and it loads a slice only while it is on screen or
@@ -62,7 +62,7 @@ for both pickers. Nothing in them darkens the screen or a slice.
   DemiBold, outlined in `Theme.background` at 0.7 alpha. The keys follow
   Omarchy too:
   Left and Right, Tab and Shift+Tab, Enter, and Escape, which clears the
-  filter before it closes the picker. The colours come from
+  filter before it closes the picker. The colors come from
   `Theme.imagePicker` (`Theme.qml:427`, Omarchy's `[image-picker]` keys).
 
 ### The pickers
@@ -110,7 +110,7 @@ panel unloads on close, so the memory is released when the picker closes.
 
 - `tests/test-carousel.sh` (new) passed 44/44.
   - Static checks: both panels use the carousel, open as overlays and have
-    no dim or shader. The widgets have no hex colour, and
+    no dim or shader. The widgets have no hex color, and
     `tests/test-themes2.sh` and `tests/test-widgets-c.sh` check the panels
     for one.
   - `Carousel.js` runs under Qt's `qml` engine and each result is compared

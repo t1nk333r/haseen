@@ -582,7 +582,7 @@ QML
     assert_contains "panel: the day's summary under it" "$(jq -r '.caption' <<<"$RESULT")" "% used"
     assert_eq "panel: the 100% once pill is shown and on" "[true,true]" "$(jq -c '.once' <<<"$RESULT")"
     assert_eq "panel: the limit pills show the limit it returns to" 80 "$(jq '.limit' <<<"$RESULT")"
-    assert_contains "panel: the last sleep row, in the warning colour" "$(jq -r '.details | join("|")' <<<"$RESULT")" \
+    assert_contains "panel: the last sleep row, in the warning color" "$(jq -r '.details | join("|")' <<<"$RESULT")" \
         "Last sleep=3% in 7h 20m · 0.4%/h · 0.2W · deepest state 62%!"
     assert_contains "panel: health from UPower" "$(jq -r '.details | join("|")' <<<"$RESULT")" "Health=88%"
     shell_out="$(grep -E 'TypeError|ReferenceError|Cannot anchor|Cannot open|Unable to assign' <<<"$OUTPUT" || true)"

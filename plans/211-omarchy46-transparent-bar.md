@@ -7,11 +7,11 @@
 - **Risk**: LOW. Nothing changes on a default install: the bar stays solid
   (`bar.transparent: false`) and the new mist is off (`bar.mist: false`).
   A user who already turned transparency on gets a better choice of text
-  colour, made about ten times cheaper, and far fewer samples. The mist
+  color, made about ten times cheaper, and far fewer samples. The mist
   appears only for a user who turns both settings on, and only over a
   wallpaper the bar's text cannot read on. `share/haseen/lib/settings.sh`
   and `shell.qml` change, so the affected selection widens.
-- **Depends on**: 015 (the transparent bar and its text colour), 045 (the
+- **Depends on**: 015 (the transparent bar and its text color), 045 (the
   settings index), 101 and 203 (the Omarchy import's `bar.background`)
 - **Category**: shell, bar
 - **Planned at**: 2026-12-02, owner decision (below)
@@ -33,7 +33,7 @@ and soft mist over low-contrast wallpapers" (#20624, #20591, #20671;
 `v4.6.0-rc2.md:71`) and "Cut the bar's video memory use by about 155 MiB per
 4K screen" (#20230; `v4.6.0-rc2.md:120`).
 
-A new optional behaviour is off until the owner approves it on (CLAUDE.md).
+A new optional behavior is off until the owner approves it on (CLAUDE.md).
 So haseen does not take 4.6's new default: the bar stays solid unless
 `haseen bar transparent` turns it clear, and the mist stays off unless
 `haseen bar mist` turns it on.
@@ -52,7 +52,7 @@ Read from the read-only clone, pinned to `v4.6.0-rc2` (c3bc97e5).
    crops the strip under the bar from the wallpaper, scaled to cover the
    screen. It point-samples a prime grid coprime to the strip's sides (239 or
    241 by 7, 11 or 5; `:79-101`), so 1 px stripes cannot alias onto one phase.
-   It works out each theme colour's WCAG contrast at every sample. The better
+   It works out each theme color's WCAG contrast at every sample. The better
    worst tenth (p10) wins (`:211-221`). It answers `mist` when the winner's
    p10 is under 2.2:1, or under 3.2:1 with a median under 4.5:1 (`:224`).
    Earlier versions averaged the strip to one pixel. Omarchy 95a1c3475
@@ -64,7 +64,7 @@ Read from the read-only clone, pinned to `v4.6.0-rc2` (c3bc97e5).
    `timeout --kill-after=1s 5s` (`:142-147`). Any failure answers the theme
    text.
 4. **How often.** Never on a timer. A run follows a change of transparency,
-   bar position or theme colours (`shell/plugins/bar/Bar.qml@v4.6.0-rc2:1541-1544`),
+   bar position or theme colors (`shell/plugins/bar/Bar.qml@v4.6.0-rc2:1541-1544`),
    debounced by a 50 ms single shot (`:1554-1559`). It also follows a write
    in `current/`, seen through a FileView on `current/theme`
    (`:1603-1610`). Omarchy bc220e702 (#8307) records why a directory watch
@@ -96,7 +96,7 @@ nothing).
 Plan 015 ported the transparent bar from Omarchy 4.x, off by default
 (`share/haseen/default/shell.json:5`, `share/haseen/shell/Haseen/Config.qml:34`),
 with `haseen bar transparent` and a double click to turn it on. Its text
-colour came from `bin/haseen-bar-text-color`, a port of the averaging
+color came from `bin/haseen-bar-text-color`, a port of the averaging
 script: one ImageMagick `-resize '1x1!'` pass with no resource bounds
 (`bin/haseen-bar-text-color@origin/main:128-132`), on the screen's physical
 size from hyprctl (`:102`).
@@ -127,7 +127,7 @@ with a 42 px bar, three runs each (`bash` `time`, children included):
    coprime grid (`:113-133`) and applies Omarchy's resource bounds and timeout
    (`:168-178`). It picks by p10 and answers `mist` on 4.6's thresholds
    (`:237`), but only when called with `--mist`. Without it, it answers the
-   better colour as before. The screen size from hyprctl is logical
+   better color as before. The screen size from hyprctl is logical
    (rotation and scale, `:88-95`), as the bar's size is. The awk is portable:
    a shell sort (`:199`) and a hex parser replace gawk's `asort` and
    `strtonum`, which nothing else in haseen uses
@@ -137,7 +137,7 @@ with a 42 px bar, three runs each (`bash` `time`, children included):
    sample runs only when that answer differs from the last one (`:137-145`),
    as in Omarchy bc220e702. The first answer is the baseline: the start
    already sampled. Transparency, `bar.mist`, the edge, the size, the theme
-   colours and the screen still trigger a sample directly (`_inputs`).
+   colors and the screen still trigger a sample directly (`_inputs`).
 3. **The mist, off by default.** `bar.mist` is read by
    `share/haseen/shell/Haseen/Config.qml:38` and defaults to `false` in
    `share/haseen/default/shell.json:6`. With it on, FrameTextColor passes
@@ -164,8 +164,8 @@ with a 42 px bar, three runs each (`bash` `time`, children included):
 ### Why something new can appear on screen (CLAUDE.md, "No visual clutter")
 
 The mist exists for legibility. A clear bar over a wallpaper that neither
-theme colour can carry (glare, stipple, a mid-tone that suits neither) has
-text a user cannot read, and picking the better colour does not help there.
+theme color can carry (glare, stipple, a mid-tone that suits neither) has
+text a user cannot read, and picking the better color does not help there.
 4.6's answer is a soft band of the bar's own background behind the strip,
 which keeps the clear look elsewhere. It appears only when a user has turned
 on both `bar.transparent` and `bar.mist`, and only over such a wallpaper. It
@@ -230,7 +230,7 @@ counterpart: Omarchy shows the mist whenever it is needed.
 - `tests/test-bar-mist.sh` (new), 76/76. It checks the defaults (a solid bar,
   no mist, nothing sampled under the real shell) and `haseen bar mist`
   (dry-run purity, toggle, IPC, `--no-apply`, a usage error, the settings
-  round trip). It runs the script on light, dark and low-contrast (mid-grey,
+  round trip). It runs the script on light, dark and low-contrast (mid-gray,
   1 px stripes) fixtures, with and without `--mist`. It also checks the
   strip each edge reads, a 4K screen, hyprctl's logical size, the coprime
   grid and the ImageMagick limits, plus the fallbacks and the mist's static
@@ -240,14 +240,14 @@ counterpart: Omarchy shows the mist whenever it is needed.
   - a low-contrast wallpaper under a transparent bar gets the mist and theme
     text;
   - writes in the state directory sample nothing;
-  - moving the wallpaper link samples once and picks the dark colour on a
+  - moving the wallpaper link samples once and picks the dark color on a
     light wallpaper;
-  - `bar.mist` off gives a colour and no mist window;
+  - `bar.mist` off gives a color and no mist window;
   - a solid bar goes back to the theme text.
 
   With the old watch restored, the guard's two assertions fail ("run run",
   74/76).
-- `tests/test-frame.sh` 149/149 (plan 015's text-colour tests, unchanged,
+- `tests/test-frame.sh` 149/149 (plan 015's text-color tests, unchanged,
   pass on the new script).
 - `tests/run.sh --affected origin/main` (102 of 186 test files: `shell.qml`,
   `Config.qml`, `settings.sh` and `NOTICE.md` are widely covered):
@@ -267,7 +267,7 @@ machine that runs this version:
 
 ```sh
 haseen bar transparent on   # a clear bar, text picked from the wallpaper
-haseen bar mist on          # the soft mist where no text colour can read
+haseen bar mist on          # the soft mist where no text color can read
 ```
 
 Turn the mist off with `haseen bar mist off`; the bar stays transparent.

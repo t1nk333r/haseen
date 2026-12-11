@@ -27,7 +27,7 @@ assert_eq "default: the logo is not turned off" null "$(jq -c '.plugins["haseen.
 assert_contains "AGENTS.md approves the logo" "$(cat "$REPO/AGENTS.md")" "bar: logo"
 logo="$HASEEN_PATH/shell/plugins/haseen.logo/Widget.qml"
 assert_contains "a click toggles the menu (top level by default)" "$(cat "$logo")" '"call", "menu", "toggle", menuPath'
-assert_contains "the mark takes the bar's themed colour" "$(cat "$logo")" "color: root.color"
+assert_contains "the mark takes the bar's themed color" "$(cat "$logo")" "color: root.color"
 
 sandbox logo-state
 capture haseen plugin list

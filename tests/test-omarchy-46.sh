@@ -311,7 +311,7 @@ capture env PATH="$dpath" timeout 20 claude --version
 assert_status "a dispatcher first on PATH finishes" 0 "$STATUS"
 assert_eq "at the real CLI, with the dispatchers back first for its children" "REAL --version PATH=$disp" "$OUTPUT"
 capture env PATH="$disp/:$SANDBOX/haseen-bin:$SANDBOX/real:$PATH" timeout 20 claude --version
-assert_status "the dispatchers spelt with a trailing slash finish too" 0 "$STATUS"
+assert_status "the dispatchers spelled with a trailing slash finish too" 0 "$STATUS"
 ln -s "$disp" "$SANDBOX/disp-link"
 capture env PATH="$SANDBOX/disp-link:$SANDBOX/haseen-bin:$SANDBOX/real:$PATH" timeout 20 "$OMA/omarchy-agent-account-exec" claude -v
 assert_status "and through a link to them" 0 "$STATUS"
@@ -381,7 +381,7 @@ capture env PATH="$OMA:$USRBIN:$PATH" "$USRBIN/omarchy-boot-sync-initcpio"
 assert_status "Omarchy's initcpio check finishes" 0 "$STATUS"
 assert_eq "having rebuilt nothing" "rebuilt for: nothing" "$OUTPUT"
 
-# --- callers of new behaviour in older commands -----------------------------------------
+# --- callers of new behavior in older commands -----------------------------------------
 box omarchy46-callers
 # omarchy-dictation-hex stops Hex and pastes its transcript with
 # `omarchy-clipboard-paste-text --universal` (bin/omarchy-dictation-hex@v4.6.0-rc2:52).
@@ -577,9 +577,9 @@ echo "#7aa2f7" >"$XDG_STATE_HOME/haseen/current/theme/keyboard.rgb"
 EFFECT="$ROOT/sys/bus/hid/drivers/razerkbd/0003:1532:028A.0001/matrix_effect_static"
 : >"$EFFECT"
 capture "$OMA/omarchy-theme-set-keyboard-razer" --dry-run
-assert_eq "a dry run names the colour" "DRYRUN: write $EFFECT: static colour 7aa2f7" "$OUTPUT"
+assert_eq "a dry run names the color" "DRYRUN: write $EFFECT: static color 7aa2f7" "$OUTPUT"
 "$OMA/omarchy-theme-set-keyboard-razer"
-assert_eq "the keyboard gets the colour's three bytes" "7a a2 f7" "$(od -An -tx1 "$EFFECT" | xargs)"
+assert_eq "the keyboard gets the color's three bytes" "7a a2 f7" "$(od -An -tx1 "$EFFECT" | xargs)"
 stub hyprctl 'case "$*" in "status -j") echo "{\"configProvider\":\"lua\"}" ;;
 "monitors all -j") echo "[{\"name\":\"DP-1\",\"description\":\"Dell Inc. U2723QE ABC123\"}]" ;;
 "-j getoption animations:enabled") echo "{\"bool\":${ANIM:-true}}" ;; *) exit 1 ;; esac'

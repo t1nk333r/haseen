@@ -2,7 +2,7 @@
 # omarchy-setup-direct-boot — toggle a firmware (UEFI) boot entry that starts
 # the unified kernel image directly, skipping the bootloader menu. Adapted
 # from Omarchy bin/omarchy-setup-direct-boot (MIT, Copyright (c) David Heinemeier Hansson):
-# the entry is labelled haseen and removing it also
+# the entry is labeled haseen and removing it also
 # removes an Omarchy entry left from before; the UKI is Omarchy's when the
 # ESP has one, else the running kernel's (its mkinitcpio preset's
 # default_uki), looked for on the ESP preflight finds instead of a fixed

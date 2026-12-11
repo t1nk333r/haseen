@@ -67,7 +67,7 @@ test-battery.sh
 `XDG_RUNTIME_DIR` and `TMPDIR`, a dead session bus, offscreen Qt.) Each
 signature follows from the ignored SIGINT:
 
-- the fake recorder never finalises, so `stop_recording`
+- the fake recorder never finalizes, so `stop_recording`
   (`bin/haseen-capture-screenrecord:133-141`) waits its 50 rounds, kills it
   and the file keeps only `started`; the flag is still removed and "saved"
   still notified, which is why only that check failed in `hq6-full.log`;
@@ -76,7 +76,7 @@ signature follows from the ignored SIGINT:
 - with `NOTE_FAIL=hang` the sender's `stop_note` and `wait`
   (`bin/haseen-notification-send`, the not-shown branch) wait out the fake's
   10 s loop, longer than the scenario's 4000 ms, so the shell still has the
-  countdown armed, not cancelled, nothing undelivered: `true false 0`.
+  countdown armed, not canceled, nothing undelivered: `true false 0`.
 
 CPU load does not cause them. Before the fix, with SIGINT at its default
 and the CPU saturated, the same files passed every run (counts under
@@ -237,13 +237,13 @@ without `finalised`, 0 forced kills, slowest stop 340 ms.
 - The engine scenarios in `test-battery.sh` still observe fixed windows from
   the shell's start; a machine stalled for seconds could still miss a step.
 - A test run with SIGINT ignored and no `env --default-signal` (coreutils
-  older than 8.31) keeps the old behaviour.
+  older than 8.31) keeps the old behavior.
 
 ## Amendment 2026-10-21: the test job's time limit
 
 CI's `test` job ran 67 minutes at 912a682 and 85-88 minutes at 0f6c4d5,
 0fe087d and PR #53's head 51d883b. Main's run for ed84608 (plan 099, which
-adds a cargo build and 49 Rust tests) was cancelled at the job's 90-minute
+adds a cargo build and 49 Rust tests) was canceled at the job's 90-minute
 `timeout-minutes` while in `test-vapt.sh`, with no failure logged before it
 (run 39613979814). The limit is now 150 minutes
 (`.github/workflows/ci.yml`), and `handoff.md` says so. Splitting the job

@@ -95,7 +95,7 @@ rc=0
 
 ### Rejected
 
-- **Installing `matugen`.** It is optional in the Arch package, and it does runtime wallpaper colour generation, which is against §6. Apply prints a hint pointing at `pacman -Si dms-shell` instead.
+- **Installing `matugen`.** It is optional in the Arch package, and it does runtime wallpaper color generation, which is against §6. Apply prints a hint pointing at `pacman -Si dms-shell` instead.
 - **Enabling DMS DMS's way** (`systemctl --user add-wants hyprland-session.target dms`, `core/internal/distros/base.go:571-584`). haseen uses the unit's own `WantedBy=graphical-session.target` through `enable`. `disable` removes every symlink to the unit, so a user's earlier `add-wants` is cleaned up too.
 - **A `packages.txt`.** The runner's `pkg_install` cannot pass `--assume-installed`.
 - **Putting the drop-in in `/etc/systemd/user/`.** That is admin territory. The architecture places haseen's user units under `PREFIX/lib/systemd/user`, and systemd merges `dms.service.d/` across unit paths, as the smoke above verifies.

@@ -32,7 +32,7 @@ function isoWeek(year, month, day) {
     return Math.ceil(((d - yearStart) / 86400000 + 1) / 7);
 }
 
-// (year, month + delta) normalised -> { year, month }.
+// (year, month + delta) normalized -> { year, month }.
 function shiftMonth(year, month, delta) {
     const total = year * 12 + month + Math.round(Number(delta) || 0);
     return {

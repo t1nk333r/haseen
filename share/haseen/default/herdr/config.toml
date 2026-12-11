@@ -5,7 +5,7 @@
 # the owner's own changes from his private dotfiles (waydots, relicensed MIT).
 #
 # herdr is haseen's default multiplexer: `[omarchy]` ships it at Apache-2.0
-# (the AUR build is AGPL-3.0-or-later, a different licence — see plan notes).
+# (the AUR build is AGPL-3.0-or-later, a different license — see plan notes).
 # tmux stays installed as the portable fallback, and every binding below is
 # annotated with the tmux command it replaces, because that keymap is the one
 # in the owner's fingers. The mapping is:
@@ -22,7 +22,7 @@ onboarding = false
 [theme]
 # tmux ran on the terminal's own palette (bg=default, fg=default, ANSI blue
 # accents). That is also how haseen themes the multiplexer: `haseen theme set`
-# renders the terminal's colours, and herdr inherits them. No hex here.
+# renders the terminal's colors, and herdr inherits them. No hex here.
 name = "terminal"
 
 [theme.custom]

@@ -37,7 +37,7 @@ git's view of the remote is old too, which is the fact that explains a
   whoever ran the clone, pull or fetch. Both dates sitting days back is the
   whole story: the checkout and git's idea of the remote are the same age, so
   `behind` cannot be trusted and `git fetch` is the next step.
-- No threshold and no judgement: a fresh install from a fresh clone prints the
+- No threshold and no judgment: a fresh install from a fresh clone prints the
   same date twice and looks correct; an old one prints two old dates.
 - A tree without `.git/FETCH_HEAD` (a tarball, a `git` that cannot answer)
   prints no line, exactly as plan 136's two lines already behave.

@@ -36,7 +36,7 @@
     row never pushes its label sideways.
 - **Lock** (`haseen.lock/LockView.qml:24-45,120-200`): Omarchy's field —
   381 x 67 px, a 3 px outline in `[lock]`'s border-active / border /
-  border-error colour, the `[lock]` fill, a heading*1.125 label, password dots
+  border-error color, the `[lock]` fill, a heading*1.125 label, password dots
   at heading*1.33 with heading*0.19 letter spacing that shrink to fit rather
   than clip, and the failure shown in the field in italic
   (`shell/plugins/lock/LockView.qml:22-40,125-215`). Replaced `Theme.surface`,
@@ -87,7 +87,7 @@ locking IO over SSH would need the owner's password to unlock.
   through its own models, and Omarchy's QML would drag Omarchy's services in.
   The card and the row controls are shared; the rollout is plan 121.
 - **Omarchy's upper-case section labels** ("OUTPUT"): the text is translated,
-  and Arabic has no case to raise. The header's weight and colour is what the
+  and Arabic has no case to raise. The header's weight and color is what the
   eye reads.
 - **Removing the lock's clock**: Omarchy 4.5's lock is a blurred wallpaper and
   a password field only. haseen's clock and date stay — they are the owner's

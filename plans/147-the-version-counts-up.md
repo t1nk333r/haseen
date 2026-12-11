@@ -7,7 +7,7 @@
 - **Risk**: LOW. The installed tree's `VERSION` gains a suffix the version
   checks already ignore (they read the leading `x.y.z`); the checkout's file,
   the sidecar release named after it and every test that reads it are
-  unchanged. The branch note is a warning on stderr and changes no behaviour.
+  unchanged. The branch note is a warning on stderr and changes no behavior.
 - **Depends on**: 134 (`haseen update haseen` and the install stamp), 136 (the
   banner names the checkout)
 - **Category**: install, ergonomics

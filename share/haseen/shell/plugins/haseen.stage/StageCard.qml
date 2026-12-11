@@ -82,7 +82,7 @@ Item {
         }
     }
 
-    // The window's edge: a hairline of the text colour, so a dark window
+    // The window's edge: a hairline of the text color, so a dark window
     // does not sink into a dark wallpaper.
     Rectangle {
         anchors.fill: parent

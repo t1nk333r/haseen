@@ -187,7 +187,7 @@ timer.
 
 `haseen.omarr/UPSTREAM.md` (per-list seeding under Notifications, a
 qBittorrent login entry) and `haseen.todoist/UPSTREAM.md` (one queue for
-close, edit and delete, the bar count's mode) describe the new behaviour.
+close, edit and delete, the bar count's mode) describe the new behavior.
 
 ## Review
 

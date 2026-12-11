@@ -43,7 +43,7 @@ the haseen notification server.
   `$XDG_STATE_HOME/haseen/prayers/`. It plays the chime with pw-play, or with
   paplay as a fallback, and stays silent while the `dnd` flag is on. All
   writes go through common.sh (`run`, `write_user_file`).
-- Defaults: Riyadh's public city-centre coordinates (24.7136, 46.6753),
+- Defaults: Riyadh's public city-center coordinates (24.7136, 46.6753),
   `Asia/Riyadh`, method 4 Umm al-Qura, English. All other defaults are
   upstream's. Notifications are off by default, as upstream has them.
 

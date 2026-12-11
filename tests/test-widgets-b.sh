@@ -49,7 +49,7 @@ done
 assert_eq "weather location defaults to automatic (GeoClue, else IP)" "" "$(jq -r '.settings.location.default' "$PLUGINS/haseen.weather/manifest.json")"
 
 # --- theme tokens and timers ---------------------------------------------------
-assert_eq "no hex colour literals" "" "$(grep -rnE '"#[0-9a-fA-F]{3,8}"' "${DIRS[@]}" || true)"
+assert_eq "no hex color literals" "" "$(grep -rnE '"#[0-9a-fA-F]{3,8}"' "${DIRS[@]}" || true)"
 assert_eq "bar widgets use Theme.barForeground, never Theme.foreground" "" \
     "$(grep -n 'Theme\.foreground' "$PLUGINS"/haseen.{weather,bluetooth,network}/Widget.qml || true)"
 # No Timer outside the network panel (Omarchy port, samples only while open)

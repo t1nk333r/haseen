@@ -13,7 +13,7 @@ omarchy_help "Usage: omarchy-drive-select [drives]
 
 haseen's answer to Omarchy's command: haseen drive select with the drives
 (newline- or space-separated) as separate arguments. Prints the device path
-chosen; exits 1 when the pick is cancelled." "$@"
+chosen; exits 1 when the pick is canceled." "$@"
 
 devices=()
 for arg in "$@"; do

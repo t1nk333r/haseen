@@ -22,7 +22,7 @@
 //! short MPL-2.0 lines quoted below are citations, not code wootingd runs.
 //!
 //! Some command ordinals and sizes are also known from
-//! github.com/clemenscodes/wootswitch, which publishes no licence: it is a
+//! github.com/clemenscodes/wootswitch, which publishes no license: it is a
 //! source of facts only (a number, a byte position), and nothing of its text
 //! is quoted or copied here.
 //!
@@ -218,7 +218,7 @@ pub const STATUS_ERROR: u8 = 0xFF;
 // The rest are ordinals of the community's reverse-engineered command list:
 // 3, 7, 11 and 23 as WootingProfileSwitcher/src/lib.rs:15-18 defines them,
 // 1 and 23 as ApeironTsuka/wooting-sdk keyboard.js:13 and :21 do, and 38, 39,
-// 48 and 55 as facts from wootswitch's list (no licence; ordinals only).
+// 48 and 55 as facts from wootswitch's list (no license; ordinals only).
 // Their names here are haseen's own, chosen for what each answers on this
 // keyboard; none is that list's. What each command answers is marked PROBED.
 /// GetVersion. ApeironTsuka/wooting-sdk keyboard.js:13 (GetVersion is 1).
@@ -266,7 +266,7 @@ pub const CMD_SLOT_KEYMAP: u8 = 48;
 pub const CMD_SLOT_CONTENT: u8 = 39;
 /// Reads a slot's name: ordinal 55 in wootswitch's list (a fact; no code
 /// taken). PROBED: answers the name as protobuf (`protobuf_bytes`). The
-/// profile colour in the same payload is plan 153's (`ProfileMeta`).
+/// profile color in the same payload is plan 153's (`ProfileMeta`).
 pub const CMD_SLOT_NAME: u8 = 55;
 
 /// Upper bound of the slot-range probe (`Device::profile_range`): the range
@@ -308,7 +308,7 @@ pub fn frame(arm: bool, command: u8, params: [u8; 4]) -> [u8; COMMAND_SIZE] {
 /// heap-allocated on the hot path (the poll loop runs this every tick).
 /// PROBED 2.14.1: a payload of up to 26 bytes comes in report 1 (33 bytes
 /// read), a longer one in report 2 (63 bytes read: slot metadata with a name
-/// and a colour), which `MAX_REPLY` holds whole.
+/// and a color), which `MAX_REPLY` holds whole.
 pub struct Reply {
     pub buf: [u8; MAX_REPLY],
     pub len: usize,
@@ -459,7 +459,7 @@ pub fn protobuf_varint(payload: &[u8], field: u64) -> Option<u64> {
     None
 }
 
-/// A stored distance in hundredths of a millimetre, rounded to the 0.05 mm
+/// A stored distance in hundredths of a millimeter, rounded to the 0.05 mm
 /// step Wootility offers. Two encodings occur, both spanning 0 to 4 mm
 /// (OpenKeyboard docs/wooting.md:166-167): precise, 0x4000..=0x7FFF over
 /// 0x3FFF steps, and legacy, 0..=0xFF over 255. Anything else is not a
@@ -494,10 +494,10 @@ pub fn travel_hundredths(raw: u64) -> Option<u16> {
 /// Trigger (commands 0x31 and 0x3D, not read) overrides them.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct ProfileSettings {
-    /// Actuation point, hundredths of a millimetre (`travel_hundredths`).
+    /// Actuation point, hundredths of a millimeter (`travel_hundredths`).
     pub actuation: Option<u16>,
     pub rapid_trigger: Option<bool>,
-    /// Rapid Trigger sensitivity, hundredths of a millimetre.
+    /// Rapid Trigger sensitivity, hundredths of a millimeter.
     pub sensitivity: Option<u16>,
     /// Continuous Rapid Trigger. Stored inverted: field 7 is 1 when it is off.
     pub continuous: Option<bool>,
@@ -536,7 +536,7 @@ impl ProfileSettings {
 }
 
 /// What the `CMD_SLOT_NAME` (55, 0x37) payload says about a profile: field 1
-/// the name, field 2 a colour message whose fields 1, 2 and 3 are red, green
+/// the name, field 2 a color message whose fields 1, 2 and 3 are red, green
 /// and blue (OpenKeyboard docs/wooting.md:115-121); field 3, the icon, is not
 /// read.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -547,12 +547,12 @@ pub struct ProfileMeta {
 
 impl ProfileMeta {
     /// PROBED 2.14.1: slot 2 of this 60HE+ answers `0a 07 "Firefly" 12 08 08
-    /// ff 01 10 d4 01 18 5c 1a 0c "woot:p:black"`, colour (255, 212, 92); its
-    /// other two profiles carry no colour message at all.
+    /// ff 01 10 d4 01 18 5c 1a 0c "woot:p:black"`, color (255, 212, 92); its
+    /// other two profiles carry no color message at all.
     pub fn decode(payload: &[u8], truncated: bool) -> ProfileMeta {
         let name = protobuf_bytes(payload, 1, truncated)
             .map(|bytes| String::from_utf8_lossy(bytes).trim().to_string());
-        // A colour cut short by the transport is not a colour, so it is read
+        // A color cut short by the transport is not a color, so it is read
         // only when whole. Inside it a missing component is 0, as protobuf
         // leaves zero values out.
         let color = protobuf_bytes(payload, 2, false).and_then(|message| {
@@ -760,7 +760,7 @@ mod tests {
         assert_eq!(protobuf_bytes(&[0x0D, 1, 2], 1, false), None);
     }
 
-    // --- plan 153: profile settings and colour ---------------------------------
+    // --- plan 153: profile settings and color ---------------------------------
     // The SLOT_* captures are this 60HE+'s replies on firmware 2.14.1, read
     // with commands 39 and 55 alone.
 
@@ -873,7 +873,7 @@ mod tests {
     }
 
     #[test]
-    fn metadata_carries_the_colour_when_whole() {
+    fn metadata_carries_the_color_when_whole() {
         let mut firefly = vec![0x0A, 0x07];
         firefly.extend_from_slice(b"Firefly");
         firefly.extend_from_slice(&[0x12, 0x08, 0x08, 0xFF, 0x01, 0x10, 0xD4, 0x01, 0x18, 0x5C]);
@@ -883,7 +883,7 @@ mod tests {
         assert_eq!(meta.name.as_deref(), Some("Firefly"));
         assert_eq!(meta.color, Some((255, 212, 92)));
 
-        // Slot 0 as it reads: a name and an icon, no colour.
+        // Slot 0 as it reads: a name and an icon, no color.
         let mut typing = vec![0x0A, 0x10];
         typing.extend_from_slice(b"1 Typing Profile");
         typing.extend_from_slice(&[0x1A, 0x0C]);
@@ -891,10 +891,10 @@ mod tests {
         let meta = ProfileMeta::decode(&typing, false);
         assert_eq!((meta.name.as_deref(), meta.color), (Some("1 Typing Profile"), None));
 
-        // A zero component left out is 0; a value past 255 is no colour.
+        // A zero component left out is 0; a value past 255 is no color.
         assert_eq!(ProfileMeta::decode(&[0x12, 0x03, 0x08, 0xFF, 0x01], false).color, Some((255, 0, 0)));
         assert_eq!(ProfileMeta::decode(&[0x12, 0x03, 0x08, 0x80, 0x02], false).color, None);
-        // Cut by the transport inside the colour: the name survives, the colour does not.
+        // Cut by the transport inside the color: the name survives, the color does not.
         let meta = ProfileMeta::decode(&firefly[..14], true);
         assert_eq!((meta.name.as_deref(), meta.color), (Some("Firefly"), None));
         assert_eq!(ProfileMeta::decode(&[], false), ProfileMeta::default());

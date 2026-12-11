@@ -1,8 +1,8 @@
 # shellcheck shell=bash
-# catalog.sh — the app catalogue behind `haseen install|remove`. Sourced,
+# catalog.sh — the app catalog behind `haseen install|remove`. Sourced,
 # never executed.
 #
-# Catalogue: share/haseen/default/catalog.json (plan 017). Every entry has
+# Catalog: share/haseen/default/catalog.json (plan 017). Every entry has
 # id, category, label, icon, source (flatpak|pacman|aur|omarchy|mise), ref and an
 # optional `when` bash guard. Extras: `family` (fonts), `layer` (installed by
 # applying that haseen layer), `needs` (pacman packages a mise toolchain
@@ -45,7 +45,7 @@ HASEEN_EXE="${HASEEN_BIN:+$HASEEN_BIN/}haseen"
 flatpak_user_dir() { printf '%s\n' "${XDG_DATA_HOME:-$HOME/.local/share}/flatpak"; }
 mise_data_dir() { printf '%s\n' "${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}"; }
 
-# --- catalogue lookups --------------------------------------------------------
+# --- catalog lookups --------------------------------------------------------
 
 # catalog_field ID FIELD — one field of entry ID ("" when absent). Arrays are
 # printed one element per line.
@@ -65,7 +65,7 @@ catalog_resolve() {
          | select((.id | ascii_downcase) == $n or (.label | ascii_downcase) == $n
                   or ((.ref | ascii_downcase) | split(" ") | index($n)))
         ][0].id // empty' "$HASEEN_CATALOG")"
-    [[ -n $id ]] || die "'$name' is not in the catalogue${category:+ ($category)}. List: haseen install app --list${category:+ $category}"
+    [[ -n $id ]] || die "'$name' is not in the catalog${category:+ ($category)}. List: haseen install app --list${category:+ $category}"
     printf '%s\n' "$id"
 }
 
@@ -397,7 +397,7 @@ catalog_install() {
         ((${#needs[@]} == 0)) || pkg_install "${needs[@]}"
         mise_install_tools "${refs[@]}"
         ;;
-    *) die "catalogue entry $id has unknown source '$source'" ;;
+    *) die "catalog entry $id has unknown source '$source'" ;;
     esac
     catalog_post_install "$id"
     [[ -z $family ]] || font_apply "$family"
@@ -421,6 +421,6 @@ catalog_remove() {
         fi
         ;;
     mise) mise_remove_tools "${refs[@]}" ;;
-    *) die "catalogue entry $id has unknown source '$source'" ;;
+    *) die "catalog entry $id has unknown source '$source'" ;;
     esac
 }

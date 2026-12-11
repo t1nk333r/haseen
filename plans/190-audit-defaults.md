@@ -83,7 +83,7 @@ only while fcitx5 is stopped, since a running fcitx5 can save its own
 settings over it.
 
 **Tests.** `tests/test-seeds.sh`: the seeded trigger is `Super+i` and not
-`Control+space`. `tests/test-mux.sh`: every fcitx5 trigger key, normalised
+`Control+space`. `tests/test-mux.sh`: every fcitx5 trigger key, normalized
 with herdr's prefix and tmux's `prefix`/`prefix2`, is none of them.
 `tests/test-keybinds.sh`: every fcitx5 trigger key, written as Hyprland's
 combo, is not a shipped bind. On main the seeds and mux checks fail, and so

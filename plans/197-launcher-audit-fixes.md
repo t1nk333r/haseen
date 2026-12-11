@@ -5,7 +5,7 @@
 - **Priority**: P2
 - **Effort**: M
 - **Risk**: LOW. Each fix is local to one plugin or widget. Two change
-  behaviour on purpose: `%` followed by `-` is now a percentage and then a
+  behavior on purpose: `%` followed by `-` is now a percentage and then a
   subtraction, so modulo by a negative number needs brackets; and the
   session panel's power rows now run `haseen system`, which closes the apps
   first, as the menu's System rows always have.
@@ -106,7 +106,7 @@ zero delta each step down, and each eighth of a notch steps a full 5 %.
 **Rejected.** Scaling one step by `delta / 120`: the snapped sliders
 (TrackBar with `steps`) would round small fractions away again.
 
-## 5. haseen.kblayout coloured its xkb-id column from a property plan 121 removed
+## 5. haseen.kblayout colored its xkb-id column from a property plan 121 removed
 
 `color: Theme.subtle(row.fill)` (`haseen.kblayout/Panel.qml:123`) read a
 `fill` property that 1df7f929 (plan 121) removed, so `subtle()` got
@@ -129,7 +129,7 @@ read in Settings and `haseen plugin info`, and the header comment
 (`haseen.menu/Panel.qml:17`) said "a card centred over the dimmed screen";
 plan 123 removed the dim on purpose (`Panel.qml:1076-1080`).
 
-**Fix.** Both now say a card centred over the desktop, which a click
+**Fix.** Both now say a card centered over the desktop, which a click
 outside closes, with no dim; the header points at plan 123.
 
 **Test.** `tests/test-surfaces.sh` asserts neither text says "dimmed".
@@ -149,7 +149,7 @@ with an empty query its results are all 1870 entries. On main, 1000.
 
 The manifest types it `"string"` (`haseen.session/manifest.json:20`), and
 haseen.settings stores a string setting as typed text
-(`haseen.settings/Model.js:152`), but the panel honoured only boolean
+(`haseen.settings/Model.js:152`), but the panel honored only boolean
 `false` (`Panel.qml:77`) and a JSON array (`Panel.qml:89`). The documented
 "false" and "a list of ids or labels" did nothing from the Settings panel.
 
@@ -272,7 +272,7 @@ dates give null. The panel must call the helper.
 
 The independent Sonnet reviewer approved the first round with two nits and
 no blocking or should-fix finding. Both were taken. The menu panel's header
-comment, reworded for finding 6, ran past the width of its neighbours and
+comment, reworded for finding 6, ran past the width of its neighbors and
 is re-wrapped. The seeded adhan fuzz skips the Asr comparison whenever the
 engine flags Asr as approximate, so a flag set by mistake would hide a real
 mismatch; the reviewer swept 13,500 cases up to 66 degrees without a false

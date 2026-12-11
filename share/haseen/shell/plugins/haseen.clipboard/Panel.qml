@@ -7,7 +7,7 @@ import "Cliphist.js" as Cliphist
 import "../haseen.menu" as Menu
 
 // Clipboard history (cliphist), newest first, on Omarchy's clipboard card
-// (shell/plugins/clipboard/Clipboard.qml, plan 223): centred over the
+// (shell/plugins/clipboard/Clipboard.qml, plan 223): centered over the
 // desktop, 875 x 600, the list on the left and the selected entry in full on
 // the right behind a hairline. No dim behind it (owner, 2026-10-25, plan
 // 123). Type to search; Up/Down (Tab) move, Home and End jump; Enter pastes
@@ -350,7 +350,7 @@ Item {
 
             // A borderless heading-size query line, "Search clipboard…" at
             // 0.58 until you type (Clipboard.qml:430-446). The clear-all
-            // confirm takes its place in the urgent colour.
+            // confirm takes its place in the urgent color.
             Item {
                 width: parent.width
                 height: MenuMetrics.headerHeight

@@ -1,4 +1,4 @@
-// Ported from Go (Copyright 2009 The Go Authors; BSD-3-Clause, the licence
+// Ported from Go (Copyright 2009 The Go Authors; BSD-3-Clause, the license
 // in core/palette/LICENSE-GO).
 //! Decoded images in the shapes Go's decoders return them, because the
 //! scaler treats each shape differently (golang.org/x/image/draw has a fast
@@ -181,7 +181,7 @@ impl Image {
         }
     }
 
-    /// The premultiplied 16-bit colour Go's scaler reads for this pixel, by
+    /// The premultiplied 16-bit color Go's scaler reads for this pixel, by
     /// the same integer arithmetic as the path it takes for this type.
     #[inline]
     pub fn rgba16(&self, x: usize, y: usize) -> [u32; 4] {

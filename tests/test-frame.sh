@@ -10,7 +10,7 @@
 [[ -v TESTS_RUN ]] || { echo "run it as: tests/run.sh ${BASH_SOURCE[0]}" >&2; return 2 2>/dev/null || exit 2; }
 # Screen frame, transparent bar, chevron tray (plan 015): the `haseen bar …`
 # commands (dry-run purity, shell.json persistence, IPC calls), the
-# wallpaper-sampling text colour script, and the contracts between the CLI
+# wallpaper-sampling text color script, and the contracts between the CLI
 # and the QML (IPC function names, positions, frame surfaces).
 
 SHELL_DIR="$HASEEN_PATH/shell"
@@ -283,7 +283,7 @@ assert_eq "toggle saves nothing" no "$([[ -e $(CFG) ]] && echo yes || echo no)"
 capture haseen bar toggle now
 assert_status "toggle takes no argument" 2 "$STATUS"
 
-# --- text colour: wallpaper decisions -----------------------------------------
+# --- text color: wallpaper decisions -----------------------------------------
 sandbox frame-textcolor
 W="$SANDBOX/wall"
 mkdir -p "$W"
@@ -296,7 +296,7 @@ if command -v magick >/dev/null; then
     tc top 28 "$FG" "$BG" --background "$W/dark.ppm" --screen 160x90
     assert_eq "dark wallpaper keeps the light theme text" "$FG" "$OUTPUT"
     tc top 28 "$FG" "$BG" --background "$W/light.ppm" --screen 160x90
-    assert_eq "light wallpaper takes the contrast colour" "$BG" "$OUTPUT"
+    assert_eq "light wallpaper takes the contrast color" "$BG" "$OUTPUT"
     tc top 10 "$FG" "$BG" --background "$W/top-dark.ppm" --screen 160x90
     assert_eq "top bar samples the top strip (dark)" "$FG" "$OUTPUT"
     tc bottom 10 "$FG" "$BG" --background "$W/top-dark.ppm" --screen 160x90
@@ -327,7 +327,7 @@ assert_eq "missing wallpaper falls back" "$FG" "$OUTPUT"
 tc diagonal 28 "$FG" "$BG" --background "$W/light.ppm" --screen 160x90
 assert_eq "bad position falls back" "$FG" "$OUTPUT"
 tc top 28 "dcd7ba" "$BG" --background "$W/light.ppm" --screen 160x90
-assert_eq "bad text colour is echoed back (nothing better known)" "dcd7ba" "$OUTPUT"
+assert_eq "bad text color is echoed back (nothing better known)" "dcd7ba" "$OUTPUT"
 tc top 28 "$FG" "$BG" --background "$W/light.ppm"
 assert_eq "no screen size (hyprctl stubbed) falls back" "$FG" "$OUTPUT"
 assert_dry_pure "text-color never runs a stubbed binary visibly" "$OUTPUT"
@@ -360,7 +360,7 @@ assert_contains "corner rows take no input" "$corners" "mask: Region {}"
 assert_contains "corner rows sit inside the free area" "$corners" "exclusiveZone: 0"
 assert_contains "bar can turn transparent (alpha surface)" "$(cat "$SHELL_DIR/Bar.qml")" "surfaceFormat.opaque: false"
 assert_contains "strips can turn transparent (alpha surface)" "$edge" "surfaceFormat.opaque: false"
-assert_contains "transparent text colour reaches widgets" "$(cat "$SHELL_DIR/Haseen/Theme.qml")" "property color barForeground: foreground"
-assert_contains "text colour script is the one the shell runs" "$(cat "$SHELL_DIR/FrameTextColor.qml")" '"/../../bin/haseen-bar-text-color"'
-assert_eq "no hex colour literals in frame/bar QML" "" \
+assert_contains "transparent text color reaches widgets" "$(cat "$SHELL_DIR/Haseen/Theme.qml")" "property color barForeground: foreground"
+assert_contains "text color script is the one the shell runs" "$(cat "$SHELL_DIR/FrameTextColor.qml")" '"/../../bin/haseen-bar-text-color"'
+assert_eq "no hex color literals in frame/bar QML" "" \
     "$(grep -nE '"#[0-9a-fA-F]{3,8}"' "$SHELL_DIR"/{Bar,BarSection,Frame,FrameEdge,FrameCorners,FrameCorner,FrameTextColor}.qml || true)"

@@ -1,7 +1,7 @@
 ---
 name: haseen
 description: >
-  REQUIRED for end-user customisation of a haseen desktop (Hyprland Lua +
+  REQUIRED for end-user customization of a haseen desktop (Hyprland Lua +
   the haseen Quickshell shell on CachyOS or Arch). Use when editing
   ~/.config/hypr/*.lua, ~/.config/haseen/ (shell.json, ai.json, plugins/,
   themes/, themed/, hooks/), writing or changing a shell plugin (bar widget,
@@ -27,7 +27,7 @@ it for the user without breaking updates.
 - Any edit under `~/.config/hypr/` or `~/.config/haseen/`.
 - Bar layout, bar widgets, panels, a new shell plugin.
 - Keybindings, monitors, window rules, gaps, borders, animations.
-- Themes, colours, fonts, the shell's look.
+- Themes, colors, fonts, the shell's look.
 - The local AI endpoint (`~/.config/haseen/ai.json`).
 - Optional security tooling (`haseen vapt …`).
 - Running `haseen …` commands for the user.
@@ -41,7 +41,7 @@ Read the matching guide before you start:
 
 - [`plugins.md`](plugins.md): shell plugins (create, validate, enable, reload), the manifest, Theme tokens, resource rules.
 - [`hyprland.md`](hyprland.md): keybindings, monitors, window rules, look and feel in Lua.
-- [`theming.md`](theming.md): themes, colours, fonts, templates, hooks.
+- [`theming.md`](theming.md): themes, colors, fonts, templates, hooks.
 - [`ai.md`](ai.md): the local AI endpoint, `ai.json`, the `local` policy, the AI panel.
 - [`vapt.md`](vapt.md): optional VAPT groups, source opt-in, owned inventory, explicit usage/shell/local actions and the off-by-default Security workstation panel (terminal confirmation, never optimistic success).
 
@@ -70,8 +70,8 @@ Where changes go instead:
 | Hyprland on one machine only | `~/.config/hypr/hosts/<hostname>.lua`, named after `/etc/hostname` (haseen loads it when it exists; see hyprland.md) |
 | Bar layout, plugin settings, services | `~/.config/haseen/shell.json` |
 | A shell plugin | `~/.config/haseen/plugins/<id>/` |
-| A built-in plugin's behaviour | copy it to `~/.config/haseen/plugins/<same id>/`; the user copy wins |
-| Theme colours | `~/.config/haseen/themes/<name>/colors.toml` |
+| A built-in plugin's behavior | copy it to `~/.config/haseen/plugins/<same id>/`; the user copy wins |
+| Theme colors | `~/.config/haseen/themes/<name>/colors.toml` |
 | Extra themed app configs | `~/.config/haseen/themed/<file>.tpl` |
 | AI endpoints, policy | `~/.config/haseen/ai.json` |
 | Scripts on events | `~/.config/haseen/hooks/<event>.d/` (via `haseen hook install`) |
@@ -119,7 +119,7 @@ Every Omarchy command (`omarchy …`, `omarchy-*`) except the Apple-hardware
 ones is answered by haseen: the installer links haseen's copies into
 `/usr/local/bin`, ahead of an installed Omarchy's `/usr/bin` ones. Each one
 runs the haseen command that does the same job, a haseen port of Omarchy's
-script, or, when Omarchy's behaviour would break haseen (its pacman, Limine or
+script, or, when Omarchy's behavior would break haseen (its pacman, Limine or
 SDDM config, its own release machinery), prints why and the haseen way and
 fails. `omarchy commands` lists what each one does here. So an Omarchy plugin,
 keybind or habit (`omarchy-update`, `omarchy-restart-shell`,
@@ -210,7 +210,7 @@ plugin and offers to disable it, safe mode, the last good `shell.json`
 2. A setting? Edit the user-owned file from the table above, never `$HASEEN_PATH`.
 3. Something new on screen? Prefer a **panel** opened by a keybinding over an
    always-visible bar widget (haseen avoids clutter); follow `plugins.md`.
-4. Colours or fonts? `theming.md`; a custom theme, never a patched stock one.
+4. Colors or fonts? `theming.md`; a custom theme, never a patched stock one.
 5. Automation on theme change, boot or update? `haseen hook install`.
 6. Packages? Ask first; `sudo pacman -S …` in a terminal.
 

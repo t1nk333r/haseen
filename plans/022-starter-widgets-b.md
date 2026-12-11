@@ -51,7 +51,7 @@ These are the starter plugins the owner chose.
   - Discovery starts when the panel opens (or the adapter turns on) and stops in `Component.onDestruction`.
   - The debug hook is read-only (`state`).
 - **`haseen.network`** (extended):
-  - The widget colour is `Theme.barForeground` and a click opens the new panel.
+  - The widget color is `Theme.barForeground` and a click opens the new panel.
   - `Panel.qml` shows:
     - wired devices (connected with link speed, cable unplugged, or disconnected);
     - a Wi-Fi on/off switch (shows "Blocked" under rfkill);

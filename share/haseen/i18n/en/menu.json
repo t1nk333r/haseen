@@ -646,7 +646,7 @@
     "label": "Theme Generator"
   },
   "style.unlock": {
-    "description": "boot splash in the current theme's colours",
+    "description": "boot splash in the current theme's colors",
     "label": "Unlock"
   },
   "system": {

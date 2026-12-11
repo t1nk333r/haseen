@@ -24,7 +24,7 @@ every `aur:` entry went straight to paru or yay.
   3. the AUR, with a "last resort" warning.
 
   When no AUR helper exists, it installs paru from Chaotic-AUR. The lookups are read-only and fixture-aware (`pkg_enabled_repos`, `pkg_repo_has`, `pkg_source`).
-- All entry points already went through `pkg_install_aur`: manifest `aur:` lines, catalogue `"source": "aur"` apps, `haseen install aur`, and the gaming layer's 32-bit NVIDIA drivers. So the new order applies everywhere without changing those callers.
+- All entry points already went through `pkg_install_aur`: manifest `aur:` lines, catalog `"source": "aur"` apps, `haseen install aur`, and the gaming layer's 32-bit NVIDIA drivers. So the new order applies everywhere without changing those callers.
 - New layer `share/haseen/layers/chaotic`, ported from waydots `ensure_chaotic_aur`:
   - pinned key `EF925EA60F33D0CB85C44AD13056513887B78AEB`, checked by fingerprint on a real run;
   - lsign;

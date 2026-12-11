@@ -28,7 +28,7 @@ if grep -E -- "(^|[[:space:]])--enable-features=([^[:space:]]*,)?$feature([,:<[:
     exit 0
 fi
 if grep -E -- '(^|[[:space:]])--enable-features=' <<<"$args" >/dev/null; then
-    # Extend the list itself, ahead of any neighbouring switch or comment.
+    # Extend the list itself, ahead of any neighboring switch or comment.
     run sed -i --follow-symlinks -E \
         -e "s/^(([^#]*[[:space:]])?--enable-features=[^[:space:]#]*)/\\1,$feature/" \
         -e "s/--enable-features=,$feature/--enable-features=$feature/" "$conf"

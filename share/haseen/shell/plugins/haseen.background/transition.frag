@@ -66,7 +66,7 @@ float field(vec2 p) {
 }
 
 // Texture coordinates of a screen point in an image shown like swaybg's
-// fill: covering the screen, centred.
+// fill: covering the screen, centered.
 vec2 cover(vec2 uv, vec2 s) {
     return vec2(0.5) + (uv - vec2(0.5)) * s;
 }
@@ -122,11 +122,11 @@ float boost() {
 }
 
 // When a contagion cell turns, in 0..1 of the change.
-float contagionTime(vec2 cellCentre) {
+float contagionTime(vec2 cellCenter) {
     float aspect = resolution.x / resolution.y;
-    // Cell centre in screen heights, so a colony spreads at the same speed
+    // Cell center in screen heights, so a colony spreads at the same speed
     // across and down.
-    vec2 p = vec2(cellCentre.x / resolution.y, cellCentre.y / resolution.y);
+    vec2 p = vec2(cellCenter.x / resolution.y, cellCenter.y / resolution.y);
     // The noise field bends the space the colonies grow through, so their
     // fronts wander instead of growing as circles, and a finer noise
     // roughens them into fingers.
@@ -150,7 +150,7 @@ float contagionTime(vec2 cellCentre) {
         best = min(best, start + reach * (0.75 + 0.7 * rough));
     }
     // A little scatter per cell keeps the front ragged and crisp.
-    best += (rand2(cellCentre + vec2(seed)) - 0.5) * 0.02;
+    best += (rand2(cellCenter + vec2(seed)) - 0.5) * 0.02;
     // Squeeze the late part of the timeline so the last cells turn by 0.93
     // without breaking the fronts up: the curve keeps their order.
     best = 0.93 * (1.0 - exp(-1.6 * best)) / (1.0 - exp(-2.56));
@@ -174,21 +174,21 @@ void main() {
     }
 
     vec2 px = uv * resolution;
-    vec2 cellCentre = (floor(px / cell) + 0.5) * cell;
-    vec4 colour;
+    vec2 cellCenter = (floor(px / cell) + 0.5) * cell;
+    vec4 color;
 
     if (mode < 0.5) {
-        float turn = contagionTime(cellCentre);
+        float turn = contagionTime(cellCenter);
         float age = (progress - turn) / 0.04;
         if (age < 0.0) {
-            colour = before;
+            color = before;
         } else if (age < 1.0) {
             // Just switched: tinted, the tint draining quadratically.
             float heat = pow(1.0 - age, 2.0);
             vec3 lit = mix(glow.rgb, vec3(1.0), 0.3 * heat);
-            colour = vec4(mix(after.rgb, lit, 0.9 * heat), 1.0);
+            color = vec4(mix(after.rgb, lit, 0.9 * heat), 1.0);
         } else {
-            colour = after;
+            color = after;
         }
     } else {
         // One device pixel in the new image's texture units.
@@ -197,18 +197,18 @@ void main() {
         // at three scales: a cell by a strong edge turns first, a cell in a
         // flat sky last. A slow noise loosens the order so the fill spreads
         // in fronts rather than in rings.
-        vec2 cellUv = cover(cellCentre / resolution, newScale);
+        vec2 cellUv = cover(cellCenter / resolution, newScale);
         float gain = boost();
         float structure = gain * (0.45 * gradient(cellUv, onePx * 12.0, 3.5)
             + 0.35 * gradient(cellUv, onePx * 32.0, 5.0)
             + 0.2 * gradient(cellUv, onePx * 80.0, 6.5));
         float near = smoothstep(0.02, 0.3, structure);
-        float drift = field(cellCentre / resolution.y * 2.2 + vec2(seed * 0.23));
+        float drift = field(cellCenter / resolution.y * 2.2 + vec2(seed * 0.23));
         float turn = 0.34 + 0.56 * mix(1.0 - near, drift, 0.55);
-        turn += (rand2(cellCentre + vec2(seed)) - 0.5) * 0.01;
+        turn += (rand2(cellCenter + vec2(seed)) - 0.5) * 0.01;
         // The old image settles back a little while the line draws.
         vec3 base = progress < turn ? before.rgb * (1.0 - 0.1 * smoothstep(0.0, 0.3, progress)) : after.rgb;
-        colour = vec4(base, 1.0);
+        color = vec4(base, 1.0);
 
         // The line: the new image's strong edges, from a slightly blurred
         // copy so texture does not count, drawn in over the first 40 %
@@ -221,7 +221,7 @@ void main() {
         // alpha weighs the picture under the line once, and its rgb is not
         // scaled by it a second time.
         float line = edge * drawn * fade;
-        colour.rgb = colour.rgb * (1.0 - line * pencil.a) + pencil.rgb * line;
+        color.rgb = color.rgb * (1.0 - line * pencil.a) + pencil.rgb * line;
     }
-    fragColor = colour * qt_Opacity;
+    fragColor = color * qt_Opacity;
 }

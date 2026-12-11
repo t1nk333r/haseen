@@ -6,7 +6,7 @@ import Quickshell
 // haseen's mark (plan 059): `branding.mark` in shell.json, one of kufic,
 // shield or gate; anything else is kufic, the same rule as
 // share/haseen/lib/branding.sh. The files are SVGs filled with currentColor
-// (Widgets/BrandImage colours them) and a terminal logo per mark.
+// (Widgets/BrandImage colors them) and a terminal logo per mark.
 Singleton {
     id: root
 

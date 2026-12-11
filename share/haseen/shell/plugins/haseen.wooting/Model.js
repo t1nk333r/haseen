@@ -2,7 +2,7 @@
 // Pure view-model logic for the Wooting bar widget and panel (plan 099),
 // from the owner's t1nk33r.wooting (t1nk333r/haseen-wooting Model.js at
 // 184f6fa, MIT, Copyright (c) 2026 t1nk33r). The port left the logic
-// unchanged; plan 153 added each profile's settings and colour
+// unchanged; plan 153 added each profile's settings and color
 // (profileEntry, settingsParts). No Qt types below this line:
 // tests/model.test.js runs this file under plain node.
 //
@@ -85,7 +85,7 @@ function applyMessage(state, message) {
 }
 
 // One profile as the panel keeps it. The settings are the profile's own
-// (plan 153): millimetres or null, true, false or null, a #rrggbb colour or
+// (plan 153): millimeters or null, true, false or null, a #rrggbb color or
 // null. wootingd sends null for what the keyboard did not say, and anything
 // else it might send reads as unknown too, never as a wrong value.
 function profileEntry(entry) {
@@ -93,9 +93,9 @@ function profileEntry(entry) {
     slot: entry.slot,
     name: typeof entry.name === "string" ? entry.name : "",
     named: entry.named === true,
-    actuation: millimetres(entry.actuation),
+    actuation: millimeters(entry.actuation),
     rapidTrigger: flag(entry.rapidTrigger),
-    sensitivity: millimetres(entry.sensitivity),
+    sensitivity: millimeters(entry.sensitivity),
     continuous: flag(entry.continuous),
     tachyon: flag(entry.tachyon),
     color: typeof entry.color === "string" && /^#[0-9a-fA-F]{6}$/.test(entry.color)
@@ -104,7 +104,7 @@ function profileEntry(entry) {
 }
 
 // A key's travel is 0 to 4 mm on every Wooting board.
-function millimetres(value) {
+function millimeters(value) {
   return typeof value === "number" && isFinite(value) && value >= 0 && value <= 4 ? value : null
 }
 
@@ -113,7 +113,7 @@ function flag(value) {
 }
 
 // The profile's settings as short phrases for its row in the panel: English
-// with a %1 for the millimetres, translated where QML shows them. A value the
+// with a %1 for the millimeters, translated where QML shows them. A value the
 // keyboard did not report adds nothing. Continuous only qualifies a Rapid
 // Trigger that is on: the firmware keeps the flag either way.
 function settingsParts(profile) {
@@ -294,7 +294,7 @@ var NAME_MAX_CHARS = 12
 // the leading slot index, which the panel already marks with a checkmark, and
 // the word "Profile" on a profile indicator. Whatever survives is truncated.
 // Nothing here may return an empty string for a named profile, so each step
-// keeps its input when stripping would empty it - "Profile 3", the synthesised
+// keeps its input when stripping would empty it - "Profile 3", the synthesized
 // label for a nameless slot, has to stay legible.
 function shortName(name, maxChars) {
   var s = String(name === undefined || name === null ? "" : name).trim()

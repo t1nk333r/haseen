@@ -1,4 +1,4 @@
-# Plan 037: Default handlers (four places) and the catalogue's missing half
+# Plan 037: Default handlers (four places) and the catalog's missing half
 
 ## Status
 
@@ -16,7 +16,7 @@ haseen conflated *installable* with *default*. `share/haseen/default/catalog.jso
 was an install menu of 68 entries across 8 categories, and the only handler
 wiring was `export TERMINAL=foot` (`share/haseen/layers/desktop/layer.sh`). A
 GTK app asked to open a folder, an image or a terminal fell through to whatever
-`/usr/share` still carried from Omarchy. The catalogue had no file manager,
+`/usr/share` still carried from Omarchy. The catalog had no file manager,
 image viewer, video player or PDF reader, and no way to install `flea`, whose
 hard dependency on `omarchy` collides with `PKG_DENY`.
 
@@ -33,7 +33,7 @@ hard dependency on `omarchy` collides with `PKG_DENY`.
    `org.gnome.Papers.desktop`, 15 video types + `application/ogg` →
    `mpv.desktop`, 17 text/source types → `haseen-nvim.desktop`, http/https →
    `helium.desktop` (the browser the shell layer installs, plan 070). neovim
-   is the one program no default layer installs; it is in the catalogue. The
+   is the one program no default layer installs; it is in the catalog. The
    MIME coverage is Omarchy's list with two deltas: the image block is widened
    to everything `imv` declares, and `mailto=HEY.desktop` is dropped (a paid
    web app, not a desktop default).
@@ -67,7 +67,7 @@ hard dependency on `omarchy` collides with `PKG_DENY`.
    `~/.config/xdg-terminals.list`, and `editor` also claims the `text/*` set
    when its entry is installed.
 
-**Catalogue**: 8 → 13 categories (`files`, `media`, `document`, `utility`,
+**Catalog**: 8 → 13 categories (`files`, `media`, `document`, `utility`,
 `mobile`), 110 entries. Every `ref` was verified with `pacman -Si`, and every
 `.desktop` id was read out of the package.
 
@@ -85,7 +85,7 @@ omarchy-settings`, 4.0.4-1, read 2026-10-05: fontconfig, Limine entries
 (plan 002), mkinitcpio HOOKS (plan 033), sddm, fcitx, mimeapps.list, the
 terminal list) and what removal does (`haseen remove` runs `pacman -Rns`,
 which takes them out again unless another package needs them), then asks.
-`--yes` answers only for packages of a catalogue entry marked
+`--yes` answers only for packages of a catalog entry marked
 `"pullsOmarchy": true`, and refuses for any other. Under a sysroot,
 `var/lib/pacman/sync/NAME.deps` stands in for `pacman -Sp`.
 
@@ -116,7 +116,7 @@ which takes them out again unless another package needs them), then asks.
 - **An inline `sh -c '"$TERMINAL" -e yazi'` Exec line**: GLib and xdg-open
   parse Exec quoting differently; a command is one argv for both.
 - **A recorded closure constant for flea** (the first version): it went stale
-  with each omarchy release and covered only catalogue entries marked
+  with each omarchy release and covered only catalog entries marked
   `pullsOmarchy`, so `haseen install package learn-omarchy --yes` pulled
   omarchy in silently. It was chosen because querying pacman was thought to
   be privileged; `pacman -Sp` is not.

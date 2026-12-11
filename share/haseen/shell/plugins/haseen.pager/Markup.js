@@ -95,14 +95,14 @@ function hostname(value) { return Security.canonicalHostname(value) }
 function hostOf(url) { return Security.hostOf(url) }
 
 // A body that opens with a link to the sender's own origin is not a message
-// with a link in it - it is the sender labelling itself. Lift it out.
+// with a link in it - it is the sender labeling itself. Lift it out.
 function liftSource(body) {
   var text = Security.bounded(body, Security.MAX_BODY)
   var m = text.match(/^\s*<a\s+href="([^"]+)"[^>]*>([\s\S]*?)<\/a>\s*/i)
   if (!m) return { source: "", body: text }
   // The href is the origin, and it has to be one: an http(s) URL whose host
   // passes the same test every other link does. The label is the sender's text
-  // and never stands in for it - a `javascript:` or `data:` href labelled
+  // and never stands in for it - a `javascript:` or `data:` href labeled
   // "bank.example" names nothing (upstream 21bee67a4).
   var host = hostOf(m[1])
   if (!host) return { source: "", body: text }
@@ -122,7 +122,7 @@ function linkify(escaped) {
 }
 
 // The body as it should be drawn: rich text with only the permitted subset,
-// newlines honoured, and bare URLs made clickable when the sender did not
+// newlines honored, and bare URLs made clickable when the sender did not
 // already mark them up.
 function render(body) {
   var text = decodeEntities(body)
@@ -134,7 +134,7 @@ function render(body) {
 }
 
 // Flatten to one line, for a card that is not the one being read.
-// Strip only what the rich renderer recognises as markup; <String> and <3
+// Strip only what the rich renderer recognizes as markup; <String> and <3
 // remain literal. Undo our escaping once, without decoding the sender again.
 function oneLine(body) {
   var text = unescapeAllowed(escapeAll(decodeEntities(body)))
@@ -233,11 +233,11 @@ function regroup(row) {
 }
 
 // Qt's Text ignores `linkColor` for rich text - anchors come out in its own
-// default blue no matter what the property says - so the colour has to be in
+// default blue no matter what the property says - so the color has to be in
 // the markup itself. It cannot be baked in at store time: a notification
 // written under one theme is read back under whatever theme is current.
-function colourLinks(html, colour) {
-  if (!colour) return String(html || "")
+function colorLinks(html, color) {
+  if (!color) return String(html || "")
   return String(html || "").replace(/<a\s+href="([^"]*)"[^>]*>/gi,
-                                    '<a href="$1" style="color:' + colour + ';">')
+                                    '<a href="$1" style="color:' + color + ';">')
 }

@@ -1,4 +1,4 @@
-// Ported from Go (Copyright 2009 The Go Authors; BSD-3-Clause, the licence
+// Ported from Go (Copyright 2009 The Go Authors; BSD-3-Clause, the license
 // in core/palette/LICENSE-GO).
 //! The little JSON the palette needs: reading a cache entry, writing one, and
 //! Go's `%q` for the --json line and colors.toml. Hand-written, as the
@@ -230,7 +230,7 @@ pub fn quote(s: &str) -> String {
 }
 
 /// Go's `%q` (strconv.Quote) for the strings this program prints: seeds,
-/// mode names and hex colours, which are printable ASCII. Control
+/// mode names and hex colors, which are printable ASCII. Control
 /// characters and DEL are escaped as Go escapes them; other characters are
 /// written as they are, where Go would also escape the few non-ASCII
 /// characters it does not consider printable (only a mode name the user

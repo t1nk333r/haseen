@@ -141,7 +141,7 @@ Catalogs, in `share/haseen/i18n/`:
   `ar_AE`, which gives Arabic day and month names with Western digits (Qt
   6: `Qt.locale("ar_AE").zeroDigit` is `"0"`, `ar`/`ar_SA`/`ar_EG` give
   `"٠"`, checked offscreen), as Omarchy chose.
-- `<code>/shell.json`: the shell's strings, plus the catalogue's category
+- `<code>/shell.json`: the shell's strings, plus the catalog's category
   labels (`share/haseen/default/catalog.json`) and the keybind sheet's bind
   descriptions and sections (`share/haseen/default/hypr/*.lua`), which are
   data the shell shows.
@@ -176,7 +176,7 @@ they are panels. Plugins that own a window mirror its content themselves
   widgets' labels and tooltips are translated.
 - **Media transport and seek bars.** Previous/play/next and a playback
   position follow tape direction, not reading direction.
-- **Time-series graphs**, colour strips whose order is data, keyboard maps.
+- **Time-series graphs**, color strips whose order is data, keyboard maps.
 - **Omarchy and DMS plugin panels**: they were written for left to right; a
   4.5-era plugin reads `Commons.I18n.rightToLeft` and can mirror itself.
 - **Glyphs** are never flipped; directional ones (the menu's ›) are swapped
@@ -268,7 +268,7 @@ menu rows and 55 notification strings, all in `ar` (machine).
   nothing to route.
 - **The menu**: the shipped rows of `share/haseen/default/menu.jsonc`
   (label, title, description, by id), the About facts, the provider rows
-  (security, catalogue install/remove titles), and the commands provider in
+  (security, catalog install/remove titles), and the commands provider in
   the launcher. The English label stays searchable.
 - **The keybind sheet**: every description of the shipped binds and their
   sections (`share/haseen/default/hypr/*.lua`), including the four Lua
@@ -300,7 +300,7 @@ menu rows and 55 notification strings, all in `ar` (machine).
 - IPC replies, console and journal messages.
 - The greeter: it runs before login as the greeter user, who cannot read the
   user's language file.
-- The catalogue's app names and descriptions.
+- The catalog's app names and descriptions.
 - Service data inside panels: the security panel's evidence words
   (states, reasons, paths), omARR's and SABnzbd's status words
   (`downloading`, `queued`), Todoist's task text, VPN server names.
@@ -360,7 +360,7 @@ fallback notification popups, the OSD card, the lock view, the polkit
 dialog, the screensaver view, the keybind sheet, the tray menu, the
 indicators' and privacy dots' tooltips, the browser picker's card, the
 prayers bar tooltip (in the prayer names' language). Windows stay where
-they are (toasts top right, OSD bottom centre).
+they are (toasts top right, OSD bottom center).
 
 **Made mirror-aware by hand**:
 
@@ -419,7 +419,7 @@ sites, plus `horizontalCenterOffset`, `mapToItem` and assigned `.x`):
   (`x: Theme.gap`, the panel `columns·cell + 2·gap`); the pager's sharing
   offer and text cards and the notification card's column; themegen's
   stage frames (`x: -pad`, `width + 2·pad`) and `StageFrame`'s column; the
-  menu card, centred; the browser picker's click guard under its card.
+  menu card, centered; the browser picker's click guard under its card.
 - Already mirror-aware (they read `LayoutMirroring`): the switches
   (network, gestures, browser picker, omARR, prayers), `VolumeRow`,
   `PrayerSlider`, `GestureChoice`, the pager's held-list indent,
@@ -626,7 +626,7 @@ private `XDG_RUNTIME_DIR` and `TMPDIR`, `HASEEN_REQUIRE_ENGINE=1`), on
 - The menu's Setup › Language checkmark still compares the file's raw
   first line (`head -n1` in `share/haseen/default/menu.jsonc`), so a
   hand-edited CRLF or BOM file can tick English while the interface is
-  Arabic; `haseen language` always writes a clean file. Normalising it
+  Arabic; `haseen language` always writes a clean file. Normalizing it
   there means a third copy of `i18n_requested` in a menu guard.
 - haseen.prayers changed its default: its names now follow the interface
   language (setting `language`, default `Interface`); it was `English`

@@ -283,7 +283,7 @@ assert_contains "skill step 4: ok line" "$OUTPUT" "ok: alice.load (user:"
 capture haseen plugin enable alice.load
 assert_status "skill step 5: enable" 0 "$STATUS"
 assert_contains "skill step 5: in bar.right" "$(jq -c .bar.right "$HOME/.config/haseen/shell.json")" '"alice.load"'
-assert_eq "skill example uses no colour literal" "" "$(grep -E '"#[0-9a-fA-F]{3,8}"' <<<"$example" || true)"
+assert_eq "skill example uses no color literal" "" "$(grep -E '"#[0-9a-fA-F]{3,8}"' <<<"$example" || true)"
 assert_contains "skill example timer >= 2 s" "$example" "interval: 10000"
 
 # --- haseen ai skill install ---------------------------------------------------
@@ -343,5 +343,5 @@ assert_eq "user dir kept" "mine" "$(cat "$HOME/.agents/skills/haseen/SKILL.md")"
 sandbox aipanel-skill-env
 mkdir -p "$SANDBOX/codex-home" "$SANDBOX/claude-home"
 capture env CODEX_HOME="$SANDBOX/codex-home" CLAUDE_CONFIG_DIR="$SANDBOX/claude-home" haseen ai skill install --dry-run
-assert_contains "CODEX_HOME honoured" "$OUTPUT" "DRYRUN: ln -sfn $SKILL $SANDBOX/codex-home/skills/haseen"
-assert_contains "CLAUDE_CONFIG_DIR honoured" "$OUTPUT" "DRYRUN: ln -sfn $SKILL $SANDBOX/claude-home/skills/haseen"
+assert_contains "CODEX_HOME honored" "$OUTPUT" "DRYRUN: ln -sfn $SKILL $SANDBOX/codex-home/skills/haseen"
+assert_contains "CLAUDE_CONFIG_DIR honored" "$OUTPUT" "DRYRUN: ln -sfn $SKILL $SANDBOX/claude-home/skills/haseen"

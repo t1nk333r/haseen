@@ -13,8 +13,8 @@ Usage: haseen bar mist [on|off|toggle] [--dry-run]
 Sets bar.mist in $SHELL_USER_CONFIG (default: toggle), then tells the running
 shell. It is off by default and does nothing while the bar is solid
 (haseen bar transparent). On, a transparent bar whose wallpaper strip neither
-theme colour can read on gets a soft mist behind it, tinted with the bar's
-background, and keeps the theme's text colour (Omarchy 4.6, plan 211).
+theme color can read on gets a soft mist behind it, tinted with the bar's
+background, and keeps the theme's text color (Omarchy 4.6, plan 211).
 
 --no-apply   only save; used by the shell itself, which already applied it
 EOF

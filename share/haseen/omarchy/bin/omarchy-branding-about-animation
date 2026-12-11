@@ -31,9 +31,9 @@ fi
 # as it is wide.
 ESC=$'\e'
 # Bright white, so the band does not depend on how the terminal reads bold. Foot's
-# bold-text-in-bright brightens a bold regular colour into its bright counterpart,
-# which turns a bold green logo bright green — exactly the colour a bright green
-# band would have used, leaving a glint nobody can see. No regular colour
+# bold-text-in-bright brightens a bold regular color into its bright counterpart,
+# which turns a bold green logo bright green — exactly the color a bright green
+# band would have used, leaving a glint nobody can see. No regular color
 # brightens into bright white, so this one shows either way.
 SHEEN_BAND="${ESC}[1m${ESC}[97m"
 SHEEN_SLANT=2
@@ -47,10 +47,10 @@ SHEEN_REST_TICKS=8
 # shellcheck disable=SC2034
 SHEEN_POLL_FRAMES=20
 
-# A frame is one string holding every row of the logo, positioned and coloured,
+# A frame is one string holding every row of the logo, positioned and colored,
 # so a tick writes the whole logo at once and never shows it half drawn.
 compose_frame() {
-  local centre=$1
+  local center=$1
   local row line at from to frame=""
 
   for (( row = 0; row < SHEEN_ROWS; row++ )); do
@@ -59,7 +59,7 @@ compose_frame() {
     # Where the band crosses this row. Running off the right needs no clamp,
     # because a slice that starts past the end of a line is already empty, but a
     # negative offset would count from the end of it instead of off the left.
-    at=$(( centre - row * SHEEN_SLANT ))
+    at=$(( center - row * SHEEN_SLANT ))
     from=$(( at - SHEEN_HALF ))
     from=$(( from < 0 ? 0 : from ))
     to=$(( at + SHEEN_HALF + 1 ))
@@ -72,13 +72,13 @@ compose_frame() {
   SHEEN_COMPOSED=$frame
 }
 
-# Builds every frame up front: a tick that recomputed a logo's worth of colour
+# Builds every frame up front: a tick that recomputed a logo's worth of color
 # spans in bash would not hold the frame rate, and the sweep is the same every
 # time. Leaves them in SHEEN_FRAMES, and answers whether this logo can be
 # animated at all — one it cannot put back exactly as it found it is one to leave
 # alone, because nothing on screen would say the difference.
 #
-#   sheen_build <logo-file> <top-row> <left-column> <base-colour> <columns-available>
+#   sheen_build <logo-file> <top-row> <left-column> <base-color> <columns-available>
 sheen_build() {
   local file=$1 columns=$5
   SHEEN_TOP=$2
@@ -96,7 +96,7 @@ sheen_build() {
   for (( row = 0; row < SHEEN_ROWS; row++ )); do
     line=${SHEEN_LINES[row]}
 
-    # A renderer substitutes $1 to $9 for colours, so a logo written with those is
+    # A renderer substitutes $1 to $9 for colors, so a logo written with those is
     # not the text that reached the screen.
     [[ $line == *'$'* ]] && return 1
 
@@ -114,9 +114,9 @@ sheen_build() {
   (( width > 0 && width <= columns )) || return 1
 
   SHEEN_FRAMES=()
-  local centre last=$(( width + SHEEN_ROWS * SHEEN_SLANT + SHEEN_HALF ))
-  for (( centre = -SHEEN_HALF; centre <= last; centre++ )); do
-    compose_frame "$centre"
+  local center last=$(( width + SHEEN_ROWS * SHEEN_SLANT + SHEEN_HALF ))
+  for (( center = -SHEEN_HALF; center <= last; center++ )); do
+    compose_frame "$center"
     SHEEN_FRAMES+=("$SHEEN_COMPOSED")
   done
 }

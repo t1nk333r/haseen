@@ -19,7 +19,7 @@ are the agents panel's buttons on a model's line, each through
 omarchy-models, as Omarchy's panel does:
   start    starts it (play)
   stop     stops it (pause)
-  update   brings it up to the catalogue's runtime, weights and settings, in
+  update   brings it up to the catalog's runtime, weights and settings, in
            the background
   remove   removes it, download and all, after asking (--yes does not ask)
   logs     shows its logs, then forgets a failure, so its error leaves the

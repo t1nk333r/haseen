@@ -38,5 +38,5 @@ if [[ -w $socket ]]; then
     fi
     exec lazydocker
 fi
-# pkexec sanitises the environment: carry TERM for the TUI to render.
+# pkexec sanitizes the environment: carry TERM for the TUI to render.
 run_polkit /usr/bin/env "TERM=${TERM:-xterm-256color}" lazydocker

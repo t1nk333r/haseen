@@ -58,7 +58,7 @@ pub enum ListenError {
 /// line for it. One fd: `&UnixStream` reads and writes.
 struct Conn {
     stream: UnixStream,
-    /// Serialises writers, so a reply and an event never interleave.
+    /// Serializes writers, so a reply and an event never interleave.
     writing: Mutex<()>,
 }
 

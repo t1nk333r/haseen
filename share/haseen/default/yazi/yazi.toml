@@ -7,7 +7,7 @@
 # behind the openers, and the binds that need plugins installed by yazi's
 # package manager. What is left runs on a stock `yazi` from extra.
 #
-# Colours are not here: ~/.config/yazi/theme.toml is a link into the theme
+# Colors are not here: ~/.config/yazi/theme.toml is a link into the theme
 # pipeline's render, so `haseen theme set` repaints yazi like everything else.
 
 [mgr]
@@ -31,7 +31,7 @@ wrap = "no"
 tab_size = 2
 # foot is haseen's default terminal and yazi draws into it with sixels
 # (yazi-adapter/src/drivers/drivers.rs: `Foot => [Sixel]`). Sixel is a
-# palette format, so a larger preview costs quantisation time, not just
+# palette format, so a larger preview costs quantization time, not just
 # bandwidth; these bounds are the owner's, measured on a 2256x1504 panel.
 max_width = 700
 max_height = 900

@@ -20,7 +20,7 @@ function defaultSize(item) {
 }
 
 // DesktopWidgetGeometry.anchoredPosition: an offset from the start, the
-// centre or the end of the screen; no offset at all is centred.
+// center or the end of the screen; no offset at all is centered.
 function coordinate(offset, anchor, extent, size) {
     if (typeof offset !== "number" || !isFinite(offset))
         return (extent - size) / 2;

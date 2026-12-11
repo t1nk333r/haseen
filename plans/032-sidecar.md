@@ -57,7 +57,7 @@ Take DankMaterialShell's shape (`core/cmd/dms`, `core/internal/{server,proto}`,
   counter reset, memory with and without `MemAvailable`, the process list
   (sorting, limit, a comm with a space), and the GPU probe against fixture sysfs
   trees for i915 residency, i915 frequency fallback, xe gtidle, amdgpu and
-  nvidia, plus `pickGPU` and the residency/frequency maths.
+  nvidia, plus `pickGPU` and the residency/frequency math.
 - `tests/test-sidecar.sh`: the Go tests, the build, then the wire protocol over
   a real socket — hello with the capability and protocol version, subscribe,
   the first sample arriving without waiting an interval, repeated samples, an

@@ -8,7 +8,7 @@
 #     in_floating_terminal "$@"      # first thing, with the script's own args
 #
 # which re-execs the script inside $TERMINAL (foot when unset) with app-id
-# haseen.floating; a window rule floats and centres that app-id. The terminal
+# haseen.floating; a window rule floats and centers that app-id. The terminal
 # stays open after the command ends so its output can be read.
 #
 # It returns (and the script continues inline) when stdin is already a TTY,

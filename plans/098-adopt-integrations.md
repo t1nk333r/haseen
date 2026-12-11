@@ -164,7 +164,7 @@ listed OmaConnect or Syncthing widget gets its service added to `services`
 service runs only from `services`, `Haseen/Plugins.qml` `serviceIds`);
 `plugins.<old>` moves to `plugins.<new>` with `enabled` and only the
 settings the new manifest declares, an entry already under the new id
-winning. Atomic through `shell_config_write`, `DRY_RUN` honoured, idempotent.
+winning. Atomic through `shell_config_write`, `DRY_RUN` honored, idempotent.
 It never touches the old plugin directories, and another plugin's own
 settings that name an old id (the owner's `t1nk33r.nook` drawer lists
 Syncthing on IO) are left and reported: the original still loads there.

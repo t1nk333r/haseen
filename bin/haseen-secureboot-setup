@@ -114,7 +114,7 @@ fi
 echo
 
 confirm "Create the keys (if missing) and sign the $BOOTLOADER boot chain now?" ||
-    die "cancelled; nothing changed"
+    die "canceled; nothing changed"
 
 # --- 1. keys -----------------------------------------------------------------
 info "step 1/4: keys"

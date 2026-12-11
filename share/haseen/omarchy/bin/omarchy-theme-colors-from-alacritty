@@ -4,7 +4,7 @@
 # Adapted from Omarchy bin/omarchy-theme-colors-from-alacritty (MIT,
 # Copyright (c) David Heinemeier Hansson): the parser and the output are
 # Omarchy's; the write goes through haseen's write_user_file, so --dry-run
-# prints the file instead. Only hex colours are read from alacritty.toml:
+# prints the file instead. Only hex colors are read from alacritty.toml:
 # nothing in it runs. `haseen theme set` needs a colors.toml and does not call
 # this yet; run it on a legacy theme directory of your own (plan 093).
 set -Eeuo pipefail
@@ -19,7 +19,7 @@ haseen's answer to Omarchy's command: when <theme-dir> has an alacritty.toml
 but no colors.toml, writes <theme-dir>/colors.toml (accent, selection,
 background, foreground, color0-15) from alacritty's [colors.*] tables.
 Does nothing when colors.toml exists, when there is no alacritty.toml, or
-when the eight normal colours are not all there.
+when the eight normal colors are not all there.
 EOF
 }
 parse_common_flags "$@"

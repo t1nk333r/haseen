@@ -432,7 +432,7 @@ impl Device {
     /// Reporting the addressable range as the profile list therefore offers
     /// the user three profiles that cannot be selected.
     ///
-    /// Correlation, not documented firmware behaviour: stored-data-implies-
+    /// Correlation, not documented firmware behavior: stored-data-implies-
     /// activatable held for every slot on the only device available. A slot
     /// that answers with data but still refuses activation would surface as
     /// the daemon's `profile set` error rather than as a silent no-op.
@@ -448,7 +448,7 @@ impl Device {
         Ok(Some(ProfileSettings::decode(reply.payload(), reply.truncated())))
     }
 
-    /// Profile name and colour for a slot, as far as the firmware has
+    /// Profile name and color for a slot, as far as the firmware has
     /// metadata stored for it.
     ///
     /// Unconfigured slots answer 0x88 with a zero-length payload (PROBED:
@@ -457,7 +457,7 @@ impl Device {
     pub fn profile_meta(&mut self, slot: u8) -> io::Result<ProfileMeta> {
         let params = slot_params(self.arm, slot);
         let reply = self.exchange_ok(CMD_SLOT_NAME, params)?;
-        // field 1 = name, field 2 = colour, field 3 = RGB theme id (PROBED:
+        // field 1 = name, field 2 = color, field 3 = RGB theme id (PROBED:
         // `0a 10 "1 Typing Profile" 1a 0c "woot:p:black"`).
         Ok(ProfileMeta::decode(reply.payload(), reply.truncated()))
     }

@@ -25,7 +25,7 @@ done
 # The developer CLIs are offered, not installed by default (owner, 2026-10-08).
 for p in tealdeer yt-dlp lazygit dua-cli github-cli mise; do
     assert_eq "base does not install $p" "0" "$(grep -c "^$p " "$PKGS")"
-    assert_eq "the catalogue offers $p" "1" \
+    assert_eq "the catalog offers $p" "1" \
         "$(jq --arg p "$p" '[.entries[] | select(.source == "pacman" and .ref == $p)] | length' "$HASEEN_PATH/default/catalog.json")"
 done
 assert_eq "fastfetch is not shipped (haseen about covers it)" "0" "$(grep -c '^fastfetch' "$PKGS")"
@@ -92,7 +92,7 @@ assert_contains "eza backs lsa" "$OUTPUT" "alias lsa="
 assert_contains "eza backs lt" "$OUTPUT" "eza --tree"
 assert_contains "eza backs lta" "$OUTPUT" "alias lta="
 assert_contains "bat is the man pager" "$OUTPUT" "MANPAGER=sh -c 'col -bx | bat -l man -p'"
-assert_contains "zoxide is initialised for this shell" "$OUTPUT" "zoxide=bash"
+assert_contains "zoxide is initialized for this shell" "$OUTPUT" "zoxide=bash"
 assert_contains "mise is activated, not advised" "$OUTPUT" "mise=bash"
 
 # --- the rc's own choices stay (plan 191) --------------------------------------

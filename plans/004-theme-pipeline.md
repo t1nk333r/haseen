@@ -39,7 +39,7 @@ Requirement 4: Omarchy themes have to install unchanged, and every app has to be
   (`omarchy-theme-set-templates`), staging + swap and the installed-theme
   denylist (`omarchy-theme-set`), foot OSC retint (`omarchy-theme-osc`) and
   the git URL refusals (`omarchy-git-url-check`). Derived shades use integer
-  parts-per-million maths in bash instead of an awk process per mix.
+  parts-per-million math in bash instead of an awk process per mix.
 - Commands: `bin/haseen-theme-{set,list,current,install}`, `bin/haseen-hook`
   (`run <event> [args]`, `install <event> <script>`).
 - `share/haseen/layers/theme/layer.sh`: no packages (bash + awk only).
@@ -66,7 +66,7 @@ user backgrounds `~/.config/haseen/backgrounds/<name>/`, hooks
 
 | key | source |
 |---|---|
-| mode | `mode` (→ `theme_type` → `light.mode` → background luminance → dark), normalised to light/dark |
+| mode | `mode` (→ `theme_type` → `light.mode` → background luminance → dark), normalized to light/dark |
 | background | `background` |
 | surface | `mix background foreground 6%` |
 | surfaceAlt | `mix background foreground 12%` |
@@ -82,7 +82,7 @@ user backgrounds `~/.config/haseen/backgrounds/<name>/`, hooks
 | fontFamily / fontMono / fontSize | `font_family` / `font_mono` / `font_size`, default `Inter` / `JetBrainsMono Nerd Font` / 11 (agreed with Desktop, which installs inter-font and ttf-jetbrains-mono-nerd) |
 | radius / gap / borderWidth | `radius` / `gap` / `border_width`, default 6 / 6 / 1 |
 
-The non-colour tokens are new optional colors.toml keys; a non-numeric number
+The non-color tokens are new optional colors.toml keys; a non-numeric number
 token falls back to its default with a warning so shell.json stays valid JSON.
 
 ### Installed-theme denylist
@@ -136,7 +136,7 @@ when a session bus exists; then `haseen-hook run theme-set <name>`.
 ### Rejected
 
 - **Shipping Omarchy backgrounds.** Several are third-party artwork (e.g.
-  `1-totoro.webp`) whose licence is not Omarchy's MIT, and most are over
+  `1-totoro.webp`) whose license is not Omarchy's MIT, and most are over
   500 KB. No images are shipped; with no image the `current/background` link is
   removed and the shell paints the theme background. Users drop images in
   `~/.config/haseen/backgrounds/<theme>/`, or take them from

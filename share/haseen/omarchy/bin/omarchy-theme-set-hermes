@@ -91,7 +91,7 @@ if [[ ! -f $HERMES_CONFIG_PATH ]]; then
 fi
 
 # Hermes parses the skin as YAML and hands its strings to every surface, so only
-# the name, a plain description and #rrggbb colours may reach it, in the order
+# the name, a plain description and #rrggbb colors may reach it, in the order
 # YAML needs them. YAML breaks lines on bytes grep does not, so the bytes are
 # counted first, NUL included.
 skin_is_well_formed() {

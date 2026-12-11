@@ -45,7 +45,7 @@ the content measured 408 × 121 px.
    with the same field, clear button and spinner; the stats hide, so the
    panel keeps its height while searching.
 5. **The three days in equal columns** (a third of the width each, the
-   content centred), the temperatures at `bodySmall`. Full day names stay:
+   content centered), the temperatures at `bodySmall`. Full day names stay:
    "WEDNESDAY" at caption fits a 104 px column.
 6. No inner margins on the hero, so every line starts at the panel's
    content edge.

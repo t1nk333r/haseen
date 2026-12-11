@@ -6,7 +6,7 @@ import qs.Haseen.Widgets
 import "Stage.js" as Stage
 
 // One workspace on the stage (plan 163): a stack of its windows, the most
-// recently focused in front, turned about the edge side towards the middle
+// recently focused in front, turned about the edge side toward the middle
 // of the screen; the front window's app icon and the workspace's number
 // face the viewer at the stack's lower corner on the edge side. A click
 // switches to the workspace. Under the pointer or the keyboard cursor

@@ -114,7 +114,7 @@ haseen must handle an `[omarchy]` without it.
     context" as its detail. Image, video and music models get none, and a
     recipe outside Omarchy's `^[a-z0-9][a-z0-9._-]*$`
     (`bin/omarchy-models-launchers@v4.6.0-rc2:81`) gets none either.
-    `agents_list_json` appends them after the catalogue's agents, so the
+    `agents_list_json` appends them after the catalog's agents, so the
     saved order places them like any line (plan 205's ranking is unchanged).
   - `agents_local_offer_json` is "Use a local model": the recommended model
     first, then every coding model that is available here and not set up,
@@ -193,10 +193,10 @@ haseen must handle an `[omarchy]` without it.
     again. A state change only redraws.
   - Each local line shows its download (percent, speed and a 2 px bar), or
     "Loading", "Stopping", "Updating", "Removing", "Installing Podman", or
-    the error in the urgent colour. Clicking the error opens the logs.
+    the error in the urgent color. Clicking the error opens the logs.
   - A stopped model's name is muted.
   - Play or pause shows at all times, as in the screenshot. While the
-    cursor is on the line, it also shows update (when the catalogue has a
+    cursor is on the line, it also shows update (when the catalog has a
     newer one), remove, the star and, once the model runs, the terminal
     (Pi on it).
   - Play, pause and update run `haseen agent local` through `Apps.launch`,

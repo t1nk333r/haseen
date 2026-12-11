@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# haseen:summary Turn the night light (hyprsunset colour temperature) on or off
+# haseen:summary Turn the night light (hyprsunset color temperature) on or off
 # haseen:args [on|off|toggle|status] [--dry-run]
 #
 # Plan 019. State is the flag file $HASEEN_USER_STATE/flags/nightlight (exists =

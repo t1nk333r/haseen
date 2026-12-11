@@ -55,7 +55,7 @@ space, a CR, or a deleted closing line made it skip to the end of the file,
 and `hypr_write` (`bin/haseen-import-omarchy:440-443`) wrote the shortened
 file. The user's lines after the block survived only in the backup.
 
-### 3. Omarchy commands called by path were not recognised
+### 3. Omarchy commands called by path were not recognized
 
 `OMARCHY_CMD_ERE` (`omarchy-import.sh:19`) refuses a `/` before
 `omarchy-`, to skip `~/.config/omarchy/...`. That also skipped
@@ -126,7 +126,7 @@ installed fine and never ran.
   `omarchy.keyboard-layout` to `haseen.kblayout`. haseen.kblayout ships off
   (`default/shell.json:31`); like the weather widget, being in the Omarchy
   bar is the opt-in, so the import turns it on. The test expects the logo
-  first in `bar.left`, the layout in the centre (and, from Omarchy 4.5's
+  first in `bar.left`, the layout in the center (and, from Omarchy 4.5's
   tray drawer, in the overflow panel), both reported as mapped.
 - **1.** The help says `o.bind` becomes `haseen.rebind`, "an imported bind
   replaces haseen's bind on the same key", and that the menu button becomes

@@ -1,13 +1,13 @@
--- haseen.nvim's colourscheme bridge. `haseen setup nvim` links this file into
+-- haseen.nvim's colorscheme bridge. `haseen setup nvim` links this file into
 -- ~/.config/nvim/lua/plugins/ of the config it installs (the owner's plain
 -- lazy.nvim config, plan 065), and `haseen theme set` takes the link as the
 -- sign that a config without LazyVim follows haseen's themes too.
 --
 -- haseen's theme specs (current/theme/neovim.lua, linked as theme.lua) are
--- written for LazyVim: the colourscheme is opts.colorscheme of a
+-- written for LazyVim: the colorscheme is opts.colorscheme of a
 -- "LazyVim/LazyVim" entry, which LazyVim applies at startup. Without LazyVim
 -- that entry would only clone LazyVim, so it is disabled here, and the
--- colourscheme is applied once lazy.nvim has set up (User LazyDone). lazy's
+-- colorscheme is applied once lazy.nvim has set up (User LazyDone). lazy's
 -- ColorSchemePre handler loads the theme's plugin even when it is lazy.
 -- Switching in a running nvim is haseen-theme-hotreload.lua's job.
 --
@@ -32,7 +32,7 @@ vim.api.nvim_create_autocmd("User", {
 	pattern = "LazyDone",
 	once = true,
 	-- :colorscheme must fire ColorSchemePre (lazy loads the plugin there) and
-	-- ColorScheme (statuslines re-read the colours) from inside this autocmd.
+	-- ColorScheme (statuslines re-read the colors) from inside this autocmd.
 	nested = true,
 	desc = "haseen: apply the theme `haseen theme set` linked",
 	callback = function()

@@ -483,11 +483,11 @@ QML
     # Three layouts: a right click opens the list.
     kb_run three devices-three.json '{"layout": false}' 1
     assert_status "the harness completes with three layouts" 0 "$STATUS"
-    # Plan 121 dropped the row property the id column's colour read, so it
+    # Plan 121 dropped the row property the id column's color read, so it
     # drew Qt's default black on the dark surface and logged a TypeError
     # (plan 197).
     assert_eq "the list: each xkb-id draws in the subtle ink of its row" '[true,true,true]' "$(s 0 .idInks)"
-    assert_not_contains "the list logs no colour errors" "$OUTPUT" "Cannot read property 'r'"
+    assert_not_contains "the list logs no color errors" "$OUTPUT" "Cannot read property 'r'"
     assert_eq "three layouts: the active one is the Arabic variant" '"AR"' "$(s 0 .text)"
     assert_contains "three layouts: a right click opens the list" "$QSLOG" "call panel toggle haseen.kblayout"
     assert_eq "layout kind off: a switch shows no OSD" "false" "$(s 1 .shown)"

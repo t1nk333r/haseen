@@ -47,7 +47,7 @@ assert_contains "it is gated on the sidecar's capability" "$panel" 'Sidecar.has(
 assert_contains "system files are read under HASEEN_SYSROOT" "$panel" 'Quickshell.env("HASEEN_SYSROOT")'
 assert_eq "no Timer, Canvas, layer or shader in the plugin" "" \
     "$(grep -nE 'Timer *\{|Canvas *\{|layer\.enabled|ShaderEffect|MultiEffect' "$P"/*.qml || true)"
-assert_eq "no colour literal in the plugin" "" "$(grep -nE '#[0-9a-fA-F]{3,8}\b' "$P"/*.qml "$P"/*.js || true)"
+assert_eq "no color literal in the plugin" "" "$(grep -nE '#[0-9a-fA-F]{3,8}\b' "$P"/*.qml "$P"/*.js || true)"
 assert_contains "the graph draws with QtQuick.Shapes" "$(cat "$P/Graph.qml")" "import QtQuick.Shapes"
 assert_contains "the time graph is not mirrored" "$(cat "$P/Graph.qml")" "LayoutMirroring.enabled: false"
 assert_contains "nothing is copied from pocket-dots" "$(cat "$P/Computer.js")" "reference only, nothing copied"

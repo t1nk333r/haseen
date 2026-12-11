@@ -1,7 +1,7 @@
 # UPSTREAM — haseen.omarr
 
 `haseen.omarr` is a port of **omARR**, MIT, Copyright (c) 2026 luccast.
-`LICENSE` in this directory is the upstream licence, unchanged. The service
+`LICENSE` in this directory is the upstream license, unchanged. The service
 icons under `icons/` are Dashboard Icons (Homarr Labs, Apache-2.0), bundled
 unmodified with their `NOTICE` and `LICENSE-APACHE`.
 
@@ -67,7 +67,7 @@ unmodified with their `NOTICE` and `LICENSE-APACHE`.
   them reported an active download or the panel is open; upstream polled them
   every 2 s all the time (architecture 6). A job that starts and ends within
   one regular poll (`pollSeconds`) gets no card, but still its finished or
-  failed notification. The regular poll ticks every 5 s towards
+  failed notification. The regular poll ticks every 5 s toward
   `pollSeconds`, so a cadence that is not a multiple of 5 rounds up.
 - **Opening.** Services and items open with `xdg-open` through `Apps.launch`,
   outside the shell's cgroup. haseen has no web-app launcher yet, so media
@@ -109,7 +109,7 @@ unmodified with their `NOTICE` and `LICENSE-APACHE`.
   just after: that request's answer was dropped. It starts once the exit has
   run (`settling`).
   Escape always closes the panel (the host's), and Tab cycles the overview
-  tabs instead of switching to a neighbouring panel.
+  tabs instead of switching to a neighboring panel.
 
 ## What was dropped, and why
 

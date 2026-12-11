@@ -1,4 +1,4 @@
-// haseen.prayers: the shipped defaults (Riyadh city centre, Umm al-Qura)
+// haseen.prayers: the shipped defaults (Riyadh city center, Umm al-Qura)
 // against a published reference, through the real zone script.
 //
 // Reference: AlAdhan timings API, method 4 (Umm Al-Qura University, Makkah),

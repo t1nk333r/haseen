@@ -4,7 +4,7 @@
 
 - **Priority**: P1
 - **Effort**: S
-- **Risk**: LOW. Same behaviour in every changed line but one latent bug fix
+- **Risk**: LOW. Same behavior in every changed line but one latent bug fix
   (below); the grep changes remove a race.
 - **Depends on**: none
 - **Category**: tooling
@@ -37,14 +37,14 @@ all 49: SC2337 26, SC2336 12, SC2115 10, SC2093 1.
   and pipefail returns its status. The 26 sites now read
   `grep -q PATTERN < <(cmd)`, so only grep's status counts. A failing `cmd`
   that prints nothing still makes grep fail, as before.
-  One site changed behaviour (corrected by plan 224): in
+  One site changed behavior (corrected by plan 224): in
   `share/haseen/omarchy/bin/omarchy-cmd-browser-handoff`, `cat` reads the
   system flags file and the user's; with the system file missing, cat exits
   non-zero, and under pipefail the old pipe failed even when the user's file
   held a custom flag, so the handoff went ahead and that flag was ignored.
   Now only grep's status counts: a custom flag makes the handoff exit 1 and
   defer to the launcher, which is what its comment says it does. A latent
-  bug fix, not a behaviour-preserving change.
+  bug fix, not a behavior-preserving change.
 - **SC2336.** `cp -r` becomes `cp -R` (identical in GNU coreutils; `-R` is the
   POSIX spelling).
 - **SC2115.** `rm` paths built from a variable in tests use `${var:?}`, so an

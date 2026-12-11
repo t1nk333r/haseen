@@ -316,7 +316,7 @@ Column {
             }
 
             // The main control as the active pill draws it: the accent fill
-            // with the accent's own text colour, which reads at 3:1 or more.
+            // with the accent's own text color, which reads at 3:1 or more.
             Item {
                 objectName: "playPause"
                 visible: root.controls.playPause

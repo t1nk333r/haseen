@@ -224,7 +224,7 @@ omarchy_pre_hook_state() {
 
 # omarchy_guard_root CMD... — a privileged step: as root (the pacman hook,
 # which must work without sudo(8)) it runs directly, otherwise through sudo;
-# both honour --dry-run.
+# both honor --dry-run.
 omarchy_guard_root() {
     if ((EUID == 0)); then
         run "$@"

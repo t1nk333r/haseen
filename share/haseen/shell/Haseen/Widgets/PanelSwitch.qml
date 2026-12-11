@@ -8,7 +8,7 @@ import qs.Haseen
 // `checked` to it and flips it on `toggled()`. `busy` swallows clicks while
 // an operation runs. The track is the selected fill when on and the normal
 // fill when off, with the matching state border; the knob is the selected
-// colour when on and the foreground darkened when off. Pill-shaped when
+// color when on and the foreground darkened when off. Pill-shaped when
 // Hyprland rounds its corners, square when it does not. A ring outside the
 // track shows hover and the keyboard cursor (`cursorRing`, on while the
 // switch takes its own clicks).

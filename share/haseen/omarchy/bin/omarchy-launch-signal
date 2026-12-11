@@ -3,7 +3,7 @@
 # (Omarchy binds SUPER + SHIFT + G to it). Adapted from Omarchy
 # bin/omarchy-launch-signal (MIT, Copyright (c) David Heinemeier Hansson): the
 # focus goes through haseen's omarchy-launch-or-focus; a packaged
-# /usr/bin/signal-desktop still comes first, then haseen's catalogue Signal,
+# /usr/bin/signal-desktop still comes first, then haseen's catalog Signal,
 # the Flathub org.signal.Signal, as `flatpak run`; with neither, `haseen
 # install app signal` (plan 093). DRY_RUN=true prints the launch instead.
 set -Eeuo pipefail

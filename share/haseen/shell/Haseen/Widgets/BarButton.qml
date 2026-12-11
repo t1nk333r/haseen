@@ -14,17 +14,17 @@ import qs.Haseen
 // - a label beside an icon sits left of it, Theme.space(4) from the canvas
 //   (Omarchy 4.5's BarIconButton.qml:44,67), and widens the cell by what it
 //   adds; a label alone takes horizontalMargin a side (WidgetButton's 8.5);
-// - labels are NativeRendering and centred on their figures, not their line
+// - labels are NativeRendering and centered on their figures, not their line
 //   box (WidgetButton.qml:126-131), so digits line up with icons;
 // - no hover fill: a pointing hand shows what can be clicked, and the glyph
 //   and label shrink to 0.9 while pressed (160 ms, Theme.easeOut;
-//   WidgetButton.qml:108-119); colour fades over 160 ms, opacity over 140;
+//   WidgetButton.qml:108-119); color fades over 160 ms, opacity over 140;
 // - `highlighted` is the open-panel mark (BarOpenMark.qml).
 // In a vertical (left/right) bar the glyph stacks over the label, the label
 // shrinks to the bar's width, and the height comes from the content.
 //
 // Off the bar (panels use it for small buttons) it keeps its old look: the
-// content and its padding, a hover tint, the selection colour when
+// content and its padding, a hover tint, the selection color when
 // highlighted.
 Item {
     id: root
@@ -92,7 +92,7 @@ Item {
         visible: root.inBar
         width: root.vertical ? root.width : (root.hasText ? root.labelWidth + (root.hasGlyph ? root.labelGap : 0) : 0) + (root.hasGlyph ? Theme.barMetrics.iconCanvas : 0)
         height: root.vertical ? root.height : Theme.barMetrics.iconCanvas
-        // Exact coordinates keep an odd-width cell's centre.
+        // Exact coordinates keep an odd-width cell's center.
         x: (root.width - width) / 2
         y: (root.height - height) / 2
         scale: root.pressScale

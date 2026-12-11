@@ -86,7 +86,7 @@ alone.
     and on Hyprland's `configreloaded` (488-495); `reduceMotion` follows
     `animations:enabled` and makes `duration(ms)` 0 (360-367, 473-486).
   - State tokens normal / hover-cursor / focus / selected / pressed /
-    selection with colours, fill and border alphas and widths (36-201).
+    selection with colors, fill and border alphas and widths (36-201).
   - Spacing `space(px)` and the scale (203-263); type: family `monospace`
     (271), base size 12 (281), caption 10 … display-large 28, icons 11 / 14 /
     18 (323-341); bar metrics 26 / 28, icon slot 27, canvas 16, font 13,
@@ -193,7 +193,7 @@ Arabic render below shows it.
   it (body-small text, padding 10 / 8, the normal border, hover-cursor fill
   and border, the selected fill for `active` and `selected`, bold when
   selected); `TrackBar` is `PanelSlider` (4 px selected-fill track, the filled
-  part foreground, a 14 px foreground knob ringed 2 px in the card's colour,
+  part foreground, a 14 px foreground knob ringed 2 px in the card's color,
   1.15 × while hovered or dragged, 22 px tall).
 - New for plan 117, on Theme tokens: `PanelButton`, `PanelSwitch`,
   `PanelSectionHeader`, `PanelSeparator`, `CursorSurface` (Omarchy's
@@ -341,7 +341,7 @@ Renders and their scripts stay out of the repo (paths in the pull request).
   mixes, `shellValues` all strings), `test-theme-haseen.sh` (fallbacks skip the
   object, selection), `test-compat-font.sh` (the text family is the
   monospace), `test-compat.sh` (Border resolves the tooltip's value reference),
-  `test-i18n.sh` (the knob is centred on the value as in Omarchy's slider).
+  `test-i18n.sh` (the knob is centered on the value as in Omarchy's slider).
 - Counts: in the pull request description (affected set, lint, docs,
   secrets).
 

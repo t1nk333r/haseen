@@ -125,7 +125,7 @@ function cycleEnd(state) {
 
 // One key per monitor to run, "name:seconds:respect" (respect 1 or 0), so a
 // model of plain strings recreates exactly the monitors whose parameters
-// changed. Suspend always honours idle inhibitors, whatever
+// changed. Suspend always honors idle inhibitors, whatever
 // respectInhibitors says: the machine never sleeps under a playing video.
 //
 // cycle: the timeouts in force when a screensaver cycle started (plan 140),
@@ -143,7 +143,7 @@ function cycleEnd(state) {
 // during the screensaver does not hold them off; one playing before keeps
 // the screensaver from starting at all. An input-only "presence" monitor of
 // 1 s sees the person come back. A monitor already past the screensaver
-// (dpms before it) keeps its key. Suspend keeps its key and honours
+// (dpms before it) keeps its key. Suspend keeps its key and honors
 // inhibitors: its count restarts at those window changes, the last one when
 // the screensaver closes for the lock, so it comes up to lockAfter late.
 function monitors(t, respectInhibitors, cycle) {

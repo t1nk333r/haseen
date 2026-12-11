@@ -172,7 +172,7 @@ squeeze_slashes() {
 
 # load_share NAME — SRC MNT USR VERS DOMAIN EXTRA from the flags, then
 # shares.toml's [NAME]. The mount point and the path part of the source are
-# normalised, so the duplicate check compares what systemd compares.
+# normalized, so the duplicate check compares what systemd compares.
 load_share() {
     local n="$1"
     SRC=${OPT_SOURCE:-$(flat_toml_get "$SHARES_FILE" "$n" source)}

@@ -126,7 +126,7 @@ assert_eq "Context: the inactive cell would open the context menu" "DRYRUN: hase
 # and Screensaver.
 #
 # Switching one off (or on) under the pointer used to resize the widget under
-# it: the bar re-centred, the strip closed under the resting pointer and came
+# it: the bar re-centered, the strip closed under the resting pointer and came
 # back at the next repaint, and the strip, a popup, stayed where the widget had
 # been. Now the cells keep their place while the pointer is on the widget, the
 # bar takes the one-cell change once it has left, and the strip follows the
@@ -210,7 +210,7 @@ ShellRoot {
             HoverHandler {
                 id: pointer
             }
-            // A bar section: it moves when a neighbour's width changes.
+            // A bar section: it moves when a neighbor's width changes.
             Item {
                 id: section
                 x: 300

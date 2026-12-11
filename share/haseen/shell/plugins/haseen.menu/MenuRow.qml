@@ -23,7 +23,7 @@ Rectangle {
     required property string label
     required property string detail
     required property bool disabled
-    // The Panel.qml root: sizes, colours and the query.
+    // The Panel.qml root: sizes, colors and the query.
     required property var menu
     property bool hasCursor: false
 

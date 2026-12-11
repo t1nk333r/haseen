@@ -1,4 +1,4 @@
-//! Median-cut quantisation in OKLab: the image's dominant colours and how
+//! Median-cut quantization in OKLab: the image's dominant colors and how
 //! many sampled pixels each stands for. A port of x_median_cut.go
 //! (omacom/aether, MIT, NOTICE.md).
 
@@ -177,7 +177,7 @@ fn boost_chromatic(pixels: &[OkLab]) -> Vec<OkLab> {
     out
 }
 
-/// Dominant colours (upper case hex) and their pixel counts, most first.
+/// Dominant colors (upper case hex) and their pixel counts, most first.
 pub fn extract_from_pixels(pixels: &[Rgb], n: usize) -> Result<(Vec<String>, Vec<usize>), String> {
     if pixels.len() < MIN_PIXELS_TO_SAMPLE / 10 {
         return Err("not enough pixels to extract colors".into());

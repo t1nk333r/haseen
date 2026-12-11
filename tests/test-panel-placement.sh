@@ -4,9 +4,9 @@
 # off the live machine. Run directly, the fixtures land in the real ~/.config.
 [[ -v TESTS_RUN ]] || { echo "run it as: tests/run.sh ${BASH_SOURCE[0]}" >&2; return 2 2>/dev/null || exit 2; }
 # Native panel placement: a panel opened by a click on a bar widget sits
-# centred under (or beside) that widget, clamped to the bar; one opened by a
+# centered under (or beside) that widget, clamped to the bar; one opened by a
 # key, the CLI or the menu hangs under its own widget when that is on the bar
-# (home(), plan 219) and is centred on the bar edge otherwise. The card's
+# (home(), plan 219) and is centered on the bar edge otherwise. The card's
 # height cap and the point it grows from are here too. The pure math in
 # PanelPlacement.js runs under the real Qt JS engine; the wiring was proven in
 # a nested Hyprland (plan 049), and the bar's measuring and the card's motion
@@ -44,8 +44,8 @@ Item {
         return out;
     }
 
-    function press(position, centre, extent, time) {
-        return { screen: null, position: position, centre: centre, extent: extent, time: time };
+    function press(position, center, extent, time) {
+        return { screen: null, position: position, center: center, extent: extent, time: time };
     }
 
     Component.onCompleted: {
@@ -59,15 +59,15 @@ Item {
     }
 
     function run() {
-        // placement "center": nothing anchored, the compositor centres it,
+        // placement "center": nothing anchored, the compositor centers it,
         // even when a bar press opened it.
         eq("center placement anchors nothing", {}, shape(P.place("top", press("top", 100, 1280, 0), 300, 200, 8, "center")));
         eq("bar placement keeps the bar edge", {top: 8}, shape(P.place("top", null, 300, 200, 8, "bar")));
         // placement "overlay" (the menu): every edge, no margin, whatever
         // the bar position or the press.
         eq("overlay placement takes the whole screen", { top: 0, bottom: 0, left: 0, right: 0 }, shape(P.place("left", press("left", 100, 800, 0), 300, 200, 8, "overlay")));
-        // Centre and clamp along a 1280 px bar, 8 px margin, 300 px popup.
-        eq("offset centred on the widget", 490, P.offset(640, 300, 1280, 8));
+        // Center and clamp along a 1280 px bar, 8 px margin, 300 px popup.
+        eq("offset centered on the widget", 490, P.offset(640, 300, 1280, 8));
         eq("offset rounds", 491, P.offset(640.6, 300, 1280, 8));
         eq("offset clamped at the start", 8, P.offset(20, 300, 1280, 8));
         eq("offset clamped at the end", 972, P.offset(1250, 300, 1280, 8));
@@ -83,24 +83,24 @@ Item {
         eq("right bar, low widget", { top: 392, right: 8 }, shape(P.place("right", press("right", 780, 800, now), 300, 400, 8)));
         eq("right bar, high widget", { top: 8, right: 8 }, shape(P.place("right", press("right", 10, 800, now), 300, 400, 8)));
 
-        // A key, the CLI or the menu: only the bar edge, so Hyprland centres
+        // A key, the CLI or the menu: only the bar edge, so Hyprland centers
         // the popup along it.
         for (const pos of ["top", "bottom", "left", "right"]) {
             const want = {};
             want[pos] = 8;
-            eq("no opener centres on the " + pos + " edge", want, shape(P.place(pos, null, 300, 400, 8)));
+            eq("no opener centers on the " + pos + " edge", want, shape(P.place(pos, null, 300, 400, 8)));
         }
         eq("unknown position falls back to top", { top: 8 }, shape(P.place("middle", null, 300, 400, 8)));
-        eq("a press from another bar position centres", { left: 8 }, shape(P.place("left", press("top", 640, 1280, now), 300, 400, 8)));
-        eq("a press without an extent centres", { top: 8 }, shape(P.place("top", press("top", 640, 0, now), 300, 400, 8)));
+        eq("a press from another bar position centers", { left: 8 }, shape(P.place("left", press("top", 640, 1280, now), 300, 400, 8)));
+        eq("a press without an extent centers", { top: 8 }, shape(P.place("top", press("top", 640, 0, now), 300, 400, 8)));
 
         // Pairing a toggle with the press that caused it.
         const p = press("top", 640, 1280, now);
         eq("toggle right after the click uses it", true, P.opener(p, now + 200) === p);
         eq("toggle just inside the window uses it", true, P.opener(p, now + P.OPENER_MS - 1) === p);
-        eq("a key after the window centres", null, P.opener(p, now + P.OPENER_MS));
-        eq("a key long after the click centres", null, P.opener(p, now + 60000));
-        eq("no press centres", null, P.opener(null, now));
+        eq("a key after the window centers", null, P.opener(p, now + P.OPENER_MS));
+        eq("a key long after the click centers", null, P.opener(p, now + 60000));
+        eq("no press centers", null, P.opener(null, now));
         eq("a press from the future is ignored", null, P.opener(p, now - 10));
 
         // Plan 219: the widget a key-opened panel hangs under.
@@ -125,7 +125,7 @@ Item {
         eq("left: beside the widget, the window inset counted", { x: 0, y: 90 }, P.growOrigin("left", press("left", 400, 800, now), { top: true, marginTop: 300 }, 300, 200, "", 10));
         eq("right: its right edge", { x: 300, y: 100 }, P.growOrigin("right", null, P.place("right", null, 300, 200, 8), 300, 200, "", 0));
         eq("no opener: the middle of the bar edge", { x: 150, y: 0 }, P.growOrigin("top", null, P.place("top", null, 300, 200, 8), 300, 200, "", 0));
-        eq("center: the card's centre", { x: 150, y: 100 }, P.growOrigin("top", null, P.place("top", null, 300, 200, 8, "center"), 300, 200, "center", 0));
+        eq("center: the card's center", { x: 150, y: 100 }, P.growOrigin("top", null, P.place("top", null, 300, 200, 8, "center"), 300, 200, "center", 0));
     }
 }
 EOF

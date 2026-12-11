@@ -8,7 +8,7 @@ import qs.Haseen.Widgets
 // machine with a touchpad, so a desktop never shows it and the user's
 // shell.json is never rewritten to switch it on. While gestures are off the
 // glyph dims to Omarchy's 0.45 for a widget that is off (WidgetButton.qml's
-// `dimmed`, v4.6.0-rc2; plan 220), in the bar colour.
+// `dimmed`, v4.6.0-rc2; plan 220), in the bar color.
 //
 // Every click opens the panel, whose first row switches gestures off and on.
 // omagesture's bar button (github.com/heroesofcode/omagesture, MIT, Copyright

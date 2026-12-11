@@ -1,7 +1,7 @@
-// Ported from Go (Copyright 2009 The Go Authors; BSD-3-Clause, the licence
+// Ported from Go (Copyright 2009 The Go Authors; BSD-3-Clause, the license
 // in core/palette/LICENSE-GO).
 //! PNG, a port of Go's image/png reader (Go 1.27): the same image type per
-//! colour type and bit depth, tRNS handling, palette growth, Adam7, CRC and
+//! color type and bit depth, tRNS handling, palette growth, Adam7, CRC and
 //! chunk-order checks, and its error text. The zlib stream is pulled
 //! through a 4096-byte buffer from the IDAT chunks as Go's bufio.Reader
 //! pulls it, so the chunk accounting after the stream ends is Go's.

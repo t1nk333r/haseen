@@ -20,7 +20,7 @@ Usage: haseen setup dns [dhcp|cloudflare|google|custom [SERVER...]] [--dry-run]
 Without a choice, prints the current one (dhcp, cloudflare, google, custom).
 cloudflare and google use DNS-over-TLS; custom asks for servers when none are
 given. The setting is the drop-in $DROPIN
-(Domains=~. so it wins over servers learnt from DHCP); dhcp removes it.
+(Domains=~. so it wins over servers learned from DHCP); dhcp removes it.
 systemd-resolved is restarted afterwards.
 EOF
 }

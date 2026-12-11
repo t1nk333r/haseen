@@ -61,7 +61,7 @@ assert_status "the generator builds" 0 "$STATUS"
 export HASEEN_PALETTE_BIN="$SANDBOX/haseen-palette"
 assert_eq "haseen-palette landed beside the sidecar" 0 "$([[ -x $HASEEN_PALETTE_BIN ]] && echo 0 || echo 1)"
 
-# Two images: flat colour bands, which is all the extractor needs.
+# Two images: flat color bands, which is all the extractor needs.
 make_image() { # PATH R,G,B R,G,B ...
     local path="$1"
     shift
@@ -107,7 +107,7 @@ assert_eq "the wallpaper is the theme's background" 1 \
     "$(ls "$XDG_CONFIG_HOME/haseen/backgrounds/wallpaper" | wc -l)"
 
 # An unchanged seed must not rewrite the file: a theme set, a FileView or a hook
-# downstream would otherwise react to a wallpaper that produced the same colours.
+# downstream would otherwise react to a wallpaper that produced the same colors.
 before="$(stat -c %Y.%i "$colors")"
 capture haseen theme wallpaper "$wall" --no-apply
 assert_contains "the same wallpaper reports no change" "$OUTPUT" "palette unchanged"
@@ -120,7 +120,7 @@ assert_contains "a copy of the same image is the same seed" "$OUTPUT" "palette u
 
 capture haseen theme wallpaper "$other" --no-apply
 assert_contains "a different wallpaper is regenerated" "$OUTPUT" "$colors"
-assert_eq "and the colours changed" false \
+assert_eq "and the colors changed" false \
     "$([[ "$toml" == "$(cat "$colors")" ]] && echo true || echo false)"
 
 capture haseen theme wallpaper "$wall" --name my-theme --no-apply
@@ -148,7 +148,7 @@ assert_eq "the terminal config was rendered too" 0 "$([[ -s $rendered/foot.ini ]
 
 # A wallpaper with another extension replaces the theme's background: the
 # link of the earlier run goes, and theme set shows the new picture, not the
-# old one in the new colours (plan 194). A picture of the user's own in the
+# old one in the new colors (plan 194). A picture of the user's own in the
 # folder stays.
 bgdir="$XDG_CONFIG_HOME/haseen/backgrounds/wallpaper"
 cp "$wall" "$bgdir/aaa-mine.png"

@@ -123,7 +123,7 @@ restart open a terminal and ask; stop asks nothing and needs no terminal.
 All three re-read ownership, FragmentPath and state immediately before
 `systemctl`; a small window remains between that read and the manager call,
 which only a manager-level atomic API would close. Nothing enables, presets
-or initialises a service; ownership covers the loaded fragment, not drop-ins.
+or initializes a service; ownership covers the loaded fragment, not drop-ins.
 
 ### Local helpers
 
@@ -208,7 +208,7 @@ cannot leave the body without a readable line. Detail headings take named
 entry focus, Tab reaches the first control, Review focuses Cancel, every Tab
 stop has a 2 px focus ring. Endpoint Enter validates and prepares Review;
 certificate-path Enter only inspects; the first Escape closes an open address
-chooser only. A repository-source read error stays labelled with Retry
+chooser only. A repository-source read error stays labeled with Retry
 without clearing other sections. Refusals are announced once per response
 through Item accessibility.
 
@@ -233,7 +233,7 @@ is guarded by `haseen vapt menu --enabled`, which the menu and the launcher's
 `/` provider answer in-process from the shell's plugin flag and never run.
 Service rows add `&& haseen-pkg-present openssh|postgresql|apache|nginx`,
 BeEF `beef || beef-xss`, Remmina `remmina`; these are visibility only, the
-CLI authorises. Provider scripts are exactly `haseen vapt tool-list --json`,
+CLI authorizes. Provider scripts are exactly `haseen vapt tool-list --json`,
 `haseen vapt service-list --json` and `haseen vapt doctor --json`, and read
 nothing while Security is disabled. Dynamic rows (`.tools.t-<UTF8-hex-id>`,
 `.services.<id>`, `.local.<id>`; `.loading/.empty/.error` are disabled
@@ -252,7 +252,7 @@ verified executable entrypoint" describes the evidence, not a claim that no
 executable bytes exist. Nonzero status/doctor/CA objects are displayed;
 malformed schemas refuse the affected section. The absence of a connectivity
 probe is not an inferred offline state. No GUI fingerprint entry duplicates
-terminal authorisation.
+terminal authorization.
 
 ## Rejected options
 
@@ -269,7 +269,7 @@ terminal authorisation.
   also rejected for discovery speed; indexing keeps the predicates.
 - Editing settings on read or reapply.
 - Guessed unit names, or any single owned unit: ownership shows file
-  association, not which daemon the owner authorised; only reviewed bindings.
+  association, not which daemon the owner authorized; only reviewed bindings.
 - Payload-enabled listeners, directory listing, CGI, guessed enumeration
   paths, fetched scripts, detached daemons.
 - Generic CA trust, `--yes` bypassing the typed fingerprint, removing foreign
@@ -279,7 +279,7 @@ terminal authorisation.
   document limits.
 - Caching guard results across menu opens or removing descendant guards.
 - Changing generic `Config.isEnabled` to require literal true: it would
-  change the opt-out behaviour of unrelated plugins; the panel checks itself.
+  change the opt-out behavior of unrelated plugins; the panel checks itself.
 - Stacking only the header to fix the fontless layout: it left 12.09 px for
   the body at 360×480, font size 17.
 - Installing fonts or unrelated Python modules in CI, or turning engine

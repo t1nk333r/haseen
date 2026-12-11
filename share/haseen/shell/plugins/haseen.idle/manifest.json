@@ -3,7 +3,7 @@
   "id": "haseen.idle",
   "name": "Idle",
   "version": "1.0.0",
-  "description": "Screensaver, lock, display power-off and optional suspend after inactivity, with battery overrides (ext-idle-notify, honours idle inhibitors and the idle-off/screensaver-off flags); bar indicator while Stay Awake is on",
+  "description": "Screensaver, lock, display power-off and optional suspend after inactivity, with battery overrides (ext-idle-notify, honors idle inhibitors and the idle-off/screensaver-off flags); bar indicator while Stay Awake is on",
   "kinds": [
     "service",
     "bar-widget"

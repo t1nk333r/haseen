@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # omarchy-theme-set-tmux — bring a running tmux server onto the current haseen
-# theme: COLORFGBG, window style and cursor colour, the palette pushed to
+# theme: COLORFGBG, window style and cursor color, the palette pushed to
 # every pane's tty, a SIGWINCH so full-screen programs redraw, and a client
 # refresh. Adapted from Omarchy bin/omarchy-theme-set-tmux (MIT, Copyright (c)
-# David Heinemeier Hansson): colours resolve through haseen's colors.toml
+# David Heinemeier Hansson): colors resolve through haseen's colors.toml
 # parser instead of omarchy-theme-color/-osc; every tmux change, tty write and
 # signal goes through run, so --dry-run prints them. Omarchy also copies the
 # GUM_* variables of its rendered gum_env.lua into tmux's environment; haseen
@@ -21,7 +21,7 @@ usage() {
 Usage: omarchy-theme-set-tmux [--dry-run]
 
 haseen's answer to Omarchy's command: applies the current haseen theme to the
-running tmux server (environment, window style, cursor colour, pane palette).
+running tmux server (environment, window style, cursor color, pane palette).
 Does nothing when tmux is not running.
 EOF
 }
@@ -76,9 +76,9 @@ sync_tmux_window_style() {
     [[ -n $foreground && -n $background ]] || return 0
     run tmux set-option -g window-style "fg=$foreground,bg=$background" 2>/dev/null || true
     run tmux set-option -g window-active-style "fg=$foreground,bg=$background" 2>/dev/null || true
-    # Apps like nvim clear the per-pane cursor colour with OSC 112. Without a
+    # Apps like nvim clear the per-pane cursor color with OSC 112. Without a
     # global fallback, tmux then resets the outer terminal's cursor, which in
-    # terminals that can't reload their config (foot) restores the colour from
+    # terminals that can't reload their config (foot) restores the color from
     # whatever theme was active when the terminal launched.
     if [[ -n $cursor ]]; then
         run tmux set-option -g cursor-colour "$cursor" 2>/dev/null || true
