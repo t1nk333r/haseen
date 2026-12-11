@@ -47,6 +47,8 @@ unmodified with their `NOTICE` and `LICENSE-APACHE`.
   answers for a service at its URL (plan 193), so a service
   added or pointed elsewhere mid-session notifies what happens next, not one
   notification per row it already had.
+  A service going down or coming back notifies every time: health changes
+  are edge-triggered and stay out of `seen.json` (plan 282).
 - **qBittorrent login.** qBittorrent refuses a wrong password with 200
   "Fails.", and a ban or other credentials with 401 or 403. The row shows
   "Login failed", and the same URL and credentials
@@ -64,7 +66,8 @@ unmodified with their `NOTICE` and `LICENSE-APACHE`.
   sender (no job left, or `showProgressToast` off) closes it. Poster art and
   the progress bar are not drawn: the notification server shows text and icon.
 - **Polling.** SABnzbd and qBittorrent are polled every 2 s only while one of
-  them reported an active download or the panel is open; upstream polled them
+  them reported an active download or the panel is open (a client that is
+  down, or a stopped, paused or errored torrent, is none: plan 282); upstream polled them
   every 2 s all the time (architecture 6). A job that starts and ends within
   one regular poll (`pollSeconds`) gets no card, but still its finished or
   failed notification. The regular poll ticks every 5 s toward

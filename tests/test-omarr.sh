@@ -771,18 +771,37 @@ EOF
     # order, and scroll the cursor's row (and a group's heading with its
     # first row) into view on a long fleet. Seerr's
     # SEARCH tab gives its field the keys.
+    # With QtTest at hand, real key events go into the search field
+    # (plan 282): Enter searches and neither opens Seerr nor closes the panel,
+    # the arrows stay in the field, and a field left hidden gives the keys
+    # back. The panel closes through \`qs ipc\`, stubbed here to a log.
     harness4="$SANDBOX/shell-keys"
     mkdir -p "$harness4"
     for module in Haseen Compat Ui Commons plugins; do
         ln -s "$harness/$module" "$harness4/$module"
     done
+    QS_LOG4="$SANDBOX/qs-calls.log"
+    : >"$QS_LOG4"
+    export QS_LOG4
+    stub qs 'printf "%s\n" "$*" >>"$QS_LOG4"'
+    qttest_import="" qttest_events="" keys_real=false
+    if [[ -d /usr/lib/qt6/qml/QtTest ]]; then
+        qttest_import="import QtTest" qttest_events="TestEvent { id: events }" keys_real=true
+    fi
     cat >"$harness4/shell.qml" <<EOF
 import QtQuick
 import Quickshell
 import qs.Haseen
+$qttest_import
 
 ShellRoot {
     id: probe
+
+    readonly property bool keysReal: $keys_real
+
+    function key(k: int): void {
+        events.keyClick(k, 0, -1);
+    }
 
     property var svc: null
     property var panel: null
@@ -824,6 +843,8 @@ ShellRoot {
         implicitWidth: 900
         implicitHeight: 720
     }
+
+    $qttest_events
 
     // haseen:ui-timeout
     Timer {
@@ -896,6 +917,36 @@ ShellRoot {
                     return;
                 d.showTab("search");
                 probe.seen.search = { tab: d.tab, focus: field.activeFocus };
+                if (!probe.keysReal) {
+                    console.log("RESULT " + JSON.stringify(probe.seen));
+                    Qt.quit();
+                    return;
+                }
+                win.contentItem.forceActiveFocus();
+                field.forceActiveFocus();
+                field.text = "matrix";
+                field.cursorPosition = 0;
+                const at = probe.panel.selectedSnap ? probe.panel.selectedSnap.id : "";
+                probe.key(Qt.Key_Left);
+                probe.key(Qt.Key_Up);
+                probe.key(Qt.Key_Down);
+                probe.seen.arrows = { detail: probe.panel.detailId, moved: (probe.panel.selectedSnap ? probe.panel.selectedSnap.id : "") !== at, focus: field.activeFocus };
+                probe.key(Qt.Key_Return);
+                probe.seen.enter = { focus: field.activeFocus, detail: probe.panel.detailId };
+                probe.step = 4;
+            } else if (probe.step === 4) {
+                const d = probe.find(probe.panel, "declineRequest");
+                const field = probe.find(d, "placeholderText");
+                probe.seen.enter.browse = [s.seerrBrowse.tab, s.seerrBrowse.query].join("|");
+                // Back to SEARCH, then away by a click on REQUESTS: the hidden
+                // field lets go, and j types nothing into it.
+                d.showTab("search");
+                const held = field.activeFocus;
+                d.showTab("requests");
+                probe.key(Qt.Key_J);
+                probe.seen.hidden = { held: held, focus: field.activeFocus, text: field.text };
+                probe.step = 5;
+            } else if (probe.step === 5 && probe.ticks > 0) {
                 console.log("RESULT " + JSON.stringify(probe.seen));
                 Qt.quit();
             }
@@ -917,5 +968,14 @@ EOF
     assert_eq "engine: k up to a group's first row brings its heading into view" "f-00|true|true" "$(r '[.heading.at, .heading.scrolled, .heading.shown] | map(tostring) | join("|")')"
     assert_eq "engine: k back past the first row scrolls to the top" "0" "$(r .scroll.top)"
     assert_eq "engine: Seerr's SEARCH tab gives its field the keys" "search|true" "$(r '[.search.tab, .search.focus] | map(tostring) | join("|")')"
+    if [[ $keys_real == true ]]; then
+        assert_eq "engine: the arrows stay in the search field: the detail stays, the fleet cursor does not move" "k-4|false|true" \
+            "$(r '[.arrows.detail, .arrows.moved, .arrows.focus] | map(tostring) | join("|")')"
+        assert_eq "engine: Enter in the search field searches and hands the keys back" "false|k-4|search|matrix" \
+            "$(r '[.enter.focus, .enter.detail, .enter.browse] | map(tostring) | join("|")')"
+        assert_eq "engine: and neither closes the panel nor opens Seerr" "" "$(grep -E 'panel close' "$QS_LOG4" || true)"
+        assert_eq "engine: a search field left hidden gives the keys back" "true|false|matrix" \
+            "$(r '[.hidden.held, .hidden.focus, .hidden.text] | map(tostring) | join("|")')"
+    fi
     assert_eq "engine: no QML warnings in the keys scenario" "" "$(grep -E 'ReferenceError|TypeError|is not defined|Cannot read property|Unable to assign|Binding loop|Cannot anchor|Cannot open|haseen.omarr/.*(error|warning)' <<<"$OUTPUT" || true)"
 fi

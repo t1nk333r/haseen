@@ -281,6 +281,10 @@ assert.equal(Model.queueLine(queue[0]), "downloading · torrent · 10m", "queue 
 assert.equal(Model.formatTimeLeft("00:10:00"), "10m", "format timeleft")
 assert.equal(Model.formatTimeLeft("01:05:00"), "1h 5m", "format timeleft hours")
 assert.equal(Model.formatTimeLeft("00:00:00"), "", "format timeleft zero")
+// SABnzbd's [D:]HH:MM:SS and the .NET span Sonarr and Radarr write.
+assert.equal(Model.formatTimeLeft("2:05:30:00"), "2d", "format timeleft sabnzbd days")
+assert.equal(Model.formatTimeLeft("1.02:03:04"), "1d", "format timeleft .NET days")
+assert.equal(Model.formatTimeLeft("00:12:34.5678"), "12m", "format timeleft .NET fraction")
 
 var cal = Model.parseArrCalendar(JSON.stringify([
   {
@@ -381,6 +385,24 @@ lqSnap.calendar[1].ratingSource = ""
 var mergedRated = Model.mergeNow([lqSnap])
 var todayItems = mergedRated.calendar.filter(function(ev) { return ev.title === "LQ Today" })
 assert.equal(todayItems[0].rating, 8.5, "merged rating")
+
+// An episode is filed under its local day: 02:00 UTC is still the day before
+// in New York and already the next day east of UTC+2.
+var lateShow = Model.parseArrCalendar(JSON.stringify([
+  { id: 5, airDate: "2026-12-11", airDateUtc: "2026-12-12T02:00:00Z", series: { title: "Late" }, seasonNumber: 1, episodeNumber: 1 }
+]), "sonarr")
+var lateDay = new Date("2026-12-12T02:00:00Z")
+assert.equal(lateShow[0].airDate, lateDay.getFullYear() + "-" + String(lateDay.getMonth() + 1).padStart(2, "0") + "-" + String(lateDay.getDate()).padStart(2, "0"), "episode on its local day")
+assert.equal(Model.parseArrCalendar(JSON.stringify([{ id: 6, airDate: "2026-12-11", series: { title: "Bare" } }]), "sonarr")[0].airDate,
+  "2026-12-11", "episode without airDateUtc keeps airDate")
+// A movie on the calendar for its digital release is filed under it, not under
+// a theatrical date months gone; with every release past, the latest.
+var released = Model.parseArrCalendar(JSON.stringify([
+  { id: 10, title: "Digital", inCinemas: "2026-09-01T00:00:00Z", digitalRelease: "2026-12-15T00:00:00Z", physicalRelease: "2027-01-20T00:00:00Z" },
+  { id: 11, title: "Past", inCinemas: "2026-09-01T00:00:00Z", digitalRelease: "2026-11-01T00:00:00Z" }
+]), "radarr", 20, new Date(2026, 11, 11, 12))
+assert.equal(released.filter(function(m) { return m.title === "Digital" })[0].airDate, "2026-12-15", "movie under its next release")
+assert.equal(released.filter(function(m) { return m.title === "Past" })[0].airDate, "2026-11-01", "movie with every release past: the latest")
 
 var movies = Model.parseArrCalendar(JSON.stringify([
   { id: 8, title: "Film", year: 2024, inCinemas: "2026-08-27", hasFile: false, monitored: true }
@@ -806,6 +828,21 @@ assert.ok(healthEvents.some(function(e) { return e.type === "service-down" }), "
 
 var recovered = Model.eventsFromPoll(downNext, downPrev, svc)
 assert.ok(recovered.some(function(e) { return e.type === "service-up" }), "service up event")
+eq([
+  [Model.withScheme("192.168.1.10:8989"), "http://192.168.1.10:8989", "a bare address is http"],
+  [Model.withScheme(" localhost:8989/sonarr "), "http://localhost:8989/sonarr", "a bare host and path is http"],
+  [Model.withScheme("https://sonarr.example"), "https://sonarr.example", "a scheme is kept"],
+  [Model.withScheme("ftp://host"), "ftp://host", "another scheme is left for normalizeService to refuse"],
+  [Model.withScheme(""), "", "no address stays none"]
+])
+// A service down a second time is news again: health changes stay out of the
+// seen list, so a seen.json that once held their ids no longer silences them.
+var downEvent = healthEvents.filter(function(e) { return e.type === "service-down" })[0]
+var upEvent = recovered.filter(function(e) { return e.type === "service-up" })[0]
+assert.equal(Model.shouldNotify(downEvent, svc, [downEvent.id]), true, "a second outage notifies")
+assert.equal(Model.shouldNotify(upEvent, svc, [upEvent.id]), true, "a second recovery notifies")
+assert.equal(Model.shouldNotify(downEvent, { notifyHealth: false }, []), false, "health switch off")
+assert.deepEqual(Model.seenEventIds(healthEvents.concat(recovered)), [], "health changes are not remembered")
 
 var grab = events.filter(function(e) { return e.type === "grabbed" })[0]
 assert.ok(Model.shouldNotify(grab, svc, []) === true, "notify new grab")
@@ -1060,6 +1097,17 @@ assert.ok(Model.downloaderBusy([{
   id: "son", kind: "sonarr", name: "Sonarr",
   queue: [{ id: "1", title: "Show", status: "downloading", progress: 0.4, kind: "sonarr" }]
 }]) === false, "downloader idle arr")
+// A torrent the user stopped (qBittorrent 5's stoppedDL, 4's pausedDL) or one
+// in error moves nothing, whatever its progress.
+;["stoppedDL", "pausedDL", "error", "missingFiles"].forEach(function(state) {
+  var held = qbitItem("held", "Held", state.toLowerCase(), 0.4, 0)
+  assert.equal(Model.isActiveDownload(held), false, state + " is no active download")
+  assert.equal(Model.downloaderBusy([{ id: "qbit", kind: "qbittorrent", name: "qBittorrent", health: "up", queue: [held] }]),
+    false, "downloader idle with a " + state + " torrent")
+})
+// A client that stopped answering mid-download keeps its last queue, which
+// holds neither the card nor the fast poll.
+assert.equal(Model.downloaderBusy([Object.assign({}, qbitSnap, { health: "down" })]), false, "downloader idle while down")
 
 eq([
   [Model.utf8ByteLength("abc"), 3, "utf8 ascii"],
@@ -1109,7 +1157,7 @@ assert.ok(slash.status !== 0, "atomic write rejects path escape")
 assert.ok(!fs.existsSync(path.join(sandbox, "escape.txt")), "no escape file")
 
 var fakeCurl = path.join(sandbox, "fake-curl")
-fs.writeFileSync(fakeCurl, "#!/bin/sh\nwhile [ \"$1\" != \"-o\" ]; do shift; done\nshift\nprintf STILL > \"$1\"\n")
+fs.writeFileSync(fakeCurl, "#!/bin/sh\nwhile [ \"$1\" != \"-o\" ]; do shift; done\nshift\nprintf STILL > \"$1\"\nprintf '\\n%s' \"${FAKE_CODE:-200}\"\n")
 fs.chmodSync(fakeCurl, 0o755)
 var artSteal = path.join(sandbox, "art-stolen.txt")
 fs.writeFileSync(artSteal, "UNTOUCHED")
@@ -1119,6 +1167,18 @@ assert.equal(downloaded.status, 0, "safe curl: " + downloaded.stderr)
 assert.equal(fs.readFileSync(artSteal, "utf8"), "UNTOUCHED", "download does not follow symlink")
 assert.equal(fs.readFileSync(path.join(cacheDir, "svc-1-9-poster-hd.jpg"), "utf8"), "STILL", "art installed")
 assert.ok(!fs.lstatSync(path.join(cacheDir, "svc-1-9-poster-hd.jpg")).isSymbolicLink(), "art is regular")
+assert.equal(downloaded.stdout, "\n200", "safe curl passes curl's status on")
+// An error page or a redirect is no art: nothing is installed under the art's
+// name and the status still reaches the caller.
+;[["404", "svc-1-10-poster-hd.jpg"], ["302", "svc-1-11-poster-hd.jpg"]].forEach(function(pair) {
+  var argv = Model.safeCurlCmd(cacheDir, { outputName: pair[1] }, [fakeCurl])
+  var refused = spawnSync(argv[0], argv.slice(1),
+    { encoding: "utf8", env: Object.assign({}, process.env, { FAKE_CODE: pair[0] }) })
+  assert.equal(refused.status, 0, "safe curl " + pair[0] + ": " + refused.stderr)
+  assert.equal(refused.stdout, "\n" + pair[0], "safe curl passes " + pair[0] + " on")
+  assert.ok(!fs.existsSync(path.join(cacheDir, pair[1])), "no art saved for " + pair[0])
+})
+assert.deepEqual(fs.readdirSync(cacheDir).filter(function(n) { return n.indexOf(".art.") === 0 }), [], "no partial art left")
 
 var spy = path.join(sandbox, "spy-curl")
 var spyLog = path.join(sandbox, "curl-args.txt")

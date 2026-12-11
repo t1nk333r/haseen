@@ -105,6 +105,15 @@ function isHttpUrl(url) {
   return /^https?:\/\//i.test(String(url || ""))
 }
 
+// An address typed without a scheme ("192.168.1.10:8989", "localhost:8989")
+// is a plain http one; normalizeService drops any URL that is not http(s), so
+// saved as typed the service would wait forever with no URL.
+function withScheme(text) {
+  var url = String(text || "").trim()
+  if (!url || /^[a-z][a-z0-9+.-]*:\/\//i.test(url)) return url
+  return "http://" + url
+}
+
 function kindOf(value) {
   var kind = String(value || "").toLowerCase()
   return KINDS.indexOf(kind) === -1 ? "generic" : kind
@@ -896,7 +905,33 @@ function arrHistoryTitle(row, kind) {
   return show.title || String(item.sourceTitle || "")
 }
 
-function parseArrCalendar(raw, kind, pageSize) {
+// An episode's day on this machine's calendar. Sonarr's airDate is the day in
+// the network's own time zone, so a US evening show would land a day early
+// east of it; airDateUtc is the moment, read in local time.
+function episodeDayKey(row) {
+  var utc = row && row.airDateUtc ? new Date(row.airDateUtc) : null
+  if (utc && !isNaN(utc.getTime())) return localDayKey(utc)
+  return calendarDayKey(row && row.airDate)
+}
+
+// A movie's day: Radarr lists a movie when any of its three releases falls in
+// the asked range, so the theatrical date may be months gone. The first
+// release from today on is the one the calendar means; with none ahead, the
+// latest.
+function movieDayKey(row, now) {
+  var today = localDayKey(now || new Date())
+  var days = [row.inCinemas, row.digitalRelease, row.physicalRelease]
+    .map(calendarDayKey)
+    .filter(function(day) { return day !== "" })
+    .sort()
+  if (!days.length) return ""
+  for (var i = 0; i < days.length; i++) {
+    if (days[i] >= today) return days[i]
+  }
+  return days[days.length - 1]
+}
+
+function parseArrCalendar(raw, kind, pageSize, now) {
   var data = parseJson(raw, [])
   var list = Array.isArray(data) ? data : []
   var out = []
@@ -906,9 +941,7 @@ function parseArrCalendar(raw, kind, pageSize) {
     var rated = kindOf(kind) === "radarr"
       ? arrRating(row.ratings)
       : arrRating((row.series && row.series.ratings) || row.ratings)
-    item.airDate = kindOf(kind) === "radarr"
-      ? calendarDayKey(row.inCinemas || row.digitalRelease || row.physicalRelease)
-      : calendarDayKey(row.airDate || row.airDateUtc)
+    item.airDate = kindOf(kind) === "radarr" ? movieDayKey(row, now) : episodeDayKey(row)
     item.hasFile = !!row.hasFile
     item.monitored = row.monitored !== false
     item.rating = rated.value
@@ -1302,7 +1335,16 @@ function safeCurlCmd(dir, opts, curlArgs) {
       + "  set -- \"$@\" -b \"$dir/$cread\"\n"
       + "fi\n"
       + "if [ -n \"$url\" ]; then set -- \"$@\" -- \"$url\"; fi\n"
-      + "\"$@\" || exit $?\n"
+      // An image is kept only for a 2xx: an error page saved under the art's
+      // name would pass the cache index as art after a restart. The status is
+      // the last line curl writes (-w), passed on unchanged.
+      + "if [ -n \"$out_tmp\" ]; then\n"
+      + "  res=$(\"$@\") || { rc=$?; printf '%s' \"$res\"; exit $rc; }\n"
+      + "  printf '%s' \"$res\"\n"
+      + "  case ${res##*[!0-9]} in 2??) ;; *) exit 0 ;; esac\n"
+      + "else\n"
+      + "  \"$@\" || exit $?\n"
+      + "fi\n"
       + "if [ -n \"$out_tmp\" ]; then\n"
       + "  [ -f \"$out_tmp\" ] && [ ! -L \"$out_tmp\" ] && [ -O \"$out_tmp\" ] || exit 1\n"
       + "  mv -f -T -- \"$out_tmp\" \"$dir/$out\" || exit 1\n"
@@ -1976,6 +2018,10 @@ function isActiveDownload(item) {
   if (status.indexOf("complete") !== -1 || status.indexOf("uploading") !== -1) return false
   if (status === "pausedup" || status === "stalledup" || status === "forcedup") return false
   if (item.progress >= 1 && item.kind === "qbittorrent") return false
+  // A torrent held by the user (pausedDL; stoppedDL since qBittorrent 5) or by
+  // an error moves nothing, though its progress sits between 0 and 1.
+  if (item.kind === "qbittorrent" && (/^(paused|stopped)/.test(status) || status === "error" || status === "missingfiles"))
+    return false
   if (status === "queued" || status === "stalleddl") return true
   if (status === "warning" || status === "error") return true
   return status.indexOf("download") !== -1 || status === "active" || (item.progress > 0 && item.progress < 1)
@@ -2027,6 +2073,9 @@ function progressToastCandidates(snapshots) {
   for (var i = 0; i < list.length; i++) {
     var snap = list[i]
     if (!snap || (snap.kind !== "sabnzbd" && snap.kind !== "qbittorrent")) continue
+    // A client that stopped answering keeps its last queue on the snapshot;
+    // that queue is no download, so it holds neither the card nor the 2 s poll.
+    if (snap.health === "down") continue
     var queue = Array.isArray(snap.queue) ? snap.queue : []
     for (var q = 0; q < queue.length; q++) {
       var item = queue[q]
@@ -2342,9 +2391,12 @@ function formatEta(seconds, i18n) {
 function formatTimeLeft(raw, i18n) {
   var text = String(raw || "").trim()
   if (!text) return ""
-  var match = text.match(/^(\d+):(\d{2}):(\d{2})/)
+  // SABnzbd writes [D:]HH:MM:SS and Sonarr/Radarr a .NET span, [D.]HH:MM:SS
+  // with optional fractions; a day count read as hours is days off.
+  var match = text.match(/^(?:(\d+)[:.])?(\d+):(\d{2}):(\d{2})(?:\.\d+)?$/)
   if (!match) return text
-  var sec = (parseInt(match[1], 10) || 0) * 3600 + (parseInt(match[2], 10) || 0) * 60 + (parseInt(match[3], 10) || 0)
+  var sec = (parseInt(match[1], 10) || 0) * 86400 + (parseInt(match[2], 10) || 0) * 3600
+    + (parseInt(match[3], 10) || 0) * 60 + (parseInt(match[4], 10) || 0)
   return formatEta(sec, i18n)
 }
 
@@ -2690,10 +2742,28 @@ function eventsFromPoll(prev, next, service) {
   return events
 }
 
+// A service going down or coming back is news each time it happens. Its id is
+// one per service, so the seen list would let it through once ever; it is
+// edge-triggered by eventsFromPoll instead and kept out of the list.
+function isHealthEvent(event) {
+  var type = String((event && event.type) || "")
+  return type === "service-down" || type === "service-up"
+}
+
+// The ids that go into seen.json: every event's but a health change's.
+function seenEventIds(events) {
+  var list = Array.isArray(events) ? events : []
+  var out = []
+  for (var i = 0; i < list.length; i++) {
+    if (list[i] && list[i].id && !isHealthEvent(list[i])) out.push(String(list[i].id))
+  }
+  return out
+}
+
 function shouldNotify(event, service, seen) {
   if (!event || !event.id) return false
   var list = Array.isArray(seen) ? seen : []
-  if (list.indexOf(String(event.id)) !== -1) return false
+  if (!isHealthEvent(event) && list.indexOf(String(event.id)) !== -1) return false
   var svc = service && typeof service === "object" ? service : {}
   var type = String(event.type || "")
   if (type === "grabbed" || type === "library-added" || type === "request") return svc.notifyGrab !== false
@@ -3083,6 +3153,9 @@ if (typeof module !== "undefined" && module.exports) {
     feedWriteDue: feedWriteDue,
     eventsFromPoll: eventsFromPoll,
     shouldNotify: shouldNotify,
+    isHealthEvent: isHealthEvent,
+    withScheme: withScheme,
+    seenEventIds: seenEventIds,
     toastParts: toastParts,
     toastCommand: toastCommand,
     notificationText: notificationText,
