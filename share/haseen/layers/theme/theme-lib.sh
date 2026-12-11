@@ -34,8 +34,9 @@ THEME_BG_MEMORY_DIR="$HASEEN_USER_STATE/theme-backgrounds"
 # lists only these, and a remembered one is honoured only with one (plan 111).
 THEME_BG_EXTS=(jpg jpeg png webp gif bmp)
 # haseen's own theme (plan 066): HANCORE's Greek Noir with the owner's "akane"
-# border wipe. Not an Omarchy stock theme, so `theme fetch` has no images for
-# it; backgrounds go in ~/.config/haseen/backgrounds/<name>/.
+# border wipe. The akane images are not shipped (no known license); `theme
+# fetch` downloads Greek Noir's own backgrounds for it (plan 273), and the
+# user's go in ~/.config/haseen/backgrounds/<name>/.
 THEME_DEFAULT=haseen
 # Renamed stock themes, old name -> current name. `theme set OLD` and an old
 # theme.name resolve to the current name, and the current name also finds
@@ -48,6 +49,13 @@ THEME_CACHE_DIR="${HASEEN_USER_CACHE:-${XDG_CACHE_HOME:-$HOME/.cache}/haseen}/th
 THEME_OMARCHY_REPO=omacom/omarchy
 THEME_OMARCHY_COMMIT=03ff1eff3812933f7088484533784d2f63eaf19a
 THEME_ASSETS_MANIFEST="$HASEEN_PATH/layers/theme/omarchy-assets.txt"
+# Stock themes whose images come from their own upstream rather than Omarchy
+# (plan 273): name -> "owner/repo commit", pinned like Omarchy's. Their rows
+# are in upstream-assets.txt, paths under the repository's root.
+declare -gA THEME_UPSTREAM_SOURCES=(
+    [haseen]="HANCORE-linux/omarchy-greek-noir-theme 50152bb8392fae480950e2dae33b10c91035dc56"
+)
+THEME_UPSTREAM_MANIFEST="$HASEEN_PATH/layers/theme/upstream-assets.txt"
 # Largest image at the pin is 4.1 MB; anything over this is not one of them.
 THEME_ASSET_MAX_BYTES=$((8 * 1024 * 1024))
 THEME_BG_UNIT=haseen-background.service
@@ -1265,25 +1273,60 @@ theme_lock_background_refresh() {
 
 # --- fetched images (haseen theme fetch) ------------------------------------
 
-# theme_asset_base — URL prefix of the pinned Omarchy tree. Raw URLs carry the
-# commit, never a branch: branch URLs are cached and served stale.
-# HASEEN_THEME_MIRROR replaces the host part (tests use a file:// mirror laid
-# out the same way: <mirror>/<commit>/themes/<name>/<file>).
+# theme_asset_repo NAME — "owner/repo commit" the images of NAME come from:
+# the theme's own upstream (THEME_UPSTREAM_SOURCES) or Omarchy.
+theme_asset_repo() {
+    printf '%s\n' "${THEME_UPSTREAM_SOURCES[$1]:-$THEME_OMARCHY_REPO $THEME_OMARCHY_COMMIT}"
+}
+
+# theme_asset_commit NAME — the pinned commit of NAME's images.
+theme_asset_commit() {
+    local repo commit
+    read -r repo commit < <(theme_asset_repo "$1")
+    printf '%s\n' "$commit"
+}
+
+# theme_asset_base NAME — URL of NAME's folder in its pinned tree; an image's
+# URL is this plus "/" and its relpath. Raw URLs carry the commit, never a
+# branch: branch URLs are cached and served stale. HASEEN_THEME_MIRROR
+# replaces the host and repository part (tests use a file:// mirror laid out
+# the same way: <mirror>/<commit>/themes/<name>/<file> for Omarchy,
+# <mirror>/<commit>/<file> for a theme's own upstream).
 theme_asset_base() {
-    printf '%s/%s/themes\n' "${HASEEN_THEME_MIRROR:-https://raw.githubusercontent.com/$THEME_OMARCHY_REPO}" "$THEME_OMARCHY_COMMIT"
+    local repo commit
+    read -r repo commit < <(theme_asset_repo "$1")
+    if [[ -v THEME_UPSTREAM_SOURCES[$1] ]]; then
+        printf '%s/%s\n' "${HASEEN_THEME_MIRROR:-https://raw.githubusercontent.com/$repo}" "$commit"
+    else
+        printf '%s/%s/themes/%s\n' "${HASEEN_THEME_MIRROR:-https://raw.githubusercontent.com/$repo}" "$commit" "$1"
+    fi
+}
+
+# theme_asset_manifest NAME — the manifest that lists NAME's images.
+theme_asset_manifest() {
+    if [[ -v THEME_UPSTREAM_SOURCES[$1] ]]; then
+        printf '%s\n' "$THEME_UPSTREAM_MANIFEST"
+    else
+        printf '%s\n' "$THEME_ASSETS_MANIFEST"
+    fi
 }
 
 # theme_assets NAME — "sha256 size relpath" for every image of NAME in the
 # pinned manifest (relpath under the theme: backgrounds/x.webp, preview.png).
 theme_assets() {
-    [[ -r $THEME_ASSETS_MANIFEST ]] || return 0
-    awk -v p="$1/" '!/^#/ && NF == 3 && index($3, p) == 1 { print $1, $2, substr($3, length(p) + 1) }' "$THEME_ASSETS_MANIFEST"
+    local manifest
+    manifest="$(theme_asset_manifest "$1")"
+    [[ -r $manifest ]] || return 0
+    awk -v p="$1/" '!/^#/ && NF == 3 && index($3, p) == 1 { print $1, $2, substr($3, length(p) + 1) }' "$manifest"
 }
 
-# theme_asset_names — themes the manifest has images for.
+# theme_asset_names — themes a manifest has images for.
 theme_asset_names() {
-    [[ -r $THEME_ASSETS_MANIFEST ]] || return 0
-    awk '!/^#/ && NF == 3 { sub(/\/.*/, "", $3); print $3 }' "$THEME_ASSETS_MANIFEST" | LC_ALL=C sort -u
+    local manifest
+    for manifest in "$THEME_ASSETS_MANIFEST" "$THEME_UPSTREAM_MANIFEST"; do
+        [[ -r $manifest ]] || continue
+        awk '!/^#/ && NF == 3 { sub(/\/.*/, "", $3); print $3 }' "$manifest"
+    done | LC_ALL=C sort -u
 }
 
 # theme_assets_missing NAME — true when an image of NAME is absent from the

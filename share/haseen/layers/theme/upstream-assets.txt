@@ -1,0 +1,10 @@
+# Images of stock themes fetched from their own upstream by `haseen theme fetch`
+# (never shipped; plan 273). Each theme's repository and commit are in
+# THEME_UPSTREAM_SOURCES (theme-lib.sh).
+# haseen: HANCORE-linux/omarchy-greek-noir-theme 50152bb8392fae480950e2dae33b10c91035dc56 (MIT),
+#   backgrounds/ without omarchy.png, generated with:
+#   git ls-tree -r -l 50152bb8392fae480950e2dae33b10c91035dc56 backgrounds/ + git cat-file blob <oid> | sha256sum
+# Columns: sha256 size theme/path-under-the-repository
+52e7fa1c4b066c907a49d7b8c1e913a1d43d770c981b1e066450f2689272846a 1565673 haseen/backgrounds/BG1.png
+83fcd419763c0d98772817aeccdc9b28e4b0e050fd96b2fcaad96d329e6f4c7f 1262459 haseen/backgrounds/BG2.jpg
+fa3dd867e683b10baa6e6c311b547a51c68cf978b71c9fa6192f62206f530740 115263 haseen/backgrounds/BG3.png
