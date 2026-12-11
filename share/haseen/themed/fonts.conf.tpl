@@ -13,20 +13,28 @@
 
      mode="assign" replaces the whole family list, so every list below has to
      carry its own fallbacks: Arabic (0xProto, Inter and JetBrains have no
-     Arabic glyphs) and colour emoji. -->
+     Arabic glyphs) and color emoji.
+
+     Arabic in the interface (sans-serif, monospace and the CSS system stacks)
+     is Vazirmatn, a UI face drawn to sit beside Latin sans fonts; reading text
+     (serif) is Noto Naskh Arabic, the typeset style (owner, 2026-12-11,
+     plan 271). Noto Sans Arabic follows Vazirmatn, so a machine without it
+     renders as before. -->
 <fontconfig>
   <match target="pattern">
     <test name="family" qual="any"><string>sans-serif</string></test>
     <edit name="family" mode="assign" binding="strong">
       <string>{{ font_family }}</string>
       <string>Noto Sans</string>
+      <string>Vazirmatn</string>
       <string>Noto Sans Arabic</string>
       <string>Noto Naskh Arabic</string>
       <string>Noto Color Emoji</string>
     </edit>
   </match>
 
-  <!-- Serif prefers Naskh: it is the typeset Arabic style, Sans Arabic second. -->
+  <!-- Serif prefers Naskh: it is the typeset Arabic style, Sans Arabic second.
+       Vazirmatn stays out of it: reading text keeps the typeset face. -->
   <match target="pattern">
     <test name="family" qual="any"><string>serif</string></test>
     <edit name="family" mode="assign" binding="strong">
@@ -43,6 +51,7 @@
     <edit name="family" mode="assign" binding="strong">
       <string>{{ font_mono }}</string>
       <string>Noto Sans Mono</string>
+      <string>Vazirmatn</string>
       <string>Noto Sans Arabic</string>
       <string>Noto Naskh Arabic</string>
       <string>Noto Color Emoji</string>
@@ -63,6 +72,7 @@
     <edit name="family" mode="assign" binding="strong">
       <string>{{ font_family }}</string>
       <string>Noto Sans</string>
+      <string>Vazirmatn</string>
       <string>Noto Sans Arabic</string>
       <string>Noto Naskh Arabic</string>
       <string>Noto Color Emoji</string>
@@ -86,6 +96,7 @@
     <edit name="family" mode="assign" binding="strong">
       <string>{{ font_mono }}</string>
       <string>Noto Sans Mono</string>
+      <string>Vazirmatn</string>
       <string>Noto Sans Arabic</string>
       <string>Noto Naskh Arabic</string>
       <string>Noto Color Emoji</string>
@@ -98,6 +109,7 @@
     <family>system-ui</family>
     <prefer>
       <family>{{ font_family }}</family>
+      <family>Vazirmatn</family>
       <family>Noto Sans Arabic</family>
       <family>Noto Naskh Arabic</family>
     </prefer>
@@ -106,6 +118,7 @@
     <family>-apple-system</family>
     <prefer>
       <family>{{ font_family }}</family>
+      <family>Vazirmatn</family>
       <family>Noto Sans Arabic</family>
       <family>Noto Naskh Arabic</family>
     </prefer>
@@ -114,6 +127,7 @@
     <family>BlinkMacSystemFont</family>
     <prefer>
       <family>{{ font_family }}</family>
+      <family>Vazirmatn</family>
       <family>Noto Sans Arabic</family>
       <family>Noto Naskh Arabic</family>
     </prefer>

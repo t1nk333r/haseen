@@ -42,6 +42,7 @@ qt6-wayland                  # native Wayland for Qt 6 apps (Quickshell included
 inter-font                   # shell UI font (theme token fontFamily)
 ttf-jetbrains-mono-nerd      # terminal and shell mono font with icon glyphs (fontMono)
 noto-fonts-emoji             # colour emoji; noto-fonts itself comes from base
+aur:vazirmatn-fonts          # Arabic interface face, ahead of Noto Sans Arabic (themed/fonts.conf.tpl); OFL, prebuilt in Chaotic-AUR (owner, 2026-12-11, plan 271)
 gpu-screen-recorder          # haseen capture screenrecord (drives the red privacy dot)
 tesseract                    # haseen capture text (OCR)
 tesseract-data-eng           # OCR language data
