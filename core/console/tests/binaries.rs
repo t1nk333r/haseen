@@ -198,6 +198,26 @@ fn helper_drops_a_client_that_trickles() {
 }
 
 #[test]
+fn helper_is_not_held_by_a_queue_of_silent_clients() {
+    let dir = scratch("queue");
+    let (_h, sock) = helper(&dir, Some(uid()));
+    // Each one connects and sends nothing; before, each held the helper 5 s.
+    let silent: Vec<UnixStream> = (0..6)
+        .map(|_| UnixStream::connect(&sock).unwrap())
+        .collect();
+    std::thread::sleep(Duration::from_millis(200));
+    let start = Instant::now();
+    assert!(console::client::call(&sock, "status", json!({})).is_ok());
+    let waited = start.elapsed();
+    assert!(
+        waited < Duration::from_secs(2),
+        "waited {waited:?} behind silent clients"
+    );
+    drop(silent);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
 fn web_answers_loopback_with_a_known_host_only() {
     let dir = scratch("web");
     let (_h, sock) = helper(&dir, Some(uid()));

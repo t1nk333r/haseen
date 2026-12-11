@@ -1,9 +1,12 @@
 //! haseen-console-helper: the root half (plan 275).
 //!
-//! It serves one request per connection, one connection at a time, so two
-//! changes can never interleave. Before it reads a byte it asks the kernel who
-//! connected (SO_PEERCRED): only root and the console's own user may ask
-//! anything. The socket itself is 0660 root:haseen-console (systemd's
+//! It serves one request per connection. Each connection is read on its own
+//! thread, under one deadline for the whole request, so a slow or silent
+//! client delays nobody else (plan 275's review); at most `MAX_PENDING` are
+//! read at once, and more are refused. The verbs themselves run one at a
+//! time, so two changes can never interleave. Before it reads a byte it asks
+//! the kernel who connected (SO_PEERCRED): only root and the console's own
+//! user may ask anything. The socket itself is 0660 root:haseen-console (systemd's
 //! haseen-console-helper.socket), so this check is the second fence, not the
 //! only one.
 
@@ -11,6 +14,8 @@ use serde_json::{json, Value};
 use std::io::{self, Read, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::audit::Audit;
@@ -20,6 +25,9 @@ use crate::sys::{self, Peer};
 /// How long a client may take, in all, to send its request; and to take
 /// the answer.
 pub const IO_TIMEOUT: Duration = Duration::from_secs(5);
+/// Connections read at once. Only root and the console's user can connect,
+/// so this bounds threads, not strangers.
+pub const MAX_PENDING: usize = 16;
 
 pub struct Helper {
     /// Users that may ask, besides root.
@@ -29,6 +37,17 @@ pub struct Helper {
     /// `/etc/haseen/console`: the claimed owner (`owner.toml`), read only.
     pub config_dir: PathBuf,
     audit: Audit,
+    /// Held while a verb runs: verbs never interleave.
+    running: Mutex<()>,
+    pending: AtomicUsize,
+}
+
+/// Gives a pending slot back however the connection's thread ends.
+struct Slot<'a>(&'a AtomicUsize);
+impl Drop for Slot<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
 }
 
 impl Helper {
@@ -39,19 +58,41 @@ impl Helper {
             state_dir,
             config_dir,
             audit,
+            running: Mutex::new(()),
+            pending: AtomicUsize::new(0),
         }
     }
 
     /// Serves until the listener fails.
-    pub fn serve(&self, listener: &UnixListener) -> io::Result<()> {
+    pub fn serve(self: &Arc<Self>, listener: &UnixListener) -> io::Result<()> {
         loop {
-            let (stream, _) = match listener.accept() {
+            let (mut stream, _) = match listener.accept() {
                 Ok(s) => s,
                 Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
                 Err(e) => return Err(e),
             };
-            if let Err(e) = self.handle(stream) {
-                eprintln!("haseen-console-helper: {e}");
+            if self.pending.fetch_add(1, Ordering::SeqCst) >= MAX_PENDING {
+                self.pending.fetch_sub(1, Ordering::SeqCst);
+                let peer = sys::peer_cred(&stream).ok();
+                let why = "too many requests at once";
+                self.note(self.audit.refusal(peer, "-", why));
+                let _ = stream.set_write_timeout(Some(Duration::from_millis(100)));
+                let _ = stream.write_all(proto::error_line(why).as_bytes());
+                continue;
+            }
+            let me = Arc::clone(self);
+            let spawned = std::thread::Builder::new()
+                .name("request".into())
+                .spawn(move || {
+                    let _slot = Slot(&me.pending);
+                    if let Err(e) = me.handle(stream) {
+                        eprintln!("haseen-console-helper: {e}");
+                    }
+                });
+            if let Err(e) = spawned {
+                // The closure, and with it the slot's release, never ran.
+                self.pending.fetch_sub(1, Ordering::SeqCst);
+                eprintln!("haseen-console-helper: no thread for a request: {e}");
             }
         }
     }
@@ -95,7 +136,10 @@ impl Helper {
                 proto::error_line(&why)
             }
             Ok(verb) => {
-                let result = self.run(&verb);
+                let result = {
+                    let _one = self.running.lock().unwrap_or_else(|e| e.into_inner());
+                    self.run(&verb)
+                };
                 if verb.changes_state() {
                     let err = result.as_ref().err().map(String::as_str);
                     self.note(self.audit.change(Some(peer), verb.name(), err));

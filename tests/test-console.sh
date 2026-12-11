@@ -17,9 +17,9 @@ sandbox console
 CRATE="$REPO/core/console"
 UNITS="$HASEEN_PATH/systemd/system"
 
-# Stand-ins for the two binaries, at a path that needs systemd quoting (and
-# that bash 5.2's patsub_replacement would mangle unquoted: & and \).
-bins="$SANDBOX/tree with \"quote\" 100% r&d a\\b"
+# Stand-ins for the two binaries, at a path that needs systemd quoting (a
+# space, %) and that bash 5.2's patsub_replacement would mangle unquoted (&).
+bins="$SANDBOX/tree with space 100% r&d"
 mkdir -p "$bins"
 printf '#!/bin/sh\necho fake\n' >"$bins/haseen-console"
 cp "$bins/haseen-console" "$bins/haseen-console-helper"
@@ -53,7 +53,7 @@ UNIT_NAMES=(haseen-console-helper.socket haseen-console-helper.service haseen-co
 for u in "${UNIT_NAMES[@]}"; do
     assert_contains "writes $u" "$OUTPUT" "DRYRUN: write /etc/systemd/system/$u (mode 0644)"
 done
-quoted="$SANDBOX/tree with \\\"quote\\\" 100%% r&d a\\\\b"
+quoted="$SANDBOX/tree with space 100%% r&d"
 assert_contains "the helper runs the tree's binary, quoted for systemd" "$OUTPUT" \
     "ExecStart=\"$quoted/haseen-console-helper\" --allow-user haseen-console"
 assert_contains "and so does the web half" "$OUTPUT" \
@@ -62,12 +62,30 @@ assert_contains "enables both sockets; the services start from them" "$OUTPUT" \
     "DRYRUN: sudo systemctl enable --now haseen-console-helper.socket haseen-console.socket"$'\n'
 assert_contains "says where it answers" "$OUTPUT" "http://127.0.0.1:8743 (this machine only)"
 
-nl_dir="$SANDBOX/new"$'\n'"line"
-mkdir -p "$nl_dir" && cp "$bins/haseen-console" "$bins/haseen-console-helper" "$nl_dir/"
-capture env HASEEN_CONSOLE_BIN="$nl_dir/haseen-console" HASEEN_SYSROOT="$root" DRY_RUN=true \
-    bash -c 'source "$HASEEN_PATH/lib/layers.sh"; layer_run_apply console'
-assert_status "apply refuses a path with a newline" 1 "$STATUS"
-assert_contains "and says why" "$OUTPUT" "a control character in the path"
+# systemd refuses `"` and `\` in an executable path however they are escaped,
+# and a newline would end the line.
+for bad in "new"$'\n'"line" 'a"quote' 'back\slash'; do
+    bad_dir="$SANDBOX/$bad"
+    mkdir -p "$bad_dir" && cp "$bins/haseen-console" "$bins/haseen-console-helper" "$bad_dir/"
+    capture env HASEEN_CONSOLE_BIN="$bad_dir/haseen-console" HASEEN_SYSROOT="$root" DRY_RUN=true \
+        bash -c 'source "$HASEEN_PATH/lib/layers.sh"; layer_run_apply console'
+    assert_status "apply refuses the path ${bad@Q}" 1 "$STATUS"
+    assert_contains "and says why (${bad@Q})" "$OUTPUT" "which a systemd unit cannot run"
+done
+
+# A fixture tree skips the trust checks, so it may only dry-run.
+capture env HASEEN_SYSROOT="$root" DRY_RUN=false bash -c 'source "$HASEEN_PATH/lib/layers.sh"; layer_run_apply console'
+assert_status "a real apply into a fixture tree is refused" 1 "$STATUS"
+assert_contains "and named" "$OUTPUT" "only as a dry run"
+assert_dry_pure "before anything runs" "$OUTPUT"
+
+# The unit gets the path with its links resolved: the path the trust check
+# passed is the one systemd runs.
+ln -s "$bins" "$SANDBOX/linked"
+capture env HASEEN_SYSROOT="$root" HASEEN_CONSOLE_HELPER="$SANDBOX/linked/haseen-console-helper" \
+    bash -c 'source "$HASEEN_PATH/lib/common.sh"; source "$HASEEN_PATH/lib/console.sh"; console_render_unit haseen-console-helper.service'
+assert_contains "a linked helper is written resolved" "$OUTPUT" "ExecStart=\"$quoted/haseen-console-helper\""
+assert_not_contains "never through the link" "$OUTPUT" "$SANDBOX/linked"
 
 capture env HASEEN_CONSOLE_BIN="$SANDBOX/absent" HASEEN_SYSROOT="$root" DRY_RUN=true \
     bash -c 'source "$HASEEN_PATH/lib/layers.sh"; layer_run_apply console'
@@ -143,6 +161,16 @@ assert_eq "nor a link to a user's file" no "$(trusted "$SANDBOX/link-helper")"
 capture env -u HASEEN_SYSROOT DRY_RUN=true bash -c 'source "$HASEEN_PATH/lib/common.sh"; source "$HASEEN_PATH/lib/console.sh"; echo "$CONSOLE_HELPER_BIN"'
 assert_eq "the live machine uses the tree's helper" "$HASEEN_PATH/sidecar/haseen-console-helper" "$OUTPUT"
 
+# install.sh stamps the installed tree's version with the merge count; the
+# binaries carry the plain version (plan 275's review).
+version_ok() { (source "$HASEEN_PATH/lib/common.sh" && source "$HASEEN_PATH/lib/console.sh" && console_version_ok "$1" "$2") && echo yes || echo no; }
+printf '#!/bin/sh\necho 0.2.5\n' >"$SANDBOX/v025"
+chmod +x "$SANDBOX/v025"
+assert_eq "a binary of 0.2.5 suits a tree stamped 0.2.5+123" yes "$(version_ok "$SANDBOX/v025" 0.2.5+123)"
+assert_eq "and an unstamped 0.2.5" yes "$(version_ok "$SANDBOX/v025" 0.2.5)"
+assert_eq "not 0.2.6" no "$(version_ok "$SANDBOX/v025" 0.2.6+1)"
+assert_eq "nor a binary that does not answer" no "$(version_ok "$SANDBOX/absent" 0.2.5)"
+
 # --- the console's own download (plan 275) ---------------------------------------
 # Every release before the console's lacks its binaries: the sidecar and the
 # palette must still install from it.
@@ -203,8 +231,8 @@ VERSION="$(cat "$HASEEN_PATH/VERSION")"
 capture env HASEEN_VERSION="$VERSION" cargo test --locked --quiet --manifest-path "$CRATE/Cargo.toml"
 assert_status "cargo test --locked passes" 0 "$STATUS"
 assert_not_contains "no failed Rust test" "$OUTPUT" "FAILED"
-assert_contains "the unit tests ran" "$OUTPUT" "test result: ok. 19 passed; 0 failed"
-assert_contains "the binaries' tests ran" "$OUTPUT" "test result: ok. 8 passed; 0 failed"
+assert_contains "the unit tests ran" "$OUTPUT" "test result: ok. 20 passed; 0 failed"
+assert_contains "the binaries' tests ran" "$OUTPUT" "test result: ok. 9 passed; 0 failed"
 if cargo clippy --version >/dev/null 2>&1; then
     capture cargo clippy --locked --quiet --all-targets --manifest-path "$CRATE/Cargo.toml" -- -D warnings
     assert_status "clippy finds nothing" 0 "$STATUS"

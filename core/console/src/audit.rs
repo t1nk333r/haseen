@@ -9,16 +9,20 @@
 //!
 //! A peer that may ask could otherwise flood the file with refusals until
 //! rotation pushed the changes out (plan 275's review): refusals are capped
-//! at `REFUSALS_PER_MINUTE`, the rest counted in one line, while changes are
-//! always written. The file moves to `.1` at `MAX_BYTES`, `.1` to `.2` and
-//! so on; `GENERATIONS` old files are kept.
+//! at `REFUSALS_PER_MINUTE` for each user, the rest counted in one line that
+//! names the user, while changes are always written. A count is written as
+//! soon as anything else is recorded or read after its minute. The file
+//! moves to `.1` at `MAX_BYTES`, `.1` to `.2` and so on; `GENERATIONS` old
+//! files are kept. The helper reads requests on several threads, so the
+//! state sits behind one lock, which also keeps rotation and appends whole.
 
 use serde_json::{json, Value};
-use std::cell::Cell;
+use std::collections::HashMap;
 use std::fs::{self, File, OpenOptions};
 use std::io::{self, BufRead, BufReader, Write};
 use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 use crate::sys::{now_rfc3339, Peer};
@@ -27,12 +31,18 @@ pub const MAX_BYTES: u64 = 8 * 1024 * 1024;
 pub const GENERATIONS: u32 = 3;
 pub const REFUSALS_PER_MINUTE: u32 = 30;
 const WINDOW: Duration = Duration::from_secs(60);
+/// The key for a refusal whose peer is not known.
+const NO_UID: u32 = u32::MAX;
+
+struct Window {
+    start: Instant,
+    recorded: u32,
+    dropped: u32,
+}
 
 pub struct Audit {
     path: PathBuf,
-    window_start: Cell<Option<Instant>>,
-    refusals: Cell<u32>,
-    dropped: Cell<u32>,
+    windows: Mutex<HashMap<u32, Window>>,
     /// Entries also go to stderr (the journal); tests turn it off.
     echo: bool,
 }
@@ -41,9 +51,7 @@ impl Audit {
     pub fn new(state_dir: &Path) -> Audit {
         Audit {
             path: state_dir.join("audit.jsonl"),
-            window_start: Cell::new(None),
-            refusals: Cell::new(0),
-            dropped: Cell::new(0),
+            windows: Mutex::new(HashMap::new()),
             echo: true,
         }
     }
@@ -60,14 +68,20 @@ impl Audit {
         &self.path
     }
 
+    fn lock(&self) -> MutexGuard<'_, HashMap<u32, Window>> {
+        // A panic while holding it leaves nothing half-done worth refusing.
+        self.windows.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
     /// Records a verb that changed the machine, or tried to and failed.
-    /// Never rate-limited.
+    /// Never rate-limited; any pending counts are written first.
     pub fn change(&self, peer: Option<Peer>, verb: &str, error: Option<&str>) -> io::Result<()> {
-        self.flush_dropped()?;
+        let mut w = self.lock();
+        self.flush(&mut w, None)?;
         self.append(&entry(peer, verb, error))
     }
 
-    /// Records a refusal, unless this minute already holds
+    /// Records a refusal, unless this user's minute already holds
     /// REFUSALS_PER_MINUTE of them; those are counted instead.
     pub fn refusal(&self, peer: Option<Peer>, verb: &str, why: &str) -> io::Result<()> {
         self.refusal_at(Instant::now(), peer, verb, why)
@@ -80,34 +94,56 @@ impl Audit {
         verb: &str,
         why: &str,
     ) -> io::Result<()> {
-        let fresh = self
-            .window_start
-            .get()
-            .is_none_or(|s| now.duration_since(s) >= WINDOW);
-        if fresh {
-            self.flush_dropped()?;
-            self.window_start.set(Some(now));
-            self.refusals.set(0);
-        }
-        if self.refusals.get() >= REFUSALS_PER_MINUTE {
-            self.dropped.set(self.dropped.get() + 1);
+        let mut w = self.lock();
+        self.flush(&mut w, Some(now))?;
+        let uid = peer.map_or(NO_UID, |p| p.uid);
+        let win = w.entry(uid).or_insert(Window {
+            start: now,
+            recorded: 0,
+            dropped: 0,
+        });
+        if win.recorded >= REFUSALS_PER_MINUTE {
+            win.dropped += 1;
             return Ok(());
         }
-        self.refusals.set(self.refusals.get() + 1);
+        win.recorded += 1;
         self.append(&entry(peer, verb, Some(why)))
     }
 
-    fn flush_dropped(&self) -> io::Result<()> {
-        let n = self.dropped.replace(0);
-        if n == 0 {
-            return Ok(());
+    /// Writes the counts of refusals not recorded one by one: every user's
+    /// (`ended` None), or only those whose minute ended by `ended`, which
+    /// then start afresh.
+    fn flush(&self, w: &mut HashMap<u32, Window>, ended: Option<Instant>) -> io::Result<()> {
+        let mut uids: Vec<u32> = w.keys().copied().collect();
+        uids.sort_unstable();
+        for uid in uids {
+            let over = ended.is_none_or(|now| now.duration_since(w[&uid].start) >= WINDOW);
+            if !over {
+                continue;
+            }
+            let dropped = std::mem::take(&mut w.get_mut(&uid).expect("listed").dropped);
+            if dropped > 0 {
+                let who = if uid == NO_UID {
+                    json!(null)
+                } else {
+                    json!(uid)
+                };
+                let mut e = json!({
+                    "time": now_rfc3339(),
+                    "verb": "-",
+                    "ok": false,
+                    "error": format!("{dropped} more refusals in that minute, not recorded one by one"),
+                });
+                if uid != NO_UID {
+                    e["uid"] = who;
+                }
+                self.append(&e)?;
+            }
+            if ended.is_some() {
+                w.remove(&uid);
+            }
         }
-        self.append(&json!({
-            "time": now_rfc3339(),
-            "verb": "-",
-            "ok": false,
-            "error": format!("{n} more refusals in that minute, not recorded one by one"),
-        }))
+        Ok(())
     }
 
     fn rotate(&self) -> io::Result<()> {
@@ -150,6 +186,10 @@ impl Audit {
     /// UTF-8 (a torn write after a crash) are skipped; any other read error
     /// ends the read with that error.
     pub fn tail(&self, n: usize) -> io::Result<Vec<Value>> {
+        {
+            let mut w = self.lock();
+            self.flush(&mut w, Some(Instant::now()))?;
+        }
         let f = match File::open(&self.path) {
             Ok(f) => f,
             Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -276,21 +316,52 @@ mod tests {
         let d = tmpdir("flood");
         let a = Audit::quiet(&d);
         let t0 = Instant::now();
+        let noisy = Peer {
+            pid: 1,
+            uid: 960,
+            gid: 960,
+        };
+        let other = Peer {
+            pid: 2,
+            uid: 1000,
+            gid: 1000,
+        };
         for _ in 0..1000 {
-            a.refusal_at(t0, None, "-", "bad").unwrap();
+            a.refusal_at(t0, Some(noisy), "-", "bad").unwrap();
         }
+        // Another user's refusals have their own budget.
+        a.refusal_at(t0, Some(other), "-", "mine").unwrap();
         a.change(None, "ssh.disable", None).unwrap();
         let all = a.tail(2000).unwrap();
-        assert_eq!(all.len() as u32, REFUSALS_PER_MINUTE + 2);
-        let summary = &all[REFUSALS_PER_MINUTE as usize];
+        assert_eq!(all.len() as u32, REFUSALS_PER_MINUTE + 3);
+        assert_eq!(all[REFUSALS_PER_MINUTE as usize]["error"], "mine");
+        let summary = &all[REFUSALS_PER_MINUTE as usize + 1];
+        assert_eq!(summary["uid"], 960, "the count names the user");
         assert!(summary["error"]
             .as_str()
             .unwrap()
             .starts_with(&format!("{} more refusals", 1000 - REFUSALS_PER_MINUTE)));
         assert_eq!(all.last().unwrap()["verb"], "ssh.disable");
         // A new minute records refusals again.
-        a.refusal_at(t0 + WINDOW, None, "-", "again").unwrap();
+        a.refusal_at(t0 + WINDOW, Some(noisy), "-", "again")
+            .unwrap();
         assert_eq!(a.tail(1).unwrap()[0]["error"], "again");
+        fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn a_count_is_written_when_its_minute_has_passed_and_the_log_is_read() {
+        let d = tmpdir("late");
+        let a = Audit::quiet(&d);
+        let long_ago = Instant::now() - WINDOW - Duration::from_secs(1);
+        for _ in 0..(REFUSALS_PER_MINUTE + 5) {
+            a.refusal_at(long_ago, None, "-", "bad").unwrap();
+        }
+        let last = a.tail(1).unwrap();
+        assert!(last[0]["error"]
+            .as_str()
+            .unwrap()
+            .starts_with("5 more refusals"));
         fs::remove_dir_all(&d).unwrap();
     }
 }

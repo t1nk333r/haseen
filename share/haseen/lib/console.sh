@@ -44,18 +44,34 @@ console_systemd_arg() {
     printf '"%s"' "$arg"
 }
 
-# console_path_ok PATH — PATH holds no control character (a newline would end
-# the ExecStart= line it is written into).
+# console_path_ok PATH — PATH can go into ExecStart=: no control character
+# (a newline would end the line) and no `"` or `\`, which systemd refuses in
+# an executable path however they are escaped (systemd-analyze verify,
+# systemd 262: "Executable path contains special characters").
 console_path_ok() {
-    [[ $1 != *[[:cntrl:]]* ]]
+    [[ $1 != *[[:cntrl:]]* && $1 != *'"'* && $1 != *'\'* ]]
+}
+
+# console_version_ok BINARY VERSION — BINARY says it is VERSION. install.sh
+# stamps the installed tree's version with the merge count (0.2.5+123), and
+# a binary, built or downloaded, carries only the plain version: the stamp is
+# not compared.
+console_version_ok() {
+    local got
+    got="$("$1" --version 2>/dev/null)" || return 1
+    [[ $got == "${2%%+*}" ]]
 }
 
 # console_render_unit NAME — the unit as installed: @CONSOLE@ and @HELPER@
-# become the tree's binaries.
+# become the tree's binaries, with every link resolved: the path the trust
+# check passed is the one systemd runs, so no link a user owns can be pointed
+# elsewhere afterwards (plan 275's review).
 console_render_unit() {
     local line console helper
-    console="$(console_systemd_arg "$CONSOLE_BIN")"
-    helper="$(console_systemd_arg "$CONSOLE_HELPER_BIN")"
+    console="$(readlink -f -- "$CONSOLE_BIN" || printf '%s' "$CONSOLE_BIN")"
+    helper="$(readlink -f -- "$CONSOLE_HELPER_BIN" || printf '%s' "$CONSOLE_HELPER_BIN")"
+    console="$(console_systemd_arg "$console")"
+    helper="$(console_systemd_arg "$helper")"
     while IFS= read -r line || [[ -n $line ]]; do
         line=${line//@CONSOLE@/"$console"}
         line=${line//@HELPER@/"$helper"}

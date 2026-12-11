@@ -22,17 +22,24 @@ layer_status() {
 # Both binaries are there, safe to write into a unit, run as root only from a
 # root-owned path, and from this haseen: a build that failed can leave an
 # older one behind (plan 275's review). A fixture tree checks presence only.
+#
+# A fixture tree (HASEEN_SYSROOT) skips the ownership and version checks and
+# honors the stand-in binaries, so it may only ever dry-run: the root
+# helpers write to the live system whatever the sysroot says.
 layer_precheck() {
-    local b got want
+    local b want
     want="$(haseen_version)"
+    if in_sysroot && ! $DRY_RUN; then
+        die "the console layer applies to a fixture tree (HASEEN_SYSROOT) only as a dry run"
+    fi
     for b in "$CONSOLE_BIN" "$CONSOLE_HELPER_BIN"; do
         [[ -x $b ]] || die "$b is missing: run tools/build-sidecar.sh (it needs cargo, or the sidecar release for this version)"
-        console_path_ok "$b" || die "$b: a control character in the path; it cannot go into a unit"
+        console_path_ok "$b" || die "$b: the path holds a control character, \" or \\, which a systemd unit cannot run"
         in_sysroot && continue
         console_trusted_binary "$b" ||
             die "$b is not owned by root at every level (or someone else may write to it); apply the console from haseen's installed tree (install.sh), not a checkout"
-        got="$("$b" --version 2>/dev/null)" || got=""
-        [[ $got == "$want" ]] || die "$b is version '${got:-unknown}', not haseen $want: run tools/build-sidecar.sh, then install.sh"
+        console_version_ok "$b" "$want" ||
+            die "$b is not haseen ${want%%+*}'s ($("$b" --version 2>/dev/null || echo unknown)): run tools/build-sidecar.sh, then install.sh"
     done
 }
 

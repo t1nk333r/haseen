@@ -17,7 +17,7 @@
 - **Planned at**: 2026-12-10 (research and design, the owner's private notes)
   and 2026-12-11 (imported here; decisions 3 and 6 answered)
 - **State**: IN PROGRESS 2026-12-12 (Phase 0, part 1 of 5: the skeleton;
-  `tests/test-console.sh` 72/72, the crate's 19 unit and 8 binary tests)
+  `tests/test-console.sh` 85/85, the crate's 20 unit and 9 binary tests)
 
 ## Decisions (owner)
 
@@ -321,6 +321,22 @@ none high. Each is fixed in this change unless said otherwise:
 | 7 | Two Host headers (first won) or an absolute-form target passed the Host check | exactly one Host, and an absolute-form target's own host must be allowed too | `web::tests::refuses_other_peers_hosts_and_methods`, the binary test |
 | 8 | 32 idle connections kept the console unavailable | 64 connections, each closed after 30 s | — (a local denial of service; the doors in parts 3 and 4 put identity in front) |
 | 9 | A downloaded helper is trusted as far as the release it came from, and a failed build could leave an older one to be installed | a failed build removes the old pair, and the layer checks the version; **open**: pin each version's console hashes in the tree, or sign the release, before part 5 makes the layer a default | `tests/test-console.sh` "no build and no download removes an older helper" |
+
+The same reviewer re-checked the fixes. Six held, three only in part, and
+the fixes brought six more problems, all fixed here:
+
+| | Problem | Fix | Evidence |
+|---|---|---|---|
+| A | The new version check refused every real install: `install.sh` stamps the installed tree `0.2.5+N` (`install_build_version`), the binaries say `0.2.5` | `console_version_ok` compares the plain version | `tests/test-console.sh` "a binary of 0.2.5 suits a tree stamped 0.2.5+123" |
+| B | The trust check resolved links but the unit kept the linked path, which a user could repoint after apply | the unit gets the resolved path | "a linked helper is written resolved" |
+| C | A fixture tree (`HASEEN_SYSROOT`) skipped the checks but a real apply still wrote the live `/etc` | the layer refuses a fixture tree unless it is a dry run | "a real apply into a fixture tree is refused" |
+| D | Silent connections queued: each held the one-at-a-time helper 5 s (30.9 s behind six) | each connection is read on its own thread under its deadline, 16 at most; only the verbs run one at a time | `helper_is_not_held_by_a_queue_of_silent_clients` |
+| E | The refusal budget was shared, so one user's flood hid another's; the count came late or never | a budget per user, the count names the user and is written when anything is next recorded or read | `refusals_are_capped_and_counted_changes_are_not`, `a_count_is_written_when_its_minute_has_passed_and_the_log_is_read` |
+| F | systemd refuses `"` and `\` in an executable path however escaped, and the test asserted on such a unit | both refused with control characters; units rendered for a path with a space, `%` and `&` pass `systemd-analyze verify` | "apply refuses the path …" |
+
+Finding 8 stays a known limit: 64 held connections delay a new request by the
+10 s header timeout. It needs a local user, and the doors in parts 3 and 4
+put identity in front of every connection.
 
 Notes for part 2 from the same review: cookies and WebAuthn are not scoped
 by port, so `Sec-Fetch-Site` must be `same-origin` (not `same-site`) and the

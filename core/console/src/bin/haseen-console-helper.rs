@@ -73,7 +73,7 @@ fn main() -> ExitCode {
         eprintln!("haseen-console-helper: {}: {e}", state_dir.display());
         return ExitCode::FAILURE;
     }
-    let helper = Helper::new(allowed, state_dir, config_dir);
+    let helper = std::sync::Arc::new(Helper::new(allowed, state_dir, config_dir));
     match helper.serve(&listener) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
