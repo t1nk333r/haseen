@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# haseen:covers bin/haseen-update bin/haseen-update-notify share/haseen/lib/self-update.sh
+# haseen:covers bin/haseen-update bin/haseen-update-notify bin/haseen-update-check share/haseen/lib/self-update.sh
 # haseen:covers share/haseen/systemd/user/haseen-update-notify.*
 # haseen:covers share/haseen/migrations/1795289723-update-notify-timer.sh
 # Run through tests/run.sh: it sources tests/lib.sh, whose sandbox moves HOME
@@ -270,6 +270,37 @@ assert_contains "in a unit of its own, not the notice's idle one" "$(calls)" \
     "systemd-run --user --quiet --collect --slice=app-graphical.slice -- $REPO/bin/haseen update"
 assert_contains "it reaches pacman" "$(calls)" "pacman -Syu"
 assert_contains "and finishes" "$OUTPUT" "[*] haseen update: done"
+
+# --- haseen update check names a newer haseen (plan 268) ------------------------
+# The bar's widget reads it: haseen's own copy is fetched and the installed
+# commit compared with the branch, as the preview does; the copy is never
+# cloned by a check, and offline is no error.
+hc() {
+    env PATH="$REAL_PATH" XDG_DATA_HOME="$data" HASEEN_UPDATE_REMOTE="$origin" HASEEN_UPDATE_PREFIX="$prefix" \
+        haseen update check "$@"
+}
+capture hc --force
+assert_status "the check runs" 0 "$STATUS"
+assert_eq "installed up to main: no haseen" "null" "$(jq -c .haseen <<<"$OUTPUT")"
+push "clock: a calmer second hand"
+four="$(g -C "$origin" rev-parse --short main)"
+capture hc --force
+assert_eq "a new commit on main is named" "{\"target\":\"$four\"}" "$(jq -c .haseen <<<"$OUTPUT")"
+assert_eq "beside the packages" "0 []" "$(jq -c '.repo, .errors' <<<"$OUTPUT" | paste -sd' ')"
+assert_eq "and cached for the bar" "$four" "$(jq -r .haseen.target "$XDG_RUNTIME_DIR/haseen/updates.json")"
+capture hc --packages-only
+assert_eq "--packages-only leaves haseen out" "null" "$(jq -c .haseen <<<"$OUTPUT")"
+assert_eq "and leaves the bar's cache alone" "$four" "$(jq -r .haseen.target "$XDG_RUNTIME_DIR/haseen/updates.json")"
+capture env PATH="$REAL_PATH" XDG_DATA_HOME="$SANDBOX/no-copy" HASEEN_UPDATE_REMOTE="$origin" HASEEN_UPDATE_PREFIX="$prefix" \
+    haseen update check --force
+assert_eq "without haseen's copy: no haseen" "null" "$(jq -c .haseen <<<"$OUTPUT")"
+assert_eq "and no clone is started" "no" "$([[ -e $SANDBOX/no-copy/haseen ]] && echo yes || echo no)"
+capture env PATH="$REAL_PATH" XDG_DATA_HOME="$data" HASEEN_UPDATE_REMOTE="$SANDBOX/missing.git" HASEEN_UPDATE_PREFIX="$prefix" \
+    haseen update check --force
+assert_eq "offline: no haseen and no error" "null []" "$(jq -c '.haseen, .errors' <<<"$OUTPUT" | paste -sd' ')"
+capture hc --dry-run
+assert_contains "a dry run prints the fetch" "$OUTPUT" "DRYRUN: git -C $copy fetch --quiet origin"
+assert_not_contains "and no JSON" "$OUTPUT" '"haseen"'
 
 # --- the timer, and its migration ----------------------------------------------
 units="$HASEEN_PATH/systemd/user"

@@ -6,9 +6,10 @@ import qs.Haseen.Widgets
 import "Model.js" as Model
 
 // Pending package updates in the bar (plan 095), adopted from the owner's
-// t1nk33r.updates widget (MIT, Copyright (c) t1nk33r). `haseen update check`
-// does the counting (checkupdates on a private database, the AUR helper's
-// -Qua) and answers one JSON object; this file only shows it. With nothing
+// t1nk33r.updates widget (MIT, Copyright (c) t1nk33r), and a newer haseen,
+// counted as one more (plan 268). `haseen update check` does the counting
+// (checkupdates on a private database, the AUR helper's -Qua, haseen's own
+// copy of its repository) and answers one JSON object; this file only shows it. With nothing
 // pending the widget takes no room, as the original's empty text did; a
 // failed check stays visible in the urgent colour, so an understated count is
 // never taken for the truth.

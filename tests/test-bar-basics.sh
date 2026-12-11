@@ -156,7 +156,7 @@ Item {
         eq("app name: a line break is no space", "Page\n- foot", T.withoutAppName("Page\n- foot", "foot"));
 
         // updates Model.js
-        const r = U.parse('{"repo":2,"aur":1,"lines":["a 1 -> 2","b 1 -> 2","c 1 -> 2  (AUR)"],"errors":[],"cached":true}');
+        const r = U.parse('{"repo":2,"aur":1,"lines":["a 1 -> 2","b 1 -> 2","c 1 -> 2  (AUR)"],"errors":[],"haseen":null,"cached":true}');
         eq("parse: counts and lines", [2, 1, 3, 0], [r.repo, r.aur, r.lines.length, r.errors.length]);
         eq("parse: junk is one error", ["haseen update check gave no JSON"], U.parse("oops").errors);
         eq("parse: an array is no answer", 1, U.parse("[1]").errors.length);
@@ -183,6 +183,24 @@ Item {
         eq("interval: floor 2", 2, U.intervalMinutes(1));
         eq("interval: kept", 45, U.intervalMinutes("45"));
         eq("interval: at most a day", 1440, U.intervalMinutes(99999));
+        // A newer haseen (plan 268)
+        const h = U.parse('{"repo":2,"aur":1,"lines":["a 1 -> 2","b 1 -> 2","c 1 -> 2  (AUR)"],"errors":[],"haseen":{"target":"a6116e8"}}');
+        eq("haseen: parsed", "a6116e8", h.haseen);
+        eq("haseen: null is current", "", U.parse('{"haseen":null}').haseen);
+        eq("haseen: only a commit is shown", ["", ""], [U.parse('{"haseen":{"target":"<b>x</b>"}}').haseen, U.parse('{"haseen":"a6116e8"}').haseen]);
+        eq("haseen: counts as one more", [3, 4], [U.packages(h), U.total(h)]);
+        eq("haseen: label", "4", U.countLabel(h, false));
+        eq("haseen: split, on the repository side", "3+1", U.countLabel(h, true));
+        const only = U.parse('{"repo":0,"aur":0,"haseen":{"target":"a6116e8"}}');
+        eq("haseen alone: label", "1", U.countLabel(only, false));
+        eq("haseen alone: shown", true, U.shown(only, false));
+        eq("haseen alone: summary", "A new haseen is ready", U.summary(only, false));
+        eq("haseen with packages: the packages' summary", "3 updates · repo 2 · AUR 1", U.summary(h, false));
+        eq("haseen: listed first", ["haseen: new version a6116e8", "a 1 -> 2", "… and 2 more"], U.listed(h, 1));
+        eq("haseen: listed with the limit at 0", ["haseen: new version a6116e8", "… and 3 more"], U.listed(h, 0));
+        eq("haseen: translated", "T(haseen: new version %1|a6116e8)", U.haseenLine(only, (t, a) => "T(" + t + "|" + a + ")"));
+        eq("haseen: no line when current", "", U.haseenLine(r));
+        eq("haseen: listed without it", 3, U.listed(r, 20).length);
 
         // power Model.js (UPowerDeviceState numbers)
         const dev = (state, pct, rate, ttf) => ({ isPresent: true, state: state, percentage: pct, changeRate: rate, timeToFull: ttf });
@@ -217,7 +235,7 @@ if [[ -x $QML ]]; then
     capture env QT_QPA_PLATFORM=offscreen QT_FORCE_STDERR_LOGGING=1 timeout 30 "$QML" "$H/Units.qml"
     assert_status "JS units run under the Qt JS engine" 0 "$STATUS"
     assert_eq "no JS unit fails" "" "$(grep 'UNIT-FAIL' <<<"$OUTPUT" || true)"
-    assert_eq "every JS unit ran" "72" "$(grep -c 'UNIT-PASS' <<<"$OUTPUT")"
+    assert_eq "every JS unit ran" "87" "$(grep -c 'UNIT-PASS' <<<"$OUTPUT")"
 else
     _fail "qml missing: $QML"
 fi
@@ -234,7 +252,7 @@ stub paru "printf 'paru %s\n' \"\$*\" >>'$LOG'; echo 'helium-browser-bin 0.5 -> 
 capture haseen update check
 assert_status "check exits 0" 0 "$STATUS"
 assert_eq "repo and AUR counted, colours stripped, AUR marked" \
-    '{"repo":2,"aur":1,"lines":["linux 6.17.1-1 -> 6.17.2-1","mesa 25.2-1 -> 25.3-1","helium-browser-bin 0.5 -> 0.6  (AUR)"],"errors":[],"cached":false}' "$OUTPUT"
+    '{"repo":2,"aur":1,"lines":["linux 6.17.1-1 -> 6.17.2-1","mesa 25.2-1 -> 25.3-1","helium-browser-bin 0.5 -> 0.6  (AUR)"],"errors":[],"haseen":null,"cached":false}' "$OUTPUT"
 assert_contains "checkupdates uses its own database" "$(cat "$LOG")" "checkupdates --nocolor db=$XDG_RUNTIME_DIR/haseen/updates-db"
 assert_contains "the AUR is compared with -Qua" "$(cat "$LOG")" "paru -Qua"
 : >"$LOG"
@@ -246,13 +264,13 @@ assert_eq "--force checks again" "false 2" "$(jq -r '"\(.cached) \(.repo)"' <<<"
 stub checkupdates 'exit 2'
 stub paru 'exit 1'
 capture haseen update check --force
-assert_eq "nothing pending (checkupdates 2, paru 1 without output)" '{"repo":0,"aur":0,"lines":[],"errors":[],"cached":false}' "$OUTPUT"
+assert_eq "nothing pending (checkupdates 2, paru 1 without output)" '{"repo":0,"aur":0,"lines":[],"errors":[],"haseen":null,"cached":false}' "$OUTPUT"
 stub checkupdates 'exit 1'
 stub paru 'echo "error: rpc request failed" >&2; exit 1'
 capture haseen update check --force
 assert_status "a failed check still exits 0" 0 "$STATUS"
 assert_eq "both failures named" '["repo check failed (checkupdates exit 1)","AUR check failed (paru exit 1)"]' "$(jq -c .errors <<<"$OUTPUT")"
-assert_eq "a failed check is not cached (the last clean one stays)" '{"repo":0,"aur":0,"lines":[],"errors":[],"cached":true}' \
+assert_eq "a failed check is not cached (the last clean one stays)" '{"repo":0,"aur":0,"lines":[],"errors":[],"haseen":null,"cached":true}' \
     "$(cat "$XDG_RUNTIME_DIR/haseen/updates.json")"
 capture haseen update check --dry-run
 assert_contains "dry run prints the repo check" "$OUTPUT" "DRYRUN: env CHECKUPDATES_DB=$XDG_RUNTIME_DIR/haseen/updates-db checkupdates --nocolor"
@@ -484,7 +502,7 @@ ShellRoot {
             shellRoot.states.push(shellRoot.snap());
             // A newer clean result in the cache (another bar's check) is
             // adopted.
-            up.adoptCache('{"repo":5,"aur":0,"lines":[],"errors":[],"cached":true}');
+            up.adoptCache('{"repo":5,"aur":0,"lines":[],"errors":[],"haseen":null,"cached":true}');
             fake.title = "";
             fake.appId = "";
             host.overflowOpen = false;

@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "id": "haseen.updates",
-  "name": "Package updates",
+  "name": "Updates",
   "version": "1.0.0",
-  "description": "Pending repo and AUR update count from `haseen update check` (checkupdates on a private database, the AUR helper's -Qua), hidden while nothing is pending. A left click runs `haseen update`, a right click lists the packages. Adopted from the owner's t1nk33r.updates; off by default",
+  "description": "Pending repo and AUR update count from `haseen update check` (checkupdates on a private database, the AUR helper's -Qua), plus one for a newer haseen (its own copy of the repository, fetched), hidden while nothing is pending. A left click runs `haseen update`, a right click lists haseen and the packages. Adopted from the owner's t1nk33r.updates; off by default",
   "kinds": [
     "bar-widget",
     "panel"
