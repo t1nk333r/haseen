@@ -56,7 +56,7 @@ assert_eq "and its lock file only the crate" "haseen-palette" \
 crate_files() { (cd "$CRATE" && find . -not -path "./src/*" -not -path "./tests/*" -not -path "./target" -not -path "./target/*" -not -name . | LC_ALL=C sort | paste -sd" "); }
 assert_eq "no build output in the tracked crate" "./Cargo.lock ./Cargo.toml ./LICENSE-GO ./src ./tests" "$(crate_files)"
 
-capture env HASEEN_BUILD_WOOTINGD=0 HASEEN_BUILD_DAEMON=0 HASEEN_FETCH_SIDECAR=0 "$REPO/tools/build-sidecar.sh" "$SANDBOX/haseen-sidecar"
+capture env HASEEN_BUILD_WOOTINGD=0 HASEEN_BUILD_CONSOLE=0 HASEEN_BUILD_DAEMON=0 HASEEN_FETCH_SIDECAR=0 "$REPO/tools/build-sidecar.sh" "$SANDBOX/haseen-sidecar"
 assert_status "the generator builds" 0 "$STATUS"
 export HASEEN_PALETTE_BIN="$SANDBOX/haseen-palette"
 assert_eq "haseen-palette landed beside the sidecar" 0 "$([[ -x $HASEEN_PALETTE_BIN ]] && echo 0 || echo 1)"

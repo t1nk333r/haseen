@@ -92,6 +92,7 @@ Preflight globals are already set when the layer runs.
 | `dms` | desktop | DankMaterialShell, installed so it can be switched in for the haseen shell |
 | `gaming` | desktop | Steam, gamemode, MangoHud, Proton (CachyOS gaming packages) |
 | `vapt` | — | explicit owner tool groups (plus the oniomarchy-category groups of plan 087), checked binary/native sources (the private oniomarchy source only per operation, last), passive PATH and the optional shared COAE Python environment; dependency-only packages are never roots; no assessment execution or service activation (plans 007, 087) |
+| `console` | base | haseen console (plan 275, Phase 0 in progress, not a default layer yet): the web half `haseen-console.service` as the system user `haseen-console`, started by `haseen-console.socket`, which holds 127.0.0.1:8743 from boot (`IPAddressDeny=any` but localhost), and the root helper `haseen-console-helper.service`, started by its 0660 root:haseen-console socket and run only from a root-owned binary of this version, sandboxed with no capabilities and no network; it does only what its fixed verb table names, checks the caller with `SO_PEERCRED` and records changes and refusals in `/var/lib/haseen-console/audit.jsonl`; the claim lives in `/etc/haseen/console/` |
 | `mobile` | desktop | phones: KDE Connect (with its ufw ports), scrcpy, adb, MTP, and the iOS stack (usbmuxd, libimobiledevice, gvfs-afc/gphoto2); `ifuse` refused while the repos ship the data-corrupting 1.2.0 (plan 040) |
 
 Rules every layer follows:

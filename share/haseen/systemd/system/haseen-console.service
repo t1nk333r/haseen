@@ -1,0 +1,44 @@
+[Unit]
+Description=haseen console
+# Installed by the console layer (plan 275). Started by haseen-console.socket
+# on 127.0.0.1:8743. Loopback only: the binary refuses a socket on any other
+# address, and IPAddressDeny below refuses it again.
+Requires=haseen-console.socket
+After=haseen-console.socket
+Wants=haseen-console-helper.socket
+After=haseen-console-helper.socket
+
+[Service]
+User=haseen-console
+Group=haseen-console
+ExecStart=@CONSOLE@ --helper /run/haseen-console/helper.sock
+Restart=on-failure
+RestartSec=5
+UMask=0077
+CapabilityBoundingSet=
+AmbientCapabilities=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+IPAddressAllow=localhost
+IPAddressDeny=any
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+MemoryMax=64M

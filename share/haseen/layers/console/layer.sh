@@ -1,0 +1,73 @@
+# shellcheck shell=bash disable=SC2034  # LAYER_* are read by lib/layers.sh
+# layers/console — haseen console (plan 275): an owner-only web console for
+# this machine. The web half runs as the system user haseen-console and
+# listens on 127.0.0.1 only; the root helper starts from its socket and does
+# only what its fixed verb table names. Off by default until Phase 0 is
+# complete; the owner approved it as a default layer (2026-12-10). Until then
+# the install picker does not offer it either: `haseen layer apply console`.
+
+LAYER_SUMMARY="haseen console: an owner-only web console on 127.0.0.1, with a root helper that takes a fixed list of verbs"
+LAYER_REQUIRES=(base)
+LAYER_CONFLICTS=()
+LAYER_DISTROS=(cachyos arch omarchy)
+LAYER_PICKABLE=false
+
+# shellcheck source=/dev/null
+source "$HASEEN_PATH/lib/console.sh"
+
+layer_status() {
+    console_status_lines
+}
+
+# Both binaries are there, safe to write into a unit, run as root only from a
+# root-owned path, and from this haseen: a build that failed can leave an
+# older one behind (plan 275's review). A fixture tree checks presence only.
+#
+# A fixture tree (HASEEN_SYSROOT) skips the ownership and version checks and
+# honors the stand-in binaries, so it may only ever dry-run: the root
+# helpers write to the live system whatever the sysroot says.
+layer_precheck() {
+    local b want
+    want="$(haseen_version)"
+    if in_sysroot && ! $DRY_RUN; then
+        die "the console layer applies to a fixture tree (HASEEN_SYSROOT) only as a dry run"
+    fi
+    for b in "$CONSOLE_BIN" "$CONSOLE_HELPER_BIN"; do
+        [[ -x $b ]] || die "$b is missing: run tools/build-sidecar.sh (it needs cargo, or the sidecar release for this version)"
+        console_path_ok "$b" || die "$b: the path holds a control character, \" or \\, which a systemd unit cannot run"
+        in_sysroot && continue
+        console_trusted_binary "$b" ||
+            die "$b is not owned by root at every level (or someone else may write to it); apply the console from haseen's installed tree (install.sh), not a checkout"
+        console_version_ok "$b" "$want" ||
+            die "$b is not haseen ${want%%+*}'s ($("$b" --version 2>/dev/null || echo unknown)): run tools/build-sidecar.sh, then install.sh"
+    done
+}
+
+layer_apply() {
+    layer_precheck
+    install_root_file "$CONSOLE_SYSUSERS_SRC" "$CONSOLE_SYSUSERS" 0644
+    run_root systemd-sysusers "$CONSOLE_SYSUSERS"
+    local u
+    for u in "${CONSOLE_UNITS[@]}"; do
+        console_render_unit "$u" | write_root_file "$CONSOLE_UNIT_DIR/$u" 0644
+    done
+    run_root systemctl daemon-reload
+    run_root systemctl enable --now "${CONSOLE_ENABLED_UNITS[@]}"
+    # A re-apply after an update runs the new binaries.
+    run_root systemctl try-restart "${CONSOLE_SERVICES[@]}"
+    info "haseen console: http://$CONSOLE_LISTEN (this machine only)"
+}
+
+# The audit log in $CONSOLE_STATE_DIR, the claim in $CONSOLE_CONFIG_DIR and
+# the system user stay: they are the record of what the console did, and a
+# re-apply picks them up again.
+layer_remove() {
+    run_root systemctl disable --now "${CONSOLE_ENABLED_UNITS[@]}" "${CONSOLE_SERVICES[@]}"
+    local u files=()
+    for u in "${CONSOLE_UNITS[@]}"; do
+        files+=("$CONSOLE_UNIT_DIR/$u")
+    done
+    run_root rm -f "${files[@]}" "$CONSOLE_SYSUSERS"
+    run_root systemctl daemon-reload
+    info "haseen console removed; $CONSOLE_STATE_DIR (audit log), $CONSOLE_CONFIG_DIR and the user $CONSOLE_USER are kept"
+}

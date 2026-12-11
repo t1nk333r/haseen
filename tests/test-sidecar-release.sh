@@ -31,7 +31,10 @@ done
 printf "%s %s\n" "$target" "$crate" >>"$SANDBOX/cargo.log"
 mkdir -p "$CARGO_TARGET_DIR/$target/release"
 printf "#!/bin/sh\necho %s\n" "${FAKE_VERSION:-$HASEEN_VERSION}" >"$CARGO_TARGET_DIR/$target/release/haseen-$crate"
-chmod +x "$CARGO_TARGET_DIR/$target/release/haseen-$crate"'
+chmod +x "$CARGO_TARGET_DIR/$target/release/haseen-$crate"
+if [ "$crate" = console ]; then
+    cp "$CARGO_TARGET_DIR/$target/release/haseen-console" "$CARGO_TARGET_DIR/$target/release/haseen-console-helper"
+fi'
 # The arm64 daemon is tried under qemu; the stub runs the fake directly.
 stub qemu-aarch64-static 'exec "$@"'
 stub gh 'printf "%s\n" "$*" >>"$SANDBOX/gh.log"
@@ -59,15 +62,18 @@ assert_contains "the release is created at HEAD" "$(cat "$LOG")" \
     "release create $TAG --title haseen-sidecar $VERSION --target $HEAD_SHA"
 assert_contains "and its URL is reported" "$OUTPUT" "sidecar-v$VERSION updated"
 for asset in haseen-sidecar-linux-amd64 haseen-sidecar-linux-arm64 \
-    haseen-palette-linux-amd64 haseen-palette-linux-arm64 haseen-palette-LICENSE-GO SHA256SUMS; do
+    haseen-palette-linux-amd64 haseen-palette-linux-arm64 haseen-palette-LICENSE-GO \
+    haseen-console-linux-amd64 haseen-console-helper-linux-amd64 SHA256SUMS; do
     assert_contains "the upload carries $asset" "$(cat "$LOG")" "$asset"
 done
 assert_contains "assets are replaced, not added" "$(cat "$LOG")" "--clobber"
-assert_eq "both helpers are built for both musl targets" \
-    "x86_64-unknown-linux-musl sidecar,x86_64-unknown-linux-musl palette,aarch64-unknown-linux-musl sidecar,aarch64-unknown-linux-musl palette" \
+assert_eq "both helpers are built for both musl targets, the console for amd64 only (plan 275)" \
+    "x86_64-unknown-linux-musl sidecar,x86_64-unknown-linux-musl palette,aarch64-unknown-linux-musl sidecar,aarch64-unknown-linux-musl palette,x86_64-unknown-linux-musl console" \
     "$(paste -sd, "$SANDBOX/cargo.log")"
 assert_contains "and each one is run before it is published" "$OUTPUT" "haseen-sidecar-linux-arm64 runs ($VERSION)"
 assert_contains "the palette too" "$OUTPUT" "haseen-palette-linux-arm64 runs ($VERSION)"
+assert_contains "and the console's root helper" "$OUTPUT" "haseen-console-helper-linux-amd64 runs ($VERSION)"
+assert_not_contains "which has no arm64 build" "$(cat "$LOG")" "haseen-console-linux-arm64"
 
 # --- an existing release is not created again ------------------------------
 : >"$LOG"

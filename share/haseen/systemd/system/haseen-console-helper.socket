@@ -1,0 +1,15 @@
+[Unit]
+Description=haseen console: the root helper's socket
+# Installed by the console layer (plan 275). Only root and the group
+# haseen-console may connect; the helper also checks who connected.
+
+[Socket]
+ListenStream=/run/haseen-console/helper.sock
+SocketUser=root
+SocketGroup=haseen-console
+SocketMode=0660
+DirectoryMode=0755
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

@@ -1,0 +1,254 @@
+# shellcheck shell=bash
+# haseen:covers core/console/** share/haseen/layers/console/** share/haseen/lib/console.sh
+# haseen:covers bin/haseen-console-* share/haseen/systemd/system/haseen-console*
+# haseen:covers share/haseen/default/sysusers.d/haseen-console.conf tools/build-sidecar.sh
+# haseen:covers tests/fixtures/cachyos-grub-plain/**
+# Run through tests/run.sh: it sources tests/lib.sh, whose sandbox moves HOME
+# off the live machine. Run directly, the fixtures land in the real ~/.config.
+[[ -v TESTS_RUN ]] || { echo "run it as: tests/run.sh ${BASH_SOURCE[0]}" >&2; return 2 2>/dev/null || exit 2; }
+# haseen console, Phase 0 (plan 275): the layer against a fixture tree (status
+# is a pure read, apply and remove are dry-run pure), the units' sandboxing,
+# the console's own download beside the sidecar's, and, where cargo runs, the
+# crate's tests, lints and a build. Without cargo the crate part skips; CI
+# (HASEEN_REQUIRE_ENGINE=1) fails instead.
+rustup_home="${RUSTUP_HOME:-$HOME/.rustup}"
+sandbox console
+[[ ! -d $rustup_home ]] || export RUSTUP_HOME="$rustup_home"
+CRATE="$REPO/core/console"
+UNITS="$HASEEN_PATH/systemd/system"
+
+# Stand-ins for the two binaries, at a path that needs systemd quoting (a
+# space, %) and that bash 5.2's patsub_replacement would mangle unquoted (&).
+bins="$SANDBOX/tree with space 100% r&d"
+mkdir -p "$bins"
+printf '#!/bin/sh\necho fake\n' >"$bins/haseen-console"
+cp "$bins/haseen-console" "$bins/haseen-console-helper"
+chmod +x "$bins/haseen-console" "$bins/haseen-console-helper"
+export HASEEN_CONSOLE_BIN="$bins/haseen-console" HASEEN_CONSOLE_HELPER="$bins/haseen-console-helper"
+
+root="$SANDBOX/root"
+cp -a "$FIXTURES/cachyos-grub-plain" "$root"
+console_layer() { # VERB ARGS... — the layer alone, through the real runner
+    local verb="$1"
+    shift
+    capture env HASEEN_SYSROOT="$root" bash -c 'source "$HASEEN_PATH/lib/layers.sh"; verb=$1; shift; "layer_run_$verb" console "$@"' _ "$verb" "$@"
+}
+
+# --- nothing installed -------------------------------------------------------
+console_layer status
+assert_status "status: not applied" 1 "$STATUS"
+assert_contains "names the socket unit" "$OUTPUT" "missing: haseen-console-helper.socket not installed"
+assert_contains "and the web half's socket" "$OUTPUT" "missing: haseen-console.socket not installed"
+assert_contains "and the user" "$OUTPUT" "missing: user haseen-console"
+assert_contains "loopback only" "$OUTPUT" "listening on 127.0.0.1:8743 only"
+
+# --- apply ---------------------------------------------------------------------
+DRY_RUN=true console_layer apply
+assert_status "apply dry-run succeeds" 0 "$STATUS"
+assert_dry_pure "apply" "$OUTPUT"
+assert_contains "installs the system user" "$OUTPUT" \
+    "DRYRUN: sudo install -Dm0644 $HASEEN_PATH/default/sysusers.d/haseen-console.conf /etc/sysusers.d/haseen-console.conf"
+assert_contains "and creates it" "$OUTPUT" "DRYRUN: sudo systemd-sysusers /etc/sysusers.d/haseen-console.conf"
+UNIT_NAMES=(haseen-console-helper.socket haseen-console-helper.service haseen-console.socket haseen-console.service)
+for u in "${UNIT_NAMES[@]}"; do
+    assert_contains "writes $u" "$OUTPUT" "DRYRUN: write /etc/systemd/system/$u (mode 0644)"
+done
+quoted="$SANDBOX/tree with space 100%% r&d"
+assert_contains "the helper runs the tree's binary, quoted for systemd" "$OUTPUT" \
+    "ExecStart=\"$quoted/haseen-console-helper\" --allow-user haseen-console"
+assert_contains "and so does the web half" "$OUTPUT" \
+    "ExecStart=\"$quoted/haseen-console\" --helper /run/haseen-console/helper.sock"
+assert_contains "enables both sockets; the services start from them" "$OUTPUT" \
+    "DRYRUN: sudo systemctl enable --now haseen-console-helper.socket haseen-console.socket"$'\n'
+assert_contains "says where it answers" "$OUTPUT" "http://127.0.0.1:8743 (this machine only)"
+
+# systemd refuses `"` and `\` in an executable path however they are escaped,
+# and a newline would end the line.
+for bad in "new"$'\n'"line" 'a"quote' 'back\slash'; do
+    bad_dir="$SANDBOX/$bad"
+    mkdir -p "$bad_dir" && cp "$bins/haseen-console" "$bins/haseen-console-helper" "$bad_dir/"
+    capture env HASEEN_CONSOLE_BIN="$bad_dir/haseen-console" HASEEN_SYSROOT="$root" DRY_RUN=true \
+        bash -c 'source "$HASEEN_PATH/lib/layers.sh"; layer_run_apply console'
+    assert_status "apply refuses the path ${bad@Q}" 1 "$STATUS"
+    assert_contains "and says why (${bad@Q})" "$OUTPUT" "which a systemd unit cannot run"
+done
+
+# A fixture tree skips the trust checks, so it may only dry-run.
+capture env HASEEN_SYSROOT="$root" DRY_RUN=false bash -c 'source "$HASEEN_PATH/lib/layers.sh"; layer_run_apply console'
+assert_status "a real apply into a fixture tree is refused" 1 "$STATUS"
+assert_contains "and named" "$OUTPUT" "only as a dry run"
+assert_dry_pure "before anything runs" "$OUTPUT"
+
+# The unit gets the path with its links resolved: the path the trust check
+# passed is the one systemd runs.
+ln -s "$bins" "$SANDBOX/linked"
+capture env HASEEN_SYSROOT="$root" HASEEN_CONSOLE_HELPER="$SANDBOX/linked/haseen-console-helper" \
+    bash -c 'source "$HASEEN_PATH/lib/common.sh"; source "$HASEEN_PATH/lib/console.sh"; console_render_unit haseen-console-helper.service'
+assert_contains "a linked helper is written resolved" "$OUTPUT" "ExecStart=\"$quoted/haseen-console-helper\""
+assert_not_contains "never through the link" "$OUTPUT" "$SANDBOX/linked"
+
+capture env HASEEN_CONSOLE_BIN="$SANDBOX/absent" HASEEN_SYSROOT="$root" DRY_RUN=true \
+    bash -c 'source "$HASEEN_PATH/lib/layers.sh"; layer_run_apply console'
+assert_status "apply refuses without the binaries" 1 "$STATUS"
+assert_contains "and names the build" "$OUTPUT" "$SANDBOX/absent is missing: run tools/build-sidecar.sh"
+
+# --- applied -------------------------------------------------------------------
+mkdir -p "$root/etc/systemd/system/sockets.target.wants"
+for u in "${UNIT_NAMES[@]}"; do
+    (export HASEEN_SYSROOT="$root" && source "$HASEEN_PATH/lib/common.sh" && source "$HASEEN_PATH/lib/console.sh" && console_render_unit "$u") \
+        >"$root/etc/systemd/system/$u"
+done
+ln -s ../haseen-console-helper.socket ../haseen-console.socket "$root/etc/systemd/system/sockets.target.wants/"
+echo 'haseen-console:x:960:960:haseen console:/:/usr/bin/nologin' >>"$root/etc/passwd"
+console_layer status
+assert_status "status: applied and healthy" 0 "$STATUS"
+assert_not_contains "nothing missing" "$OUTPUT" "missing:"
+assert_contains "not claimed yet" "$OUTPUT" "ok: not claimed yet"
+mkdir -p "$root/etc/haseen/console" && : >"$root/etc/haseen/console/owner.toml"
+console_layer status
+assert_contains "a claim is seen" "$OUTPUT" "ok: claimed"
+
+capture env HASEEN_SYSROOT="$root" haseen console status
+assert_status "haseen console status agrees" 0 "$STATUS"
+assert_contains "and lists the units" "$OUTPUT" "ok: haseen-console.socket enabled"
+assert_dry_pure "console status in a sysroot runs nothing" "$OUTPUT"
+
+echo '# changed by hand' >>"$root/etc/systemd/system/haseen-console.service"
+console_layer status
+assert_status "status: a unit that is not this haseen's degrades" 2 "$STATUS"
+assert_contains "and says so" "$OUTPUT" "missing: haseen-console.service is not this haseen's"
+
+DRY_RUN=true console_layer remove
+assert_status "remove dry-run succeeds" 0 "$STATUS"
+assert_dry_pure "remove" "$OUTPUT"
+assert_contains "stops and disables all four" "$OUTPUT" \
+    "DRYRUN: sudo systemctl disable --now haseen-console-helper.socket haseen-console.socket haseen-console-helper.service haseen-console.service"
+assert_contains "removes the units and the sysusers file" "$OUTPUT" \
+    "DRYRUN: sudo rm -f /etc/systemd/system/haseen-console-helper.socket /etc/systemd/system/haseen-console-helper.service /etc/systemd/system/haseen-console.socket /etc/systemd/system/haseen-console.service /etc/sysusers.d/haseen-console.conf"
+assert_not_contains "and keeps the audit log" "$OUTPUT" "rm -rf"
+assert_contains "saying so" "$OUTPUT" "/var/lib/haseen-console (audit log)"
+
+# --- the units' fences (plan 275) ------------------------------------------------
+helper_unit="$(cat "$UNITS/haseen-console-helper.service")"
+web_unit="$(cat "$UNITS/haseen-console.service")"
+socket_unit="$(cat "$UNITS/haseen-console-helper.socket")"
+web_socket="$(cat "$UNITS/haseen-console.socket")"
+assert_contains "systemd holds the loopback port" "$web_socket" $'\n'"ListenStream=127.0.0.1:8743"$'\n'
+assert_contains "and only loopback reaches it" "$web_socket" $'\n'"IPAddressDeny=any"$'\n'
+assert_contains "the web half starts from it" "$web_unit" $'\n'"Requires=haseen-console.socket"$'\n'
+assert_not_contains "and binds nothing itself" "$web_unit" "--listen"
+assert_contains "the socket is root:haseen-console" "$socket_unit" "SocketGroup=haseen-console"
+assert_contains "mode 0660" "$socket_unit" "SocketMode=0660"
+for line in "CapabilityBoundingSet=" "NoNewPrivileges=yes" "ProtectSystem=strict" "PrivateNetwork=yes" \
+    "IPAddressDeny=any" "RestrictAddressFamilies=AF_UNIX" "SystemCallFilter=@system-service"; do
+    assert_contains "helper: $line" "$helper_unit" $'\n'"$line"$'\n'
+done
+assert_not_contains "the helper has no User= (root)" "$helper_unit" "User="
+for line in "User=haseen-console" "IPAddressAllow=localhost" "IPAddressDeny=any" "CapabilityBoundingSet=" \
+    "NoNewPrivileges=yes" "ProtectSystem=strict"; do
+    assert_contains "web: $line" "$web_unit" $'\n'"$line"$'\n'
+done
+
+# --- only a root-owned binary goes into a root unit (plan 275's review) ----------
+trusted() { (source "$HASEEN_PATH/lib/common.sh" && source "$HASEEN_PATH/lib/console.sh" && console_trusted_binary "$1") && echo yes || echo no; }
+assert_eq "a root-owned system binary is trusted" yes "$(trusted /usr/bin/env)"
+assert_eq "a binary in a user's tree is not" no "$(trusted "$bins/haseen-console-helper")"
+assert_eq "nor a missing one" no "$(trusted "$SANDBOX/absent")"
+ln -s "$bins/haseen-console-helper" "$SANDBOX/link-helper"
+assert_eq "nor a link to a user's file" no "$(trusted "$SANDBOX/link-helper")"
+# Outside a fixture tree the stand-in variables are ignored: the layer checks
+# the tree's own binaries, which a test checkout never has root-owned.
+capture env -u HASEEN_SYSROOT DRY_RUN=true bash -c 'source "$HASEEN_PATH/lib/common.sh"; source "$HASEEN_PATH/lib/console.sh"; echo "$CONSOLE_HELPER_BIN"'
+assert_eq "the live machine uses the tree's helper" "$HASEEN_PATH/sidecar/haseen-console-helper" "$OUTPUT"
+
+# install.sh stamps the installed tree's version with the merge count; the
+# binaries carry the plain version (plan 275's review).
+version_ok() { (source "$HASEEN_PATH/lib/common.sh" && source "$HASEEN_PATH/lib/console.sh" && console_version_ok "$1" "$2") && echo yes || echo no; }
+printf '#!/bin/sh\necho 0.2.5\n' >"$SANDBOX/v025"
+chmod +x "$SANDBOX/v025"
+assert_eq "a binary of 0.2.5 suits a tree stamped 0.2.5+123" yes "$(version_ok "$SANDBOX/v025" 0.2.5+123)"
+assert_eq "and an unstamped 0.2.5" yes "$(version_ok "$SANDBOX/v025" 0.2.5)"
+assert_eq "not 0.2.6" no "$(version_ok "$SANDBOX/v025" 0.2.6+1)"
+assert_eq "nor a binary that does not answer" no "$(version_ok "$SANDBOX/absent" 0.2.5)"
+
+# --- the console's own download (plan 275) ---------------------------------------
+# Every release before the console's lacks its binaries: the sidecar and the
+# palette must still install from it.
+stub curl 'exec /usr/bin/curl "$@"'
+stub cargo 'exit 1'
+rel="$SANDBOX/release"
+mkdir -p "$rel"
+case "$(uname -m)" in
+aarch64 | arm64) arch=arm64 ;;
+*) arch=amd64 ;;
+esac
+for n in haseen-sidecar haseen-palette; do
+    printf '#!/bin/sh\necho %s\n' "$n" >"$rel/$n-linux-$arch"
+done
+chmod +x "$rel"/*
+(cd "$rel" && sha256sum haseen-*-linux-* >SHA256SUMS)
+capture env HASEEN_SIDECAR_URL="file://$rel" HASEEN_BUILD_WOOTINGD=0 "$REPO/tools/build-sidecar.sh" "$SANDBOX/out/haseen-sidecar"
+assert_status "a release without the console still installs" 0 "$STATUS"
+assert_eq "the sidecar arrives" "haseen-sidecar" "$("$SANDBOX/out/haseen-sidecar")"
+assert_eq "the palette too" "haseen-palette" "$("$SANDBOX/out/haseen-palette")"
+assert_contains "the console is named as missing" "$OUTPUT" "haseen-console haseen-console-helper not installed"
+mkdir -p "$SANDBOX/stale"
+printf '#!/bin/sh\necho old\n' >"$SANDBOX/stale/haseen-console-helper"
+chmod +x "$SANDBOX/stale/haseen-console-helper"
+capture env HASEEN_FETCH_SIDECAR=0 HASEEN_BUILD_SIDECAR=0 HASEEN_BUILD_WOOTINGD=0 "$REPO/tools/build-sidecar.sh" "$SANDBOX/stale/haseen-sidecar"
+assert_eq "no build and no download removes an older helper" no "$([[ -e $SANDBOX/stale/haseen-console-helper ]] && echo yes || echo no)"
+assert_eq "and not installed" no "$([[ -e $SANDBOX/out/haseen-console ]] && echo yes || echo no)"
+if [[ $arch == amd64 ]]; then
+    for n in haseen-console haseen-console-helper; do
+        printf '#!/bin/sh\necho %s\n' "$n" >"$rel/$n-linux-$arch"
+    done
+    chmod +x "$rel"/*
+    (cd "$rel" && sha256sum haseen-*-linux-* >SHA256SUMS)
+    capture env HASEEN_SIDECAR_URL="file://$rel" HASEEN_BUILD_WOOTINGD=0 "$REPO/tools/build-sidecar.sh" "$SANDBOX/out2/haseen-sidecar"
+    assert_status "a release with the console installs it" 0 "$STATUS"
+    assert_eq "the web half" "haseen-console" "$("$SANDBOX/out2/haseen-console")"
+    assert_eq "the helper" "haseen-console-helper" "$("$SANDBOX/out2/haseen-console-helper")"
+    printf '#!/bin/sh\necho tampered\n' >"$rel/haseen-console-helper-linux-$arch"
+    capture env HASEEN_SIDECAR_URL="file://$rel" HASEEN_BUILD_WOOTINGD=0 HASEEN_BUILD_SIDECAR=0 "$REPO/tools/build-sidecar.sh" "$SANDBOX/out3/haseen-sidecar"
+    assert_contains "a tampered helper is refused" "$OUTPUT" "does not match its SHA256SUMS"
+    assert_eq "and nothing is installed" no "$([[ -e $SANDBOX/out3/haseen-console-helper ]] && echo yes || echo no)"
+fi
+rm -f "$SANDBOX/stubs/cargo"
+stub curl 'echo "STUB-CALLED: curl $*" >&2; exit 97'
+
+# --- the crate -------------------------------------------------------------------
+required() { # TOOL WHAT — a missing prerequisite: a skip, or a failure in CI
+    echo "  skip: $1 missing; $2" >&2
+    [[ ${HASEEN_REQUIRE_ENGINE:-0} != 1 ]] || assert_eq "console: required $1 prerequisite" available unavailable
+}
+# A rustup proxy with no toolchain is on PATH and does not run: no cargo.
+if ! command -v cargo >/dev/null || ! cargo --version >/dev/null 2>&1; then
+    required cargo "haseen console not built or tested"
+    return 0 2>/dev/null || exit 0
+fi
+export CARGO_HOME="$OUT/cargo-home" CARGO_TARGET_DIR="$OUT/console-target"
+VERSION="$(cat "$HASEEN_PATH/VERSION")"
+capture env HASEEN_VERSION="$VERSION" cargo test --locked --quiet --manifest-path "$CRATE/Cargo.toml"
+assert_status "cargo test --locked passes" 0 "$STATUS"
+assert_not_contains "no failed Rust test" "$OUTPUT" "FAILED"
+assert_contains "the unit tests ran" "$OUTPUT" "test result: ok. 20 passed; 0 failed"
+assert_contains "the binaries' tests ran" "$OUTPUT" "test result: ok. 9 passed; 0 failed"
+if cargo clippy --version >/dev/null 2>&1; then
+    capture cargo clippy --locked --quiet --all-targets --manifest-path "$CRATE/Cargo.toml" -- -D warnings
+    assert_status "clippy finds nothing" 0 "$STATUS"
+fi
+if cargo fmt --version >/dev/null 2>&1; then
+    capture cargo fmt --check --manifest-path "$CRATE/Cargo.toml"
+    assert_status "the crate is rustfmt-clean" 0 "$STATUS"
+fi
+# A new dependency is a decision for the plan, not a side effect.
+assert_eq "the crate's dependencies" \
+    '["bytes","http-body-util","hyper","hyper-util","libc","serde","serde_json","tokio"]' \
+    "$(sed -n '/^\[dependencies\]/,/^\[/p' "$CRATE/Cargo.toml" | sed -n 's/^\([a-z_-]*\) = .*/"\1"/p' | jq -sc .)"
+
+capture env HASEEN_BUILD_SIDECAR=0 HASEEN_BUILD_WOOTINGD=0 HASEEN_FETCH_SIDECAR=0 "$REPO/tools/build-sidecar.sh" "$SANDBOX/built/haseen-sidecar"
+assert_status "the console builds" 0 "$STATUS"
+assert_eq "the web half knows the tree's version" "$VERSION" "$("$SANDBOX/built/haseen-console" --version)"
+assert_eq "and so does the helper" "$VERSION" "$("$SANDBOX/built/haseen-console-helper" --version)"
+crate_files() { (cd "$CRATE" && find . -maxdepth 1 -not -name . -not -name target | LC_ALL=C sort | paste -sd" "); }
+assert_eq "no build output in the tracked crate" "./Cargo.lock ./Cargo.toml ./src ./static ./tests" "$(crate_files)"

@@ -29,7 +29,7 @@ assets() {
 }
 assets
 
-capture env HASEEN_SIDECAR_URL="file://$rel" HASEEN_BUILD_WOOTINGD=0 "$BUILD" "$SANDBOX/out/haseen-sidecar"
+capture env HASEEN_SIDECAR_URL="file://$rel" HASEEN_BUILD_WOOTINGD=0 HASEEN_BUILD_CONSOLE=0 "$BUILD" "$SANDBOX/out/haseen-sidecar"
 assert_status "the release is fetched without a toolchain" 0 "$STATUS"
 assert_contains "and says what it fetched" "$OUTPUT" "fetched linux-$arch"
 assert_eq "the daemon is installed" "fake-sidecar" "$("$SANDBOX/out/haseen-sidecar")"
@@ -37,7 +37,7 @@ assert_eq "the palette lands beside it" "fake-palette" "$("$SANDBOX/out/haseen-p
 
 # --- a checksum that does not match installs nothing ------------------------
 printf '#!/bin/sh\necho tampered\n' >"$rel/haseen-sidecar-linux-$arch"
-capture env HASEEN_SIDECAR_URL="file://$rel" HASEEN_BUILD_WOOTINGD=0 "$BUILD" "$SANDBOX/out2/haseen-sidecar"
+capture env HASEEN_SIDECAR_URL="file://$rel" HASEEN_BUILD_WOOTINGD=0 HASEEN_BUILD_CONSOLE=0 "$BUILD" "$SANDBOX/out2/haseen-sidecar"
 assert_status "a tampered asset fails" 1 "$STATUS"
 assert_contains "and says why" "$OUTPUT" "does not match its SHA256SUMS"
 assert_eq "with nothing installed" "no" "$([[ -e $SANDBOX/out2/haseen-sidecar ]] && echo yes || echo no)"
@@ -48,7 +48,7 @@ assert_eq "with nothing installed" "no" "$([[ -e $SANDBOX/out2/haseen-sidecar ]]
 assets
 printf '%s\n' "$(printf 'a%.0s' {1..64})  haseen-sidecar-linux-other" \
     "$(printf 'b%.0s' {1..64})  haseen-palette-linux-other" >"$rel/SHA256SUMS"
-capture env HASEEN_SIDECAR_URL="file://$rel" HASEEN_BUILD_WOOTINGD=0 "$BUILD" "$SANDBOX/out4/haseen-sidecar"
+capture env HASEEN_SIDECAR_URL="file://$rel" HASEEN_BUILD_WOOTINGD=0 HASEEN_BUILD_CONSOLE=0 "$BUILD" "$SANDBOX/out4/haseen-sidecar"
 assert_status "sums that name neither asset fail" 1 "$STATUS"
 assert_contains "and say so" "$OUTPUT" "SHA256SUMS does not name haseen-sidecar-linux-$arch"
 assert_eq "with nothing installed" "no" "$([[ -e $SANDBOX/out4/haseen-sidecar ]] && echo yes || echo no)"
@@ -59,7 +59,7 @@ assert_eq "with nothing installed" "no" "$([[ -e $SANDBOX/out4/haseen-sidecar ]]
 # directory should be stops root as well.
 assets
 : >"$SANDBOX/blocker"
-capture env HASEEN_SIDECAR_URL="file://$rel" HASEEN_BUILD_WOOTINGD=0 "$BUILD" "$SANDBOX/blocker/haseen-sidecar"
+capture env HASEEN_SIDECAR_URL="file://$rel" HASEEN_BUILD_WOOTINGD=0 HASEEN_BUILD_CONSOLE=0 "$BUILD" "$SANDBOX/blocker/haseen-sidecar"
 assert_status "an unwritable destination fails" 1 "$STATUS"
 assert_contains "and says what could not be installed" "$OUTPUT" "haseen-sidecar could not be installed in $SANDBOX/blocker"
 assert_not_contains "with nothing reported as fetched" "$OUTPUT" "fetched linux-$arch"
@@ -70,7 +70,7 @@ assert_not_contains "with nothing reported as fetched" "$OUTPUT" "fetched linux-
 stub cargo 'echo "mise ERROR No version is set for shim: cargo" >&2
 exit 1'
 assets
-capture env HASEEN_SIDECAR_URL="file://$rel" HASEEN_BUILD_WOOTINGD=0 "$BUILD" "$SANDBOX/out5/haseen-sidecar"
+capture env HASEEN_SIDECAR_URL="file://$rel" HASEEN_BUILD_WOOTINGD=0 HASEEN_BUILD_CONSOLE=0 "$BUILD" "$SANDBOX/out5/haseen-sidecar"
 assert_status "a cargo that does not run is not a toolchain" 0 "$STATUS"
 assert_contains "so the release is fetched" "$OUTPUT" "fetched linux-$arch"
 assert_eq "and installed" "fake-sidecar" "$("$SANDBOX/out5/haseen-sidecar")"
@@ -84,14 +84,14 @@ partial="$SANDBOX/release-partial"
 mkdir -p "$partial"
 cp "$rel/haseen-sidecar-linux-$arch" "$partial/"
 (cd "$partial" && sha256sum "haseen-sidecar-linux-$arch" >SHA256SUMS)
-capture env HASEEN_SIDECAR_URL="file://$partial" HASEEN_BUILD_WOOTINGD=0 "$BUILD" "$SANDBOX/out6/haseen-sidecar"
+capture env HASEEN_SIDECAR_URL="file://$partial" HASEEN_BUILD_WOOTINGD=0 HASEEN_BUILD_CONSOLE=0 "$BUILD" "$SANDBOX/out6/haseen-sidecar"
 assert_status "a download that fails is not an error" 0 "$STATUS"
 assert_contains "and says the link, not the release" "$OUTPUT" "haseen-palette-linux-$arch did not download"
 assert_eq "with nothing installed" "no" "$([[ -e $SANDBOX/out6/haseen-sidecar ]] && echo yes || echo no)"
 
 # --- the download can be turned off ----------------------------------------
 assets
-capture env HASEEN_FETCH_SIDECAR=0 HASEEN_SIDECAR_URL="file://$rel" HASEEN_BUILD_WOOTINGD=0 "$BUILD" "$SANDBOX/out3/haseen-sidecar"
+capture env HASEEN_FETCH_SIDECAR=0 HASEEN_SIDECAR_URL="file://$rel" HASEEN_BUILD_WOOTINGD=0 HASEEN_BUILD_CONSOLE=0 "$BUILD" "$SANDBOX/out3/haseen-sidecar"
 assert_status "HASEEN_FETCH_SIDECAR=0 is not an error" 0 "$STATUS"
 assert_contains "it says why the daemon is not built" "$OUTPUT" "cargo does not run; haseen-sidecar not built"
 assert_contains "and why the palette is not" "$OUTPUT" "cargo does not run; haseen-palette not built"
@@ -113,7 +113,7 @@ build)
     chmod +x "$CARGO_TARGET_DIR/release/$name"
     ;;
 esac'
-capture env CARGO_TARGET_DIR="$SANDBOX/target0" HASEEN_SIDECAR_URL="file://$SANDBOX/nowhere" HASEEN_BUILD_WOOTINGD=0 "$BUILD" "$SANDBOX/out9/haseen-sidecar"
+capture env CARGO_TARGET_DIR="$SANDBOX/target0" HASEEN_SIDECAR_URL="file://$SANDBOX/nowhere" HASEEN_BUILD_WOOTINGD=0 HASEEN_BUILD_CONSOLE=0 "$BUILD" "$SANDBOX/out9/haseen-sidecar"
 assert_status "both helpers build" 0 "$STATUS"
 assert_eq "the daemon is the one cargo built" "built-sidecar" "$("$SANDBOX/out9/haseen-sidecar")"
 assert_eq "and the palette" "built-palette" "$("$SANDBOX/out9/haseen-palette")"
@@ -127,7 +127,7 @@ mkdir -p "$only"
 assets
 cp "$rel/haseen-palette-linux-$arch" "$only/"
 (cd "$only" && sha256sum "haseen-palette-linux-$arch" >SHA256SUMS)
-capture env FAIL_CRATE=haseen-palette CARGO_TARGET_DIR="$SANDBOX/target" HASEEN_SIDECAR_URL="file://$only" HASEEN_BUILD_WOOTINGD=0 "$BUILD" "$SANDBOX/out7/haseen-sidecar"
+capture env FAIL_CRATE=haseen-palette CARGO_TARGET_DIR="$SANDBOX/target" HASEEN_SIDECAR_URL="file://$only" HASEEN_BUILD_WOOTINGD=0 HASEEN_BUILD_CONSOLE=0 "$BUILD" "$SANDBOX/out7/haseen-sidecar"
 assert_status "a built daemon and a fetched palette" 0 "$STATUS"
 assert_eq "the daemon is the one cargo built" "built-sidecar" "$("$SANDBOX/out7/haseen-sidecar")"
 assert_eq "the palette came from the release" "fake-palette" "$("$SANDBOX/out7/haseen-palette")"
@@ -141,7 +141,7 @@ stub cargo 'case $1 in
 *) exit 101 ;;
 esac'
 assets
-capture env CARGO_TARGET_DIR="$SANDBOX/target2" HASEEN_SIDECAR_URL="file://$rel" HASEEN_BUILD_WOOTINGD=0 "$BUILD" "$SANDBOX/out8/haseen-sidecar"
+capture env CARGO_TARGET_DIR="$SANDBOX/target2" HASEEN_SIDECAR_URL="file://$rel" HASEEN_BUILD_WOOTINGD=0 HASEEN_BUILD_CONSOLE=0 "$BUILD" "$SANDBOX/out8/haseen-sidecar"
 assert_status "a failed cargo build is not an error" 0 "$STATUS"
 assert_eq "the release's daemon is installed instead" "fake-sidecar" "$("$SANDBOX/out8/haseen-sidecar")"
 assert_eq "and the release's palette" "fake-palette" "$("$SANDBOX/out8/haseen-palette")"

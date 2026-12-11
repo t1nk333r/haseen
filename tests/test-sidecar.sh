@@ -57,7 +57,7 @@ assert_eq "and its lock file nothing else" "haseen-sidecar libc" \
 binary="$SANDBOX/haseen-sidecar"
 # wootingd has its own file, tests/test-wootingd.sh, and the palette
 # tests/test-wallpaper.sh.
-capture env HASEEN_BUILD_WOOTINGD=0 HASEEN_BUILD_PALETTE=0 HASEEN_FETCH_SIDECAR=0 "$REPO/tools/build-sidecar.sh" "$binary"
+capture env HASEEN_BUILD_WOOTINGD=0 HASEEN_BUILD_CONSOLE=0 HASEEN_BUILD_PALETTE=0 HASEEN_FETCH_SIDECAR=0 "$REPO/tools/build-sidecar.sh" "$binary"
 assert_status "the daemon builds" 0 "$STATUS"
 assert_contains "the build reports where it landed" "$OUTPUT" "$binary"
 
