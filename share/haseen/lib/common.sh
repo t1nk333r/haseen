@@ -8,7 +8,8 @@
 # the full content) instead of running it. Review enforces "no sudo outside
 # run_root / run_cold / write_root_file / append_root_file / install_root_file"
 # with one grep, and tests/run.sh enforces "no state change under --dry-run"
-# with PATH stubs that fail on any privileged binary.
+# with PATH stubs that fail on any privileged binary. All but run_cold reach
+# sudo through _as_root, which skips it for a caller that is root already.
 #
 # Reads of system state go through sysroot_path so the fixture trees under
 # tests/fixtures/<name>/ can stand in for a real machine (HASEEN_SYSROOT).
@@ -223,11 +224,29 @@ run() {
     fi
 }
 
+# _as_root CMD... — run CMD as root: directly when this is root already,
+# through sudo otherwise. A root caller gains nothing from sudo, and sudo
+# borrows its controlling terminal: it saves the terminal's modes, runs CMD
+# on a pty and restores them when it exits. `haseen installer` runs as root
+# on tty1 with the base system installing in the background, so each of
+# those sudos rewrote the terminal under the prompt in front: the last one
+# left gum's raw mode cooked, and Enter stopped answering (luna, 2026-12-11;
+# reproduced in the lab, plan 264). A root caller keeps its own environment
+# and umask, which sudo would have reset (env_reset, a 022 floor); the
+# helpers set modes themselves where they matter.
+_as_root() {
+    if ((EUID == 0)); then
+        "$@"
+    else
+        sudo "$@"
+    fi
+}
+
 run_root() {
     if $DRY_RUN; then
         echo "DRYRUN: sudo $*"
     else
-        sudo "$@"
+        _as_root "$@"
     fi
 }
 
@@ -342,9 +361,9 @@ write_root_file() {
         echo "DRYRUN: write $dest (mode $mode):"
         sed 's/^/    | /'
     else
-        [[ -d $(dirname "$dest") ]] || sudo install -d -m 0755 "$(dirname "$dest")"
-        sudo tee "$dest" >/dev/null
-        sudo chmod "$mode" "$dest"
+        [[ -d $(dirname "$dest") ]] || _as_root install -d -m 0755 "$(dirname "$dest")"
+        _as_root tee "$dest" >/dev/null
+        _as_root chmod "$mode" "$dest"
     fi
 }
 
@@ -359,10 +378,10 @@ append_root_file() {
         echo "DRYRUN: append to $dest:"
         sed 's/^/    | /'
     elif [[ -e $dest ]]; then
-        sudo tee -a "$dest" >/dev/null
+        _as_root tee -a "$dest" >/dev/null
     else
         # shellcheck disable=SC2016  # $1 expands in the root shell
-        sudo sh -c 'umask 022 && exec tee -a -- "$1" >/dev/null' sh "$dest"
+        _as_root sh -c 'umask 022 && exec tee -a -- "$1" >/dev/null' sh "$dest"
     fi
 }
 
@@ -372,7 +391,7 @@ install_root_file() {
     if $DRY_RUN; then
         echo "DRYRUN: sudo install -Dm$mode $src $dest"
     else
-        sudo install -Dm"$mode" "$src" "$dest"
+        _as_root install -Dm"$mode" "$src" "$dest"
     fi
 }
 

@@ -164,6 +164,32 @@ for id in me.keep dmsKeep; do
 done
 assert_eq "plugin commands never change Omarchy/DMS plugin trees" "$before" "$(tree_sum)"
 
+# --- a root caller runs the root helpers without sudo (plan 264) -------------
+# sudo borrows the controlling terminal and restores its modes on exit: under
+# `haseen installer` (root, tty1) that left gum's prompt in line mode. A
+# non-root caller still goes through sudo.
+sandbox root-helpers
+stub sudo 'echo "sudo $*" >>"$HOME/sudo.log"; exec "$@"'
+root_helpers() {
+    capture unshare --map-root-user bash -Eeuo pipefail -c 'source "$1"; DRY_RUN=false
+run_root touch "$2/run"; printf "w\n" | write_root_file "$2/write" 0600
+printf "a\n" | append_root_file "$2/append"; install_root_file "$2/write" "$2/installed"' \
+        _ "$HASEEN_PATH/lib/common.sh" "$HOME"
+    assert_status "as root the helpers succeed" 0 "$STATUS"
+    assert_eq "as root no helper calls sudo" "absent" "$([[ -e $HOME/sudo.log ]] && echo present || echo absent)"
+    assert_eq "as root write_root_file writes and sets the mode" "w 600" "$(cat "$HOME/write") $(stat -c %a "$HOME/write")"
+    assert_eq "as root append_root_file and install_root_file write" "a w" "$(cat "$HOME/append") $(cat "$HOME/installed")"
+}
+skipped() { echo "  SKIP $(declare -f "$1" | grep -cE '^[[:space:]]*assert_') $2: $3" >&2; }
+if unshare --map-root-user true 2>/dev/null; then
+    root_helpers
+else
+    skipped root_helpers "root-caller checks" "user namespaces are not available here"
+fi
+capture bash -Eeuo pipefail -c 'source "$1"; DRY_RUN=false; run_root touch "$2/user-run"' _ "$HASEEN_PATH/lib/common.sh" "$HOME"
+assert_status "as a user run_root succeeds" 0 "$STATUS"
+assert_contains "as a user run_root goes through sudo" "$(cat "$HOME/sudo.log")" "sudo touch $HOME/user-run"
+
 # --- DRY_RUN and ASSUME_YES from the environment (plan 185) -------------------
 # The helpers run them as commands (`if $DRY_RUN`): DRY_RUN=1 once ran `1`,
 # failed the test and mutated for real. The usual spellings are read once.
