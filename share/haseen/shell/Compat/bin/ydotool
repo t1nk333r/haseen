@@ -13,7 +13,7 @@
 # modifier keys (Shift, Ctrl, Alt, Super) are down between calls, per
 # Hyprland instance, under $XDG_RUNTIME_DIR/haseen, and sends them with every
 # other key; a modifier key itself only changes that record. Calls are
-# serialised with flock, so keys arrive in the order they were asked for.
+# serialized with flock, so keys arrive in the order they were asked for.
 #
 # Only `key` is translated. Any other ydotool command goes to a real ydotool
 # further down PATH when one is installed, else fails. The CODE:STATE syntax
@@ -101,7 +101,7 @@ key() {
 
     local i=0 state mods out
     for ev in "${events[@]}"; do
-        # Normalised before the modifier and held lookups, which match "42",
+        # Normalized before the modifier and held lookups, which match "42",
         # not "042", and before the arithmetic below, which would read it as octal.
         code=$((10#${ev%:*})) state=${ev#*:}
         if modifier "$code" >/dev/null; then

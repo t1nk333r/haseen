@@ -38,7 +38,7 @@ Item {
         return identity.displayName || identity.string || "";
     }
 
-    // `[polkit]`'s border spec with every colour at the section's
+    // `[polkit]`'s border spec with every color at the section's
     // border-alpha, which Omarchy reads for both keys (PolkitAgent.qml:21);
     // Theme.surfaceSpec reads <key>-alpha.
     function borderSpec(error: bool): var {

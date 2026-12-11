@@ -28,7 +28,7 @@ on a real machine:
 - Qt applications followed no theme at all: `QT_QPA_PLATFORMTHEME` was unset.
 
 A fourth problem was structural: every new user-config seed meant editing
-`bin/haseen-seed-user`, which serialises unrelated work on one file.
+`bin/haseen-seed-user`, which serializes unrelated work on one file.
 
 ## Decision
 
@@ -58,7 +58,7 @@ A fourth problem was structural: every new user-config seed meant editing
 - **Qt follows GTK, not a second theming stack.** `QT_QPA_PLATFORMTHEME=gtk3` in
   the desktop layer's session env. The plugin is `libqgtk3.so` from `qt6-base`
   (`pacman -Qo /usr/lib/qt6/plugins/platformthemes/libqgtk3.so` →
-  `qt6-base 6.11.2-3`), so it costs no package, and it reuses the GTK colours
+  `qt6-base 6.11.2-3`), so it costs no package, and it reuses the GTK colors
   `themed/gtk.css.tpl` already renders. Omarchy reached the same conclusion from
   the other direction and removed Kvantum in its migration `1785351479`.
 - **Seeds became modules.** `share/haseen/seeds/NN-<name>.sh` each define
@@ -79,7 +79,7 @@ A fourth problem was structural: every new user-config seed meant editing
 - **A theme installed from a git repo may not ship `fonts.conf`**
   (`THEME_INSTALLED_DENIED`): fontconfig's `<include>` reads any path, so a
   stranger's theme could pull a file of its choosing into every application's
-  font configuration. It is denied, not merely reviewed as colour data.
+  font configuration. It is denied, not merely reviewed as color data.
 
 ## Rejected
 
@@ -88,7 +88,7 @@ A fourth problem was structural: every new user-config seed meant editing
   tracked the theme.
 - **Installing `noto-fonts-extra`** for Nastaliq: 100+ MB for a face that the
   Arabic rules exist to *demote*. The Urdu rules are no-ops without it, which is
-  the correct behaviour on a machine with no Urdu.
+  the correct behavior on a machine with no Urdu.
 - **Copying waydots' file verbatim**: it pins `0xProto Nerd Font` and carries a
   `prgname=quickshell` override for Omarchy's hard-coded `monospace`. haseen's
   font is a theme token, so the family belongs in the template, not in a static

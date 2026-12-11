@@ -27,5 +27,5 @@ else
     read -r -p "Continue with update? [y/N] " reply || true
     [[ $reply =~ ^[Yy]$ ]] && exit 0
 fi
-echo "Update cancelled"
+echo "Update canceled"
 exit 1

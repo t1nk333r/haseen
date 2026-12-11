@@ -51,7 +51,7 @@ window.
   220 may add the same line in parallel; `tests/test-panel-controls.sh`
   checks it with `grep -x`.
 - `Theme.dim(c)` = `Qt.darker(c, 1.4)` (`Theme.qml:122`), Omarchy's caption
-  colour (`Ui/PanelHero.qml:23`; `plugins/panels/audio/Panel.qml:880,917`).
+  color (`Ui/PanelHero.qml:23`; `plugins/panels/audio/Panel.qml:880,917`).
 - `Theme.surfaceSpec` returns `widths` per side besides `width`
   (`Theme.qml:357-370`): the width key takes one to four CSS-style values,
   then `-top`/`-right`/`-bottom`/`-left` keys override a side, as Omarchy's
@@ -78,7 +78,7 @@ Each keeps Omarchy's MIT notice in its header and has a `NOTICE.md` row.
 - `PanelActionButton`: Omarchy's `Ui/PanelActionButton.qml:28-105`. A
   borderless square icon button, whole and odd in size (23 px at base 12),
   the hover-cursor fill under the pointer or a keyboard cursor, `urgent`
-  hovering in the urgent colour, a dimmed glyph when disabled, an optional
+  hovering in the urgent color, a dimmed glyph when disabled, an optional
   tooltip; 4.6's `outlined` (an accent outline and glyph instead of a fill)
   and `iconSource` (`v4.6.0-rc2:shell/Ui/PanelActionButton.qml:32-33,46-48`).
 - `PanelToolTip`: Omarchy's `Ui/PanelToolTip.qml:19-52` (identical in 4.6).
@@ -89,7 +89,7 @@ Each keeps Omarchy's MIT notice in its header and has a `NOTICE.md` row.
   TextInput, so fcitx5 composition reaches it; the caret is an empty
   delegate pinned to the end, nothing is ever selected, every key goes to a
   `keyHandler` first, and Alt and Super chords are never typed. The theme's
-  font, size and colour by default (tools/fonts.py rule 1).
+  font, size and color by default (tools/fonts.py rule 1).
 
 ### 3. Existing widgets
 
@@ -128,7 +128,7 @@ As Omarchy's KeyboardPanel (`Ui/KeyboardPanel.qml`):
 - the Scale's origin is the point on the card's bar-facing edge nearest the
   widget it hangs under (`growOrigin`, `:267-276`;
   `PanelPlacement.growOrigin`), the middle of that edge without one, the
-  centre for a "center" placement;
+  center for a "center" placement;
 - closing: 120 ms, then `closed` (`PanelCard.qml:81-88`). shell.qml keeps a
   `livePanels` list beside `openPanels`: an id joins it whenever it joins
   `openPanels` (whoever changed that list, `Compat/Runtime.qml:286` included)
@@ -153,7 +153,7 @@ As Omarchy's KeyboardPanel (`Ui/KeyboardPanel.qml`):
   (`:48-62`), never on its first frames. The window resizes twice, not once a
   frame: to the taller of the old and new card when the change starts, to
   the new one when it ends (`PanelCard.qml:104-117`); inside, the card sits
-  against the bar (or centred along a left or right bar);
+  against the bar (or centered along a left or right bar);
 - the card is capped to the screen less a top or bottom bar and gapsOut off
   each end (`availableCardHeight`, `:196-198`; `PanelPlacement.maxHeight`),
   and the panel scrolls in a Flickable inside it; the Flickable is
@@ -182,7 +182,7 @@ matches haseen panels by namespace whatever the layer, so it is unchanged.
 
 ### 6. Placement from a key, the CLI or IPC
 
-Before, a panel opened without a recent bar press was centred on the bar
+Before, a panel opened without a recent bar press was centered on the bar
 edge (`PanelPlacement.js:14-16` before this plan). Now it hangs under its
 own bar widget when that widget is on the bar, as Omarchy's panels always
 hang under their icon (`Ui/KeyboardPanel.qml:240-265`):
@@ -196,10 +196,10 @@ hang under their icon (`Ui/KeyboardPanel.qml:240-265`):
   `BarStrip.openerFor(id)` measures that widget now, as a press on it would
   be measured (`BarStrip.qml:312-339`), or returns null when it is hidden,
   in the overflow drawer or not on the bar;
-- with neither, the panel is centred on the bar edge as before.
+- with neither, the panel is centered on the bar edge as before.
 
 The brief's words were "the widget's last known centre"; measuring the
-widget's slot at toggle time gives the centre it has now, which a moved or
+widget's slot at toggle time gives the center it has now, which a moved or
 resized widget would otherwise have made stale.
 
 ## Rejected options
@@ -221,7 +221,7 @@ resized widget would otherwise have made stale.
 - A blur rule for `haseen-panel` (the panels audit, finding 22): no live
   blur (`docs/architecture.md` §6); the owner adopted only the lock's
   pre-blurred wallpaper.
-- Recording each widget's centre on every layout change ("last known"):
+- Recording each widget's center on every layout change ("last known"):
   measuring on demand costs nothing until a key opens a panel.
 - Restyling panels onto the new widgets here: plans 222 and 223 own that.
 

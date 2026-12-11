@@ -8,11 +8,11 @@
 - **Depends on**: 005 010 011
 - **Category**: shell
 - **Planned at**: 2026-10-04, owner request (second feature round)
-- **State**: DONE 2026-10-04. Frame exclusive zones were proven with `hyprctl layers`/`monitors`. The text colour script and screenshots cover the transparent bar. Not exercised live: double-click and tray hover, because no pointer injection is used.
+- **State**: DONE 2026-10-04. Frame exclusive zones were proven with `hyprctl layers`/`monitors`. The text color script and screenshots cover the transparent bar. Not exercised live: double-click and tray hover, because no pointer injection is used.
 
 ## Why this matters
 
-The owner wants three things: the screen-edge frame that grows out of the top bar (seen in end-4 and caelestia; GPL, so ideas only); Omarchy's double-click-for-transparent bar, which picks its text colour from the wallpaper (MIT, port it); and a tray that appears on hover and can be pinned.
+The owner wants three things: the screen-edge frame that grows out of the top bar (seen in end-4 and caelestia; GPL, so ideas only); Omarchy's double-click-for-transparent bar, which picks its text color from the wallpaper (MIT, port it); and a tray that appears on hover and can be pinned.
 
 ## Execution record
 
@@ -22,16 +22,16 @@ Executed 2026-10-04 against quickshell 0.3.1 and Hyprland 0.56.2 on the live Oma
 
 - **Frame** (`share/haseen/shell/Frame.qml`, `FrameEdge.qml`, `FrameCorners.qml`, `FrameCorner.qml`; wired per screen in `shell.qml` next to `Bar`).
   - The bar is the frame's thick edge. Three `FrameEdge` strips close the other edges. Each strip is a layer surface anchored to one edge with `exclusionMode: Normal`, `exclusiveZone: thickness` and `mask: Region {}`, so windows never sit under it and it takes no input. Only the bar takes input.
-  - Inner corners: two `FrameCorners` rows (top and bottom, `radius` tall, full width) with `exclusiveZone: 0`. Hyprland places exclusive-0 surfaces inside the area the exclusive ones leave free, whatever order those were arranged in. So the corners always meet the frame's inner edge, and no corner position depends on surface order. Each corner is a clipped `Rectangle` border (outer radius 2r, border r, inner arc centred on the window-side corner). No Canvas buffer and no shader.
+  - Inner corners: two `FrameCorners` rows (top and bottom, `radius` tall, full width) with `exclusiveZone: 0`. Hyprland places exclusive-0 surfaces inside the area the exclusive ones leave free, whatever order those were arranged in. So the corners always meet the frame's inner edge, and no corner position depends on surface order. Each corner is a clipped `Rectangle` border (outer radius 2r, border r, inner arc centered on the window-side corner). No Canvas buffer and no shader.
   - The edges and corners live on `WlrLayer.Bottom`, behind windows. A fullscreen window covers the frame. This matches the owner's own `t1nk33r.screen-frame` (in `/tmp/ref/luna-plugins/`).
-  - Settings: `frame.enabled` (default true), `frame.thickness` (default 6, clamped to 1..64), and `frame.radius` (default `Theme.radius * 2` = 12 with the fallback theme, which equals the owner's `innerRadius: 12`). The colour is `Theme.background`, the bar's colour. When the frame is enabled the bar drops its hairline. When the frame is disabled the hairline stays on the inner edge.
+  - Settings: `frame.enabled` (default true), `frame.thickness` (default 6, clamped to 1..64), and `frame.radius` (default `Theme.radius * 2` = 12 with the fallback theme, which equals the owner's `innerRadius: 12`). The color is `Theme.background`, the bar's color. When the frame is enabled the bar drops its hairline. When the frame is disabled the hairline stays on the inner edge.
   - Transparency: the strips and corners fade to alpha 0 of the same hue, using the owner's 420 ms InOutCubic cross-fade. The strips keep their exclusive zones, so windows do not jump.
 - **Bar** (`Bar.qml`, `BarSection.qml`):
   - It follows `bar.position` top, bottom, left or right. `Config.barPosition` now accepts all four. A vertical bar is `max(bar.height, 3 × fontSize)` wide (`Config.barThickness`).
   - Sections are a `Grid` (one row, or one column). In vertical mode a widget that declares `property bool vertical` gets it set and sizes its own height. Any other widget gets a square clipped cell. `implicitWidth: 0` still means "hidden" in both orientations.
   - `BarButton` stacks the glyph over a label that shrinks to fit (`fontSizeMode: HorizontalFit`).
   - `bar toggle` hides the bar for the session. A hidden bar shrinks to a frame-thick strip, so the frame stays closed.
-  - `surfaceFormat.opaque: false` on the bar and the strips. Without it, Quickshell picked an opaque buffer from the first (opaque) colour, and the transparent bar rendered black. This was measured: the pixel under the bar was `srgb(0,0,0)` before the fix and the wallpaper colour after it.
+  - `surfaceFormat.opaque: false` on the bar and the strips. Without it, Quickshell picked an opaque buffer from the first (opaque) color, and the transparent bar rendered black. This was measured: the pixel under the bar was `srgb(0,0,0)` before the fix and the wallpaper color after it.
 - **Transparent bar** (`FrameTextColor.qml`, `bin/haseen-bar-text-color`, `Theme.barForeground`):
   - This is a port of Omarchy's `toggleTransparency` / `refreshTransparentForeground` (`shell/plugins/bar/Bar.qml` ~847-1110) and `bin/omarchy-bar-text-color`.
   - Omarchy samples `~/.local/state/omarchy/current/background`, the symlink its background switcher points at the wallpaper: `readlink -f`, first frame only. haseen samples `$HASEEN_USER_STATE/current/background`. The Themes slice (plan 020) keeps that link, swapping it atomically with `ln -sfn` + `mv -T`, and removes it when there is no image (in that case the script falls back to the theme text).
@@ -56,7 +56,7 @@ Executed 2026-10-04 against quickshell 0.3.1 and Hyprland 0.56.2 on the live Oma
   - Clicking the chevron pins the tray open. The chevron turns `Theme.accent`, and the setting is saved through `haseen bar tray --no-apply`. Clicking again unpins.
   - The width (or height, when the bar is vertical) animates for 180 ms. Icons open away from the rest of the section.
   - With no tray items, the widget reports width 0. The manifest gains the setting `pinned` and the permission `exec`.
-- Bar-widget colour lines: `haseen.audio` and `haseen.battery` use `Theme.barForeground`, and so does `BarButton`'s default. `Glyph` keeps `Theme.foreground`, because panels use it bare.
+- Bar-widget color lines: `haseen.audio` and `haseen.battery` use `Theme.barForeground`, and so does `BarButton`'s default. `Glyph` keeps `Theme.foreground`, because panels use it bare.
 - Menu's `menu` IpcHandler was applied verbatim in `shell.qml` (single editor).
 
 ### Evidence
@@ -70,8 +70,8 @@ Executed 2026-10-04 against quickshell 0.3.1 and Hyprland 0.56.2 on the live Oma
   - the no-shell path;
   - invalid `shell.json` left untouched;
   - usage errors;
-  - text-colour decisions on PPM fixtures: dark keeps the light text; light takes the contrast; the top/bottom/left/right strips of split images are each sampled; a light theme inverts; the default `current/background` link is followed and re-followed after a swap;
-  - fallbacks: no wallpaper, missing file, bad position or colour, no screen, a bar taller than the screen, failing ImageMagick;
+  - text-color decisions on PPM fixtures: dark keeps the light text; light takes the contrast; the top/bottom/left/right strips of split images are each sampled; a light theme inverts; the default `current/background` link is followed and re-followed after a swap;
+  - fallbacks: no wallpaper, missing file, bad position or color, no screen, a bar taller than the screen, failing ImageMagick;
   - CLI↔QML contracts: every `bar <fn>` the CLI sends exists in `shell.qml`; the positions agree; the strips and corners have empty masks and their zones; the alpha surfaces are set; the timer is marked.
 - `tests/run.sh tests/test-shell.sh tests/test-surfaces.sh tests/test-compat.sh tests/test-dms.sh`: all pass. `haseen plugin validate haseen.tray` returns `ok`.
 - Lint: `bash -n` and `shellcheck --severity=warning -x` are clean on `bin/haseen-bar-*` and `tests/test-frame.sh`. `jq empty` passes on the tray manifest. qmllint with the `tools/lint.sh` flags gives 0 errors on every QML file touched.
@@ -101,8 +101,8 @@ Executed 2026-10-04 against quickshell 0.3.1 and Hyprland 0.56.2 on the live Oma
 - **One full-screen frame window** (caelestia's drawers approach, and the owner's Canvas frame). Under the software backend it is a screen-sized buffer, and it reserves no space. Thin strips with exclusive zones meet the "windows never under the frame" requirement for a few kilobytes.
 - **Corners drawn inside the strips** (strip `thickness + radius` deep). The corner positions would depend on Hyprland's arrangement order: bottom-layer exclusive surfaces were arranged before the top-layer bar, so the bar starts at `x = thickness`. Exclusive-0 rows avoid that.
 - **The shell writing `shell.json` itself.** That would mean a second writer next to `shell_config_write`. The CLI stays the only writer, and the shell only applies.
-- **A per-screen text colour.** One sample serves every screen, as in Omarchy. `current/background` is a single image.
-- **Animating to the colour `"transparent"`.** It cross-fades through black. The fade goes to alpha 0 of the theme background instead.
+- **A per-screen text color.** One sample serves every screen, as in Omarchy. `current/background` is a single image.
+- **Animating to the color `"transparent"`.** It cross-fades through black. The fade goes to alpha 0 of the theme background instead.
 
 ### Not verified
 

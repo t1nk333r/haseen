@@ -110,7 +110,7 @@
   `completed` counts only while an attempt is in flight, so a late `Success`
   after a cancel keeps the lock, and a late `Error` no longer overwrites
   "Unsupported PAM prompt". Test: `test-lock.sh` "a hung password check can
-  be cancelled".
+  be canceled".
 - `haseen.tray/TrayItem.qml`: tooltips wrap at 30 em.
 - `haseen.menu/About.qml`: `about.png` is no longer read into memory on every
   menu open, only on entering About (`preload: false`).
@@ -188,7 +188,7 @@
   the "Looking…"), `haseen.themepicker` (notice width; `printErrors: false`
   on `theme.name`, which a fresh install lacks), `haseen.background`
   (`sourceSize.height`; `printErrors: false`), `haseen.sysusage` (`warnAt`
-  honoured; the sampler stops while the cell is parked in the overflow;
+  honored; the sampler stops while the cell is parked in the overflow;
   `qs ipc --pid`), `haseen.bluetooth` (`ScriptModel`, so discovery updates no
   longer rebuild rows mid-click; long device names elide),
   `haseen.imagepicker` (a user-configured command goes through

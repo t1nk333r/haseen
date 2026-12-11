@@ -14,7 +14,7 @@
 
 haseen's login was tuigreet on VT 1, with no boot splash: a text console, then
 a second password prompt on an encrypted machine that had already asked for the
-disk password thirty seconds earlier. The owner asked for Omarchy's behaviour —
+disk password thirty seconds earlier. The owner asked for Omarchy's behavior —
 a splash that owns the screen from the bootloader onwards, and the
 authentication at that splash being the login.
 
@@ -23,9 +23,9 @@ authentication at that splash being the login.
 Three parts, each switchable on its own.
 
 **1. The splash** (`bin/haseen-plymouth-{set,status}`, `share/haseen/lib/plymouth.sh`).
-Behaviour from omarchy `bin/omarchy-plymouth-set`: colour the splash from the
+Behavior from omarchy `bin/omarchy-plymouth-set`: color the splash from the
 active theme, make it the default, rebuild the initramfs. What is **not**
-copied is the asset pipeline: Omarchy ships nine PNGs per theme and recolours
+copied is the asset pipeline: Omarchy ships nine PNGs per theme and recolors
 them with ImageMagick on every theme change. haseen's theme is a plymouth
 *script* that draws what it needs — a breathing accent bar (a scanner since the 2026-10-08 addendum), the password
 prompt, the typed bullets — so a theme change substitutes six floats
@@ -71,7 +71,7 @@ desktop, and `sudo haseen setup greeter tuigreet` from a TTY is the way back.
   handshake: `create_session` for the shown user, the password response, a
   wrong password reported as `Login incorrect`, then `start_session` with
   `["uwsm","start","--","hyprland.desktop"]` and the session remembered.
-- `tests/test-plymouth.sh` (28): colours read from the current theme and
+- `tests/test-plymouth.sh` (28): colors read from the current theme and
   emitted as plymouth floats, the theme files installed, the hook added only
   when missing (HOOKS evaluated the way mkinitcpio evaluates them), `quiet
   splash` added only when absent, the initramfs rebuild and `--no-rebuild`,
@@ -138,7 +138,7 @@ Two more gaps the same machine exposed:
 
 The owner replaced the breathing bar with a KITT-style scanner, asked that the
 splash draw no text, and asked for a small blinking caret where the asterisks
-appear, after Knight Rider's KITT (colour and pulse) and Person of Interest
+appear, after Knight Rider's KITT (color and pulse) and Person of Interest
 (the surveillance frame, the Machine's block cursor) (owner, 2026-10-08).
 `share/haseen/default/plymouth/haseen.script`:
 
@@ -159,7 +159,7 @@ appear, after Knight Rider's KITT (colour and pulse) and Person of Interest
   25 frames, then fades for 25 along the scanner's ghost falloff. A key press
   restarts the cycle lit.
 - The normal display and quit hide the caret, the brackets and the asterisks.
-  Every colour comes from the splash's colour variables, and no image is
+  Every color comes from the splash's color variables, and no image is
   shipped: each bar and arm is a stretched glyph.
 
 Verification: `tests/test-plymouth.sh` runs the rendered script under
@@ -167,13 +167,13 @@ Verification: `tests/test-plymouth.sh` runs the rendered script under
 Window, Image, Sprite and Plymouth and Plymouth's local-variable scoping, and
 drives the refresh, password, normal and quit callbacks as plymouthd does. It
 checks that no message function is registered, that the caret is lit before
-the first key inside eight bracket arms in the scanner's colour with the
-scanner hidden, the 480 px field centred on a 1920 px screen, 25 lit frames
+the first key inside eight bracket arms in the scanner's color with the
+scanner hidden, the 480 px field centered on a 1920 px screen, 25 lit frames
 of every 50, the caret right after three asterisks and lit again, a field
 widened by 120 keys, and that normal and quit hide all of it. 39 of its 58
 checks passed on the script before the caret.
 
-`tools/plymouth-mock.sh OUT.png` draws a labelled ImageMagick mock of that
+`tools/plymouth-mock.sh OUT.png` draws a labeled ImageMagick mock of that
 layout before the first key and after three, in the haseen theme with the
 fontconfig monospace and rectangles for the block glyph. It is not a Plymouth
 render: plymouth's script engine runs only inside `plymouthd`, so the scanner,

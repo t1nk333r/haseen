@@ -38,7 +38,7 @@ if $ready; then
 else
     echo "ready:     no (haseen plymouth set)"
 fi
-# Plan 110: whether the boot image carries the current theme's colours and
+# Plan 110: whether the boot image carries the current theme's colors and
 # mark, and whether it follows them by itself.
 if plymouth_follow_on; then
     echo "follows:   on (rebuilt in the background about 2 minutes after a theme or mark change)"
@@ -46,7 +46,7 @@ else
     echo "follows:   off (haseen plymouth follow on)"
 fi
 echo "matches:   $(plymouth_matches)"
-# A theme colour the splash replaces to keep the password prompt readable.
+# A theme color the splash replaces to keep the password prompt readable.
 colors="$HASEEN_USER_STATE/current/theme/colors.toml"
 if [[ -r $colors ]]; then
     read -r bg fg accent <<<"$(plymouth_theme_colors "$colors")"

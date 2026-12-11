@@ -38,7 +38,7 @@ Supplied by the owner (not independently authenticated):
   in that repository. Its SDR packages are chirp-next, cubicsdr,
   dump1090-git and supersdr.
 
-Public catalogues (what was published when queried, not what a machine's sync
+Public catalogs (what was published when queried, not what a machine's sync
 databases hold):
 
 - Arch exact-name queries (`https://archlinux.org/packages/search/json/?name=NAME`):
@@ -336,7 +336,7 @@ record; a host `[oniomarchy]` section makes the private source `broken`;
 dry-run plans from evidence verified at the last refresh and says it did not
 re-verify; disable keeps the authority record, the stored keyring archive,
 the cache and the keys already added to the shared keyring. Without the
-descriptor this state authorises nothing; it serves only the read-only proof
+descriptor this state authorizes nothing; it serves only the read-only proof
 of packages already installed from the source.
 
 ## Rejected options
@@ -381,7 +381,7 @@ and `sudo` are stubs; fixtures in `tests/fixtures/vapt-oniomarchy/`.
   unknown groups refuse; malformed group files and table rows refuse an
   unrelated `--groups core`; pins win over BlackArch homonyms; without
   `--with-oniomarchy` nothing from the private source or Chaotic-AUR's
-  chirp-next is planned; URL identity cases (normalisation, descendants,
+  chirp-next is planned; URL identity cases (normalization, descendants,
   sibling prefixes, embedded hosts, subdomains, scheme downgrade, userinfo,
   ports, queries, dot segments); metasploit-mcp blocked; ghidra's
   jdk-openjdk committed as a dependency.

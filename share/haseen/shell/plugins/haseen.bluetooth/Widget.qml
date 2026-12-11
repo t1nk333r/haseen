@@ -6,7 +6,7 @@ import qs.Haseen.Widgets
 
 // Bluetooth state from BlueZ over D-Bus (Quickshell.Bluetooth): property
 // change signals only, no polling. Takes no room without an adapter. Click
-// opens the haseen.bluetooth panel. Off keeps the bar colour and shows
+// opens the haseen.bluetooth panel. Off keeps the bar color and shows
 // Omarchy's crossed glyph (shell/plugins/panels/bluetooth/Panel.qml:58-63,
 // v4.6.0-rc2; MIT, Copyright (c) David Heinemeier Hansson; plan 220).
 BarButton {

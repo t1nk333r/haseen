@@ -4,7 +4,7 @@
 # bin/omarchy-games-retro-cores (MIT, Copyright (c) David Heinemeier Hansson):
 # the same table and output. Besides the retroarch package's /usr/lib/libretro
 # (read through sysroot_path) it reads the cores of the Flatpak
-# org.libretro.RetroArch, which is how haseen's app catalogue installs
+# org.libretro.RetroArch, which is how haseen's app catalog installs
 # RetroArch (plan 093).
 set -Eeuo pipefail
 # shellcheck source=../lib.sh

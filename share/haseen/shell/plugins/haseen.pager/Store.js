@@ -58,18 +58,18 @@ function snapshot(n, key, urgencyEnum) {
   var raw = { app: Security.bounded(n.appName, Security.MAX_APP_NAME), summary: Security.bounded(n.summary, Security.MAX_SUMMARY),
               body: Security.bounded(n.body, Security.MAX_BODY) }
   // Who this is really from, and what the body says once the sender's own
-  // labelling has been taken off the front of it.
+  // labeling has been taken off the front of it.
   var id = Markup.identify(raw, n.hints)
   // What the card can offer to do. Scanned from the lifted body, so a Chrome
   // notification does not offer to open the site it announced itself with.
   var found = Detect.scan(id.summary, id.body)
-  return normalise({
+  return normalize({
     key: key,
     originalId: n.id || 0,
     senderPid: senderPid,
     app: Security.bounded(n.appName, Security.MAX_APP_NAME),
     // Else the desktop-entry hint, which names the app's .desktop file and so,
-    // usually, its icon. normalise() drops it when it is a path (Chrome's).
+    // usually, its icon. normalize() drops it when it is a path (Chrome's).
     // Upstream 329fd1a9b.
     appIcon: Security.bounded(n.appIcon || named || n.desktopEntry, 256),
     summary: id.summary,
@@ -144,7 +144,7 @@ var RESTORE_GRACE = 20000     // 20s for a notification that outlived its sender
 // roles from the first row it is handed and silently drops keys that row did
 // not carry - so one row restored from an older build could define the model
 // without `source`, and every notification for the rest of the session lost
-// it. Everything goes through normalise() so they all have every field.
+// it. Everything goes through normalize() so they all have every field.
 var SHAPE = {
   key: "", originalId: 0, senderPid: 0, app: "", appIcon: "", summary: "", body: "",
   bodyRich: "", bodyLine: "", rawBody: "", source: "", groupKey: "", image: "",
@@ -153,7 +153,7 @@ var SHAPE = {
   restored: false, transient: false
 }
 
-function normalise(row) {
+function normalize(row) {
   var out = {}
   for (var k in SHAPE) out[k] = (row && row[k] !== undefined) ? row[k] : SHAPE[k]
   // The group key is derived, never trusted. Rows written by an older build
@@ -189,12 +189,12 @@ function normalise(row) {
 
 function restored(entry) {
   if (!entry || !entry.key) return null
-  var row = normalise(entry)
+  var row = normalize(entry)
   // The persistence allowlist drops link/meeting/phone on write -
   // deliberately: a stored notification is bounded source text, not a bundle
   // of pre-authorized capabilities a future restore should get to assert. So
   // they are recomputed here from the persisted summary/body with today's
-  // detectors, and normalise() re-validates the result (the link, in
+  // detectors, and normalize() re-validates the result (the link, in
   // particular, through today's Security.js policy) exactly as it would for a
   // freshly-arrived notification. Never derives a code/OTP from restored
   // text: if the original write redacted a secret, the persisted body is
@@ -203,7 +203,7 @@ function restored(entry) {
   row.link = found.link
   row.meeting = found.meeting
   row.phone = found.phone
-  row = normalise(row)
+  row = normalize(row)
   row.duration = row.urgency === 2 ? 0 : RESTORE_GRACE
   row.restored = true
   return row
@@ -215,7 +215,7 @@ function parseList(text) {
     var value = JSON.parse(String(text || "[]"))
     if (!Array.isArray(value)) return []
     value = value.slice(0, 100)
-    for (var i = 0; i < value.length; i++) value[i] = normalise(revive(value[i]))
+    for (var i = 0; i < value.length; i++) value[i] = normalize(revive(value[i]))
     return value
   } catch (e) {
     return []
@@ -235,7 +235,7 @@ function revive(row) {
 // Persistence is a separate boundary. A secret-bearing notification keeps only
 // a placeholder: encoded variants, URLs and sender metadata cannot leak it.
 function sanitiseForPersistence(row) {
-  var out = normalise(row)
+  var out = normalize(row)
   // Preview text keeps literal markup. Strip it for detection so long attributes
   // cannot push a code outside the keyword window in a legacy/raw-only entry.
   var secret = out.codes || out.code || Detect.codes(

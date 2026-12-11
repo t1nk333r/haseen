@@ -348,7 +348,7 @@ assert_contains "typed ENROLL: next steps" "$OUTPUT" "Keys enrolled. Secure Boot
 # Without --yes the plain question takes one line and ENROLL the next.
 recorder
 capture env HASEEN_SYSROOT="$FX_SDTPM" haseen secureboot setup <<<$'n\nENROLL'
-assert_contains "declined first question: cancelled" "$OUTPUT" "cancelled; nothing changed"
+assert_contains "declined first question: canceled" "$OUTPUT" "canceled; nothing changed"
 assert_eq "declined first question: nothing ran" "" "$(<"$SANDBOX/sudo.log")"
 recorder
 capture env HASEEN_SYSROOT="$FX_SDTPM" haseen secureboot setup <<<$'y\nENROLL'

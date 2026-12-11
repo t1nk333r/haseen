@@ -216,7 +216,7 @@ function sleepLine(status, tr) {
 }
 
 // s2idle that kept the hardware out of its deepest state for over a fifth of
-// the sleep drains like an awake machine: the row is worth a warning colour.
+// the sleep drains like an awake machine: the row is worth a warning color.
 function sleepShallow(status) {
     const s = status || {};
     if (s.sleep_mode !== "s2idle" || !s.sleep_s0ix)

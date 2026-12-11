@@ -30,7 +30,7 @@ finds four kinds of hit, and all of them stay:
   haseen's own code with its notice, and Aether does not need to be installed.
 - `aether.nvim` in `share/haseen/themed/neovim.lua.tpl`, `share/haseen/themes/*/neovim.lua`,
   `share/haseen/default/nvim/*.lua`, `tests/test-theme.sh:169` and plan 058:
-  a Neovim colourscheme plugin, not the Aether app.
+  a Neovim colorscheme plugin, not the Aether app.
 - `plans/054-io-round-7.md:13`: the note that plan number 053 is luna's.
 - `plans/034-wallpaper-palettes.md:50-52`: the "install aether" GUI answer.
   It now carries a dated note that plan 067 supersedes it.
@@ -65,17 +65,17 @@ owner's other session to remove:
   and is not added to any layer's package list. Nothing was installed on io;
   the tests and the nested proof used the v4.2.0 release binary
   (`gh release download v4.2.0 -R InioX/matugen`) in scratch.
-- **Licence**: GPL-2.0. haseen runs it as a separate program and reads its
+- **License**: GPL-2.0. haseen runs it as a separate program and reads its
   JSON. No code is taken, so there is no NOTICE row.
 - **CLI used** (v4.2.0 `--help`):
   - `matugen image IMG -t scheme-<type> -m dark|light --json hex --dry-run -q --source-color-index 0 -c FILE`
-  - `matugen color hex SOURCE …`, with the same flags apart from the colour index.
+  - `matugen color hex SOURCE …`, with the same flags apart from the color index.
   - Scheme types: content, expressive, fidelity, fruit-salad, monochrome,
     neutral, rainbow, tonal-spot, vibrant and smart.
   - `--dry-run` means no templates, reloads, wallpaper or commands. `-c` keeps
     the user's own `~/.config/matugen/config.toml` (with its templates and
     hooks) out of the run. `--source-color-index 0` stops the interactive
-    prompt that matugen shows when an image has several candidate colours.
+    prompt that matugen shows when an image has several candidate colors.
   - A config file needs a `[templates]` table, or matugen exits with
     "missing field `templates`" (observed).
   - In the scratch HOME, matugen wrote no file at all: no cache, no config.
@@ -105,16 +105,16 @@ owner's other session to remove:
 | dark_foreground | `on_surface_variant` |
 | lighter_background | `surface_container_high` |
 | bright_foreground | neutral palette tone 95 (dark) / tone 5 (light) |
-| red yellow green cyan blue magenta | custom colours (below), Material tone 80 dark / 40 light |
+| red yellow green cyan blue magenta | custom colors (below), Material tone 80 dark / 40 light |
 | bright_* | halfway from the hue to its `on_<hue>_container` (tone 90 / 10), mixed with theme-lib's `_theme_mix` |
 
 `dark_background` and `darker_background` are left to theme-lib's derived
 shades.
 
-**Terminal hues.** Material You has no terminal colours, so the six hues are
-matugen custom colours (`share/haseen/layers/theme/matugen.toml`). Each is a
+**Terminal hues.** Material You has no terminal colors, so the six hues are
+matugen custom colors (`share/haseen/layers/theme/matugen.toml`). Each is a
 fixed seed with `blend = true`, which pulls it toward the wallpaper's source
-colour. They are taken from a tonal-spot scheme of the source colour (the
+color. They are taken from a tonal-spot scheme of the source color (the
 second, `matugen color` run), whatever scheme the user picked. Under the
 picked scheme they lose their meaning (observed on one wallpaper):
 
@@ -134,14 +134,14 @@ confirmed that none is planned: rewriting arbitrary `colors.toml` keys is out of
   picks.
 - The selection is mixed toward the background, as `_theme_shell_selection`
   does.
-- A colour that already passes is kept, so the clamp is idempotent.
+- A color that already passes is kept, so the clamp is idempotent.
 - A move is reported with both ratios. On the test's unreadable fixture:
   `foreground 1.45:1 -> 4.97:1`, `accent 1.17:1 -> 3.16:1`,
   `selection 2.12:1 -> 4.56:1`.
 
 The one difference from 064: a mix toward white or black also lowers chroma,
 where 064 moves OKLab lightness only. Material schemes rarely need the clamp,
-since they are built to these contrasts. None of the fixture's colours moved.
+since they are built to these contrasts. None of the fixture's colors moved.
 
 **Output.**
 - `--json` prints `{name, scheme, mode, image, source, target, clamped, colors}`
@@ -188,10 +188,10 @@ pure model), `PaletteMock.qml`, `Swatches.qml` and `Choice.qml`.
   - A mock desktop: a bar with the accent workspace and a clock, a window
     framed in the accent over the wallpaper, and a terminal with a prompt, a
     selected row, a comment and the six hues.
-  - A note under the swatches: the source colour, what Save does to the name,
+  - A note under the swatches: the source color, what Save does to the name,
     and any clamp.
-- **Colours.** All of them come from the CLI's `--json`. The panel computes no
-  colour, so the mapping and the clamp have one home. The QML has no hex
+- **Colors.** All of them come from the CLI's `--json`. The panel computes no
+  color, so the mapping and the clamp have one home. The QML has no hex
   literals and no Timer.
 - **Runs.** One run per change of image, scheme or mode. A change while a run
   is busy is queued, and runs once with the latest choice.
@@ -213,7 +213,7 @@ pure model), `PaletteMock.qml`, `Swatches.qml` and `Choice.qml`.
 
 Nothing runs until the panel opens: one `find`, then one matugen run (about
 1 s) per change. The panel does no polling. Architecture §6 ("no
-wallpaper-derived colour generation at runtime") holds: generation is an
+wallpaper-derived color generation at runtime") holds: generation is an
 explicit user action, as with `haseen theme wallpaper`.
 
 ## Rejected options
@@ -233,7 +233,7 @@ explicit user action, as with `haseen theme wallpaper`.
   064's scope (its author's answer). The theme-lib helpers apply the same
   floors.
 - **`scheme-smart`**: it picks one of the other schemes itself (on the test
-  wallpaper it equalled vibrant exactly), which a picker that names the
+  wallpaper it equaled vibrant exactly), which a picker that names the
   schemes would only hide.
 - **A link instead of a copy for the background**: the theme would lose its
   background when the picture is moved.

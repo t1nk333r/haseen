@@ -205,7 +205,7 @@ Column {
                 onOpened: root.panel.openCard(modelData, root.snapId)
                 onApproved: root.approveRequest(modelData.id)
                 onDeclined: root.declineRequest(modelData.id)
-                onCancelled: root.confirmId = ""
+                onCanceled: root.confirmId = ""
             }
         }
 
@@ -402,7 +402,7 @@ Column {
                 requestTip: modelData.mediaType === "tv" ? I18n.tr("Request every season") : I18n.tr("Request")
                 onOpened: root.panel.openCard(modelData, root.snapId)
                 onRequested: root.requestMedia(modelData.id)
-                onCancelled: root.confirmMedia = ""
+                onCanceled: root.confirmMedia = ""
             }
         }
     }

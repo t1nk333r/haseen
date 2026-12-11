@@ -16,7 +16,7 @@ Scope {
     property var _cancelLoad: null
     property bool _claimed: false
     property bool _destroying: false
-    property bool _catalogueClaimed: false
+    property bool _catalogClaimed: false
     readonly property string registrationKey: kind === "overlay" ? "overlay:" + pluginId : pluginId
     ShellApi { id: shellApi; pluginId: host.pluginId }
     function syncOverlay() {
@@ -42,12 +42,12 @@ Scope {
         const url = Plugins.entryUrl(pluginId, kind);
         if (!url) { Plugins.noteMissing(pluginId, kind); return; }
         const record = Plugins.registry[pluginId];
-        let catalogue = null;
+        let catalog = null;
         try {
             const declarations = Host.propertiesFor(url, null, host);
             if (declarations.barWidgetRegistry && declarations.barWidgetRegistry.writable) {
-                catalogue = Compat.Runtime.acquireCatalogue(host);
-                _catalogueClaimed = true;
+                catalog = Compat.Runtime.acquireCatalog(host);
+                _catalogClaimed = true;
             }
         } catch (e) {
             const id = pluginId, message = "omarchy: " + String(e);
@@ -68,7 +68,7 @@ Scope {
             if (registered) host.syncOverlay();
         }, {
             shell: shellApi,
-            barWidgetRegistry: catalogue,
+            barWidgetRegistry: catalog,
             pluginRegistry: Compat.Runtime.pluginRegistry,
             settings: Qt.binding(() => host.settings),
             moduleName: record && record.upstreamId ? record.upstreamId : pluginId,
@@ -88,6 +88,6 @@ Scope {
         }
         if (_cancelLoad) _cancelLoad();
         if (_claimed) Compat.Runtime.releaseService(registrationKey, host);
-        if (_catalogueClaimed) Compat.Runtime.releaseCatalogue(host);
+        if (_catalogClaimed) Compat.Runtime.releaseCatalog(host);
     }
 }

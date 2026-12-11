@@ -21,7 +21,7 @@ What is plugged in and what is paired. Four sections:
 
 No phone attached is a normal answer, not an error.
 `adb devices` starts the local adb server when one is not already running;
-that is adb's own behaviour, and the only side effect this command has.
+that is adb's own behavior, and the only side effect this command has.
 
 This is a report, not a health check: it exits 0 whenever it could run.
 `haseen layer status mobile` is the health check.

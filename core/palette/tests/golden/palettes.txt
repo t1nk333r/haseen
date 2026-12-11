@@ -1,9 +1,9 @@
-bad-huge-header.png normal dark error haseen-palette: extract colours: failed to decode image: unsafe image dimensions 30000x10
-bad-huge-header.png normal light error haseen-palette: extract colours: failed to decode image: unsafe image dimensions 30000x10
-bad-not-an-image.png normal dark error haseen-palette: extract colours: failed to decode image: decode image header: image: unknown format
-bad-not-an-image.png normal light error haseen-palette: extract colours: failed to decode image: decode image header: image: unknown format
-bad-one-colour.png normal dark error haseen-palette: not enough colours in bad-one-colour.png
-bad-one-colour.png normal light error haseen-palette: not enough colours in bad-one-colour.png
+bad-huge-header.png normal dark error haseen-palette: extract colors: failed to decode image: unsafe image dimensions 30000x10
+bad-huge-header.png normal light error haseen-palette: extract colors: failed to decode image: unsafe image dimensions 30000x10
+bad-not-an-image.png normal dark error haseen-palette: extract colors: failed to decode image: decode image header: image: unknown format
+bad-not-an-image.png normal light error haseen-palette: extract colors: failed to decode image: decode image header: image: unknown format
+bad-one-color.png normal dark error haseen-palette: not enough colors in bad-one-color.png
+bad-one-color.png normal light error haseen-palette: not enough colors in bad-one-color.png
 gif-global.gif normal dark #30233e #190B28 #ce9e00 #47902e #9aaf2c #3c82d2 #9d68c2 #3f85bc #D2C459 #6f6d73 #f9c22a #65b84a #bed748 #59a7ff #c589f0 #5cabea #e5d12a
 gif-global.gif monochromatic dark #2d1f3d #160627 #86a469 #95da9d #c0ffbc #3a9677 #45c8ad #89f9b6 #D2C459 #6b686f #97bd71 #9af6a6 #aeffa9 #39b089 #1ce4c3 #83ffc1 #eff8f0
 gif-global.gif analogous dark #1e291f #051106 #79853b #78a246 #5b8855 #43b16f #2f8a69 #17ad95 #cddcce #636863 #9cab57 #92c356 #70a969 #53d486 #39ac84 #12d1b4 #eff8ef

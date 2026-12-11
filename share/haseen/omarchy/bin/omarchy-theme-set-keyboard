@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # omarchy-theme-set-keyboard — light every supported keyboard (ASUS ROG through
 # asusctl, Framework 16 through qmk_hid) in the current haseen theme's
-# keyboard colour. Adapted from Omarchy bin/omarchy-theme-set-keyboard (MIT,
+# keyboard color. Adapted from Omarchy bin/omarchy-theme-set-keyboard (MIT,
 # Copyright (c) David Heinemeier Hansson): runs haseen's answers to the two
 # helpers, passing --dry-run on (plan 093).
 set -Eeuo pipefail

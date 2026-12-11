@@ -67,7 +67,7 @@ assert_eq "bar position and transparency carry over" '["top",false]' "$(cfg '[.b
 # and its keyboard-layout widget haseen.kblayout (plan 200).
 assert_eq "left section: built-ins mapped (the menu button to the logo), add-ons kept, order kept" \
     '["haseen.logo","haseen.workspaces","agx.screen-time","t1nk33r.active-window"]' "$(cfg .bar.left)"
-assert_eq "centre section: indicators and the keyboard layout keep their slot, dropped built-ins leave no gap" \
+assert_eq "center section: indicators and the keyboard layout keep their slot, dropped built-ins leave no gap" \
     '["haseen.indicators","haseen.clock","t1nk33r.omaprayers","haseen.kblayout","haseen.weather","t1nk33r.privacy"]' "$(cfg .bar.center)"
 assert_eq "the keyboard-layout widget, off by default, is turned on" "true" "$(cfg '.plugins["haseen.kblayout"].enabled')"
 assert_eq "Omarchy's indicators settings would carry; none set, none written" "null" "$(cfg '.plugins["haseen.indicators"]')"
@@ -221,7 +221,7 @@ assert_eq "keys the user had not set are imported" '["HH\n—\nmm","haseen.logo"
     "$(cfg '[.plugins["haseen.clock"].settings.verticalFormat, .bar.left[0], .plugins["haseen.idle"].settings.screensaverAfter]')"
 assert_eq "service plugins are added to the user's own services list" \
     '["haseen.lock","io.github.sumanthmukkala.hot-corners","expose.window-overview"]' "$(cfg .services)"
-assert_eq "imported widgets the user bar lacks are added beside their Omarchy neighbours" \
+assert_eq "imported widgets the user bar lacks are added beside their Omarchy neighbors" \
     '["haseen.indicators","haseen.clock","t1nk33r.omaprayers","haseen.kblayout","haseen.weather","t1nk33r.privacy"]' "$(cfg .bar.center)"
 assert_eq "haseen.tray leads bar.right; the bell is not put before it" \
     '["haseen.tray","mine.first","haseen.pager","haseen.sysusage","mine.extra","t1nk33r.adb-devices","t1nk33r.workspace-layout"]' "$(cfg '.bar.right[0:7]')"
@@ -366,7 +366,7 @@ JSON
 capture "$REPO/bin/haseen-import-omarchy" --from "$src" --state "$SANDBOX/none"
 assert_status "a 4.5 shell.json imports" 0 "$STATUS"
 hc="$XDG_CONFIG_HOME/haseen/shell.json"
-assert_eq "centerBegin and centerEnd join the centre section around its widgets" \
+assert_eq "centerBegin and centerEnd join the center section around its widgets" \
     '["haseen.indicators","haseen.clock","haseen.weather","t1nk33r.omaprayers"]' "$(jq -c .bar.center "$hc")"
 assert_eq "tray widgets go to the end of the right section" \
     '["haseen.tray","haseen.pager","haseen.audio","t1nk33r.power","haseen.bluetooth","haseen.kblayout"]' "$(jq -c .bar.right "$hc")"
@@ -374,7 +374,7 @@ assert_eq "and into the overflow panel" '["t1nk33r.power","haseen.bluetooth","ha
 assert_eq "settings of a widget in a new section carry over" '"Asia/Riyadh"' \
     "$(jq -c '.plugins["t1nk33r.omaprayers"].settings.timezone' "$hc")"
 assert_eq "background none is a transparent bar" "true" "$(jq -c .bar.transparent "$hc")"
-for item in "bar.centerBegin: haseen has one centre section" "bar.centerEnd: haseen has one centre section" \
+for item in "bar.centerBegin: haseen has one center section" "bar.centerEnd: haseen has one center section" \
     "bar.tray: haseen has no tray drawer; its widgets go to the overflow panel" \
     "bar: omarchy.keyboard-layout -> haseen.kblayout" \
     "bar.overflow: haseen.bluetooth (in the overflow panel)" "dock: not a setting haseen imports"; do

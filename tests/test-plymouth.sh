@@ -8,7 +8,7 @@
 # Run through tests/run.sh: it sources tests/lib.sh, whose sandbox moves HOME
 # off the live machine. Run directly, the fixtures land in the real ~/.config.
 [[ -v TESTS_RUN ]] || { echo "run it as: tests/run.sh ${BASH_SOURCE[0]}" >&2; return 2 2>/dev/null || exit 2; }
-# The boot splash: the colours come from the current theme, the hook and the
+# The boot splash: the colors come from the current theme, the hook and the
 # kernel command line are what decide whether it is ever seen, and status says
 # which of those is missing.
 # node runs the script against a fake Plymouth API; looked up before sandbox()
@@ -48,7 +48,7 @@ assert_contains "so it is not ready" "$OUTPUT" "ready:     no"
 # --- what `plymouth set` plans ------------------------------------------------
 capture haseen plymouth set --dry-run
 assert_dry_pure "plymouth set dry run" "$OUTPUT"
-assert_contains "it reads the theme's colours" "$OUTPUT" "background #1f1f28"
+assert_contains "it reads the theme's colors" "$OUTPUT" "background #1f1f28"
 assert_contains "it installs the theme descriptor" "$OUTPUT" "/usr/share/plymouth/themes/haseen/haseen.plymouth"
 assert_contains "and the script" "$OUTPUT" "/usr/share/plymouth/themes/haseen/haseen.script"
 assert_contains "it adds the initramfs hook" "$OUTPUT" "haseen-plymouth.conf"
@@ -122,9 +122,9 @@ else
     assert_eq "the scanner hides while the prompt is up" "0" "$(q "[.empty | $SCAN | .[] | .opacity] | max")"
     assert_eq "the scanner is drawn from the same block" "6" "$(q "[.empty | $SCAN | .[]] | length")"
     # The field takes the scanner's place: the track's width (a quarter of the
-    # 1920 px screen), centred, and the caret sits inside it.
+    # 1920 px screen), centered, and the caret sits inside it.
     box() { q "(.$1 | $ARMS) as \$a | [([\$a[] | .x] | min), ([\$a[] | .y] | min), ([\$a[] | .x + .w] | max), ([\$a[] | .y + .h] | max)]"; }
-    assert_eq "the field is the track's width, centred on the screen's centre" '[720,517,1200,563]' "$(box empty)"
+    assert_eq "the field is the track's width, centered on the screen's center" '[720,517,1200,563]' "$(box empty)"
     inside() { q "(.$1 | $ARMS) as \$a | (.$1 | $CARET) as \$c | \$c.x > ([\$a[] | .x] | min) and \$c.x + \$c.w < ([\$a[] | .x + .w] | max) and \$c.y > ([\$a[] | .y] | min) and \$c.y + \$c.h < ([\$a[] | .y + .h] | max)"; }
     assert_eq "the caret sits inside the brackets" "true" "$(inside empty)"
 
@@ -144,14 +144,14 @@ else
         "$(q "(.typed | $STARS) as \$s | (.typed | $CARET) as \$c | \$c.x == \$s.x + \$s.w + 2 and \$c.y == \$s.y")"
     assert_eq "a key press restarts the blink lit" "1" "$(q ".typedNextFrame | $CARET | .opacity")"
     assert_eq "the field keeps its size for a short password" "$(box empty)" "$(box typed)"
-    # The asterisks and the caret are one line centred on the screen's centre
+    # The asterisks and the caret are one line centered on the screen's center
     # (owner, 2026-11-17, "center the password prompt"), to the pixel: the
     # gaps either side differ by at most the one odd pixel.
-    centred() { q "(.$1 | $CARET) as \$c | ((.$1 | $STARS | select(.opacity > 0) | .x) // \$c.x) as \$l | [(\$l + \$c.x + \$c.w - 1920), (2 * \$c.y + \$c.h - 1080)] | map(if . < 0 then -. else . end) | max <= 1"; }
-    assert_eq "before a key: the caret is on the screen's centre" "true" "$(centred empty)"
-    assert_eq "three keys: the asterisks and caret are centred" "true" "$(centred typed)"
-    assert_eq "120 keys: still centred" "true" "$(centred long)"
-    assert_eq "the scanner's track is centred on it too" '[960,540]' \
+    centered() { q "(.$1 | $CARET) as \$c | ((.$1 | $STARS | select(.opacity > 0) | .x) // \$c.x) as \$l | [(\$l + \$c.x + \$c.w - 1920), (2 * \$c.y + \$c.h - 1080)] | map(if . < 0 then -. else . end) | max <= 1"; }
+    assert_eq "before a key: the caret is on the screen's center" "true" "$(centered empty)"
+    assert_eq "three keys: the asterisks and caret are centered" "true" "$(centered typed)"
+    assert_eq "120 keys: still centered" "true" "$(centered long)"
+    assert_eq "the scanner's track is centered on it too" '[960,540]' \
         "$(q '[.normal[] | select(.src == "block.png" and .z == 1)][0] | [.x + .w / 2, .y + .h / 2]')"
     assert_eq "120 keys: the field widens to hold them" "true" "$(q "(.long | $ARMS) as \$a | ([\$a[] | .x + .w] | max) - ([\$a[] | .x] | min) > 120 * 11")"
     assert_eq "and the caret stays inside" "true" "$(inside long)"

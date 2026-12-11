@@ -30,7 +30,7 @@ agents, the owner sent a screenshot of 4.6's agents panel with "Maybe the
 agents plugin".
 
 Standing decisions kept: adopt every Omarchy command except Apple-hardware
-ones (plan 093); a new built-in plugin or optional behaviour is off by default
+ones (plan 093); a new built-in plugin or optional behavior is off by default
 unless the owner approved it on; no dock, no titlebars, no video or live
 wallpapers, no theme intros, no blur; Omarchy's new apps (Folio, Omaview,
 Plain, Omawrite, Fantasi, Flowtunes, Game Vibes, Chrome as default) do not
@@ -119,7 +119,7 @@ and `v4.6.0-rc2`:
   `bin/omarchy-launch-editor:17-32`, the `omarchy-sticky` hint at
   `bin/omarchy-notification-send:223`), and every script ported, translated
   or passed through.
-- Hex's licence: `pkgbuilds/hex-bin/PKGBUILD:16` (MIT; Anomaly's local
+- Hex's license: `pkgbuilds/hex-bin/PKGBUILD:16` (MIT; Anomaly's local
   dictation), which is why it is a backend here and Superwhisper is not.
 
 ## Design
@@ -185,7 +185,7 @@ exits 1, so:
 - a pacman post-transaction hook that fails prints an error and does not undo
   the transaction.
 
-Plan 203 neutralises the package's pacman hooks themselves; these rows are
+Plan 203 neutralizes the package's pacman hooks themselves; these rows are
 safe without it. `tests/test-omarchy-46.sh` runs both callers' lines with
 haseen first on `PATH`.
 
@@ -214,7 +214,7 @@ haseen first on `PATH`.
 instead: haseen keeps its own accounts (plan 108), whose
 `omarchy-agent-account-mode` already refuses automatic switching.
 
-### Behaviour changes in older answers
+### Behavior changes in older answers
 
 - `omarchy-clipboard-paste-text --universal` presses SUPER + V's own keys:
   Ctrl+Shift+V when the focused window carries haseen's `terminal` tag
@@ -532,7 +532,7 @@ asked `tests/test-omarchy-46.sh` to cover the 4.0.6 and 4.5 lists it reads.
 
 ## Not done
 
-- Behaviour changes no 4.6 caller on a haseen machine depends on: the
+- Behavior changes no 4.6 caller on a haseen machine depends on: the
   `omarchy:args` diff also adds `--dir` to `omarchy-launch-terminal`,
   `--title` to `omarchy-launch-tui`, a `-- <command>` form to
   `omarchy-launch-or-focus`, `--monitor` to `omarchy-hyprland-monitor-scaling`,

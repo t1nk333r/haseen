@@ -9,7 +9,7 @@
 // through the clean-scale rule.
 //
 // Plan 212: the resolutions, refresh rates, the specs line, the layout map's
-// drop (against a side of another monitor, its start, centre or end within
+// drop (against a side of another monitor, its start, center or end within
 // the snap) and its placing to one side are adapted from Omarchy 4.6's
 // display panel, shell/plugins/panels/monitor/Model.js@v4.6.0-rc2 (MIT,
 // Copyright (c) David Heinemeier Hansson), 5K2K label (6169f05c8, PR 20026)
@@ -348,7 +348,7 @@ function normalizeLayout(list) {
 }
 
 // Along an edge shared with another monitor: keep at least a pixel of it
-// shared, and take the other's start, centre or end when within `snap`.
+// shared, and take the other's start, center or end when within `snap`.
 function alignAlong(pos, size, start, length, snap) {
     const aligned = Math.round(Math.max(start - size + 1, Math.min(start + length - 1, pos)));
     const targets = [start, start + (length - size) / 2, start + length - size];
@@ -400,7 +400,7 @@ function dropDisplay(list, name, x, y, snap) {
 }
 
 // placeDisplay(rects, name, side): `name` to one side ("left", "right",
-// "above", "below") of all the others, centred along it.
+// "above", "below") of all the others, centered along it.
 function placeDisplay(list, name, side) {
     const all = copyRects(list);
     const moving = all.find(r => r.name === name);

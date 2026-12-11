@@ -16,19 +16,19 @@ pub struct Theme {
 
 impl Theme {
     /// The declaration is complete: two stops to turn and a finite pace. One
-    /// colour has no visible angle. `inf` panicked Go's ticker; here it asks
+    /// color has no visible angle. `inf` panicked Go's ticker; here it asks
     /// for no wipe (plan 167's review).
     pub fn wants(&self) -> bool {
         self.colors.len() >= 2 && self.seconds.is_finite() && self.seconds > 0.0
     }
 }
 
-pub const ERR_BAD_COLOUR: &str =
-    "border_wipe: a colour is not rgba(RRGGBBAA), rgb(RRGGBB) or 0xAARRGGBB";
+pub const ERR_BAD_COLOR: &str =
+    "border_wipe: a color is not rgba(RRGGBBAA), rgb(RRGGBB) or 0xAARRGGBB";
 
-/// Each colour goes into Lua source verbatim, so only the hex forms Hyprland
+/// Each color goes into Lua source verbatim, so only the hex forms Hyprland
 /// takes are allowed: nothing in colors.toml can turn into code.
-fn is_colour(c: &str) -> bool {
+fn is_color(c: &str) -> bool {
     let hex = |s: &str, n: usize| s.len() == n && s.bytes().all(|b| b.is_ascii_hexdigit());
     if let Some(inner) = c.strip_prefix("rgba(").and_then(|r| r.strip_suffix(')')) {
         return hex(inner, 8);
@@ -65,8 +65,8 @@ pub fn read_theme(path: &Path) -> Result<Theme, String> {
             _ => {}
         }
     }
-    if t.colors.iter().any(|c| !is_colour(c)) {
-        return Err(ERR_BAD_COLOUR.to_string());
+    if t.colors.iter().any(|c| !is_color(c)) {
+        return Err(ERR_BAD_COLOR.to_string());
     }
     Ok(t)
 }
@@ -76,7 +76,7 @@ mod tests {
     use super::*;
     use crate::sysusage::tests::{write, TempDir};
 
-    pub const WIPE_COLOURS: [&str; 4] = [
+    pub const WIPE_COLORS: [&str; 4] = [
         "rgba(F25623ff)",
         "rgba(F25623cc)",
         "rgba(F2562311)",
@@ -101,7 +101,7 @@ mod tests {
         let th = read_theme(&path).unwrap();
         assert!(th.wants());
         assert_eq!(th.seconds, 36.0);
-        assert_eq!(th.colors, WIPE_COLOURS);
+        assert_eq!(th.colors, WIPE_COLORS);
 
         write(
             &path,
@@ -109,15 +109,15 @@ mod tests {
         );
         assert!(
             !read_theme(&path).unwrap().wants(),
-            "one colour has no angle to turn"
+            "one color has no angle to turn"
         );
 
-        // The colours go into Lua source: anything but hex is refused.
+        // The colors go into Lua source: anything but hex is refused.
         write(
             &path,
             "border_wipe = \"rgba(F25623ff) os.execute('x')\"\nborder_wipe_seconds = 36\n",
         );
-        assert_eq!(read_theme(&path).unwrap_err(), ERR_BAD_COLOUR);
+        assert_eq!(read_theme(&path).unwrap_err(), ERR_BAD_COLOR);
         write(
             &path,
             "border_wipe = \"rgba(F25623ff) rgba(F2562311)\"\nborder_wipe_seconds = inf\n",
@@ -127,9 +127,9 @@ mod tests {
     }
 
     #[test]
-    fn colour_forms() {
+    fn color_forms() {
         for ok in ["rgba(F25623ff)", "rgb(a1b2c3)", "0xFFAABBCC"] {
-            assert!(is_colour(ok), "{ok}");
+            assert!(is_color(ok), "{ok}");
         }
         for bad in [
             "rgba(F25623f)",
@@ -139,7 +139,7 @@ mod tests {
             "rgba(F25623ff))",
             "0XFFAABBCC",
         ] {
-            assert!(!is_colour(bad), "{bad}");
+            assert!(!is_color(bad), "{bad}");
         }
     }
 }

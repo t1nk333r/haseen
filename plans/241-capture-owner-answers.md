@@ -6,7 +6,7 @@
 - **Effort**: S
 - **Risk**: LOW. The toolbar, its service and the countdown are in
   `haseen.capture`, which ships off; the notices change in three capture
-  scripts. Each behaviour has a check that fails on `main`.
+  scripts. Each behavior has a check that fails on `main`.
 - **Depends on**: 150 154 202 233
 - **Category**: quality of life
 - **Planned at**: 2026-12-08, owner decision (below)
@@ -45,7 +45,7 @@ Question: "Theme generator and the capture delay: which of these should I
 build tonight?"
 
 - "Reopen shows pending capture": "Reopening the toolbar during a capture
-  delay shows the pending capture, with Esc to cancel, instead of cancelling
+  delay shows the pending capture, with Esc to cancel, instead of canceling
   it (about 30 lines)." Ticked (owner, 2026-12-08).
 
 The other options of these two questions (the theme generator's) belong to
@@ -121,7 +121,7 @@ it has no button.
 
 ### Reopening during the delay shows the waiting capture
 
-Plan 233 cancelled the capture when the toolbar reopened during the delay. Now
+Plan 233 canceled the capture when the toolbar reopened during the delay. Now
 the reopened toolbar shows it: the bar is the capture's mark, its countdown and
 a cancel button, with close (`Model.rows` returns `[["cancel", "close"]]`
 while `pending`, `P/Model.js:261-267`; the bar at `P/Panel.qml:633-662`); the
@@ -134,7 +134,7 @@ presses and goes back (`Model.padAction`, `P/Model.js:400-401`).
 The toolbar must still never be in its own capture. When the countdown leaves
 the screen with the toolbar open, the toolbar closes itself
 (`onCountdownChanged`, `P/Panel.qml:217-221`), 300 ms ahead of the capture.
-`cancel()` drops `pending` before the countdown, so a cancelled capture keeps
+`cancel()` drops `pending` before the countdown, so a canceled capture keeps
 the toolbar open. In those last 300 ms, or for a capture with no delay (which
 waits only the 300 ms floor and has no countdown), reopening still cancels the
 capture as plan 233 did (`P/Service.qml:44-45`).
@@ -171,7 +171,7 @@ button is on a notice that already showed.
 - **A 1 s Timer only.** With ticks on whole seconds the countdown would leave
   the screen at the same moment the capture starts. The single-shot Timer
   takes one shorter step (0.7 s) to leave 300 ms ahead.
-- **Esc closing the toolbar as well as cancelling.** Escape steps back one
+- **Esc closing the toolbar as well as canceling.** Escape steps back one
   level everywhere else in the toolbar (the card, then the toolbar); after a
   cancel the idle bar is there to capture again without the delay.
 
@@ -223,5 +223,5 @@ Sonnet's review asked for two changes, made by the coordinator in one commit:
   now start it with `setsid -f timeout 120`, in its own session and bounded.
 - The kept branch "reopening with no countdown showing cancels the capture"
   (`Service.qml` `onPanelOpenChanged`) had no test. `tests/test-capture-toolbar.sh`
-  now starts a capture with no delay, reopens, and expects it cancelled; the
+  now starts a capture with no delay, reopens, and expects it canceled; the
   check fails with that branch removed (73/74) and passes with it.

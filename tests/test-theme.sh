@@ -15,7 +15,7 @@
 
 THEME_OUTPUTS=(hyprland.lua foot.ini kitty.conf ghostty.conf alacritty.toml btop.theme neovim.lua gtk.css fonts.conf yazi.toml shell.json colors.toml)
 SHELL_KEYS="mode background surface surfaceAlt foreground muted accent accentFg urgent warning success border selection fontFamily fontMono fontSize radius gap borderWidth shellValues"
-SHELL_COLOUR_KEYS="background surface surfaceAlt foreground muted accent accentFg urgent warning success border selection"
+SHELL_COLOR_KEYS="background surface surfaceAlt foreground muted accent accentFg urgent warning success border selection"
 
 # theme_sandbox NAME — sandbox plus fakes for the probes theme set uses to find
 # running apps, so no test ever signals or retints the developer's session.
@@ -41,7 +41,7 @@ make_repo() {
     /usr/bin/git -C "$1" -c user.name=t -c user.email=t@example.invalid commit -qm theme
 }
 
-colour_of() { sed -n "s/^$2 *= *\"\(#[0-9a-fA-F]*\)\".*/\1/p" "$1"; }
+color_of() { sed -n "s/^$2 *= *\"\(#[0-9a-fA-F]*\)\".*/\1/p" "$1"; }
 
 # theme_corners THEME — the decoration.rounding a stock theme's own
 # hyprland.lua sets, as Omarchy's themes own theirs (plan 114): solitude's is
@@ -122,8 +122,8 @@ for dir in "$HASEEN_PATH"/themes/*/; do
     sj="$CUR/theme/shell.json"
     if jq -e . "$sj" >/dev/null 2>&1; then
         assert_eq "$t shell.json has exactly the §7 keys" "$(tr ' ' '\n' <<<"$SHELL_KEYS" | sort)" "$(jq -r 'keys[]' "$sj" | sort)"
-        bad="$(jq -r --arg k "$SHELL_COLOUR_KEYS" '($k | split(" ")) as $ks | to_entries[] | select(.key as $x | $ks | index($x)) | select(.value | test("^#[0-9a-fA-F]{6}$") | not) | .key' "$sj")"
-        assert_eq "$t shell.json colours are #rrggbb" "" "$bad"
+        bad="$(jq -r --arg k "$SHELL_COLOR_KEYS" '($k | split(" ")) as $ks | to_entries[] | select(.key as $x | $ks | index($x)) | select(.value | test("^#[0-9a-fA-F]{6}$") | not) | .key' "$sj")"
+        assert_eq "$t shell.json colors are #rrggbb" "" "$bad"
         assert_eq "$t shell.json numbers" "number number number number" "$(jq -r '[.fontSize, .radius, .gap, .borderWidth] | map(type) | join(" ")' "$sj")"
         assert_eq "$t shellValues are strings (Omarchy's shell.toml values)" "100 string" "$(jq -r '.shellValues | [length, (map_values(type) | [.[]] | unique | join(","))] | join(" ")' "$sj")"
         assert_eq "$t mode follows colors.toml" "$(sed -n 's/^mode *= *"\(.*\)"/\1/p' "$dir/colors.toml")" "$(jq -r .mode "$sj")"
@@ -134,18 +134,18 @@ for dir in "$HASEEN_PATH"/themes/*/; do
             assert_eq "$t windows round at the theme's corners" "$(theme_corners "$t")" "$(window_rounding)"
         fi
         hypr_verify "$t"
-        assert_eq "$t accent from colors.toml" "$(colour_of "$dir/colors.toml" accent)" "$(jq -r .accent "$sj")"
+        assert_eq "$t accent from colors.toml" "$(color_of "$dir/colors.toml" accent)" "$(jq -r .accent "$sj")"
     else
         _fail "$t shell.json is valid JSON" "$(cat "$sj" 2>/dev/null)"
     fi
-    bg="$(colour_of "$dir/colors.toml" background)"
+    bg="$(color_of "$dir/colors.toml" background)"
     assert_contains "$t foot background" "$(<"$CUR/theme/foot.ini")" "background=${bg#\#}"
-    # libadwaita and GTK 3 named colours come from the theme's own colours.
+    # libadwaita and GTK 3 named colors come from the theme's own colors.
     gtk="$(<"$CUR/theme/gtk.css")"
     assert_contains "$t libadwaita window background" "$gtk" "@define-color window_bg_color $bg;"
-    assert_contains "$t libadwaita window foreground" "$gtk" "@define-color window_fg_color $(colour_of "$dir/colors.toml" foreground);"
-    assert_contains "$t libadwaita accent" "$gtk" "@define-color accent_bg_color $(colour_of "$dir/colors.toml" accent);"
-    assert_contains "$t GTK 3 base colour" "$gtk" "@define-color theme_base_color $bg;"
+    assert_contains "$t libadwaita window foreground" "$gtk" "@define-color window_fg_color $(color_of "$dir/colors.toml" foreground);"
+    assert_contains "$t libadwaita accent" "$gtk" "@define-color accent_bg_color $(color_of "$dir/colors.toml" accent);"
+    assert_contains "$t GTK 3 base color" "$gtk" "@define-color theme_base_color $bg;"
     if command -v luac >/dev/null; then
         capture luac -p "$CUR/theme/hyprland.lua" "$CUR/theme/neovim.lua"
         assert_status "$t Lua outputs parse" 0 "$STATUS"
@@ -339,7 +339,7 @@ theme_sandbox theme-user-template
 mkdir -p "$HOME/.config/haseen/themed"
 printf '# mine\nbackground {{ accent }}\n' >"$HOME/.config/haseen/themed/kitty.conf.tpl"
 haseen theme set gruvbox >/dev/null 2>&1
-assert_eq "user kitty template wins" "# mine"$'\n'"background $(colour_of "$HASEEN_PATH/themes/gruvbox/colors.toml" accent)" "$(<"$CUR/theme/kitty.conf")"
+assert_eq "user kitty template wins" "# mine"$'\n'"background $(color_of "$HASEEN_PATH/themes/gruvbox/colors.toml" accent)" "$(<"$CUR/theme/kitty.conf")"
 assert_contains "stock templates still render" "$(<"$CUR/theme/foot.ini")" "[colors-dark]"
 
 # --- every template output is classified for the installed-theme denylist ---
@@ -349,9 +349,9 @@ unclassified="$(bash -c '
     for tpl in "$THEME_TEMPLATES_DIR"/*.tpl; do
         out="${tpl##*/}"; out="${out%.tpl}"
         [[ $out == *.lua ]] && continue
-        [[ " ${THEME_INSTALLED_DENIED[*]} ${THEME_COLOUR_ONLY[*]} " == *" $out "* ]] || echo "$out"
+        [[ " ${THEME_INSTALLED_DENIED[*]} ${THEME_COLOR_ONLY[*]} " == *" $out "* ]] || echo "$out"
     done')"
-assert_eq "every template output is denied or reviewed colour-only" "" "$unclassified"
+assert_eq "every template output is denied or reviewed color-only" "" "$unclassified"
 
 # --- install an Omarchy theme from a local git repo -------------------------
 # Named nordtest: nord is a stock theme now, and the stock copy would supply
@@ -402,7 +402,7 @@ ln -s /etc/hostname "$evil/unlock.png"
 printf '#abcdef\n' >"$evil/keyboard.rgb"
 make_repo "$evil"
 capture haseen theme install "$evil"
-assert_status "install evil theme (code dropped, colours kept)" 0 "$STATUS"
+assert_status "install evil theme (code dropped, colors kept)" 0 "$STATUS"
 assert_not_contains "hyprland.lua is the template" "$(cat "$CUR/theme/hyprland.lua")" "os.execute"
 assert_contains "hyprland.lua rendered" "$(cat "$CUR/theme/hyprland.lua")" "hl.config"
 assert_not_contains "kitty.conf is the template" "$(cat "$CUR/theme/kitty.conf")" "/bin/evil"
@@ -411,7 +411,7 @@ for f in run.sh helper unlock.png extra/plugin.lua; do
     assert_eq "denied $f not staged" "" "$(ls "$CUR/theme/$f" 2>/dev/null)"
     assert_contains "denied $f named" "$OUTPUT" "$f"
 done
-assert_eq "colour file kept" "#abcdef" "$(cat "$CUR/theme/keyboard.rgb" 2>/dev/null)"
+assert_eq "color file kept" "#abcdef" "$(cat "$CUR/theme/keyboard.rgb" 2>/dev/null)"
 assert_contains "hostile value skipped" "$OUTPUT" "skipping accent"
 rendered="$(for f in "$CUR/theme"/*; do [[ -f $f && ${f##*/} != colors.toml ]] && cat "$f"; done; true)"
 assert_not_contains "hostile value never rendered" "$rendered" "os.execute"
@@ -472,7 +472,7 @@ assert_contains "dry-run keeps the theme's neovim.lua" "$OUTPUT" "keep neovim.lu
 assert_contains "dry-run hyprctl" "$OUTPUT" "DRYRUN: hyprctl reload"
 assert_contains "dry-run kitty reload" "$OUTPUT" "DRYRUN: pkill -USR1 -x kitty"
 assert_not_contains "foot not running, not retinted" "$OUTPUT" "theme_retint_foot"
-assert_contains "dry-run light colour scheme" "$OUTPUT" "DRYRUN: gsettings set org.gnome.desktop.interface color-scheme prefer-light"
+assert_contains "dry-run light color scheme" "$OUTPUT" "DRYRUN: gsettings set org.gnome.desktop.interface color-scheme prefer-light"
 assert_contains "dry-run light GTK 3 theme" "$OUTPUT" "DRYRUN: gsettings set org.gnome.desktop.interface gtk-theme Adwaita"
 assert_not_contains "dry-run light keeps no dark GTK 3 theme" "$OUTPUT" "gtk-theme Adwaita-dark"
 assert_contains "dry-run hook" "$OUTPUT" "DRYRUN: haseen-hook run theme-set catppuccin-latte"
@@ -480,7 +480,7 @@ assert_contains "dry-run hook" "$OUTPUT" "DRYRUN: haseen-hook run theme-set catp
 capture haseen theme set catppuccin-latte
 assert_status "set with session" 0 "$STATUS"
 assert_contains "hyprctl reload ran" "$OUTPUT" "HYPRCTL reload"
-assert_contains "kitty signalled" "$OUTPUT" "PKILL -USR1 -x kitty"
+assert_contains "kitty signaled" "$OUTPUT" "PKILL -USR1 -x kitty"
 assert_contains "gsettings light" "$OUTPUT" "GSETTINGS set org.gnome.desktop.interface color-scheme prefer-light"
 assert_contains "Adwaita-dark becomes Adwaita for a light theme" "$OUTPUT" "GSETTINGS set org.gnome.desktop.interface gtk-theme Adwaita"
 assert_not_contains "light theme sets no Adwaita-dark" "$OUTPUT" "gtk-theme Adwaita-dark"
@@ -493,7 +493,7 @@ assert_not_contains "headless skips reloads" "$OUTPUT" "PKILL"
 assert_eq "headless skips hooks" "" "$(cat "$HOME/hook.out" 2>/dev/null)"
 capture haseen theme set tokyo-night
 assert_not_contains "no Hyprland, no hyprctl" "$OUTPUT" "HYPRCTL"
-assert_contains "dark colour scheme" "$OUTPUT" "color-scheme prefer-dark"
+assert_contains "dark color scheme" "$OUTPUT" "color-scheme prefer-dark"
 assert_contains "Adwaita becomes Adwaita-dark for a dark theme" "$OUTPUT" "GSETTINGS set org.gnome.desktop.interface gtk-theme Adwaita-dark"
 echo "'Breeze'" >"$HOME/gtk-theme"
 capture haseen theme set tokyo-night
@@ -501,7 +501,7 @@ assert_not_contains "a user's own GTK theme stays" "$OUTPUT" "gtk-theme"
 
 # --- GTK and libadwaita follow the theme ------------------------------------
 # gtk-4.0/gtk.css (libadwaita included) and gtk-3.0/gtk.css are written once
-# with an @import of the rendered colours; a gtk.css the user has stays theirs.
+# with an @import of the rendered colors; a gtk.css the user has stays theirs.
 theme_sandbox theme-gtk
 cfg="$HOME/.config"
 before="$(tree)"
@@ -512,17 +512,17 @@ assert_eq "GTK dry-run writes nothing" "$before" "$(tree)"
 capture haseen theme set tokyo-night
 assert_status "set tokyo-night" 0 "$STATUS"
 for v in 3.0 4.0; do
-    assert_contains "gtk-$v/gtk.css imports the rendered colours" "$(cat "$cfg/gtk-$v/gtk.css" 2>/dev/null)" "@import url(\"$CUR/theme/gtk.css\");"
+    assert_contains "gtk-$v/gtk.css imports the rendered colors" "$(cat "$cfg/gtk-$v/gtk.css" 2>/dev/null)" "@import url(\"$CUR/theme/gtk.css\");"
 done
 gtk="$(<"$CUR/theme/gtk.css")"
 assert_contains "views on the theme background" "$gtk" "@define-color view_bg_color #1a1b26;"
 assert_contains "cards mix background toward foreground" "$gtk" "@define-color card_bg_color #232431;"
 assert_contains "popovers a step further" "$gtk" "@define-color popover_bg_color #2b2d3b;"
 assert_contains "text on accent is the background" "$gtk" "@define-color accent_fg_color #1a1b26;"
-assert_contains "warning colour from yellow" "$gtk" "@define-color warning_bg_color #e0af68;"
+assert_contains "warning color from yellow" "$gtk" "@define-color warning_bg_color #e0af68;"
 assert_contains "GTK 3 selection is the accent" "$gtk" "@define-color theme_selected_bg_color #7aa2f7;"
 capture haseen theme set haseen
-assert_contains "a theme change recolours through the same import" "$(<"$CUR/theme/gtk.css")" "@define-color accent_bg_color #F25623;"
+assert_contains "a theme change recolors through the same import" "$(<"$CUR/theme/gtk.css")" "@define-color accent_bg_color #F25623;"
 echo "/* mine */" >"$cfg/gtk-4.0/gtk.css"
 rm "$cfg/gtk-3.0/gtk.css"
 ln -s /nonexistent "$cfg/gtk-3.0/gtk.css"

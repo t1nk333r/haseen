@@ -226,7 +226,7 @@ function agents(text) {
 
 // The glyph a row or a picker entry is drawn with: Nerd Font marks for the
 // kind, never a provider's logo (plan 205: Omarchy's assets are vendors'
-// trademarks, drawn in fixed colours).
+// trademarks, drawn in fixed colors).
 const GLYPHS = {
     subscription: "\uee0d",
     payg: "\uf09d",
@@ -554,7 +554,7 @@ function localMeter(model, pending, tx) {
 // localButtons(model, pending) — which of a local model's buttons apply now:
 // play while it is stopped and fits, pause while it runs or loads, the
 // terminal once it runs (agents/README.md@v4.6.0-rc2:49-52), update when the
-// catalogue has a newer one, remove unless it is still being set up.
+// catalog has a newer one, remove unless it is still being set up.
 function localButtons(model, pending) {
     const unit = model ? String(model.unit || "") : "";
     const busy = pending !== undefined && pending !== null && pending !== "";

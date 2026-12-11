@@ -38,7 +38,7 @@ done
 for key in $(grep -ohE 'settings\.[a-zA-Z]+' "$PLUGIN"/*.qml | cut -d. -f2 | sort -u); do
     assert_eq "declares the setting $key it reads" true "$(jq --arg k "$key" '.settings | has($k)' "$PLUGIN/manifest.json")"
 done
-assert_eq "no hex colour literals" "" "$(grep -rnE '#[0-9a-fA-F]{3,8}\b' "$PLUGIN" --include='*.qml' --include='*.js' || true)"
+assert_eq "no hex color literals" "" "$(grep -rnE '#[0-9a-fA-F]{3,8}\b' "$PLUGIN" --include='*.qml' --include='*.js' || true)"
 assert_eq "no Omarchy dependency" "" "$(grep -rnE 'omarchy-|OMARCHY_PATH|qs\.Commons|qs\.Ui' "$PLUGIN" || true)"
 assert_eq "no sudo" "" "$(grep -rnE '\b(sudo|pkexec)\b' "$PLUGIN" "$REPO/bin/haseen-hardware-monitor" || true)"
 assert_eq "no polling: only the post-change settle timeout" "1" "$(grep -c 'Timer {' "$PLUGIN/Panel.qml")"

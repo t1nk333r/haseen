@@ -6,7 +6,7 @@ import qs.Commons as Commons
 // sized to its label, with tooltip, click and wheel.
 //
 // Adapted from Omarchy's shell/Ui/WidgetButton.qml
-// (MIT, Copyright (c) David Heinemeier Hansson). Colours come from the bar
+// (MIT, Copyright (c) David Heinemeier Hansson). Colors come from the bar
 // facade or qs.Commons.Color, both backed by the haseen Theme.
 Item {
     id: root
@@ -101,7 +101,7 @@ Item {
         // An icon-only label (private-use code points only) is drawn in
         // "Symbols Nerd Font" when it is installed. In the monospace Nerd Font
         // an icon's advance is one cell while its ink is wider, so the button,
-        // sized and centred on the advance, showed a gap left of the icon and
+        // sized and centered on the advance, showed a gap left of the icon and
         // the ink ran into the right margin (t1nk33r.omaprayers on io, plan 049).
         font.family: /^[\ue000-\uf8ff\s]+$/.test(root.text) && Qt.fontFamilies().indexOf("Symbols Nerd Font") >= 0 ? "Symbols Nerd Font" : root.fontFamily
         font.pixelSize: root.fontSize

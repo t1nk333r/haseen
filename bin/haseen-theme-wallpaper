@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# haseen:summary Build a theme from a wallpaper's own colours and switch to it
+# haseen:summary Build a theme from a wallpaper's own colors and switch to it
 # haseen:args <image> [--mode M] [--light] [--name N] [--no-apply] [--dry-run]
 #
-# Colour extraction is `haseen-palette` (core/palette, a port of
+# Color extraction is `haseen-palette` (core/palette, a port of
 # aether's median-cut extractor, MIT, Copyright (c) Bjarne Overli). The cache,
-# the serialised regeneration and the "unchanged seed writes nothing" rule
+# the serialized regeneration and the "unchanged seed writes nothing" rule
 # follow DankMaterialShell core/internal/matugen (seedcache.go, queue.go,
 # renderColors; MIT, Copyright (c) 2025 Avenge Media LLC).
 #
@@ -32,7 +32,7 @@ usage() {
 Usage: haseen theme wallpaper <image> [--mode M] [--light] [--name N]
                               [--no-apply] [--dry-run] [--yes]
 
-Extracts the image's 16-colour ANSI palette, writes it as the theme <name>
+Extracts the image's 16-color ANSI palette, writes it as the theme <name>
 (default: wallpaper) and switches to it. The image becomes that theme's
 background.
 
@@ -131,7 +131,7 @@ generated="$("$PALETTE_BIN" "${flags[@]+"${flags[@]}"}" --mode "$mode" "$image")
 
 # Byte-compare before writing: an unchanged palette must not touch the file, so
 # nothing downstream (theme set, the shell's FileView, hooks) reacts to a
-# wallpaper that produced the same colours.
+# wallpaper that produced the same colors.
 if [[ -f $colors ]] && [[ "$(cat "$colors")" == "$generated" ]]; then
     info "palette unchanged for $name"
 else
@@ -143,7 +143,7 @@ fi
 ln -sfn -- "$image" "$link"
 # The link of an earlier run under another extension (wallpaper.jpg before
 # wallpaper.png) would stay, and theme set would keep showing that old
-# picture in the new colours. Only this command's own links go: a picture
+# picture in the new colors. Only this command's own links go: a picture
 # the user put in the folder stays.
 find "$background_dir" -mindepth 1 -maxdepth 1 -type l -name "$name.*" ! -name "${link##*/}" -delete
 # theme set shows the background remembered for a theme first: that is now

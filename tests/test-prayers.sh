@@ -22,7 +22,7 @@ assert_eq "prayers name" "Prayers" "$(jq -r .name "$M")"
 assert_eq "prayers kinds" "service,bar-widget,panel" "$(jq -r '.kinds | join(",")' "$M")"
 assert_eq "prayers provides" "prayers" "$(jq -r '.provides | join(",")' "$M")"
 assert_eq "prayers debugIpc defaults off" "false" "$(jq -r .settings.debugIpc.default "$M")"
-assert_eq "prayers defaults: Riyadh city centre, Umm al-Qura, names follow the interface" \
+assert_eq "prayers defaults: Riyadh city center, Umm al-Qura, names follow the interface" \
     'Riyadh|الرياض|24.7136|46.6753|Asia/Riyadh|4|Interface|false' \
     "$(jq -r '.settings | [.locationLabel, .locationLabelAr, .latitude, .longitude, .timezone, .calculationMethod, .language, .notifications] | map(.default | tostring) | join("|")' "$M")"
 assert_eq "prayers upstream defaults kept" '25|20|20|5|20|25|60|Horizon|Strip + countdown' \
@@ -35,7 +35,7 @@ assert_contains "prayers LICENSE is upstream MIT" "$(cat "$P/LICENSE")" "Copyrig
 code() { (cd "$P" && grep -rnI --include='*.qml' --include='*.js' --include='*.sh' --include='*.json' --exclude-dir=tests -v -E '^\s*(//|#)' .); }
 assert_eq "prayers code has no oma/Omarchy identifiers" "" \
     "$(code | grep -iE 'omaprayers|omarchy|oma\.|qs\.(Commons|Ui)\b|OMARCHY_PATH|t1nk33r' || true)"
-assert_eq "prayers QML has no hex colours" "" "$(grep -nE '"#[0-9a-fA-F]{3,8}"' "$P"/*.qml || true)"
+assert_eq "prayers QML has no hex colors" "" "$(grep -nE '"#[0-9a-fA-F]{3,8}"' "$P"/*.qml || true)"
 assert_contains "prayers bar text uses barForeground" "$(cat "$P/Widget.qml")" "Theme.barForeground"
 assert_contains "prayers notify app name" "$(cat "$P/haseen-prayers-notify.sh")" '-a "haseen prayers"'
 

@@ -315,7 +315,7 @@ QML
         assert_eq "destroyed DMS bar hosts release their components" 3 "$(get .released)"
         assert_eq "plugin state is read from its file" 41 "$(get .stateLoaded)"
         assert_eq "a missing key gives the default" '"dflt"' "$(get .stateDefault)"
-        assert_eq "every state change is signalled" 2 "$(get .stateSignals)"
+        assert_eq "every state change is signaled" 2 "$(get .stateSignals)"
         assert_eq "a non-DMS id gets no state" '"refused"' "$(get .badId)"
         assert_eq "BatteryService without a battery" '[false,"power","No battery","Unknown","N/A"]' "$(get .battery)"
         assert_eq "Theme.errorHover is error at 12 %" 12 "$(get .errorHover)"

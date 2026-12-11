@@ -1,5 +1,5 @@
 //! haseen-palette turns a wallpaper into a haseen theme palette: the
-//! 16-colour ANSI set that colors.toml and every template under
+//! 16-color ANSI set that colors.toml and every template under
 //! share/haseen/themed/ are written in. A port of the Go generator
 //! (core/internal/palette, itself adapted from omacom/aether, MIT) that
 //! gives the same palette for the same image, bit for bit (plan 167).

@@ -42,7 +42,7 @@ assert_contains "the user is told to log in again" "$OUTPUT" "log out and back i
 assert_eq "btop.conf landed" "yes" "$([[ -f $CONFIG/btop/btop.conf ]] && echo yes)"
 assert_contains "btop uses the theme pipeline's theme" "$(cat "$CONFIG/btop/btop.conf")" 'color_theme = "current"'
 assert_contains "btop polls no faster than 2 s" "$(cat "$CONFIG/btop/btop.conf")" "update_ms = 2000"
-assert_not_contains "the seed carries no colours of its own" "$(cat "$CONFIG/btop/btop.conf")" "theme[main_bg]"
+assert_not_contains "the seed carries no colors of its own" "$(cat "$CONFIG/btop/btop.conf")" "theme[main_bg]"
 assert_eq "the btop theme link points at the rendered theme" \
     "$HOME/.local/state/haseen/current/theme/btop.theme" \
     "$(readlink "$CONFIG/btop/themes/current.theme")"

@@ -5,16 +5,16 @@
 // it headless.
 //
 // The bar has three sections along its length: left (from the start),
-// centre (centred) and right (to the end), and the overflow button sits after
+// center (centered) and right (to the end), and the overflow button sits after
 // the right section, at the very end. "Does not fit" means a side section
-// would come closer than `gap` to the centre one (or, with no centre, the two
+// would come closer than `gap` to the center one (or, with no center, the two
 // side sections to each other).
 
 // The tray anchors the right section: it is always first there, whatever the
 // order in shell.json, and never overflows (owner rule, architecture 5.3).
 const TRAY = "haseen.tray";
 
-// Each id once across the bar, first occurrence wins in left, centre, right
+// Each id once across the bar, first occurrence wins in left, center, right
 // order: overflow is keyed by id, so one id cannot sit in two places. The
 // tray moves to the front of the right section.
 function sections(left, center, right) {
@@ -83,7 +83,7 @@ function choose(n, fits, fitsSlack, previous) {
 //
 // Automatic order: the right section from its innermost widget (the first
 // after the tray) outwards, then, if the left section still reaches the
-// centre, the left section from its innermost (last) widget. The centre
+// center, the left section from its innermost (last) widget. The center
 // section never overflows on its own; ids in bar.overflow may come from any
 // section.
 function fit(spec, previous) {

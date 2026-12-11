@@ -39,7 +39,7 @@ the written value wins.
 
 The recorded golden showed it: `core/palette/tests/golden/png-rgb8-light-pastel.toml`
 had `#f6f1e9` on `#d1cdc6`, which works out to 1.41:1 by the WCAG formula.
-The new test below printed `mid-grey light=false normal:
+The new test below printed `mid-gray light=false normal:
 selection_foreground #090909 on selection_background #222222: 1.25:1`
 before the fix. The Go generator wrote the same thing, so the port carried
 it over. `haseen theme generate` does it right: it writes Material's
@@ -54,7 +54,7 @@ The background link was named `<name>.<ext>`
 (`haseen-theme-set:126`, `theme_remember_background`), and
 `theme_link_background` (`theme-lib.sh:955-970`) prefers that remembered
 image, or keeps the current link when it is a candidate. So the desktop kept
-`a.jpg` in `b`'s colours. A path with no extension (`~/.wallpapers/sunset`)
+`a.jpg` in `b`'s colors. A path with no extension (`~/.wallpapers/sunset`)
 gave `${image##*.}` = `wallpapers/sunset`. `ln` then failed under `set -e`
 after `colors.toml` had already been replaced (`:100-101`).
 
@@ -64,7 +64,7 @@ The only check was the name pattern (`:68`). Then
 `$HASEEN_USER_CONFIG/themes/<name>/colors.toml` was replaced through `mv`
 (`:100-101`), with no prompt and no ownership test. A `.lock` file was also
 dropped into that directory (`:87-88`), which dirties the git checkout of an
-installed theme. `--name tokyo-night` wrote a user overlay that recoloured
+installed theme. `--name tokyo-night` wrote a user overlay that recolored
 that stock theme for good (`theme_stage`, `theme-lib.sh:692-702`).
 `haseen theme generate` refuses both cases (`bin/haseen-theme-generate:150-161`,
 `:243-246`) and locks the directory itself (`:271`). docs/architecture.md
@@ -195,9 +195,9 @@ blocker or should-fix.
 
 ## Rejected
 
-- **Clamping the selection against the background colour** so that
+- **Clamping the selection against the background color** so that
   `selection_foreground = p[0]` would read. A selection far enough from the
-  background to carry background-coloured text at 4.5:1 is no longer a
+  background to carry background-colored text at 4.5:1 is no longer a
   quiet surface step. It would also stop meeting the foreground clamp that
   yazi and btop need.
 - **One fixed link name per theme** (`wallpaper.img`). `theme_backgrounds`

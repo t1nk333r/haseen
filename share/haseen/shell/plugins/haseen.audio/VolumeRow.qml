@@ -23,7 +23,7 @@ CursorSurface {
 
     readonly property bool muted: audio ? audio.muted : true
     readonly property real volume: audio ? audio.volume : 0
-    readonly property bool labelled: label !== ""
+    readonly property bool labeled: label !== ""
 
     function setVolume(v: real): void {
         if (!audio)
@@ -40,7 +40,7 @@ CursorSurface {
 
     // A slider row is the slider plus the control gap; an app's row is its
     // content plus spacing.xl (:937, :1250).
-    implicitHeight: labelled ? body.implicitHeight + Theme.spacing.xl : slider.implicitHeight + Theme.spacing.controlGap
+    implicitHeight: labeled ? body.implicitHeight + Theme.spacing.xl : slider.implicitHeight + Theme.spacing.controlGap
     hasCursor: hover.hovered
 
     HoverHandler {
@@ -66,7 +66,7 @@ CursorSurface {
         spacing: Theme.space(2)
 
         Row {
-            visible: row.labelled
+            visible: row.labeled
             width: parent.width
             spacing: Theme.space(8)
 
@@ -129,7 +129,7 @@ CursorSurface {
     }
 
     PanelToolTip {
-        visible: hover.hovered && !row.labelled
+        visible: hover.hovered && !row.labeled
         text: I18n.tr("Right-click to mute or unmute")
     }
 }

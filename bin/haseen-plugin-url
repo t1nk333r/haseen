@@ -8,7 +8,7 @@
 # at https://danklinux.com/plugins links `dms://plugin/install/<id>`, and DMS
 # (quickshell/DMSShell.qml, onOpenUrlRequested) keeps the id up to the first
 # `?` or `#` and installs that id from its registry. `dms://theme/install/<id>`
-# is a DMS colour theme, which haseen cannot use. The link never names a
+# is a DMS color theme, which haseen cannot use. The link never names a
 # repository; the registry entry does.
 #
 # What haseen adds: the id is looked up in the plugin registries the way

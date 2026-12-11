@@ -1,4 +1,4 @@
-// Ported from Go (Copyright 2009 The Go Authors; BSD-3-Clause, the licence
+// Ported from Go (Copyright 2009 The Go Authors; BSD-3-Clause, the license
 // in core/palette/LICENSE-GO).
 //! JPEG, a port of Go's image/jpeg decoder (Go 1.27: reader.go, scan.go,
 //! huffman.go and the integer IDCT of dct.go). It returns what Go returns:

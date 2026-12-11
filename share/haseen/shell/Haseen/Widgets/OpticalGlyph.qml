@@ -6,10 +6,10 @@ import qs.Haseen
 
 // An icon glyph whose ink, not its line box, is `paintedSize` across: Nerd
 // Font icons come with very different amounts of empty room around them, so
-// drawn at one font size some look a size bigger than their neighbours. The
+// drawn at one font size some look a size bigger than their neighbors. The
 // glyph is measured, scaled until its larger ink side is paintedSize and
-// centred on its ink in this item. With paintedSize 0 it is drawn as text at
-// fontSize, centred on its line box.
+// centered on its ink in this item. With paintedSize 0 it is drawn as text at
+// fontSize, centered on its line box.
 Item {
     id: root
 
@@ -22,7 +22,7 @@ Item {
     // fonts-ignore: fontSize (a bar token by default) in whole pixels
     readonly property int renderedFontSize: Math.max(1, Math.round(fontSize))
     // Tight bounds come back in whole pixels, which at bar sizes adds a pixel
-    // of ink that is not there and moves the glyph off centre. Measured a
+    // of ink that is not there and moves the glyph off center. Measured a
     // hundred times larger they stay on the outline.
     readonly property int metricsScale: 100
     readonly property rect ink: Qt.rect(glyphMetrics.tightBoundingRect.x / metricsScale, glyphMetrics.tightBoundingRect.y / metricsScale, glyphMetrics.tightBoundingRect.width / metricsScale, glyphMetrics.tightBoundingRect.height / metricsScale)

@@ -58,7 +58,7 @@ refresh_file() {
         return 0
     fi
     confirm "Replace $dest with haseen's default? (the current file is kept as a backup)" ||
-        die "cancelled; nothing changed"
+        die "canceled; nothing changed"
     [[ ! -e $dest ]] || b="$(backup "$dest")"
     run install -Dm644 -- "$src" "$dest"
     if [[ -n $b ]] && ! $DRY_RUN; then
@@ -87,7 +87,7 @@ shell)
 nightlight)
     if [[ -r $SHELL_JSON ]] && jq -e '.plugins["haseen.nightlight"].settings? != null' "$SHELL_JSON" >/dev/null 2>&1; then
         confirm "Reset the nightlight settings in $SHELL_JSON to the defaults? (a backup is kept)" ||
-            die "cancelled; nothing changed"
+            die "canceled; nothing changed"
         new="$(jq --indent 2 'del(.plugins["haseen.nightlight"].settings)' "$SHELL_JSON")" ||
             die "$SHELL_JSON is not valid JSON; fix it or run: haseen refresh shell"
         b="$(backup "$SHELL_JSON")"

@@ -22,7 +22,7 @@ anymore". Omarchy binds `SUPER + O` to its pop-out
 o.bind("SUPER + O", "Pop window out (float & pin)", "omarchy-hyprland-window-pop")
 ```
 
-— float at 1300×900, centre it, pin it and raise it, so the window stays on
+— float at 1300×900, center it, pin it and raise it, so the window stays on
 top and follows across workspaces; the key again unpins and tiles it back.
 That is the "floating following" the owner means.
 
@@ -66,5 +66,5 @@ owner's layout owns `SUPER + J`, `SUPER + L` and `SUPER + GRAVE`.
 ```
 
 then `hyprctl reload` (the shell reloads the theme's binds; a new session
-always has them), and SUPER + O floats, centres and pins the focused window;
+always has them), and SUPER + O floats, centers and pins the focused window;
 press it again to tile it back.

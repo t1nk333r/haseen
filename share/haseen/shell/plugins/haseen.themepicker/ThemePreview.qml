@@ -6,7 +6,7 @@ import qs.Haseen
 // picture the panel found for the theme (Previews.js): Omarchy's preview of
 // it, or a background. Otherwise it shows the palette from the theme's
 // colors.toml, as "Aa" over a row of swatches in the selected item and as a
-// column of swatches in a narrow slice. These colours are the theme's data,
+// column of swatches in a narrow slice. These colors are the theme's data,
 // not haseen's styling. The fallback fill uses Theme tokens.
 Item {
     id: preview
@@ -21,7 +21,7 @@ Item {
     property int decodeWidth: 0
     property int decodeHeight: 0
 
-    property var colours: ({})
+    property var colors: ({})
     // Decoded, failed or nothing to decode: SkewCarousel shows itself once
     // every slice on screen says so (plan 223).
     readonly property bool ready: previewPath === "" || image.status === Image.Ready || image.status === Image.Error
@@ -39,10 +39,10 @@ Item {
             accent: "color4"
         })
 
-    // The colour for `key`, under its own name or its ANSI name in
+    // The color for `key`, under its own name or its ANSI name in
     // colors.toml.
     function swatch(key: string): string {
-        return colours[key] || colours[ansiKeys[key] || ""] || "";
+        return colors[key] || colors[ansiKeys[key] || ""] || "";
     }
 
     function parse(text: string): void {
@@ -53,7 +53,7 @@ Item {
             if (m)
                 out[m[1]] = m[2];
         }
-        colours = out;
+        colors = out;
     }
 
     Rectangle {

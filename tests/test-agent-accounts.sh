@@ -261,7 +261,7 @@ refused_case() { # LABEL CONTENT — CONTENT (printf format) refuses Claude
     assert_eq "refused: $1, before any login" "" "$(logins)"
 }
 refused_case "padded upper case" '  CLAUDE  \n'
-refused_case "capitalised" 'Claude\n'
+refused_case "capitalized" 'Claude\n'
 refused_case "two names on a line" 'claude codex\n'
 refused_case "a comma list" 'claude, codex\n'
 refused_case "a comma without a space" 'codex,claude\n'

@@ -18,7 +18,7 @@
 # which coding agents are running right now, where, and for how long (the
 # panel's optional usage section reads the records, plan 108). The default
 # list has Omarchy 4.5's grok, agy, kimi and ori (plan 108), and every other
-# agent plan 205's catalogue lists (plan 235).
+# agent plan 205's catalog lists (plan 235).
 set -uo pipefail
 
 proc="${HASEEN_SYSROOT:-}/proc"

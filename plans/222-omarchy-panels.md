@@ -6,7 +6,7 @@
 - **Effort**: L
 - **Risk**: MEDIUM. Eleven panels are redrawn; what each one does is
   unchanged. Every IPC target, test hook, setting, command and the plugin
-  manifests stay as they were. Visible behaviour changes, each below: the
+  manifests stay as they were. Visible behavior changes, each below: the
   network panel's hover text moves from the hero line into tooltips; the
   Bluetooth panel offers Forget on a paired device; the session panel's
   keyboard row follows the pointer; the calendar's month moves under the
@@ -32,7 +32,7 @@ and the compat layer stay. Workers: "Opus builds, Sonnet reviews
 This plan is the panels' part of "a polished shell akin to omarchy": the
 drop-down panels move onto the controls plan 219 ported (`PanelHero`,
 `PanelActionButton`, `PanelToolTip`, `Theme.dim()`, `TrackBar` as
-Omarchy's PanelSlider) and onto the sizes, rhythm and colours of Omarchy's
+Omarchy's PanelSlider) and onto the sizes, rhythm and colors of Omarchy's
 own panels. The reference is Omarchy 4.6 (`v4.6.0-rc2`, the clone at
 `~/.cache/haseen-wt/omarchy-4.6/src`), since haseen already ported 4.6's
 panels (plans 203 to 217); every Omarchy line below is in that tag, under
@@ -71,7 +71,7 @@ panels (plans 203 to 217); every Omarchy line below is in that tag, under
   changed for it.
 - **Controls inside panels.** No panel uses the bar's `BarButton` or a
   private icon button any more: `PanelActionButton` for icon actions,
-  `PanelButton` for rows and labelled buttons, `PanelSwitch` for switches,
+  `PanelButton` for rows and labeled buttons, `PanelSwitch` for switches,
   `PanelToolTip` for hints. The network panel's private `ToggleSwitch.qml`
   is deleted (its two uses are `PanelSwitch`).
 - **`PanelHero` rounds its height up to a whole pixel**
@@ -97,7 +97,7 @@ panels (plans 203 to 217); every Omarchy line below is in that tag, under
   adapter's glyph (dimmed while off), the state and the power switch
   (:698-769); one separator per section, where two showed back to back when
   paired devices existed; device rows as Omarchy's (DeviceRow, :894-1053):
-  the device's glyph at heading size in its state colour, its name bold
+  the device's glyph at heading size in its state color, its name bold
   while connected, the connected row on the selected fill, the action in a
   tooltip instead of accent text, and a Forget `PanelActionButton` under
   the pointer on a paired row (`BluetoothDevice.forget()`); the nearby list
@@ -109,7 +109,7 @@ panels (plans 203 to 217); every Omarchy line below is in that tag, under
   the band header with its Automatic switch sized off the caption
   (:1665-1725); network rows as Omarchy's (NetworkRow, :1969-2335): the
   hover-cursor fill, the connected one on the selected fill and bold, the
-  signal glyph at title size, the lock, Forget in the urgent colour; the
+  signal glyph at title size, the lock, Forget in the urgent color; the
   list capped at 252 px with rows 4 px apart (:1843). Every hover hint the
   panel wrote into its hero line is now a `PanelToolTip`, and the `hint`
   property, the row's `hint` signal and the hint-time pause of the phrase
@@ -123,9 +123,9 @@ panels (plans 203 to 217); every Omarchy line below is in that tag, under
   separator and caption before each section; equal power-profile pills with
   Omarchy's profile glyphs (:967-1019; `power/Model.js:41-46`); the Screen
   pills equal too, and Setup a `PanelButton`. Plan 213's chart, its caption,
-  the charge limit and "100% once" keep their behaviour and object names.
+  the charge limit and "100% once" keep their behavior and object names.
 - **Calendar** (`haseen.calendar/Panel.qml`): Omarchy's clock panel shape.
-  Today's date centred at the top, a click returning to today, with a
+  Today's date centered at the top, a click returning to today, with a
   tooltip (:297-356); 52 x 34 px day cells, 2 px apart, a 32 px week column
   and a 14 px gutter (:91-95); today outlined with a hairline, not filled
   (:683); the weekend dimmed 1.45 and other months' days 2.2, the week
@@ -153,7 +153,7 @@ panels (plans 203 to 217); every Omarchy line below is in that tag, under
   a row with a `PanelSwitch` (the row takes the click, as before).
 - **Agents** (`haseen.agents/Panel.qml`): `PanelHero` with the robot glyph
   in the foreground and Omarchy 4.6's hero buttons (`shell/Ui/HeroButton.qml`,
-  34 px, grey at 0.12, an accent outline and glyph under the pointer, a
+  34 px, gray at 0.12, an accent outline and glyph under the pointer, a
   tooltip); spacing 16 with a separator before Make something cool, Running
   and Usage, each block in its own column; the default agent's glyph is the
   foreground (the star still marks it). "Let's make something cool" is kept
@@ -181,7 +181,7 @@ panels (plans 203 to 217); every Omarchy line below is in that tag, under
   larger role.
 - **Accent-tinted hero buttons.** The audit described Omarchy 4.5's agents
   buttons (accent at 0.12). 4.6's `Ui/HeroButton.qml`, which haseen's 4.6
-  agents port follows, is grey at rest and accent only under the pointer;
+  agents port follows, is gray at rest and accent only under the pointer;
   this plan takes 4.6's.
 - **The battery bar's pulse while charging** (power :595-601): a looping
   animation repaints the software-rendered panel for as long as it is open.
@@ -239,8 +239,8 @@ session panel, and compare them with Omarchy's.
   28 in all): 14/14.
 - `tests/run.sh --affected origin/main` (66 files; `Theme.qml` and
   `PanelHero.qml` are shared, which widens the selection): 5428/5432. One
-  failure was this plan's: `test-widgets-c`'s "colours come from Theme
-  only" read the agents hero button's fill as a colour of its own; it is
+  failure was this plan's: `test-widgets-c`'s "colors come from Theme
+  only" read the agents hero button's fill as a color of its own; it is
   now written from Theme tokens, and `test-widgets-c` with
   `test-agents-panel` pass 346/346. The other three were socket paths past
   108 bytes (`test-media`, `test-menu-back`, `test-wooting`), 374/374 from a

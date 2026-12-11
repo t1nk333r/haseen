@@ -90,7 +90,7 @@ the middle ellipsis keeps both ends.
   only, the same JSON shape. Read-only apart from that cache;
   `--dry-run` prints the two checks.
 - The widget shows the count (`12`, or `12+3` with `splitAur`), takes no
-  room while nothing is pending, and stays visible in the urgent colour when
+  room while nothing is pending, and stays visible in the urgent color when
   a check failed. A left click runs `haseen update` through `Apps.launch`
   (it opens its own floating terminal, plan 060), never Omarchy's updater; a
   right click opens the panel.
@@ -165,7 +165,7 @@ plumbing for Omarchy 4.0.3 (`Service.qml:19-34`). haseen's bar already has
 that drawer (architecture 5.3 Overflow): a panel under the bar holding
 widgets live, arrange mode with drag in and out, `haseen bar overflow
 add|remove|pin|unpin`. Under haseen the fork could only host Omarchy-compat
-widgets (`Compat/Runtime.qml` `rebuildCatalogue` skips native and DMS
+widgets (`Compat/Runtime.qml` `rebuildCatalog` skips native and DMS
 ones), and on IO it sat inside the overflow panel itself.
 
 So haseen.nook is not a second drawer. What the overflow panel lacks is the
@@ -173,7 +173,7 @@ nook's placement: its opener sits where the user puts it in a section, not
 at the bar's end. haseen.nook is that opener:
 
 - In a bar section (and enabled), it opens the overflow panel under itself
-  (`Bar.toggleOverflowFrom`, `Bar.qml:228`; the panel's centre,
+  (`Bar.toggleOverflowFrom`, `Bar.qml:228`; the panel's center,
   `Bar.qml:500`), with the bar's own chevron glyph, highlighted while open.
   A right click arranges.
 - The end chevron then shows only in arrange mode, as a drop target
@@ -233,10 +233,10 @@ other key unchanged, and a second run changed nothing.
 ## Evidence
 
 - `tests/test-bar-basics.sh` (138 checks): manifests validate and are off by
-  default; the code uses no Omarchy command or module, no hex colour, no
+  default; the code uses no Omarchy command or module, no hex color, no
   privilege escalation, no blur; 58 JS units under the Qt JS engine
   (`Title.js`, both `Model.js`, `Overflow.fit` with `never`); `haseen update
-  check` against stub `checkupdates`/`paru` (counts, colour stripping, private
+  check` against stub `checkupdates`/`paru` (counts, color stripping, private
   database, cache, `--force`, failures not cached, dry run, not Arch, no
   checkupdates); active-window, updates widget and panel, and the nook against
   a stand-in bar window in the real Quickshell engine (the update click

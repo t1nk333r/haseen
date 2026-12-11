@@ -325,7 +325,7 @@ LUA
     assert_eq "snap right starts at the middle of the usable area" \
         "dsp.window.float({action=on})|dsp.window.resize({exact=true,x=768,y=840})|dsp.window.move({exact=true,x=768,y=24})" \
         "$(snap_presses snap-right)"
-    assert_eq "snap 80% is centred in the usable area" \
+    assert_eq "snap 80% is centered in the usable area" \
         "dsp.window.float({action=on})|dsp.window.resize({exact=true,x=1228,y=672})|dsp.window.move({exact=true,x=154,y=108})" \
         "$(snap_presses snap-big)"
     # A portrait monitor reports its panel's unrotated 2560x1440 (plan 190).
@@ -335,7 +335,7 @@ LUA
     assert_eq "snap right on a portrait monitor stays on screen" \
         "dsp.window.float({action=on})|dsp.window.resize({exact=true,x=720,y=2536})|dsp.window.move({exact=true,x=720,y=24})" \
         "$(snap_presses portrait-right)"
-    assert_eq "maximise on a portrait monitor fills it" \
+    assert_eq "maximize on a portrait monitor fills it" \
         "dsp.window.float({action=on})|dsp.window.resize({exact=true,x=1440,y=2536})|dsp.window.move({exact=true,x=0,y=24})" \
         "$(snap_presses portrait-max)"
 
@@ -545,7 +545,7 @@ EOF
 capture lua -e "dofile('$stub_lua')" "$REPO/share/haseen/default/hypr/init.lua"
 assert_status "the shipped config loads" 0 "$STATUS"
 shipped="$OUTPUT"
-# bound KEYS — "description<TAB>command" of the normalised combo KEYS.
+# bound KEYS — "description<TAB>command" of the normalized combo KEYS.
 bound() { awk -F'\t' -v k="$1" '$1 == k { print $2 "\t" $3 }' <<<"$shipped"; }
 
 assert_eq "SUPER + SPACE opens the menu" $'Menu\thaseen menu' "$(bound SUPER+SPACE)"
@@ -958,7 +958,7 @@ done
 assert_eq "sheet: Escape clears a typed query (spaces too), then closes" '["clear","clear","close"]' "$(r .escape)"
 assert_contains "sheet: Escape asks the sheet's rule, given the field's text" "$overlay" "Sheet.escapeAction(search.text)"
 assert_contains "sheet: it draws on the menu's card" "$overlay" "MenuCard {"
-assert_eq "sheet: no dim, no card of its own, no colour outside the [menu] tokens" "" \
+assert_eq "sheet: no dim, no card of its own, no color outside the [menu] tokens" "" \
     "$(grep -nE 'Theme\.(background|surface|foreground|muted|accent|border)\b|opacity: 0\.75|scrim' "$REPO/share/haseen/shell/plugins/haseen.keybinds/Overlay.qml" | grep -vE '^[0-9]+:\s*//' || true)"
 assert_eq "the sheet loads without a warning" "" "$(grep -E 'qml.*(TypeError|ReferenceError|Cannot|Binding loop|Unable to assign)' <<<"$OUTPUT" || true)"
 

@@ -16,11 +16,11 @@ function N_(text) { return text }
 // row-building only — the process plumbing lives in WarpBackend.qml.
 //
 // WARP is not a pick-a-country VPN: Cloudflare always routes through the data
-// centre nearest the user and keeps the user's own country as the exit
+// center nearest the user and keeps the user's own country as the exit
 // location. So the connectable list is the tunnel modes, not places.
 
 // nf-md-cloud. WARP has no country list for the shared VPN glyph to label, and
-// the cloud is what people recognise from the Cloudflare app.
+// the cloud is what people recognize from the Cloudflare app.
 var GLYPH_WARP = String.fromCodePoint(0xF015F)
 
 // `warp-cli --json status` prints one object: `status` is always a string,
@@ -254,7 +254,7 @@ function warpDetails(status, settings, stats, registration) {
   if (status.state !== "connected") return []
 
   var rows = []
-  if (stats && stats.colo !== "") rows.push(Shared.detail(N_("Data centre"), stats.colo))
+  if (stats && stats.colo !== "") rows.push(Shared.detail(N_("Data center"), stats.colo))
   if (settings && settings.loaded) rows.push(Shared.detail(N_("Mode"), warpModeLabel(settings.mode)))
   if (stats && stats.protocol !== "") rows.push(Shared.detail(N_("Protocol"), stats.protocol))
   if (stats && stats.latencyMs >= 0) rows.push(Shared.detail(N_("Latency"), Shared.compose(N_("%1 ms"), stats.latencyMs)))

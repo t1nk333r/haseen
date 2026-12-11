@@ -48,7 +48,7 @@ the panel and for the dashboard alike.
   `cpa_request_errors_total`, `cpa_tokens_total`, `cpa_estimated_cost_total`)
   into `"1.5k requests · 1.7M tokens · $4.75 · 7 errors"`, and takes the three
   fullest `cpa_quota_used_ratio` windows as `limits` (`{label, percent}`,
-  labelled `Codex · 7d`, a 0-1 fraction as the panel expects). An exporter
+  labeled `Codex · 7d`, a 0-1 fraction as the panel expects). An exporter
   that does not answer is not a collector failure: the record says
   `ready: false` and names the endpoint. `--force` and `--limits-only` are
   accepted and change nothing (the update passes them to every collector, and
@@ -65,7 +65,7 @@ the panel and for the dashboard alike.
 - **`share/haseen/omarchy/bin/omarchy-agent-usage-update`** — runs haseen's own
   collectors from `share/haseen/libexec` (`agent-usage-<agent>`) beside
   Omarchy's (`omarchy/bin/omarchy-agent-usage-<agent>`), with the same agent
-  names and `--except`/`--only` behaviour. A collector that prints nothing and
+  names and `--except`/`--only` behavior. A collector that prints nothing and
   succeeds now means "no record": the previous file is removed instead of
   leaving a stale row, and the run is not an error — without this a machine
   that never configured cpa would fail every update.

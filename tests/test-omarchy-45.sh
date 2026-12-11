@@ -361,7 +361,7 @@ assert_status "a recorder runs" 0 "$STATUS"
 capture "$OMA/omarchy-capture-screenrecording-process" --pid 4322
 assert_status "a look-alike is not a recorder" 1 "$STATUS"
 capture "$OMA/omarchy-capture-screenrecording-process" --signal INT --dry-run
-assert_contains "the recorder is signalled" "$OUTPUT" "DRYRUN: kill -INT 4321"
+assert_contains "the recorder is signaled" "$OUTPUT" "DRYRUN: kill -INT 4321"
 assert_not_contains "and only the recorder" "$OUTPUT" "4322"
 capture "$OMA/omarchy-capture-screenrecording-process" --signal TERM
 assert_status "only INT or KILL" 2 "$STATUS"
@@ -529,7 +529,7 @@ assert_contains "Claude desktop through the repository order" "$(calls)" "haseen
 assert_dry_pure "install-ai-claude" "$OUTPUT"
 : >"$LOG"
 capture fk omarchy-install-t3code-app stable --dry-run
-assert_eq "T3 Code stable is haseen's catalogue entry" "haseen-install [app] [t3-code] [--dry-run]" "$(calls)"
+assert_eq "T3 Code stable is haseen's catalog entry" "haseen-install [app] [t3-code] [--dry-run]" "$(calls)"
 capture fk omarchy-install-t3code-app nightly
 assert_status "the nightly AppImage is refused" 1 "$STATUS"
 mkdir -p "$ROOT/usr/share/chromium/extensions"

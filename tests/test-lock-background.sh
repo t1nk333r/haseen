@@ -25,7 +25,7 @@ LOCK="$STATE/lock"
 BG="$HOME/.config/haseen/backgrounds/haseen"
 mkdir -p "$CUR" "$BG"
 printf 'haseen\n' >"$CUR/theme.name"
-# A hard-edged checkerboard: a blur turns it into an even grey.
+# A hard-edged checkerboard: a blur turns it into an even gray.
 magick -size 640x360 pattern:checkerboard -scale 400% -crop 640x360+0+0 +repage "$BG/1-check.png"
 magick -size 640x360 xc:"rgb(200,40,40)" "$BG/2-red.png"
 ln -sfn "$BG/1-check.png" "$CUR/background"
@@ -48,7 +48,7 @@ assert_eq "the picture is written at the screen's size" "320x180" "$(magick iden
 assert_eq "as a JPEG" "JPEG" "$(magick identify -format '%m' "$LOCK/background.jpg" 2>/dev/null)"
 assert_eq "the record names its source" "$(key "$BG/1-check.png")" "$(cat "$LOCK/background.source")"
 # The checkerboard's channels spread over the whole range (a deviation near
-# half of it); blurred, they are near one grey.
+# half of it); blurred, they are near one gray.
 spread="$(magick "$LOCK/background.jpg" -colorspace gray -format '%[fx:standard_deviation]' info: 2>/dev/null)"
 assert_eq "the picture is blurred" yes "$(awk -v s="$spread" 'BEGIN { print (s < 0.05 ? "yes" : "no (" s ")") }')"
 assert_eq "no temporary file is left" "" "$(find "$LOCK" -name 'background.jpg.*' 2>/dev/null)"

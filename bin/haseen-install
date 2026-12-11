@@ -23,20 +23,20 @@ Usage: haseen install <what> [args] [--dry-run] [--yes]
                       name, summary, app id, version and whether the app is
                       installed. With --dry-run it still searches and picks,
                       and installs nothing
-  app NAME            an app from the catalogue ($HASEEN_CATALOG)
-  font NAME           a Nerd Font from the catalogue, then switches to it
+  app NAME            an app from the catalog ($HASEEN_CATALOG)
+  font NAME           a Nerd Font from the catalog, then switches to it
   dev LANG            a toolchain through mise (node, python, go, rust, ...)
   list FILE           every entry of a personal package manifest, one per line:
                         pkg            an official repo package
                         aur:pkg        Chaotic-AUR, [omarchy], the AUR last
                         omarchy:pkg    from Omarchy's [omarchy] repo only
                         flatpak:APP.ID a Flathub app
-                        app:ID         a catalogue entry (id or package)
+                        app:ID         a catalog entry (id or package)
                         dev:LANG       a toolchain, as 'dev LANG'
                       '#' starts a comment; a bad line stops the run, with its
                       line number, before anything is installed
 
-  app --list [CATEGORY]     catalogue rows: id, source, label
+  app --list [CATEGORY]     catalog rows: id, source, label
   app --installed [ID]      ids of installed entries (with ID: exit 0/1)
 
 Started without a terminal (menu, key bind), it opens a floating one.
@@ -159,8 +159,8 @@ install_flathub_pick() {
     for id in "${ids[@]}"; do flatpak_install_app "$id"; done
 }
 
-# list_resolve FILE KIND CATEGORY ARRAY — the catalogue ids of FILE's KIND
-# entries (app or dev), appended to the caller's ARRAY; a name the catalogue
+# list_resolve FILE KIND CATEGORY ARRAY — the catalog ids of FILE's KIND
+# entries (app or dev), appended to the caller's ARRAY; a name the catalog
 # does not have stops the run with its line number.
 list_resolve() {
     local file="$1" kind="$2" category="$3" out n name id
@@ -169,7 +169,7 @@ list_resolve() {
     while IFS=$'\t' read -r n name; do
         [[ -n $name ]] || continue
         id="$(catalog_resolve "$name" "$category" 2>/dev/null)" ||
-            die "$file:$n: '$name' is not in the catalogue${category:+ ($category)}. List: haseen install app --list${category:+ $category}"
+            die "$file:$n: '$name' is not in the catalog${category:+ ($category)}. List: haseen install app --list${category:+ $category}"
         # The entry's own guard (an architecture, say) is checked here too,
         # so it stops the run before anything else is installed.
         catalog_when_ok "$id" || die "$file:$n: '$name' is not available on this machine"
@@ -213,13 +213,13 @@ install_list() {
     if ((wants_flatpak)) && ! grep -qx flatpak < <(printf '%s\n' "${pacman_names[@]}"); then
         require_flatpak
     fi
-    info "installing $file: ${#pacman_names[@]} package(s), ${#flatpaks[@]} Flatpak(s), ${#apps[@]} catalogue app(s), ${#devs[@]} toolchain(s)"
+    info "installing $file: ${#pacman_names[@]} package(s), ${#flatpaks[@]} Flatpak(s), ${#apps[@]} catalog app(s), ${#devs[@]} toolchain(s)"
     pkg_install_manifest "$file"
     for name in "${flatpaks[@]}"; do flatpak_install_app "$name"; done
     for id in "${apps[@]}" "${devs[@]}"; do catalog_install "$id"; done
 }
 
-# An app: or dev: entry: a catalogue id or package name (a label with spaces
+# An app: or dev: entry: a catalog id or package name (a label with spaces
 # cannot survive the manifest's whitespace stripping).
 LIST_NAME_RE='^[A-Za-z0-9][A-Za-z0-9._+@-]*$'
 

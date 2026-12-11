@@ -45,7 +45,7 @@ old_user() {
 # --- the theme --------------------------------------------------------------
 theme="$HASEEN_PATH/themes/haseen"
 assert_eq "greek-noir-akane is no longer a separate theme" "no" "$([[ -e $HASEEN_PATH/themes/greek-noir-akane ]] && echo yes || echo no)"
-assert_contains "the Greek Noir licence is kept" "$(cat "$theme/LICENSE")" "Copyright (c) 2026 HANCORE"
+assert_contains "the Greek Noir license is kept" "$(cat "$theme/LICENSE")" "Copyright (c) 2026 HANCORE"
 assert_contains "UPSTREAM credits HANCORE's Greek Noir" "$(cat "$theme/UPSTREAM.md")" "HANCORE-linux/omarchy-greek-noir-theme"
 assert_contains "colors.toml names its origin" "$(head -5 "$theme/colors.toml")" "HANCORE's Greek Noir (MIT"
 assert_contains "NOTICE lists the theme under its new path" "$(cat "$REPO/NOTICE.md")" '`share/haseen/themes/haseen/`'

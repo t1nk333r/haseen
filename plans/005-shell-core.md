@@ -37,9 +37,9 @@ Executed 2026-10-04 against quickshell 0.3.1 and Hyprland 0.56.2 (Lua) on the li
 - `share/haseen/shell/shell.qml`: ShellRoot. It holds a per-screen `Bar` (`Variants` over `Quickshell.screens`). A service host (an `Instantiator` over a `ScriptModel` of `Config.services` → `ServiceHost`) diffs the list, so editing `shell.json` never restarts the other services. A panel host: one `LazyLoader` per panel plugin, `active` only while the panel is open, so nothing exists until first open and closing frees the window. It also holds the IpcHandlers for `shell`, `panel`, `launcher`, `lock` and `notifications`, exactly as in architecture §5.5. `launcher`, `lock` and `notifications` go through `routeRole()`: (1) a loaded instance registered for the role that has the function; (2) otherwise, for `toggle`, a panel plugin that `provides` the role; (3) otherwise one log line.
 - Host components: `Bar.qml`, `BarSection.qml`, `PluginSlot.qml`, `ServiceHost.qml` and `PanelPopup.qml`.
   - `PluginSlot` is a `Loader` with `setSource(url, {pluginId, settings, screen})`. Afterwards `settings` is re-bound to `Plugins.settingsFor()`, so a change in `shell.json` updates the widget in place. A widget with `implicitWidth` 0 takes no slot.
-  - `PanelPopup` is a `PanelWindow` centred on the bar edge, with `exclusiveZone: 0`, `WlrKeyboardFocus.OnDemand`, Escape handling and a `HyprlandFocusGrab` for outside clicks.
+  - `PanelPopup` is a `PanelWindow` centered on the bar edge, with `exclusiveZone: 0`, `WlrKeyboardFocus.OnDemand`, Escape handling and a `HyprlandFocusGrab` for outside clicks.
 - `Haseen/` (`qs.Haseen` qmldir):
-  - `Paths` honours `HASEEN_USER_CONFIG`/`HASEEN_USER_STATE` like `common.sh`.
+  - `Paths` honors `HASEEN_USER_CONFIG`/`HASEEN_USER_STATE` like `common.sh`.
   - `Theme`: a watched `FileView`. Every §7 key has a fallback, and values of the wrong type fall back too.
   - `Config`: deep merge (objects merge, arrays replace). It keeps the last good value when the file is invalid or empty in the middle of a write.
   - `Plugins`: the registry. It provides `componentUrl`, `settingsFor`, `provider`, `callRole`, `registerRole`, `describe`, the error list and `warnOnce`.
@@ -75,12 +75,12 @@ Executed 2026-10-04 against quickshell 0.3.1 and Hyprland 0.56.2 (Lua) on the li
 - `/tmp/tools/shellcheck --severity=warning -x` on all 12 shell files → rc 0. `bash -n` was clean. `jq empty` passed on the schema, the defaults, the manifests and the layer files. `systemd-analyze --user verify haseen-shell.service` → rc 0.
 - qmllint, with the `tools/lint.sh` flags, over 24 QML files: rc 0, `Error-lines=0`.
   - It also flagged `function focus()` in the workspaces widget as shadowing `Item.focus`. Renamed to `activate()`.
-  - The remaining warnings are qmltypes artefacts: `PanelWindow` "not creatable" and Repeater `required modelData`.
+  - The remaining warnings are qmltypes artifacts: `PanelWindow` "not creatable" and Repeater `required modelData`.
   - Note: in the agent harness shell, `mapfile < <(find …)` hangs; `tools/lint.sh` runs in its own bash and is unaffected.
 - Live smoke: `HASEEN_PATH=$PWD/share/haseen XDG_CONFIG_HOME=/tmp/haseen-smoke/config XDG_STATE_HOME=/tmp/haseen-smoke/state qs -p share/haseen/shell`, a second instance beside omarchy-shell.
   - Log: `Configuration Loaded`, no QML warnings. The only lines are a portal app-id warning and `Could not load icon "org.remmina.Remmina-status"`; the scratch `XDG_CONFIG_HOME` hides the user's icon-theme settings.
   - The `hyprctl layers` output shows `haseen-bar 0,24 1536x28` (stacked below `omarchy-bar 0,0 1536x24`).
-  - Screenshot (grim, viewed): `1 2 3 4` with the focused workspace in the accent colour, a centred clock, then tray icons, `40%`, the wifi glyph and `64%` battery on the right.
+  - Screenshot (grim, viewed): `1 2 3 4` with the focused workspace in the accent color, a centered clock, then tray icons, `40%`, the wifi glyph and `64%` battery on the right.
   - `haseen shell ipc shell plugins` → `{"ready":true,"roles":{},"errors":[], plugins: haseen.audio…haseen.workspaces builtin valid listed, smoke.hello user valid unlisted}`.
   - Panels:
     - `panel toggle smoke.hello` (a scratch user plugin importing `qs.Haseen`) gave `haseen-panel@666,58 204x40`. The screenshot shows "hello from smoke.hello (user)", which proves the singleton is shared with plugins outside the shell dir.
@@ -109,7 +109,7 @@ Executed 2026-10-04 against quickshell 0.3.1 and Hyprland 0.56.2 (Lua) on the li
   - For comparison, omarchy-shell is 610 MiB RSS on the same machine.
   - Software rendering maps no Mesa DRI libraries (checked in `/proc/<pid>/maps`), and the screenshots are identical at 1.25 scaling.
 - `hyprctl dispatch 'hl.dsp.focus({ workspace = "1" })'` → `ok` (the dispatcher string the workspaces widget sends in Lua mode).
-- `FileView` behaviour, from a standalone probe: watching survives in-place writes, rename-over and parent-directory swaps. It does not see a file created after the shell started, and it keeps reading the old target after a symlink swap. That is why `enable` prints a reload hint the first time it creates `shell.json`, and why the shell layer seeds `shell.json`.
+- `FileView` behavior, from a standalone probe: watching survives in-place writes, rename-over and parent-directory swaps. It does not see a file created after the shell started, and it keeps reading the old target after a symlink swap. That is why `enable` prints a reload hint the first time it creates `shell.json`, and why the shell layer seeds `shell.json`.
 
 ### Rejected
 

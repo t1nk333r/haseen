@@ -1,7 +1,7 @@
 import QtQuick
 import qs.Haseen
 
-// One labelled choice in the gestures panel. The list opens inline under the
+// One labeled choice in the gestures panel. The list opens inline under the
 // row (a second popup window would break the panel's focus grab), so the
 // panel grows while it is open. Options are {value, label}; a value that is
 // not among them (an axis set per direction in shell.json) reads as such.

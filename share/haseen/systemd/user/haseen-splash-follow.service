@@ -1,8 +1,8 @@
 [Unit]
-Description=haseen: ask root to rebuild the boot splash in the current theme's colours
+Description=haseen: ask root to rebuild the boot splash in the current theme's colors
 # Plan 110. Started by haseen-splash-follow.timer. Compares the current
 # theme and mark with what the boot image carries; when they differ it starts
-# haseen-splash@<colours>-<mark>.service and waits for it, and notifies only
+# haseen-splash@<colors>-<mark>.service and waits for it, and notifies only
 # when that fails.
 
 [Service]

@@ -23,13 +23,13 @@ The owner, 2026-11-12, sent pocket-dots
 this: 1. the wallpaper transitions 2. the widget 'your computer' 3. stage
 manager". This plan is the third. In pocket-dots, pushing the pointer
 against the left edge slides the other workspaces in as stacks of their real
-windows, turned towards the middle of the screen; a click goes there.
+windows, turned toward the middle of the screen; a click goes there.
 
 Asked about defaults the same day, the owner approved "Stage Manager edge"
 on by default (owner, 2026-11-12). No key was approved, so none is bound.
 
-Behaviour taken from pocket-dots (GPL-3.0, reference only, nothing copied):
-its README's "Stage Manager" section and the behaviour of its
+Behavior taken from pocket-dots (GPL-3.0, reference only, nothing copied):
+its README's "Stage Manager" section and the behavior of its
 `StageWindow.qml`, `StageWorkspace.qml` and `StageThumbnail.qml`, and the
 demo frames. haseen's plugin is written from scratch; no NOTICE row.
 
@@ -200,7 +200,7 @@ up, smaller and dimmer; `tests/test-stage.sh` checks it.
 ### Look
 
 Followed from pocket-dots' frames (`sgrid.png`): stacks hugging the edge,
-centred down the screen, the front window bottom-left and the ones behind
+centered down the screen, the front window bottom-left and the ones behind
 stepping up and away (`Stage.fan`, `Stage.js:155-165`: 0.08 of the plane's
 width across, 0.07 up, 6 % smaller and 15 % dimmer a card), the app icon and
 the workspace's number facing the viewer at the stack's corner on the edge

@@ -4,7 +4,7 @@
 # Omarchy's web-app launchers, binds and omarchy-launch-or-focus-webapp call
 # it. Adapted from Omarchy bin/omarchy-launch-webapp (MIT, Copyright (c) David
 # Heinemeier Hansson): the chromium-family test and the hand-off to a running
-# browser are Omarchy's; a Flatpak browser (haseen's catalogue installs them
+# browser are Omarchy's; a Flatpak browser (haseen's catalog installs them
 # from Flathub) runs as `flatpak run <app-id>`, the fallback is haseen's
 # chromium-family browsers, and the launch goes through uwsm-app only in a
 # uwsm session (plan 093). The default browser is never an entry that

@@ -61,12 +61,12 @@ did. haseen is cited at `origin/main` before this plan.
    `:2188,2197`). haseen spaced widgets `round(Theme.gap / 2)` = 3 px
    (`BarSection.qml:64`, `BarStrip.qml:84`) and kept `Theme.gap` = 6 px from
    the ends (`BarStrip.qml:633-636`).
-5. **Labels.** Omarchy's labels are `NativeRendering` and centred on the
+5. **Labels.** Omarchy's labels are `NativeRendering` and centered on the
    height of their figures rather than their line box
    (`WidgetButton.qml:126-136`); a label beside an icon sits left of it,
    `Style.space(4)` from the canvas (4.5's `Ui/BarIconButton.qml:44,67`;
    4.6 measures 6 px from the ink instead). haseen's sat right of the icon,
-   centred on the line box, about a pixel high.
+   centered on the line box, about a pixel high.
 6. **Status widgets.** Omarchy's audio, battery and weather show an icon
    only (battery's percentage behind `showPercentage`, false:
    `plugins/panels/power/Panel.qml:26,460`); weather takes a 21 px
@@ -79,7 +79,7 @@ did. haseen is cited at `origin/main` before this plan.
    bluetooth off is U+F00B2 (`plugins/panels/bluetooth/Panel.qml:58-63`),
    muted audio U+EEE8 (`plugins/panels/audio/Panel.qml:465-476`); a limited
    network is `active` (`plugins/panels/network/Panel.qml:1286-1291`), whose
-   colour is `bar.active` (`WidgetButton.qml:13`). haseen greyed muted,
+   color is `bar.active` (`WidgetButton.qml:13`). haseen grayed muted,
    off, disconnected and paused widgets with `Theme.muted`
    (`plugins/haseen.audio/Widget.qml:26` and the bluetooth, network and media
    widgets), used `Theme.warning` for a limited link and `Theme.urgent` for a
@@ -88,12 +88,12 @@ did. haseen is cited at `origin/main` before this plan.
    (`plugins/panels/power/Model.js:71-84`); haseen had one bolt
    (`plugins/haseen.battery/Model.js:27-35`).
 9. **Order and clock.** Omarchy's default bar is menu and workspaces left;
-   indicators, clock, weather in the centre; tray first and bluetooth,
+   indicators, clock, weather in the center; tray first and bluetooth,
    network, audio, power last on the right
    (`/usr/share/omarchy/config/omarchy/shell.json`). Its clock is
    "dddd HH:mm" with 8.75 px a side (`plugins/panels/clock/BarWidget.qml:17-19,
    171`) and does not shrink when pressed (`:176`). haseen had the clock and
-   media in the centre, weather in the middle of the right and audio first of
+   media in the center, weather in the middle of the right and audio first of
    the last four, and "HH:mm" (`plugins/haseen.clock/Widget.qml:18-23`).
 10. **Height.** Omarchy's top bar is 26 px (4.5's `Commons/Style.qml:344`,
     `size-horizontal`). haseen shipped `"height": 28`
@@ -118,7 +118,7 @@ did. haseen is cited at `origin/main` before this plan.
     while pinned.
 14. **Tooltips.** Omarchy waits 400 ms, then shows the next tooltip at once
     for 400 ms after one hides (`plugins/bar/Bar.qml:1617-1671`); its bubble
-    has 10 px by 7 px of padding, the tooltip colours and a 1 px tooltip
+    has 10 px by 7 px of padding, the tooltip colors and a 1 px tooltip
     border, 6 px from the widget (`:2120-2166`). haseen's native widgets
     showed one at once (`BarSlot.qml`, `Haseen/Widgets/BarTooltip.qml`), with
     6/3 or 6/6 px of padding and the dimmer `Theme.border`
@@ -132,8 +132,8 @@ did. haseen is cited at `origin/main` before this plan.
     at 0.94 (`plugins/bar/Bar.qml:2280-2300,2636-2645`). haseen filled the
     room with `Theme.selection` at 0.35 and an accent border
     (`BarSection.qml:110-121`).
-17. **Motion and colour.** Omarchy fades the bar's colours over 250 ms
-    OutCubic (`plugins/bar/Bar.qml:129-137`), a label's colour over 160 ms
+17. **Motion and color.** Omarchy fades the bar's colors over 250 ms
+    OutCubic (`plugins/bar/Bar.qml:129-137`), a label's color over 160 ms
     (`WidgetButton.qml:142-145`), and reads `Commons.Color.bar.background`.
     haseen faded the bar over 420 ms InOutCubic (`Bar.qml:116-121`) and drew
     `Theme.background`, though `Theme.bar.background` and `Theme.tooltip.*`
@@ -145,15 +145,15 @@ All adapted code keeps Omarchy's MIT notice in its header and names the
 file and tag it follows; a new `NOTICE.md` row lists it.
 
 1. **`Haseen/Widgets/OpticalGlyph.qml`** (new): Omarchy 4.6's OpticalGlyph
-   on Theme tokens, without its debug outlines (they carried hex colours).
+   on Theme tokens, without its debug outlines (they carried hex colors).
 2. **`Haseen/Widgets/BarButton.qml`**: a bar look behind `inBar`, which
    `BarSlot.qml` sets on any widget that declares it (as it sets `vertical`)
    and a button inside a widget sets by hand. On the bar: an OpticalGlyph in
    a `slotSize` cell (`Theme.barMetrics.iconSlot`, a status widget's
    `statusSlot`), a label left of the icon `Theme.space(4)` from its canvas,
    a label alone `horizontalMargin` (8.5) a side, NativeRendering and
-   figure-centred; no hover fill, a pointing hand, a 0.9 press over 160 ms
-   on `Theme.easeOut` (`pressable: false` for a label to read), colour over
+   figure-centered; no hover fill, a pointing hand, a 0.9 press over 160 ms
+   on `Theme.easeOut` (`pressable: false` for a label to read), color over
    160 ms, opacity over 140 ms OutCubic; `highlighted` draws the open-panel
    mark. Off the bar (panels use it for small buttons) its old look stays.
 3. **`Haseen/Widgets/BarOpenMark.qml`** (new): the open-panel mark.
@@ -164,11 +164,11 @@ file and tag it follows; a new `NOTICE.md` row lists it.
    `openPanels` and the panel's screen name into each `Bar`.
 4. **`Haseen/Widgets/BarTooltip.qml`**: Omarchy's delay (400 ms, then at
    once for 400 ms after a tooltip hides, kept by the new singleton
-   `Haseen/Widgets/BarTooltipWarmth.qml`), its padding, colours and border.
+   `Haseen/Widgets/BarTooltipWarmth.qml`), its padding, colors and border.
    It is a `Scope` now, holding its timer, and keeps `active` and `item` for
    callers. Every haseen bar tooltip goes through it: `BarSlot.qml`'s
    `barTooltip`, idle, pager, privacy, indicators, prayers, the tray icons.
-   `Compat/Tooltip.qml` gets the padding, colours and border;
+   `Compat/Tooltip.qml` gets the padding, colors and border;
    `Compat/OmarchyHost.qml` already waits Omarchy's 400 ms before it sets a
    target.
 5. **`Haseen/Theme.qml`**: `easeOut`, Omarchy's bezier, in exactly the line
@@ -182,15 +182,15 @@ file and tag it follows; a new `NOTICE.md` row lists it.
 8. **Widgets.**
    - audio and battery: icon-only; a new `showPercentage` setting (off) puts
      the figure back, left of the icon. Battery: Omarchy's charging glyphs
-     (`Model.glyph(percent, charging, full)`), no low recolour; its unused
+     (`Model.glyph(percent, charging, full)`), no low recolor; its unused
      `low` setting is gone from the manifest (the warnings use `warnAt`).
    - weather: icon-only in a status slot; `temperature` now defaults to
      false (it was true since plan 180).
-   - network: disconnected keeps the bar colour; limited takes
-     `Theme.bar.active`. Bluetooth off and media paused keep the bar colour.
+   - network: disconnected keeps the bar color; limited takes
+     `Theme.bar.active`. Bluetooth off and media paused keep the bar color.
      Gestures switched off dims to Omarchy's 0.45 (`dimmed`), not
      `Theme.muted`. The pager's sharing offer and a failed update check take
-     `Theme.bar.active`; silenced and snoozed keep the bar colour, their
+     `Theme.bar.active`; silenced and snoozed keep the bar color, their
      glyphs tell them apart.
    - clock: "dddd HH:mm" by default (manifest, widget fallback, and the
      calendar panel's fallback, so its day-name toggle reads the same
@@ -201,18 +201,18 @@ file and tag it follows; a new `NOTICE.md` row lists it.
    - workspaces: 20 px cells, 1 px apart (2 px in a side bar), 1.5 px after
      the last, 0.5 or 1 fading over 140 ms, the active glyph through
      OpticalGlyph, a press and a pointing hand; the urgent tint becomes
-     `Theme.bar.active` (by default the same colour as `Theme.urgent`), the
+     `Theme.bar.active` (by default the same color as `Theme.urgent`), the
      scratchpad stars stay.
    - tray: iconSlot cells, iconSize icons, 4.6's 200/135 ms drawer, a fixed
-     chevron in the bar colour; pinning still keeps every icon out.
+     chevron in the bar color; pinning still keeps every icon out.
    - indicators: statusSlot cells; their dimming fades (BarButton).
    - logo: the mark at the icon size in an iconSlot cell.
    - sysusage: OpticalGlyph icons, no hover fill, a pointing hand.
    - prayers: a bar button (the icon-only label drawn as an icon), no hover
      fill on the strip, the bar's tooltip in the names' font and direction.
    - kblayout, active-window, nook, idle, updates: the bar look through
-     BarButton with no change of their own (updates' failure colour above).
-9. **`share/haseen/default/shell.json`**: no `bar.height`; centre
+     BarButton with no change of their own (updates' failure color above).
+9. **`share/haseen/default/shell.json`**: no `bar.height`; center
    `haseen.indicators`, `haseen.clock`, `haseen.weather`, `haseen.media`;
    right `haseen.tray`, privacy, idle, pager, prayers, sysusage, gestures,
    then bluetooth, network, audio, battery. haseen.indicators is already on
@@ -221,7 +221,7 @@ file and tag it follows; a new `NOTICE.md` row lists it.
    idle, pager and privacy show them (`Indicators.js` `entries`), so it adds
    night light, the screensaver hold and the context.
 
-Media stays in the centre after the weather (the brief keeps it there;
+Media stays in the center after the weather (the brief keeps it there;
 Omarchy has no media widget).
 
 ## Rejected
@@ -250,7 +250,7 @@ Omarchy has no media widget).
 - **Omarchy's per-item tray pins.** haseen pins the whole drawer
   (`haseen bar tray pin`); pinned, every icon stays visible, which is what
   Omarchy's pins give.
-- **Recolouring symbolic tray icons** (Omarchy `Tray.qml:897-930`): it needs
+- **Recoloring symbolic tray icons** (Omarchy `Tray.qml:897-930`): it needs
   a shader, which the software renderer forbids (architecture §6).
 - **`Theme.bar.text` as the bar foreground**: `FrameTextColor.qml` (plan
   211) sets `Theme.barForeground` and resets it to `Theme.foreground`; the
@@ -259,15 +259,15 @@ Omarchy has no media widget).
   look; the panel's own buttons (arrange, the edges) keep BarButton's panel
   look.
 - **Omarchy's drag "poof", its clock format cycling and timezone click**:
-  new behaviour, not look; out of this plan.
+  new behavior, not look; out of this plan.
 
 ## Evidence
 
 Offscreen renders (Quickshell, software renderer, scratch HOME, fallback
 theme, at scales 1, 2 and 3, top and left bars), compared with renders of
 `origin/main` from the same harness: the icons share one ink size; muted
-audio is drawn in the bar colour; labels sit left of their icons on the
-figures' centre line; the clock reads "dddd HH:mm" with its accent mark
+audio is drawn in the bar color; labels sit left of their icons on the
+figures' center line; the clock reads "dddd HH:mm" with its accent mark
 under it while the calendar is listed open; workspaces are 20 px apart by
 1; a left bar marks the inner (right) edge. No screenshot of a real
 machine was taken.
@@ -278,7 +278,7 @@ Tests (`tests/run.sh`, hermetic wrapper of the batch brief):
   hover and that the next tooltip, hovered 300 ms earlier, shows at once.
 - `tests/test-battery.sh`: the glyph table follows Omarchy's charging glyphs
   (82 units, one more).
-- `tests/test-weather.sh`: the default is icon-only and in the centre;
+- `tests/test-weather.sh`: the default is icon-only and in the center;
   `temperature: true` still shows "19°".
 - `tests/test-bar-basics.sh`: the native tooltip is a BarTooltip.
 - `tests/run.sh --affected origin/main` (112 files, the selection widened
@@ -286,7 +286,7 @@ Tests (`tests/run.sh`, hermetic wrapper of the batch brief):
   bind mount of the worktree (the T3 path's sockets pass 108 bytes:
   test-compat-ipc hung from the real path, 13/13 from the short one). The
   seven failures were old defaults in six assertions (test-logo-helium added
-  the weather, now already in the default centre; test-omarchy-system's
+  the weather, now already in the default center; test-omarchy-system's
   anchors followed the old order; test-shell read the "HH:mm" default;
   test-widgets-a wants media to name `Theme.barForeground`), fixed, those
   four files then 615/615; and test-vapt-workflow, which fails only under
@@ -308,14 +308,14 @@ up at its next start. What to expect, and how to keep the old one:
   its own `bar.left`, `bar.center` or `bar.right` (any `haseen bar move`,
   `add` or drag writes one) keeps that section as it is. To take Omarchy's
   order, delete that key from the file, or drag the widgets into it.
-- **The weather can move to the centre.** A `shell.json` whose own
+- **The weather can move to the center.** A `shell.json` whose own
   `bar.right` lists `haseen.weather` but which has no `bar.center` takes the
-  new default centre, which lists the weather too. The bar keeps each id
-  once, first in left, centre, right order (`Overflow.sections` in
-  `share/haseen/shell/Overflow.js`), so the weather shows in the centre and
+  new default center, which lists the weather too. The bar keeps each id
+  once, first in left, center, right order (`Overflow.sections` in
+  `share/haseen/shell/Overflow.js`), so the weather shows in the center and
   leaves the right section. To keep it on the right, run
   `haseen bar move haseen.weather right` (or drag it there): that writes all
-  three sections, the centre without the weather (plan 224).
+  three sections, the center without the weather (plan 224).
 - **Height.** A `bar.height` you set yourself stays. Without one the bar is
   now 26 px instead of 28.
 - **Figures beside the icons**, for the volume, the charge or the

@@ -3,7 +3,7 @@
 # this user's current theme: move ~/.config/haseen/backgrounds/greek-noir-akane/
 # to backgrounds/haseen/ (unless that folder exists already), point
 # current/background at the same image in the moved folder, then rename
-# theme.name. The rendered current/theme stays; its colours are the same.
+# theme.name. The rendered current/theme stays; its colors are the same.
 # Safe to re-run: after theme.name says haseen there is nothing to do.
 
 # shellcheck source=../lib/common.sh

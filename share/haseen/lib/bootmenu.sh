@@ -157,29 +157,29 @@ bootmenu_describe() {
     esac
 }
 
-# --- Colours: Limine's menu in the splash's colours (plan 175) ---------------
+# --- Colors: Limine's menu in the splash's colors (plan 175) ---------------
 #
-# The menu wears the same three colours as the boot splash (background, text,
+# The menu wears the same three colors as the boot splash (background, text,
 # accent), so the screen does not change palette between Limine and the disk
 # password. Limine draws the menu from these header options
 # (/usr/share/doc/limine/CONFIG.md, limine 12.9.4): the entries in
 # term_foreground on term_background, the selected one in reverse video, the
 # entries' comments in the palette's cyan, the branding and the key help in
-# their own colours (common/menu.c: `\e[7m`, `\e[36m`, menu_branding_colour,
+# their own colors (common/menu.c: `\e[7m`, `\e[36m`, menu_branding_colour,
 # interface_help_colour). The same rules as the menu wait apply: only those
 # header lines change, the file is copied to BOOTMENU_DIR first, and what
-# haseen replaced is recorded once, so `colours-off` puts it back.
+# haseen replaced is recorded once, so `colors-off` puts it back.
 
 # The options haseen sets, by their canonical names. Limine reads the
 # interface_*_color spellings as aliases of *_colour; an existing line keeps
 # its spelling.
-BOOTMENU_COLOUR_KEYS=(backdrop term_background term_foreground term_background_bright
+BOOTMENU_COLOR_KEYS=(backdrop term_background term_foreground term_background_bright
     term_foreground_bright term_palette term_palette_bright interface_branding_colour
     interface_help_colour interface_help_colour_bright)
 # The values haseen replaced: one KEY=VALUE line per option, - for none. While
-# it exists the menu's colours are haseen's, and following the theme
-# (haseen plymouth apply) recolours them.
-BOOTMENU_COLOUR_RECORD="$BOOTMENU_DIR/colours"
+# it exists the menu's colors are haseen's, and following the theme
+# (haseen plymouth apply) recolors them.
+BOOTMENU_COLOR_RECORD="$BOOTMENU_DIR/colours"
 
 # The awk function that names a header option by its canonical name, shared
 # by the readers and the renderer below.
@@ -191,13 +191,13 @@ BOOTMENU_CANON_AWK='
         return k
     }'
 
-# bootmenu_colour_problems FILE — why haseen cannot recolour FILE's menu, one
+# bootmenu_color_problems FILE — why haseen cannot recolor FILE's menu, one
 # reason per line; nothing when it can: a readable regular file with a menu
-# entry, and each colour option set at most once above it, to a value haseen
-# could put back (bootmenu_colour_value_valid). Limine also reads 0x1a1b26 or
+# entry, and each color option set at most once above it, to a value haseen
+# could put back (bootmenu_color_value_valid). Limine also reads 0x1a1b26 or
 # a palette spaced after its semicolons, but a record of such a value would
-# be refused by `colours-off`, so the file is refused before anything changes.
-bootmenu_colour_problems() {
+# be refused by `colors-off`, so the file is refused before anything changes.
+bootmenu_color_problems() {
     local f="$1" key n
     if [[ ! -f $f || -L $f ]]; then
         echo "$f is not a regular file"
@@ -213,7 +213,7 @@ bootmenu_colour_problems() {
     if ! grep -q '^[[:space:]]*/' "$f"; then
         echo "it has no menu entry (no line starting with /)"
     fi
-    for key in "${BOOTMENU_COLOUR_KEYS[@]}"; do
+    for key in "${BOOTMENU_COLOR_KEYS[@]}"; do
         n="$(awk -v want="$key" "$BOOTMENU_CANON_AWK"'
             /^[[:space:]]*\// { exit }
             canon($0) == want { n++ }
@@ -223,16 +223,16 @@ bootmenu_colour_problems() {
     local line value
     while IFS= read -r line; do
         value="${line#*=}"
-        bootmenu_colour_value_valid "$value" ||
-            echo "its ${line%%=*}: value '$value' is not hex colours haseen could put back (write it as rrggbb, palettes as rrggbb;rrggbb with no spaces)"
-    done < <(bootmenu_colour_snapshot "$f")
+        bootmenu_color_value_valid "$value" ||
+            echo "its ${line%%=*}: value '$value' is not hex colors haseen could put back (write it as rrggbb, palettes as rrggbb;rrggbb with no spaces)"
+    done < <(bootmenu_color_snapshot "$f")
     return 0
 }
 
-# bootmenu_colour_snapshot FILE — KEY=VALUE for every colour option, FILE's
-# header value or - when it sets none: what BOOTMENU_COLOUR_RECORD keeps.
-bootmenu_colour_snapshot() {
-    local keys="${BOOTMENU_COLOUR_KEYS[*]}"
+# bootmenu_color_snapshot FILE — KEY=VALUE for every color option, FILE's
+# header value or - when it sets none: what BOOTMENU_COLOR_RECORD keeps.
+bootmenu_color_snapshot() {
+    local keys="${BOOTMENU_COLOR_KEYS[*]}"
     awk -v keys="$keys" "$BOOTMENU_CANON_AWK"'
         /^[[:space:]]*\// { exit }
         { k = canon($0) }
@@ -241,19 +241,19 @@ bootmenu_colour_snapshot() {
     ' "$1"
 }
 
-# bootmenu_colour_value_valid VALUE — VALUE is one haseen writes or puts back
-# into a colour option: hex colours (a palette separates them with ;), or -.
-bootmenu_colour_value_valid() { [[ $1 == - || $1 =~ ^[0-9A-Fa-f]{1,8}(;[0-9A-Fa-f]{1,8}){0,7}$ ]]; }
+# bootmenu_color_value_valid VALUE — VALUE is one haseen writes or puts back
+# into a color option: hex colors (a palette separates them with ;), or -.
+bootmenu_color_value_valid() { [[ $1 == - || $1 =~ ^[0-9A-Fa-f]{1,8}(;[0-9A-Fa-f]{1,8}){0,7}$ ]]; }
 
-# bootmenu_colour_spec_valid — stdin is KEY=VALUE lines haseen may apply: known
+# bootmenu_color_spec_valid — stdin is KEY=VALUE lines haseen may apply: known
 # keys, each once, valid values.
-bootmenu_colour_spec_valid() {
+bootmenu_color_spec_valid() {
     local line key value seen=" "
     while IFS= read -r line; do
         [[ $line == *=* ]] || return 1
         key="${line%%=*}" value="${line#*=}"
-        [[ " ${BOOTMENU_COLOUR_KEYS[*]} " == *" $key "* && $seen != *" $key "* ]] || return 1
-        bootmenu_colour_value_valid "$value" || return 1
+        [[ " ${BOOTMENU_COLOR_KEYS[*]} " == *" $key "* && $seen != *" $key "* ]] || return 1
+        bootmenu_color_value_valid "$value" || return 1
         seen+="$key "
     done
 }
@@ -266,31 +266,31 @@ bootmenu_mix() {
         BEGIN { for (i = 1; i <= 5; i += 2) printf "%02x", int(c(a, i) + (c(b, i) - c(a, i)) * t + 0.5); print "" }'
 }
 
-# bootmenu_colour_spec BG FG ACCENT — the KEY=VALUE lines for a menu in these
-# colours (#rrggbb, already readable: plymouth_readable). The selected entry
+# bootmenu_color_spec BG FG ACCENT — the KEY=VALUE lines for a menu in these
+# colors (#rrggbb, already readable: plymouth_readable). The selected entry
 # is reverse video, so it needs nothing of its own; comments (the palette's
-# cyan) are text faded 40% towards the background; the editor's syntax
-# colours are the accent.
-bootmenu_colour_spec() {
-    local bg="${1#\#}" fg="${2#\#}" accent="${3#\#}" dim grey muted a
+# cyan) are text faded 40% toward the background; the editor's syntax
+# colors are the accent.
+bootmenu_color_spec() {
+    local bg="${1#\#}" fg="${2#\#}" accent="${3#\#}" dim gray muted a
     bg="${bg,,}" fg="${fg,,}" accent="${accent,,}"
     dim="$(bootmenu_mix "$bg" "$fg" 0.15)"
-    grey="$(bootmenu_mix "$bg" "$fg" 0.35)"
+    gray="$(bootmenu_mix "$bg" "$fg" 0.35)"
     muted="$(bootmenu_mix "$bg" "$fg" 0.6)"
     a="$accent;$accent;$accent;$accent;$accent"
     printf '%s\n' "backdrop=$bg" "term_background=$bg" "term_foreground=$fg" \
         "term_background_bright=$dim" "term_foreground_bright=$fg" \
-        "term_palette=$bg;$a;$muted;$fg" "term_palette_bright=$grey;$a;$muted;$fg" \
+        "term_palette=$bg;$a;$muted;$fg" "term_palette_bright=$gray;$a;$muted;$fg" \
         "interface_branding_colour=$accent" "interface_help_colour=$accent" \
         "interface_help_colour_bright=$fg"
 }
 
-# bootmenu_render_colours FILE — FILE with the colour options in the
+# bootmenu_render_colors FILE — FILE with the color options in the
 # KEY=VALUE lines on stdin set, on stdout: an option's existing header line
 # keeps its spelling and place, a missing one goes just above the first
 # entry, - removes it. Every other line is copied as is. FILE must pass
-# bootmenu_colour_problems.
-bootmenu_render_colours() {
+# bootmenu_color_problems.
+bootmenu_render_colors() {
     local spec
     spec="$(cat)"
     BOOTMENU_SPEC="$spec" awk "$BOOTMENU_CANON_AWK"'

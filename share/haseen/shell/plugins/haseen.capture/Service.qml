@@ -113,7 +113,7 @@ Scope {
     }
 
     // `pending` drops before the countdown, so the toolbar can tell a
-    // cancelled capture from one whose countdown has run out.
+    // canceled capture from one whose countdown has run out.
     function cancel(): void {
         waitTimer.stop();
         pending = false;

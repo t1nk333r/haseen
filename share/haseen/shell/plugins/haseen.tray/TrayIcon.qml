@@ -1,6 +1,6 @@
 // Adapted from Omarchy shell/plugins/bar/widgets/Tray.qml (TrayIcon).
 // MIT, Copyright (c) David Heinemeier Hansson.
-// haseen: own file; no MultiEffect recolouring of symbolic icons, because the
+// haseen: own file; no MultiEffect recoloring of symbolic icons, because the
 // shell renders with QT_QUICK_BACKEND=software (no shaders, architecture 6).
 import QtQuick
 

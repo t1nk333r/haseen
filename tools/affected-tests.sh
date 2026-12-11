@@ -71,7 +71,7 @@ EXEMPT=(
     'plans/**'                   # the engineering record; tools/check-docs.sh checks it
     'docs/**'                    # architecture, decisions and guides
     '*.md'                       # top-level docs: README, AGENTS (CLAUDE.md links to it), handoff, NOTICE
-    LICENSE                      # the licence text
+    LICENSE                      # the license text
     .editorconfig                # editor settings
     .gitignore                   # git's ignore list
     .gitleaksignore              # read only by the secrets gate (tools/secrets.sh)

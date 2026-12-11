@@ -5,7 +5,7 @@
 # Adapted from Omarchy bin/omarchy-cmd-browser-handoff (MIT, Copyright (c)
 # David Heinemeier Hansson): unchanged; needs socat (plan 093). Helium is not
 # in the table: its /usr/bin entry is a wrapper, which only running it can
-# honour.
+# honor.
 set -Eeuo pipefail
 # shellcheck source=../lib.sh
 source "$(dirname "$(readlink -f "$0")")/../lib.sh"
@@ -19,7 +19,7 @@ Origin or Edge) over its own SingletonSocket. Exits 0 when it acknowledged,
 config="${XDG_CONFIG_HOME:-$HOME/.config}"
 
 # Only the browsers themselves: a wrapper in their place may pick a profile or
-# add flags of its own, which only running it can honour.
+# add flags of its own, which only running it can honor.
 case $(type -P "$1" || true) in
 /usr/bin/chromium) profile=chromium flags=chromium-flags.conf ;;
 /usr/bin/google-chrome-stable) profile=google-chrome flags=chrome-flags.conf ;;

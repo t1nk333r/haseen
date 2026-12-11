@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# haseen:summary Pick a legible text colour for the transparent bar from the wallpaper under it
+# haseen:summary Pick a legible text color for the transparent bar from the wallpaper under it
 # haseen:args <top|bottom|left|right> <bar-size> <text-hex> <background-hex> [--background FILE] [--screen WxH] [--mist]
 # haseen:hidden
 #
@@ -19,7 +19,7 @@ Usage: haseen bar text-color <top|bottom|left|right> <bar-size> <text-hex> <back
 
 Point-samples the wallpaper strip under the bar and prints whichever of
 <text-hex> and <background-hex> holds the better contrast (WCAG ratio) on its
-worst tenth. With --mist it prints "mist" instead when neither colour can
+worst tenth. With --mist it prints "mist" instead when neither color can
 carry the strip alone: under 2.2:1 on the worst tenth, or under 3.2:1 there
 and under 4.5:1 across half of it. The shell then lays a soft mist behind the
 bar and keeps the theme text. Any missing input (no ImageMagick, no
@@ -177,7 +177,7 @@ samples=$(MAGICK_MEMORY_LIMIT=512MiB \
     -alpha off -colorspace sRGB -sample "$grid" -depth 8 -compress none ppm:- 2>/dev/null || true)
 [[ -n $samples ]] || fallback
 
-# The worst tenth (p10) and the median (p50) of each colour's contrast over
+# The worst tenth (p10) and the median (p50) of each color's contrast over
 # the samples. The better p10 wins, the larger sum breaking a tie.
 result=$(awk -v fg="$text_color" -v bg="$background_color" -v mist="$mist" '
     function hexval(s,   i, n) {

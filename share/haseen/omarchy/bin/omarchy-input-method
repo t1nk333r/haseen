@@ -6,7 +6,7 @@
 # does (plan 190); status prints fcitx5's current input method; Omarchy's
 # configure, --seed and --defaults rewrite fcitx5's config, which haseen seeds
 # once and then leaves to the user, through Omarchy's Python helper, so they
-# are refused in favour of fcitx5-configtool (plan 102). --dry-run prints the
+# are refused in favor of fcitx5-configtool (plan 102). --dry-run prints the
 # switch (plan 200).
 set -Eeuo pipefail
 # shellcheck source=../lib.sh

@@ -58,7 +58,7 @@ mode. It is updated when `external_version` rises, and its settings are kept.
 Helium shares the system-wide extensions directory and the policy directory
 with Chromium, which is also one of haseen's default browsers (plan 070). io
 proves the policy path: `/etc/chromium/policies/managed/color.json` (Omarchy's
-theme colour) colours Helium's new tab page in a headless screenshot.
+theme color) colors Helium's new tab page in a headless screenshot.
 
 The binary also carries `external_crx`, `external_version`,
 `external_update_url` and `extensions.external_uninstalls`. Helium's wrapper,
@@ -117,7 +117,7 @@ The pin is in `lib/cairn.sh`:
 
 The ID comes from the CRX3 header of `cairn-0.1.1.crx`. The header is 581
 bytes and holds one RSA proof with a 294-byte key, plus the signed header data.
-The key's SHA-256, first 16 bytes, spelt a-p, gives the ID, and it equals the
+The key's SHA-256, first 16 bytes, spelled a-p, gives the ID, and it equals the
 signed `crx_id`. `chrome.zip` has no `key` in its manifest. Loaded unpacked, it
 would get a path-derived ID instead.
 

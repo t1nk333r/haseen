@@ -8,7 +8,7 @@
 # installed. Without it, or when no portal answers the call, zenity is the
 # chooser (as haseen share file uses); with neither, it fails. The callers'
 # contract is Omarchy's: exit 0 with the paths, 1 when nothing was picked
-# (cancelled, or no answer within 600 s), 2 when the chooser failed; messages
+# (canceled, or no answer within 600 s), 2 when the chooser failed; messages
 # start "omarchy-file-select:" (plan 093).
 set -Eeuo pipefail
 # shellcheck source=../lib.sh
@@ -166,7 +166,7 @@ status=0
 picked="$(zenity "${args[@]}" 2>/dev/null)" || status=$?
 case $status in
 0) ;;
-1 | 5) exit 1 ;; # cancelled, or the 600 s ran out
+1 | 5) exit 1 ;; # canceled, or the 600 s ran out
 *)
     echo "omarchy-file-select: zenity failed (exit $status)" >&2
     exit 2

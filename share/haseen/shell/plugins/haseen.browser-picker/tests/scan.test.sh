@@ -231,7 +231,7 @@ jq -e --arg fake "$fake" '[.entries[] | select(.id == "com.brave.Browser:Default
     and (.bin == ($fake + "/bin/flatpak"))
     and (.family == "chromium")
     and (.label | test("Flatpak"))' \
-  >/dev/null <<<"$out" || fail "Flatpak argv or labelling is wrong" \
+  >/dev/null <<<"$out" || fail "Flatpak argv or labeling is wrong" \
   "$(jq -c '.entries[] | select(.id == "com.brave.Browser:Default")' <<<"$out")"
 ok
 
@@ -274,7 +274,7 @@ jq -e '[.entries[] | select(.bin | test("ungoogled"))] | length == 0' \
   >/dev/null <<<"$out" || fail "two binaries sharing a config dir were both listed" "$ids"
 ok
 
-# NoDisplay and Hidden are honoured.
+# NoDisplay and Hidden are honored.
 grep -qE 'Ghost|Spectre' <<<"$labels" && fail "a hidden entry was listed" "$labels"
 ok
 

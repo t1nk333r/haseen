@@ -36,7 +36,7 @@ longer names NixOS. Deleted: `flake.nix`, `flake.lock`, `nix/`,
 `nix build` outputs in `.gitignore`, the NixOS branch of
 `bin/haseen-setup-ddc` (`haseen.ddc.enable`, added by plan 077 after the
 drop) and the NixOS clauses in the skill's DDC line and the themegen comment.
-`preflight_distro` still recognises NixOS so that `install.sh`, `haseen
+`preflight_distro` still recognizes NixOS so that `install.sh`, `haseen
 secureboot setup` and `haseen setup ddc` refuse it by name
 (`tests/test-core.sh`, `tests/test-secureboot.sh`, `tests/test-brightness.sh`).
 The record below is what was built and verified before the drop.

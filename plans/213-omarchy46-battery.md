@@ -33,7 +33,7 @@ After the wave 1 audit the owner wrote "go until you finish everything"
 This plan is part of "Desktop features": 4.6's battery history, sleep drain,
 battery health and charge limit in the power panel.
 
-Standing decisions kept: a new optional behaviour is off by default unless
+Standing decisions kept: a new optional behavior is off by default unless
 the owner approved it on (CLAUDE.md). haseen.battery's service is approved on
 (owner, 2026-10-07, plan 075), and its panel is part of the desktop. Neither
 new background piece here is approved: the sleep recorder and the rule that
@@ -138,7 +138,7 @@ charge-limit pills (60, 80, Full) through `haseen battery limit` (plan 060).
 - `haseen battery status --shell` prints `sleep_*` keys (`sleep_lines`,
   `bin/haseen-battery-status:168`) for a sleep of 5 minutes or more on
   battery; the panel adds a "Last sleep" row (`Panel.qml:61`), in the warning
-  colour when s2idle spent under 80% in the deepest state (Omarchy's
+  color when s2idle spent under 80% in the deepest state (Omarchy's
   `isLowS0ix` threshold).
 
 ### Health

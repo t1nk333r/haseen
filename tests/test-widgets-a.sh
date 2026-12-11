@@ -44,7 +44,7 @@ done
 # --- theme, resource and flag rules -------------------------------------------
 dirs=()
 for id in "${WIDGETS_A[@]}"; do dirs+=("$PLUGINS/$id"); done
-assert_eq "no hex colour literals" "" \
+assert_eq "no hex color literals" "" \
     "$(grep -rnE '#[0-9a-fA-F]{3,8}\b' "${dirs[@]}" --include='*.qml' --include='*.js' || true)"
 # Bar widgets use barForeground for normal text (transparent bar, plan 015);
 # Theme.foreground belongs to panels and hover popups.
@@ -183,7 +183,7 @@ Window {
         eq("plus occupied", [1, 2, 3, 4, 5, 7, 10], W.workspaceIds([{ id: 10, monitor: "eDP-1" }, { id: 7, monitor: "eDP-1" }, { id: 3, monitor: "eDP-1" }, { id: 12, monitor: "eDP-1" }, { id: -98, monitor: "eDP-1" }], 5, "eDP-1", false));
         eq("other monitor filtered", [1, 2], W.workspaceIds([{ id: 6, monitor: "DP-1" }], 2, "eDP-1", false));
         eq("allMonitors", [1, 2, 6], W.workspaceIds([{ id: 6, monitor: "DP-1" }], 2, "eDP-1", true));
-        eq("10 labelled 0", "0", W.label(10));
+        eq("10 labeled 0", "0", W.label(10));
         eq("special name", "scratchpad", W.specialName("special:scratchpad"));
         eq("lua focus", "hl.dsp.focus({ workspace = \"3\" })", W.focusCommand("3", true));
         eq("legacy focus", "workspace 3", W.focusCommand("3", false));

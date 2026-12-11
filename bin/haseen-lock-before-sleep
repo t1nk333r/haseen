@@ -2,7 +2,7 @@
 # haseen:summary Lock the screen before the machine sleeps (runs as haseen-sleep-lock.service)
 # haseen:hidden
 #
-# Behaviour from omarchy bin/omarchy-system-sleep-monitor and
+# Behavior from omarchy bin/omarchy-system-sleep-monitor and
 # omarchy-system-sleep-lock (MIT, David Heinemeier Hansson): watch logind's
 # PrepareForSleep, lock before the machine goes down, so a lid opened later
 # shows the lock screen and never the desktop.

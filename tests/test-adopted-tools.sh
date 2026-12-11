@@ -83,12 +83,12 @@ for id in "${IDS[@]}"; do
     dir="$PLUGINS/$id"
     assert_eq "$id is off by default (in no default section or service)" "false" \
         "$(jq --arg id "$id" '[.bar.left, .bar.center, .bar.right, .services] | add | index($id) != null' "$DEFAULT")"
-    assert_eq "$id keeps the upstream licence" "MIT License" "$(head -n1 "$dir/LICENSE")"
+    assert_eq "$id keeps the upstream license" "MIT License" "$(head -n1 "$dir/LICENSE")"
     assert_contains "$id records its upstream" "$(cat "$dir/UPSTREAM.md")" "plan \`plans/096-adopt-tools-forks.md\`"
     assert_contains "NOTICE.md lists $id" "$(cat "$REPO/NOTICE.md")" "share/haseen/shell/plugins/$id/"
     assert_contains "CLAUDE.md records the owner's adoption of $id" "$ADOPTED_096" "$id"
     for f in "$dir"/*.qml; do
-        # An adapted file names its upstream and licence; a file written for
+        # An adapted file names its upstream and license; a file written for
         # the port says it holds no upstream code.
         assert_eq "${f#"$PLUGINS"/}: says where it comes from" "1" "$(head -n12 "$f" | grep -cE 'MIT|no upstream code' | sed 's/^[1-9][0-9]*$/1/')"
     done
@@ -281,7 +281,7 @@ assert_contains "the answer runs in its own scope, argv intact" "$OUTPUT" "DRYRU
 assert_eq "no request directory is left behind" "" "$(find "$XDG_RUNTIME_DIR" -name 'haseen-browser.*' -print)"
 stub qs 'req=$7; done=$(jq -r .doneFile "$req"); printf "x\n" 1<>"$done"; echo $$'
 capture env DRY_RUN=true haseen browser picker https://example.com
-assert_status "a cancelled pick" 0 "$STATUS"
+assert_status "a canceled pick" 0 "$STATUS"
 assert_not_contains "opens nothing" "$OUTPUT" "DRYRUN: exec"
 stub qs 'exit 1'
 capture env DRY_RUN=true haseen browser picker https://example.com

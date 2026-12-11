@@ -192,7 +192,7 @@ function gamePatterns(list) {
 }
 
 // Is the focused window a game? Only a real fullscreen counts (Hyprland's
-// fullscreen mode bit 2; 1 is maximised), as haseen.pager decides it.
+// fullscreen mode bit 2; 1 is maximized), as haseen.pager decides it.
 function isGame(patterns, appClass, fullscreen) {
     if ((Number(fullscreen) & 2) === 0)
         return false;

@@ -7,7 +7,7 @@
 #   bin/omarchy-theme-set-templates  template renderer (one awk pass)
 #   bin/omarchy-theme-set            staging dir, installed-theme denylist
 #   bin/omarchy-theme-osc            foot retint via OSC sequences
-#   bin/omarchy-theme-set-gnome      GTK colour scheme + Adwaita/Adwaita-dark
+#   bin/omarchy-theme-set-gnome      GTK color scheme + Adwaita/Adwaita-dark
 #   bin/omarchy-git-url-check        git URL refusal rules
 # The colors.toml format and the template syntax ({{ key }}, {{ key_strip }},
 # {{ key_rgb }}, {{ mix… }}, {{ hypr_gradient… }}, {{ gradient_start… }},
@@ -31,7 +31,7 @@ THEME_BACKGROUND_LINK="$THEME_CURRENT_DIR/background"
 # path (plan 106, after Omarchy b63374f38, #7718).
 THEME_BG_MEMORY_DIR="$HASEEN_USER_STATE/theme-backgrounds"
 # The names a background candidate may have, in any case: theme_backgrounds
-# lists only these, and a remembered one is honoured only with one (plan 111).
+# lists only these, and a remembered one is honored only with one (plan 111).
 THEME_BG_EXTS=(jpg jpeg png webp gif bmp)
 # haseen's own theme (plan 066): HANCORE's Greek Noir with the owner's "akane"
 # border wipe. The akane images are not shipped (no known license); `theme
@@ -67,19 +67,19 @@ THEME_FONT_FILE="$HASEEN_USER_CONFIG/font"
 # *.lua is staged at all; each terminal config names the program the terminal
 # launches; vscode.json names an extension (arbitrary JavaScript). Shell
 # scripts and anything carrying an exec bit are dropped too: nothing in a theme
-# has a reason to be executable. Everything else is colour and is kept.
+# has a reason to be executable. Everything else is color and is kept.
 #
 # Adding a template for another terminal, or another editor that loads code,
-# means adding it here or to THEME_COLOUR_ONLY below; tests/test-theme.sh fails
+# means adding it here or to THEME_COLOR_ONLY below; tests/test-theme.sh fails
 # on a template output that is in neither list.
-# fonts.conf is here rather than in the colour-only list: fontconfig's
+# fonts.conf is here rather than in the color-only list: fontconfig's
 # <include> reads any path, so a stranger's theme could pull a file of its own
 # choosing into every application's font configuration.
 THEME_INSTALLED_DENIED=(alacritty.toml foot.ini fonts.conf ghostty.conf kitty.conf vscode.json)
-# Template outputs reviewed as pure data (colours, sizes, font names).
-THEME_COLOUR_ONLY=(btop.theme gtk.css shell.json yazi.toml)
+# Template outputs reviewed as pure data (colors, sizes, font names).
+THEME_COLOR_ONLY=(btop.theme gtk.css shell.json yazi.toml)
 
-# Defaults for the non-colour shell tokens. A theme may set any of these in its
+# Defaults for the non-color shell tokens. A theme may set any of these in its
 # colors.toml; the value then wins, like every other key.
 declare -gA THEME_TOKEN_DEFAULTS=(
     [font_family]="Inter"
@@ -145,7 +145,7 @@ theme_current_name() {
 
 declare -gA THEME_COLORS=()
 
-# _theme_mix START END AMOUNT — REPLY = blend of two #rrggbb colours. AMOUNT is a
+# _theme_mix START END AMOUNT — REPLY = blend of two #rrggbb colors. AMOUNT is a
 # fraction (0.35), a percentage (35%) or a bare number over 1 (35). Integer
 # parts-per-million arithmetic, rounded half up like Omarchy's awk.
 _theme_mix() {
@@ -312,8 +312,8 @@ theme_colors_load() {
     return 0
 }
 
-# _theme_contrast A B — REPLY = WCAG contrast ratio of two #rrggbb colours,
-# times 100 (integer), or empty when either is not a hex colour.
+# _theme_contrast A B — REPLY = WCAG contrast ratio of two #rrggbb colors,
+# times 100 (integer), or empty when either is not a hex color.
 _theme_contrast() {
     REPLY=""
     [[ $1 =~ ^#[0-9A-Fa-f]{6}$ && $2 =~ ^#[0-9A-Fa-f]{6}$ ]] || return 1
@@ -328,7 +328,7 @@ _theme_contrast() {
 # shell_selection is `selection` pulled toward the background until
 # foreground text on it reaches 4.5:1 (WCAG AA); a selection that already
 # reads well is kept as is. Themes often pick a bright accent for `selection`
-# (haseen: orange under light grey, 2.3:1), since terminals pair it with their
+# (haseen: orange under light gray, 2.3:1), since terminals pair it with their
 # own selection_foreground. No template reads shell_selection: the shell's
 # selected fill is shell.json's 18 % foreground mix since plan 115, not
 # `selection`. Its one reader is `omarchy-theme-color --all` (plan 093), so it
@@ -603,7 +603,7 @@ theme_render_templates() {
     for ((i = 1; i < ${#pairs[@]}; i += 2)); do
         grep -q '{{' "${pairs[i]}" && warn "unrendered placeholder left in ${pairs[i]##*/}"
     done
-    # The user's font goes after the colours of each terminal config rendered
+    # The user's font goes after the colors of each terminal config rendered
     # here (a theme-shipped config is left alone). The include sits after the
     # user's own [main] font in the seeded foot.ini, so this one wins.
     if [[ -n $font ]]; then
@@ -736,7 +736,7 @@ theme_swap() {
 # theme_link_gtk — GTK 3 and GTK 4 (libadwaita apps included) load
 # $XDG_CONFIG_HOME/gtk-{3,4}.0/gtk.css at user priority, above libadwaita's
 # palette and an app's own stylesheet. Each is written once with an @import
-# of the rendered current/theme/gtk.css, so every later theme set recolours
+# of the rendered current/theme/gtk.css, so every later theme set recolors
 # newly started GTK apps. An existing gtk.css (or link) is the user's: left
 # as it is. An absolute path, because GTK CSS has no ~ or $HOME.
 theme_link_gtk() {
@@ -761,7 +761,7 @@ EOF
 # neovim.lua (omarchy-nvim-setup) and ships omarchy-theme-hotreload.lua plus
 # all-themes.lua beside it. lazy.nvim's change detection stats every spec file
 # every 2 s, following the link, and fires `User LazyReload` when one changed;
-# the hot-reload plugin answers it by applying the new colourscheme, and
+# the hot-reload plugin answers it by applying the new colorscheme, and
 # all-themes.lua keeps every theme's plugin installed so that works offline.
 # haseen links its own copies of the three (share/haseen/default/nvim/).
 # haseen.nvim (`haseen setup nvim`, plan 065) is a plain lazy.nvim config;
@@ -782,8 +782,8 @@ theme_nvim_lazyvim() {
 }
 
 # theme_nvim_haseen — nvim's config is haseen.nvim: lua/plugins holds haseen's
-# colourscheme bridge (a dangling link from another prefix counts too), which
-# disables the LazyVim entry and applies its colourscheme.
+# colorscheme bridge (a dangling link from another prefix counts too), which
+# disables the LazyVim entry and applies its colorscheme.
 theme_nvim_haseen() {
     [[ -L $THEME_NVIM_PLUGINS/$THEME_NVIM_BRIDGE || -e $THEME_NVIM_PLUGINS/$THEME_NVIM_BRIDGE ]]
 }
@@ -961,7 +961,7 @@ theme_remember_background() {
 # when it is still there (theme_remember_background), else keep the current
 # one when it belongs to this theme, else the first candidate; no candidate
 # removes the link (the background service then paints the theme background
-# colour).
+# color).
 theme_link_background() {
     local current first bg remembered
     current="$(readlink "$THEME_BACKGROUND_LINK" 2>/dev/null || true)"
@@ -987,7 +987,7 @@ theme_background_active() {
 }
 
 # theme_background_shown — the image swaybg shows now: the --image argument
-# of the background service's main process. Nothing when it shows a colour,
+# of the background service's main process. Nothing when it shows a color,
 # is not running or systemd does not answer.
 theme_background_shown() {
     local pid cmdline arg prev=""
@@ -1171,14 +1171,14 @@ theme_lock_screen() {
 # theme_lock_background_render [WxH [SCALE]] — blur the image current/background
 # shows into THEME_LOCK_BACKGROUND, at the size given or the largest
 # monitor's. Nothing to do when the record already names that image; no
-# image removes the old picture, so the lock shows the flat colour.
+# image removes the old picture, so the lock shows the flat color.
 #
 # The blur approximates MultiEffect's: blurMax 128 times (1 + blurMultiplier
 # 1.25) reaches a radius of about 288 logical pixels, a Gaussian of sigma
 # about a third of that. It runs on an eighth of the picture (sigma 12 at
 # scale 1) and is scaled back up, which looks the same for a blur this wide
 # and takes a third of a second on a 4K image instead of seconds. Contrast
-# -0.08 pulls every channel 8 % towards the middle grey: c * 0.92 + 0.04.
+# -0.08 pulls every channel 8 % toward the middle gray: c * 0.92 + 0.04.
 theme_lock_background_render() {
     local key="" width height scale sigma tmp lock src ext input
     key="$(theme_lock_background_key "$THEME_BACKGROUND_LINK")" || key=""
@@ -1256,7 +1256,7 @@ theme_lock_background_render() {
 # change's own transition is never slowed. Only where a session can lock
 # (WAYLAND_DISPLAY or HYPRLAND_INSTANCE_SIGNATURE set): from a TTY, a test
 # sandbox or a migration's headless theme set, the lock shows the flat
-# colour until the next change or `haseen theme bg blur`. HASEEN_LOCK_BLUR=0
+# color until the next change or `haseen theme bg blur`. HASEEN_LOCK_BLUR=0
 # turns it off.
 theme_lock_background_refresh() {
     [[ ${HASEEN_LOCK_BLUR:-1} != 0 && ${HASEEN_THEME_HEADLESS:-0} != 1 ]] || return 0

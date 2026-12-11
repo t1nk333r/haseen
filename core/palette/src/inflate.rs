@@ -1,4 +1,4 @@
-// Ported from Go (Copyright 2009 The Go Authors; BSD-3-Clause, the licence
+// Ported from Go (Copyright 2009 The Go Authors; BSD-3-Clause, the license
 // in core/palette/LICENSE-GO).
 //! zlib (RFC 1950) and DEFLATE (RFC 1951) decompression for PNG, pulled a
 //! byte at a time from a source so the PNG reader can feed it IDAT chunks as

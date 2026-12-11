@@ -227,7 +227,7 @@ test("windscribeCurrentKey finds the region behind the connected server", () => 
   eq(Windscribe.windscribeCurrentKey(unknown, regions), "")
 })
 
-// Two overlapping invocations lose both answers, so the backend serialises its
+// Two overlapping invocations lose both answers, so the backend serializes its
 // calls — but the user at a terminal is outside that queue, and what comes back
 // then is a refusal rather than a reading.
 test("isWindscribeCliLocked spots the refusal a second invocation gets", () => {

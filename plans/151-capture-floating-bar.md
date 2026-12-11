@@ -16,7 +16,7 @@
 
 ## Problem
 
-Plan 150 drew haseen.capture as a panel card under the bar, with a labelled
+Plan 150 drew haseen.capture as a panel card under the bar, with a labeled
 button per choice and one row per setting. The owner preferred the look of
 the DMS toolbar they had used, a floating bar near the bottom of the screen,
 drawn in the theme. That plugin has no license (plan 052), so its look can be
@@ -43,7 +43,7 @@ followed but none of its code taken; this is written from its screenshots.
   A click anywhere else closes the toolbar. Escape and B close the card
   first, then the toolbar. The `center` and `bar` placements show the same
   bar inside a panel card.
-- **Theme**: every colour is a Theme token: `popups` for the bar, card and
+- **Theme**: every color is a Theme token: `popups` for the bar, card and
   hint, `accent` for the capture button, `urgent` for the recording dot, and
   the control states through `PanelButton` and `PanelSwitch`. The text is in
   the theme's font. A new `shape` setting picks `pill` (the default: fully
@@ -90,7 +90,7 @@ followed but none of its code taken; this is written from its screenshots.
 
 - **Copy the original's QML.** It has no license; only its look is followed.
 - **A frosted-glass background like the original's.** Blur is not allowed
-  (architecture §6). The bar uses the theme's `popups` colours and alpha
+  (architecture §6). The bar uses the theme's `popups` colors and alpha
   instead.
 - **Tooltips on the icon buttons.** haseen's panels show hints in their own
   text, not in tooltips (`PanelButton.qml:1-4`). The hint pill names the
@@ -100,5 +100,5 @@ followed but none of its code taken; this is written from its screenshots.
   switches.** How a capture is saved and shown is `haseen capture`'s to
   decide (Omasnap, plan 107); a second set of switches here could disagree
   with it.
-- **Keep the labelled panel as the default and add the bar as an option.**
+- **Keep the labeled panel as the default and add the bar as an option.**
   The owner asked for the bar. The other placements stay as settings.

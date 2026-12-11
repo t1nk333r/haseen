@@ -17,7 +17,7 @@ Item {
     readonly property var barApi: api
     property var _cancelLoad: null
     property bool _destroying: false
-    property bool _catalogueClaimed: false
+    property bool _catalogClaimed: false
     // Upstream hands a panel entry no surface, so one that builds its own
     // window is loaded outside the native popup and keeps its own geometry.
     readonly property bool selfWindowed: kind === "panel" && Compat.Runtime.panelSelfWindowed(pluginId)
@@ -182,8 +182,8 @@ Item {
             try {
                 const declarations = Host.propertiesFor(url, null, host);
                 if (declarations.barWidgetRegistry && declarations.barWidgetRegistry.writable) {
-                    candidates.barWidgetRegistry = Compat.Runtime.acquireCatalogue(host);
-                    _catalogueClaimed = true;
+                    candidates.barWidgetRegistry = Compat.Runtime.acquireCatalog(host);
+                    _catalogClaimed = true;
                 }
             } catch (e) {
                 const id = pluginId, message = "omarchy: " + String(e);
@@ -219,6 +219,6 @@ Item {
         // context its functions and bindings were created in.
         if (widget) { Compat.Runtime.unregisterWidget(pluginId, widget); widget.destroy(); widget = null; }
         if (_cancelLoad) _cancelLoad();
-        if (_catalogueClaimed) Compat.Runtime.releaseCatalogue(host);
+        if (_catalogClaimed) Compat.Runtime.releaseCatalog(host);
     }
 }

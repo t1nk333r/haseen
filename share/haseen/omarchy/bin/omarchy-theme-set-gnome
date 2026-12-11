@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# omarchy-theme-set-gnome — GTK's colour scheme, the Adwaita/Adwaita-dark GTK 3
+# omarchy-theme-set-gnome — GTK's color scheme, the Adwaita/Adwaita-dark GTK 3
 # theme and the icon theme for the current haseen theme's mode. `haseen theme
 # set` does the same in theme-lib.sh theme_post_set; this serves Omarchy's
 # direct callers. Adapted from Omarchy bin/omarchy-theme-set-gnome (MIT,

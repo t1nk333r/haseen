@@ -16,7 +16,7 @@ import qs.Compat as Compat
 //   { "x": 24, "y": 24, "anchorX": "start|center|end", "anchorY": …,
 //     "width": 300, "height": 520, "screens": ["eDP-1"] }
 // x/y are offsets from the anchored edge (DMS's DesktopWidgetGeometry rule);
-// without them the widget is centred, and without width/height it takes the
+// without them the widget is centered, and without width/height it takes the
 // size the plugin asks for. `screens` lists output names; absent, empty or
 // ["all"] means every screen. Nothing starts before the plugin's
 // startupCheck passes (DmsStartupGate).

@@ -28,7 +28,7 @@
     "one": "Click to run %1 pending migration.",
     "other": "Click to run %1 pending migrations."
   },
-  "Colour copied": "Colour copied",
+  "Color copied": "Color copied",
   "Copied %1 so an agent can edit it": "Copied %1 so an agent can edit it",
   "Copied text from the selection": "Copied text from the selection",
   "Copied the text in the selection": "Copied the text in the selection",
@@ -105,7 +105,7 @@
   "Stop it as you started it: PRINT then Space, or the controller's Guide button": "Stop it as you started it: PRINT then Space, or the controller's Guide button",
   "Swipes and pinches work again.": "Swipes and pinches work again.",
   "The copy in %1 now wins over haseen's updates.": "The copy in %1 now wins over haseen's updates.",
-  "The current theme's colours go into the boot image first.": "The current theme's colours go into the boot image first.",
+  "The current theme's colors go into the boot image first.": "The current theme's colors go into the boot image first.",
   "Touchpad disabled": "Touchpad disabled",
   "Touchpad enabled": "Touchpad enabled",
   "Touchpad gestures off": "Touchpad gestures off",

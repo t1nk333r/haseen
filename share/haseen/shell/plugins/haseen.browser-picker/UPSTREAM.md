@@ -1,7 +1,7 @@
 # UPSTREAM — haseen.browser-picker
 
 `haseen.browser-picker` is a port of **omarchy-browser-picker**, MIT,
-Copyright (c) 2026 K53N0. `LICENSE` here is the upstream licence, unchanged.
+Copyright (c) 2026 K53N0. `LICENSE` here is the upstream license, unchanged.
 
 | | |
 |---|---|
@@ -32,7 +32,7 @@ Copyright (c) 2026 K53N0. `LICENSE` here is the upstream licence, unchanged.
 
 ## Upstream since 680ad11 (plan 226)
 
-Each of upstream's six commits, ported as behaviour onto haseen's code, not
+Each of upstream's six commits, ported as behavior onto haseen's code, not
 as files:
 
 - `1cdbbb1` (no write before the files load): `Service.qml` writes the

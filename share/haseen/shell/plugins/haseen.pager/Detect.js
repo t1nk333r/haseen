@@ -41,12 +41,12 @@ var NEAR_AFTER = 72
 
 // "Code" is also half a product name - Claude Code, VS Code, Xcode - and those
 // arrive dozens of times a day here. When the word is preceded by a
-// capitalised word it is a name, not an instruction, and the build number
+// capitalized word it is a name, not an instruction, and the build number
 // after it is not something to paste into a login box. Only "code" gets this
 // treatment: "Uber PIN" is a real PIN, and no product is called Something OTP.
 function isProductName(t, at, word) {
   if (String(word).toLowerCase() !== "code") return false
-  // A product capitalises it - "Claude Code", "VS Code". An instruction does
+  // A product capitalizes it - "Claude Code", "VS Code". An instruction does
   // not - "use code SAVE20". That one letter is the whole difference.
   if (word[0] !== word[0].toUpperCase()) return false
   var before = t.slice(Math.max(0, at - 20), at).match(/([A-Za-z][\w.]*)\s+$/)

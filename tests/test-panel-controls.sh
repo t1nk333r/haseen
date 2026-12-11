@@ -291,7 +291,7 @@ ShellRoot {
                 break;
             }
             case 1:
-                // Not before the colour's own 60 ms fade has ended.
+                // Not before the color's own 60 ms fade has ended.
                 if (S.since() < 300) break;
                 S.r.action.hot = S.col(action.color) === S.col(Theme.hoverFillFor(Theme.foreground, Theme.foreground));
                 S.r.action.outlined = [outline.color.a, S.col(outline.border.color) === S.col(Theme.hoverBorderFor(Theme.accent, Theme.accent)), S.col(S.textOf(outline, "o").color) === S.col(Theme.accent)];
@@ -336,7 +336,7 @@ ShellRoot {
                 // The bar: a panel a key opens hangs under its widget.
                 const slot = strip.slots["fixture.w"], c = slot.mapToItem(null, slot.width / 2, slot.height / 2);
                 const o = strip.openerFor("fixture.w");
-                S.r.bar = { ids: strip.barIds(), centre: o ? o.centre : null, expect: c.x, id: o ? o.id : null,
+                S.r.bar = { ids: strip.barIds(), center: o ? o.center : null, expect: c.x, id: o ? o.id : null,
                     none: strip.openerFor("fixture.none"), position: o ? o.position : null,
                     home: [Placement.home("fixture.w", {}, strip.barIds()), Placement.home("fixture.cal", { "fixture.cal": "fixture.w" }, strip.barIds()), Placement.home("fixture.cal", {}, strip.barIds())] };
                 // The card: open.
@@ -512,7 +512,7 @@ QML
     assert_eq "action button: square, odd, 23 px at base 12" "[23,23,1]" "$(g .action.size)"
     assert_eq "borderless and clear at rest" "0" "$(g .action.rest)"
     assert_eq "the hover-cursor fill under a cursor" "true" "$(g .action.hot)"
-    assert_eq "urgent hovers in the urgent colour" "true" "$(g .action.urgentHover)"
+    assert_eq "urgent hovers in the urgent color" "true" "$(g .action.urgentHover)"
     assert_eq "outlined: no fill, an accent outline and glyph (Omarchy 4.6)" "[0,true,true]" "$(g .action.outlined)"
     assert_eq "disabled dims the glyph" "true" "$(g .action.offGlyph)"
     # PanelToolTip.
@@ -538,7 +538,7 @@ QML
     assert_eq "an icon widens a pill" "yes" "$(jq -r 'if .pills[1] > .pills[0] then "yes" else "no" end' <<<"$R")"
     # The bar measures the widget a key-opened panel hangs under.
     assert_eq "the widget is on the bar" '["fixture.w"]' "$(g .bar.ids)"
-    assert_eq "openerFor measures it as a press would" "$(g .bar.expect)" "$(g .bar.centre)"
+    assert_eq "openerFor measures it as a press would" "$(g .bar.expect)" "$(g .bar.center)"
     assert_eq "with its id and edge" '"fixture.w" "top"' "$(g .bar.id) $(g .bar.position)"
     assert_eq "a widget not on the bar has no opener" "null" "$(g .bar.none)"
     assert_eq "home: the same id, a taught widget, else none" '["fixture.w","fixture.w",""]' "$(g .bar.home)"

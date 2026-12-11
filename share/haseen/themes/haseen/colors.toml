@@ -1,7 +1,7 @@
 # haseen: haseen's own theme and the default for new installs. It derives
 # from HANCORE's Greek Noir (MIT, see LICENSE and UPSTREAM.md) as the owner
 # runs it on luna, with the "akane" active-border wipe (border_wipe below). `mode`
-# added by haseen (luminance gives the same answer); every colour is
+# added by haseen (luminance gives the same answer); every color is
 # byte-identical to luna's copy.
 mode = "dark"
 

@@ -1,5 +1,5 @@
-// Colour arithmetic for derived text colours (Theme.subtle, Theme.over).
-// Pure: colours are { r, g, b } in 0..1, which a QML color already is, so
+// Color arithmetic for derived text colors (Theme.subtle, Theme.over).
+// Pure: colors are { r, g, b } in 0..1, which a QML color already is, so
 // the tests run this file under the Qt JS engine with the rendered tokens of
 // every stock theme and get the numbers the shell draws.
 .pragma library
@@ -30,7 +30,7 @@ function luminance(c) {
     return 0.2126 * channel(c.r) + 0.7152 * channel(c.g) + 0.0722 * channel(c.b);
 }
 
-// WCAG 2 contrast ratio of two opaque colours, 1..21.
+// WCAG 2 contrast ratio of two opaque colors, 1..21.
 function ratio(a, b) {
     var la = luminance(a), lb = luminance(b);
     return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);

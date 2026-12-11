@@ -28,7 +28,7 @@ at this plan's commit.
   the rest of `/etc/pacman.d` or `/etc/pacman.conf*`. Each member is judged
   where it physically lands in both transaction views, through host links and
   links in the same transaction, case-insensitively, with path spellings
-  normalised; directory headers of those directories and their parents pass
+  normalized; directory headers of those directories and their parents pass
   (`share/haseen/layers/vapt/metadata.py:1380-1413` in `audit_archives`,
   `pacman_gpgdir` at `:4595`). Test: `tests/test-vapt-oniomarchy-transactions.sh`
   "nothing lands in the GPGDir" (:121) and the `refused_payload` cases
@@ -245,7 +245,7 @@ at this plan's commit.
 - **Shadowed QML built-ins.** Panel properties named `scale` and `state`
   and a function `move()` shadowed built-in members; they are now
   `textScale`, `kind` and `moveBy` (`ActionButton.qml`, `StateMessage.qml`,
-  `Inventory.qml`). No behavioural test.
+  `Inventory.qml`). No behavioral test.
 - **The menu and the panel imported each other's files.** The menu imported
   the panel's `Model.js`, the panel the menu's `MenuModel.js`, so the menu
   failed to load without the panel's directory. Fix: JSON validation moved to

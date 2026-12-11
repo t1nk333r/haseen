@@ -77,7 +77,7 @@ omarchy-audio-sink-availability	port	-	prints each sink and whether it can be pi
 omarchy-audio-source-switch	port	-	moves the media keys to the next or previous player
 omarchy-audio-tuning	translate	haseen-audio-tuning	Omarchy's speaker-tuning verbs on haseen audio tuning
 omarchy-bar	translate	-	Omarchy's bar verbs on haseen bar position, transparent, add and move, and plugin settings
-omarchy-bar-text-color	shim	haseen-bar-text-color	prints the bar text colour that reads best on the wallpaper
+omarchy-bar-text-color	shim	haseen-bar-text-color	prints the bar text color that reads best on the wallpaper
 omarchy-battery-limit	translate	haseen-battery-limit	status, on (80%), off, once and toggle through haseen battery limit; once caps again when full or unplugged (plan 213)
 omarchy-battery-low	port	haseen-notification-send	warns of a low battery and runs the battery-low hooks
 omarchy-battery-present	port	-	exits 0 when a battery is present
@@ -249,7 +249,7 @@ omarchy-hyprland-monitor-identity	shim	haseen-hardware-monitor identity	prints t
 omarchy-hyprland-monitor-internal	translate	haseen-hardware-laptop-display	turns the laptop display on, off or over, or recovers it
 omarchy-hyprland-monitor-internal-mirror	translate	haseen-hardware-mirror-display	mirrors the laptop display, extends again, or recovers
 omarchy-hyprland-monitor-laptop	port	-	prints the built-in laptop display's name
-omarchy-hyprland-monitor-layout	shim	haseen-hardware-monitor layout	places monitors in one step and keeps each position for its physical monitor, or moves the neighbours of one that changed size (haseen hardware monitor layout)
+omarchy-hyprland-monitor-layout	shim	haseen-hardware-monitor layout	places monitors in one step and keeps each position for its physical monitor, or moves the neighbors of one that changed size (haseen hardware monitor layout)
 omarchy-hyprland-monitor-modeless	port	-	exit 0 when an enabled monitor has no mode (0x0)
 omarchy-hyprland-monitor-persist	translate	haseen-hardware-monitor	keeps a monitor's scale, mode, position and rotation for its physical monitor without applying them (haseen hardware monitor save)
 omarchy-hyprland-monitor-resolution	translate	haseen-hardware-monitor	shows or sets a monitor's resolution from the ones it lists, kept for its physical monitor (haseen hardware monitor set OUTPUT --mode)
@@ -287,16 +287,16 @@ omarchy-icons-set	translate	-	original succeeds, since it is what haseen shows; 
 omarchy-icons-switcher	refuse	none: haseen's launcher shows each app's own icon	It opens Omarchy's icon set picker in Omarchy's shell.
 omarchy-icons-update	inert	-	it pulls the icon sets cloned with git, and haseen has none
 omarchy-input-method	translate	-	cycle switches fcitx5 between English and Arabic; status prints the input method
-omarchy-install-ai-chatgpt	shim	haseen-install app chatgpt	installs the ChatGPT (Codex) desktop app from haseen's catalogue
+omarchy-install-ai-chatgpt	shim	haseen-install app chatgpt	installs the ChatGPT (Codex) desktop app from haseen's catalog
 omarchy-install-ai-claude	translate	haseen-install	installs claude-desktop (repositories first, the AUR last) and opens it
 omarchy-install-ai-cli	translate	haseen-install aur	installs a coding agent's CLI (repositories first, the AUR last); --check and --package answer as Omarchy's
 omarchy-install-ai-herdr	refuse	haseen layer apply omarchy-repo (herdr, the terminal multiplexer)	It downloads and runs Herdr's own installer script for its desktop app; herdr comes only from Omarchy's repository.
 omarchy-install-ai-hermes	port	-	installs Hermes Desktop with its self-updating runtime, then opens it
 omarchy-install-ai-openclaw	port	-	installs OpenClaw and its Control UI web app, then onboards or opens it
-omarchy-install-ai-t3-code	shim	haseen-install app t3-code	installs T3 Code from haseen's catalogue
+omarchy-install-ai-t3-code	shim	haseen-install app t3-code	installs T3 Code from haseen's catalog
 omarchy-install-and-launch	translate	haseen-install	installs the packages through haseen install, then starts the app
-omarchy-install-app	translate	haseen-install	installs the packages: catalogue apps by id, the rest through haseen install aur
-omarchy-install-browser	translate	haseen-install	installs the browser from haseen's catalogue
+omarchy-install-app	translate	haseen-install	installs the packages: catalog apps by id, the rest through haseen install aur
+omarchy-install-browser	translate	haseen-install	installs the browser from haseen's catalog
 omarchy-install-browser-extensions	refuse	haseen setup cairn	It installs Omarchy's bundled extensions; haseen's browser is Helium with Cairn.
 omarchy-install-camera	port	-	on a Snapdragon, turns on Chromium's PipeWire camera capture; elsewhere nothing
 omarchy-install-chromium-claude	port	-	seeds the Claude extension into Chromium's, Chrome's and Edge's extension directories
@@ -311,17 +311,17 @@ omarchy-install-dictation-hex	translate	haseen-install aur	installs Hex (reposit
 omarchy-install-dictation-superwhisper	refuse	omarchy-install-dictation-voxtype (local dictation)	Superwhisper is a proprietary cloud dictation service whose setup links an Omarchy plugin into ~/.config/omarchy/plugins, which haseen never writes.
 omarchy-install-dictation-voxtype	translate	-	installs Voxtype (omarchy-voxtype-install) and makes it the dictation backend
 omarchy-install-docker-dbs	translate	haseen-install	runs the databases in Docker on 127.0.0.1 through haseen install app
-omarchy-install-editor-emacs	shim	haseen-install app emacs	installs Emacs from haseen's catalogue
-omarchy-install-editor-helix	shim	haseen-install app helix	installs Helix from haseen's catalogue
-omarchy-install-editor-vscode	shim	haseen-install app vscode	installs Visual Studio Code from haseen's catalogue
-omarchy-install-editor-zed	shim	haseen-install app zed	installs Zed from haseen's catalogue
+omarchy-install-editor-emacs	shim	haseen-install app emacs	installs Emacs from haseen's catalog
+omarchy-install-editor-helix	shim	haseen-install app helix	installs Helix from haseen's catalog
+omarchy-install-editor-vscode	shim	haseen-install app vscode	installs Visual Studio Code from haseen's catalog
+omarchy-install-editor-zed	shim	haseen-install app zed	installs Zed from haseen's catalog
 omarchy-install-font	translate	haseen-install	installs the font through haseen install font and switches to it
 omarchy-install-gaming-battlenet	port	haseen-install	installs Battle.net in ~/Games/battlenet under umu-launcher and GE-Proton
 omarchy-install-gaming-geforce-now	port	-	installs GeForce NOW from NVIDIA's Flatpak repository, then opens a browser
 omarchy-install-gaming-gpu-lib32	port	-	installs the 32-bit Vulkan/GL drivers for the GPUs present
-omarchy-install-gaming-heroic	shim	haseen-install app heroic	installs the Heroic Games Launcher from haseen's catalogue
-omarchy-install-gaming-lutris	shim	haseen-install app lutris	installs Lutris from haseen's catalogue
-omarchy-install-gaming-retroarch	shim	haseen-install app retroarch	installs RetroArch from haseen's catalogue
+omarchy-install-gaming-heroic	shim	haseen-install app heroic	installs the Heroic Games Launcher from haseen's catalog
+omarchy-install-gaming-lutris	shim	haseen-install app lutris	installs Lutris from haseen's catalog
+omarchy-install-gaming-retroarch	shim	haseen-install app retroarch	installs RetroArch from haseen's catalog
 omarchy-install-gaming-steam	shim	haseen-install app steam	installs Steam with the gaming layer's 32-bit drivers
 omarchy-install-gaming-tools	translate	haseen-install package	installs MangoHud, Gamescope and GameMode, and adds you to the gamemode group
 omarchy-install-gaming-xbox-cloud	translate	haseen-webapp-install	adds Xbox Cloud Gaming as a web app and opens it
@@ -329,16 +329,16 @@ omarchy-install-gaming-xbox-controllers	shim	haseen-install app xbox-controllers
 omarchy-install-hermes-cli	port	-	installs Hermes Desktop's self-updating runtime for the default agent; --check probes it
 omarchy-install-openclaw-cli	port	-	installs OpenClaw as the self-updating copy in ~/.openclaw; --check probes it
 omarchy-install-preinstalls	refuse	haseen install app ID for each app you want (obsidian, xournalpp, pinta, lazydocker, omacalc), or haseen layer apply desktop	It restores Omarchy's own preinstalled app set (aether, omacut, omawrite and more), which haseen does not ship; haseen installs apps one at a time.
-omarchy-install-service-1password	shim	haseen-install app 1password	installs 1Password from haseen's catalogue
-omarchy-install-service-dropbox	shim	haseen-install app dropbox	installs Dropbox from haseen's catalogue
+omarchy-install-service-1password	shim	haseen-install app 1password	installs 1Password from haseen's catalog
+omarchy-install-service-dropbox	shim	haseen-install app dropbox	installs Dropbox from haseen's catalog
 omarchy-install-service-microsoft	port	haseen-webapp-install	adds Microsoft Outlook, Word, Excel, PowerPoint, Teams and OneDrive as web apps
 omarchy-install-service-nordvpn	shim	haseen-install app nordvpn	installs NordVPN and enables its daemon
 omarchy-install-service-once	translate	haseen-install	installs ONCE, enables its background service and starts its TUI
-omarchy-install-service-signal	shim	haseen-install app signal	installs Signal from haseen's catalogue
-omarchy-install-service-spotify	shim	haseen-install app spotify	installs Spotify from haseen's catalogue
+omarchy-install-service-signal	shim	haseen-install app signal	installs Signal from haseen's catalog
+omarchy-install-service-spotify	shim	haseen-install app spotify	installs Spotify from haseen's catalog
 omarchy-install-service-sunshine	port	haseen-install	installs Sunshine, enables its user unit, opens Moonlight's ports in ufw, adds its admin web app
 omarchy-install-service-tailscale	translate	haseen-install	installs Tailscale, enables tailscaled and adds its admin web app
-omarchy-install-t3code-app	translate	haseen-install app t3-code	stable installs T3 Code from haseen's catalogue; the nightly AppImage is refused
+omarchy-install-t3code-app	translate	haseen-install app t3-code	stable installs T3 Code from haseen's catalog; the nightly AppImage is refused
 omarchy-install-terminal	translate	haseen-install	installs the terminal and makes it the default
 omarchy-install-video-decode	port	-	on a Snapdragon, sets mpv and Chromium up for its video decoder; elsewhere nothing
 omarchy-installed-service-dropbox	port	-	exits 0 when Dropbox is running, else 1
@@ -438,12 +438,12 @@ omarchy-plugin-list	translate	haseen-plugin-list	lists haseen's plugins; --json 
 omarchy-plugin-remove	translate	haseen-plugin-uninstall	removes a plugin of yours from ~/.config/haseen/plugins; refuses Omarchy's and DMS's
 omarchy-plugin-update	translate	haseen-plugin-update	updates pinned plugins; never pulls ~/.config/omarchy/plugins
 omarchy-plugin-validate	port	-	checks a plugin folder against Omarchy's manifest schema
-omarchy-plymouth-current	translate	haseen-plymouth-status	names the theme haseen's boot splash is coloured from
-omarchy-plymouth-list	shim	haseen-theme-list	lists the themes the boot splash can be coloured from
-omarchy-plymouth-preview	refuse	haseen plymouth status	haseen's boot splash is a plymouth script drawn in theme colours; there are no Omarchy splash images to preview.
+omarchy-plymouth-current	translate	haseen-plymouth-status	names the theme haseen's boot splash is colored from
+omarchy-plymouth-list	shim	haseen-theme-list	lists the themes the boot splash can be colored from
+omarchy-plymouth-preview	refuse	haseen plymouth status	haseen's boot splash is a plymouth script drawn in theme colors; there are no Omarchy splash images to preview.
 omarchy-plymouth-reset	translate	haseen-plymouth-set	restores haseen's splash in the current theme; no SDDM theme, haseen uses greetd
-omarchy-plymouth-set	translate	haseen-plymouth-set	checks Omarchy's colours and logo, then sets haseen's splash
-omarchy-plymouth-set-by-theme	translate	haseen-plymouth-set	colours haseen's boot splash from a haseen theme
+omarchy-plymouth-set	translate	haseen-plymouth-set	checks Omarchy's colors and logo, then sets haseen's splash
+omarchy-plymouth-set-by-theme	translate	haseen-plymouth-set	colors haseen's boot splash from a haseen theme
 omarchy-plymouth-switcher	port	haseen-menu-select	picks default or a theme for the boot splash and prints it
 omarchy-power-present	port	-	exits 0 when the machine runs on external power
 omarchy-powerprofiles-floor	refuse	none: haseen sets no CPU frequency floor (System tuning was not adopted)	It holds a CPU frequency floor for logged-in users from Omarchy's root unit.
@@ -590,7 +590,7 @@ omarchy-theme-bg-intro	translate	-	background intros are always off: status exit
 omarchy-theme-bg-next	shim	haseen-theme-bg next	shows the current theme's next background
 omarchy-theme-bg-set	shim	haseen-theme-bg set	shows the given image as the background
 omarchy-theme-bg-switcher	translate	haseen-shell-ipc	opens haseen's background picker, which applies the image you pick
-omarchy-theme-color	port	-	prints a resolved colour of the current haseen theme (--all, --raw, --file)
+omarchy-theme-color	port	-	prints a resolved color of the current haseen theme (--all, --raw, --file)
 omarchy-theme-colors-from-alacritty	port	-	writes a legacy theme's colors.toml from its alacritty.toml
 omarchy-theme-current	translate	haseen-theme-current	prints the current haseen theme's name title-cased, or Unknown
 omarchy-theme-default	translate	-	prints the theme a new haseen user starts on
@@ -603,21 +603,21 @@ omarchy-theme-osc	port	-	prints the escape sequences that put a terminal on a co
 omarchy-theme-refresh	translate	haseen-theme-set	applies the current haseen theme again
 omarchy-theme-remove	port	-	deletes a theme you installed from ~/.config/haseen/themes
 omarchy-theme-set	shim	haseen-theme-set	sets the haseen theme
-omarchy-theme-set-browser	port	-	sets Chromium-family browsers' policy theme colour to the haseen theme's background
+omarchy-theme-set-browser	port	-	sets Chromium-family browsers' policy theme color to the haseen theme's background
 omarchy-theme-set-browser-policy	port	-	writes BrowserThemeColor into the existing Chromium-family managed-policy directories
 omarchy-theme-set-claude	port	-	publishes the haseen theme to Claude Code as custom:haseen
 omarchy-theme-set-fcitx5	port	-	publishes the theme to fcitx5's candidate window
 omarchy-theme-set-foot	port	-	sends the haseen theme's palette to running foot terminals
 omarchy-theme-set-glass	inert	-	it writes see-through backgrounds for glassy windows, which haseen never turns on (no blur)
-omarchy-theme-set-gnome	port	-	sets GNOME's colour scheme, Adwaita variant and icon theme from the haseen theme
+omarchy-theme-set-gnome	port	-	sets GNOME's color scheme, Adwaita variant and icon theme from the haseen theme
 omarchy-theme-set-herdr-app	inert	-	it themes the Herdr desktop app, which haseen does not install
 omarchy-theme-set-herdr-machines	port	-	with theme sync on, sets your theme on your herdr machines over SSH
 omarchy-theme-set-hermes	port	-	publishes the haseen theme as the Hermes skin haseen
-omarchy-theme-set-hunk	port	-	nudges running hunk sessions to repaint in the new colours
+omarchy-theme-set-hunk	port	-	nudges running hunk sessions to repaint in the new colors
 omarchy-theme-set-icons	inert	-	it recolors Omarchy's icon set; haseen shows each app's own icon
 omarchy-theme-set-keyboard	port	-	sets ASUS ROG and Framework 16 keyboard lighting to the haseen theme
-omarchy-theme-set-keyboard-asus-rog	port	-	sets the asusctl aura colour to the haseen theme's keyboard colour
-omarchy-theme-set-keyboard-f16	port	-	sets the Framework 16 QMK keyboard colour to the haseen theme's
+omarchy-theme-set-keyboard-asus-rog	port	-	sets the asusctl aura color to the haseen theme's keyboard color
+omarchy-theme-set-keyboard-f16	port	-	sets the Framework 16 QMK keyboard color to the haseen theme's
 omarchy-theme-set-keyboard-razer	port	-	sets a Razer laptop keyboard's color from the theme's keyboard.rgb
 omarchy-theme-set-obsidian	port	-	publishes the haseen theme to every Obsidian vault as the theme haseen
 omarchy-theme-set-pi	port	-	publishes the haseen theme to the Pi coding agent as the theme haseen
@@ -676,7 +676,7 @@ omarchy-update-status	inert	-	it refreshed the update widget of Omarchy's shell;
 omarchy-update-stay-awake	port	haseen-toggle-idle	blocks sleep and turns idle off during an update, undoing only what it set
 omarchy-update-system-pkgs	port	-	upgrades system packages with pacman -Syu as root, without Omarchy's overwrite policy
 omarchy-update-system-pkgs-when-conflicted	refuse	haseen update (resolve the file or package conflict pacman reports by hand)	It moves files of Omarchy's own packages aside to force their upgrade; haseen never rewrites Omarchy's packages.
-omarchy-update-time	shim	haseen-time sync	resynchronises the clock (NTP)
+omarchy-update-time	shim	haseen-time sync	resynchronizes the clock (NTP)
 omarchy-update-user-notify	shim	haseen-migrate-notify	notifies about pending haseen migrations
 omarchy-upgrade-to-quattro	refuse	none: haseen replaces Omarchy and never installs Omarchy's packages	It rewrites pacman.conf and the mirrorlist, removes Limine configs and installs omarchy and omarchy-settings, which haseen never does.
 omarchy-version	translate	-	prints haseen's version (haseen --version); exit 1 when unknown

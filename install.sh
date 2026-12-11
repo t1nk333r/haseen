@@ -121,7 +121,7 @@ UNIT_DIR="$PREFIX/lib/systemd/user"
 APP_DIR="$PREFIX/share/applications"
 # The app icon for menus and notifications (`notify-send -i haseen`): the
 # selected mark (haseen branding mark), the full one in the theme's accent and
-# the symbolic one in currentColor, which GTK recolours.
+# the symbolic one in currentColor, which GTK recolors.
 ICON_DIR="$PREFIX/share/icons/hicolor"
 
 # Defaults that have to sit where XDG looks for them, not inside share/haseen:

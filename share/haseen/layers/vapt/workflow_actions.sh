@@ -55,7 +55,7 @@ vapt_exposure_consent() {
         warn 'exposure consent needs an interactive terminal; nothing started'
         return 1
     fi
-    confirm "$1" || { warn 'cancelled; no foreground action'; return 1; }
+    confirm "$1" || { warn 'canceled; no foreground action'; return 1; }
 }
 vapt_interactive() { [[ -t 0 ]]; }
 
@@ -103,7 +103,7 @@ vapt_service_action() {
         [[ -z $expected_fragment ]] || terminal_args+=(--expect-fragment "$expected_fragment")
         $ASSUME_YES && terminal_args+=(--yes)
         in_floating_terminal "${terminal_args[@]}" || return $?
-        confirm "Accept exposure uncertainty and $verb $unit?" || { warn 'cancelled; no service operation'; return 1; }
+        confirm "Accept exposure uncertainty and $verb $unit?" || { warn 'canceled; no service operation'; return 1; }
     fi
     second="$(vapt_actions service-plan "$service")" || return 1
     [[ $first == "$second" ]] || { warn 'service state/FragmentPath changed during review; no operation'; return 1; }
@@ -219,7 +219,7 @@ vapt_ca_action() {
         local terminal_args=(remove "$operand")
         $ASSUME_YES && terminal_args+=(--yes)
         in_floating_terminal "${terminal_args[@]}"
-        confirm 'Remove this haseen-owned system CA anchor or complete its pending removal?' || { warn 'cancelled; no trust change'; return 1; }
+        confirm 'Remove this haseen-owned system CA anchor or complete its pending removal?' || { warn 'canceled; no trust change'; return 1; }
         vapt_actions ca-remove-check "$fingerprint" >/dev/null || return 1
         vapt_root_exec /usr/bin/python3 -I -S -B "$HASEEN_PATH/layers/vapt/workflow_ca.py" remove "$fingerprint" ;;
     *) usage >&2; return 2 ;;

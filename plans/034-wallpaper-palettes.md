@@ -12,8 +12,8 @@
 
 ## Problem
 
-haseen's themes were hand-written colour sets. A wallpaper could not become a
-theme, which is the one feature every neighbouring shell has.
+haseen's themes were hand-written color sets. A wallpaper could not become a
+theme, which is the one feature every neighboring shell has.
 
 ## Decision
 
@@ -27,7 +27,7 @@ Three generators were on the table and the choice mattered:
   real M3 in process, but C++ in a Go/QML/bash repo, and the same role-vs-ANSI
   mismatch.
 - **aether's extractor** (MIT, pure Go, `internal/extraction` +
-  `internal/color`): median cut over a sampled image, producing a **16-colour
+  `internal/color`): median cut over a sampled image, producing a **16-color
   ANSI palette** — exactly the shape `colors.toml` and every template in
   `share/haseen/themed/` already read.
 
@@ -37,11 +37,11 @@ keeps the parts of DMS's pipeline that are mechanism rather than generator:
 - A **seed cache** keyed on the image's **content hash** (upstream keys on path
   plus mtime), so a wallpaper that is copied, re-downloaded or touched is the
   same seed and costs nothing.
-- **Serialised regeneration** (a flock around the theme directory) so two
+- **Serialized regeneration** (a flock around the theme directory) so two
   wallpaper changes in a row cannot race on one `colors.toml`.
 - A **byte comparison before writing**, upstream's `renderColors`: an unchanged
   palette must not touch the file, or a theme set, a `FileView` and every hook
-  downstream react to a wallpaper that produced the same colours. The generated
+  downstream react to a wallpaper that produced the same colors. The generated
   text is therefore a function of the seed alone — no image path, no timestamp.
 
 `haseen theme wallpaper <image>` writes an ordinary haseen theme

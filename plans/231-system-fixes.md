@@ -263,7 +263,7 @@ What was seen: every changed surface ran offscreen in the real Quickshell
 engine through the tests above (the lock view's focus, the gestures switch
 under a real click, the computer panel's text, the monitor panel's slider
 and error line, the OSD card's glyph and value). No picture was taken: no
-change alters a size or colour other than the gestures track's border under
+change alters a size or color other than the gestures track's border under
 the pointer.
 
 ## Owner steps

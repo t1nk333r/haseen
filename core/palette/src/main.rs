@@ -1,5 +1,5 @@
 //! haseen-palette turns a wallpaper into a haseen theme palette: the
-//! 16-colour ANSI set that `colors.toml` and every template under
+//! 16-color ANSI set that `colors.toml` and every template under
 //! share/haseen/themed/ are written in.
 //!
 //! It is a pure function of the image plus the mode, cached on the image's

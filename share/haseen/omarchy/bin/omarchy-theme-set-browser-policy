@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# omarchy-theme-set-browser-policy — write the theme colour as a managed
+# omarchy-theme-set-browser-policy — write the theme color as a managed
 # browser policy ({"BrowserThemeColor": "#rrggbb", "BrowserColorScheme":
 # "device"} in color.json) into each Chromium-family policy directory that
 # already exists; one is never created, since that would hand a browser a
@@ -11,15 +11,15 @@
 # write_root_file (so --dry-run prints them) instead of a sudo or pkexec
 # re-exec of /usr/bin/omarchy-theme-set-browser-policy. Omarchy's
 # passwordless sudoers rule names that path, not this one, so sudo asks for a
-# password; a colour already in place is not written again, so that happens
-# only when the colour changes. A directory not owned by root or writable by
+# password; a color already in place is not written again, so that happens
+# only when the color changes. A directory not owned by root or writable by
 # others is skipped: root would follow a link planted in it (plan 093).
 set -Eeuo pipefail
 # shellcheck source=../lib.sh
 source "$(dirname "$(readlink -f "$0")")/../lib.sh"
 
 # Enterprise policy trust roots. The list is fixed here rather than taken from
-# the caller: the caller chooses a colour, never a path.
+# the caller: the caller chooses a color, never a path.
 POLICY_DIRS=(
     /etc/chromium/policies/managed
     /etc/opt/chrome/policies/managed
@@ -31,7 +31,7 @@ usage() {
     cat <<EOF
 Usage: omarchy-theme-set-browser-policy <rrggbb> [--dry-run]
 
-haseen's answer to Omarchy's command: writes color.json with the colour into
+haseen's answer to Omarchy's command: writes color.json with the color into
 every existing directory of: ${POLICY_DIRS[*]}
 EOF
 }

@@ -65,7 +65,7 @@ GESTURES_JQ_VALID='
 # every swipe and pinch the user has not set in shell.json takes its action
 # from here, and the rest are free: three fingers sideways switch workspaces,
 # up opens haseen's console (Omarchy's AI console), down haseen's menu; four
-# fingers sideways take the window to the neighbouring workspace, down makes it
+# fingers sideways take the window to the neighboring workspace, down makes it
 # fullscreen.
 GESTURES_OMARCHY46='{"g3Left":"workspace","g3Right":"workspace","g3Up":"console","g3Down":"menu",
     "g4Left":"send_window","g4Right":"send_window","g4Down":"fullscreen"}'
@@ -308,7 +308,7 @@ gestures_render() {
         # AI console gesture. toggle() returns the bind's action; the guard
         # keeps the file loadable on its own (Hyprland --verify-config).
         console) printf 'action = haseen_gesture_once(40, haseen_gesture_console)' ;;
-        # The window goes along to the neighbouring workspace by number, empty
+        # The window goes along to the neighboring workspace by number, empty
         # ones included, as Omarchy 4.6's four-finger swipe takes it ("r").
         send_window)
             case "$2" in

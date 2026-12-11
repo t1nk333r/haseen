@@ -1,4 +1,4 @@
-// Ported from Go (Copyright 2009 The Go Authors; BSD-3-Clause, the licence
+// Ported from Go (Copyright 2009 The Go Authors; BSD-3-Clause, the license
 // in core/palette/LICENSE-GO).
 //! The wallpaper scaled to fit 400 px with golang.org/x/image/draw's
 //! CatmullRom kernel (`kernelScaler.Scale` into an NRGBA image with

@@ -42,7 +42,7 @@ Column {
             height: parent.height
             visible: root.service !== null
 
-            // Theme.foreground, not the bar's colour: on a transparent bar
+            // Theme.foreground, not the bar's color: on a transparent bar
             // that one can match the panel.
             BarButton {
                 height: parent.height

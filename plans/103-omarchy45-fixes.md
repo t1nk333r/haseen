@@ -140,7 +140,7 @@ fixes now land there. Ported, each recorded in
   `Toast.qml:279-284`). A sender's own `image://icon//` file is never cached,
   so new cover art at the same path shows.
 - **329fd1a9b** the desktop-entry hint names the icon when the sender gave
-  none (`Store.js:64-67`); `normalise()` already drops a path there.
+  none (`Store.js:64-67`); `normalize()` already drops a path there.
 
 ### 4. Small correctness
 
@@ -212,7 +212,7 @@ Focused suites, each run alone with the brief's hermetic wrapper:
 origin/main` selected every test (154 files): 17444/17448 on this
 branch before the comment fix below. Four files failed:
 
-- `test-surfaces.sh`: the colour-literal check read `#7806` in a
+- `test-surfaces.sh`: the color-literal check read `#7806` in a
   `LockView.qml` comment. Fixed ("pull request 7806"); the file then passes.
 - `test-menu-back.sh`, `test-themegen-keys.sh` ("Failed to start IPC
   server": the socket path under this worktree's `tests/.out` passes 108

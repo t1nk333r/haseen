@@ -7,6 +7,6 @@ aur:hyprmod                       # no binary repo has it: built from the AUR
 omarchy:herdr                     # [omarchy] only
 
 	flatpak:com.github.tchx84.Flatseal
-app:kitty                         # a catalogue entry from pacman
-app:firefox                       # a catalogue entry from Flathub
+app:kitty                         # a catalog entry from pacman
+app:firefox                       # a catalog entry from Flathub
 dev:python

@@ -3,7 +3,7 @@ import "Transition.js" as Transition
 
 // One screen's picture during a background change (plan 161): the old image
 // at progress 0, the new one at 1, both shown as swaybg's `fill` shows them
-// (covering the screen, centred). Plain QtQuick, so the tests draw it in a
+// (covering the screen, centered). Plain QtQuick, so the tests draw it in a
 // bare window on either renderer.
 //
 // omarchy is Omarchy's slanted wipe from the middle outward (SlantWipe.qml),

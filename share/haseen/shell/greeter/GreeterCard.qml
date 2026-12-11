@@ -1,7 +1,7 @@
 import QtQuick
 
 // The login card: the user, the password field, the session, and whatever
-// greetd last said. All behaviour lives in GreeterSession; this draws it.
+// greetd last said. All behavior lives in GreeterSession; this draws it.
 //
 // Adapted from DankMaterialShell quickshell/Modules/Greetd/GreeterContent.qml
 // (MIT, Copyright (c) 2025 Avenge Media LLC).

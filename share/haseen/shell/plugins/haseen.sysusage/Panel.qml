@@ -20,7 +20,7 @@ Column {
     property var screen: null
 
     readonly property int panelWidth: Theme.fontSize * 28
-    // The bar widget's threshold, so a reading turns the same colour in both.
+    // The bar widget's threshold, so a reading turns the same color in both.
     readonly property real warnAt: typeof settings.warnAt === "number" ? settings.warnAt : 80
 
     spacing: Theme.gap

@@ -39,7 +39,7 @@ the survey's directory), with "Label 5120x2160 ultrawide modes 5K2K by
 monitor goes away by @omarchybot in #20185" (`:180`). Of its commands, the
 rows plan 204 refused are mapped to haseen's answers.
 
-Standing decisions kept: a new optional behaviour is off unless the owner has
+Standing decisions kept: a new optional behavior is off unless the owner has
 approved it on (CLAUDE.md), and haseen never edits the user's files after
 seeding them, so `~/.config/hypr/monitors.lua` is not migrated.
 
@@ -56,7 +56,7 @@ seeding them, so `~/.config/hypr/monitors.lua` is not migrated.
   rule written there" (`:11`), and again on `hyprland.start` and
   `monitor.added` (`:150-157`), skipping a monitor already running as saved.
   It also sets GDK_SCALE from the lowest scale (`:97-117`).
-- **Neighbours follow a change of size.** `bin/omarchy-hyprland-monitor-layout
+- **Neighbors follow a change of size.** `bin/omarchy-hyprland-monitor-layout
   --resized` (`:40-104`) keeps the changed monitor's corner, shifts every
   monitor right of it or below it by its growth, undoes shifts that pile two
   together, and orders the moves so no step overlaps; all positions go in one
@@ -66,7 +66,7 @@ seeding them, so `~/.config/hypr/monitors.lua` is not migrated.
   display (`selectedName`, `:38`), polls `omarchy-monitor-state` every 5 s
   while open (`:689-697`), and its map's drop
   (`shell/plugins/panels/monitor/Model.js@v4.6.0-rc2:215-269`) lands a monitor
-  against a side of another, taking that one's start, centre or end within a
+  against a side of another, taking that one's start, center or end within a
   snap distance, at the free spot nearest the drop, then normalizes the layout
   to 0x0. Resolutions (`:90`), labels with 5K2K (`:121-131`, 6169f05c8),
   refresh rates from 60 Hz (`:140`) and a specs line with pixel density
@@ -131,7 +131,7 @@ seeding them, so `~/.config/hypr/monitors.lua` is not migrated.
   hyprmod's file and the user's `monitors.lua`, so their rules still win at
   every load, and on arrival a monitor either file names is left to them
   (`user_names`, `:35`).
-- **Neighbours.** `set` with a new mode, scale or rotation and no position
+- **Neighbors.** `set` with a new mode, scale or rotation and no position
   runs Omarchy's `--resized` jq (`JQ_RESIZED`, `:117`) when the footprint
   changes beside other monitors, then `apply_layout` (`:373`) sends every
   position in one eval and records them. Every rule carries mode, position,
@@ -182,7 +182,7 @@ seeding them, so `~/.config/hypr/monitors.lua` is not migrated.
 - **The 5 s poll, the keyboard cursor, the text size row and the rotate
   menu.** The poll breaks the resource rules' spirit for no gain (Hyprland's
   events cover changes); haseen font owns the text size; rotation is a row.
-- **A position-only rule for neighbours, as 4.6 sends.** Safe only if
+- **A position-only rule for neighbors, as 4.6 sends.** Safe only if
   `hl.monitor()` merges a rule; plan 098's code says it replaces one
   (`git show 43ffde43:bin/haseen-hardware-monitor`, `:209`), so a whole rule
   is sent.
@@ -222,7 +222,7 @@ seeding them, so `~/.config/hypr/monitors.lua` is not migrated.
 
 Claude Sonnet 5.5 approved the first head of pull request #166 with one
 should-fix, now made: a user rule naming the connector in single quotes or
-long brackets (`output = 'DP-1'`) was not recognised, so on a later plug-in
+long brackets (`output = 'DP-1'`) was not recognized, so on a later plug-in
 haseen's saved rule overrode it and `list` reported `userRule: false`. Both
 `user_names` in `default/hypr/monitor-settings.lua` and `user_rule` in
 `bin/haseen-hardware-monitor` now match `"name"`, `'name'` and `[[name]]`

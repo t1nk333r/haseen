@@ -16,7 +16,7 @@
 # install where the user has chosen nothing yet.
 #
 # Every app named here is installed by a default layer (desktop, and shell for
-# Helium), except the editor: neovim is in the catalogue, not a layer. The
+# Helium), except the editor: neovim is in the catalog, not a layer. The
 # package desktop ids were read from the packages themselves (pacman -Ql /
 # -Fl). The two terminal programs, yazi and nvim, are named through haseen's
 # own entries (haseen-yazi.desktop, haseen-nvim.desktop in this directory),

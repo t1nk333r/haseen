@@ -10,7 +10,7 @@
 # Plan 110: the boot splash follows the applied theme. A theme or mark change
 # restarts the user's timer; when it fires, `haseen plymouth follow request`
 # asks root, through a polkit-allowed template unit whose name carries the
-# colours, to rebuild the boot image; the root side parses that name again and
+# colors, to rebuild the boot image; the root side parses that name again and
 # reads nothing in a home.
 NODE="$(command -v node || true)"
 sandbox splash-follow
@@ -53,7 +53,7 @@ follow_on() { mkdir -p "${UNIT_LINK%/*}" && ln -sfn /dev/null "$UNIT_LINK"; }
 follow_off() { rm -f "$UNIT_LINK"; }
 lib() { bash -c 'source "$HASEEN_PATH/lib/plymouth.sh"; '"$1"; }
 
-# --- the request: the colours and the mark in a unit name -----------------------
+# --- the request: the colors and the mark in a unit name -----------------------
 assert_eq "the current theme's request: lowercase hex, no '#', then the mark" "$WANT" "$(lib plymouth_current_request)"
 mkdir -p "$XDG_CONFIG_HOME/haseen"
 echo '{"branding": {"mark": "gate"}}' >"$XDG_CONFIG_HOME/haseen/shell.json"
@@ -64,7 +64,7 @@ parse() {
 }
 parse "$WANT"
 assert_status "a well-formed request parses" 0 "$STATUS"
-assert_eq "into three colours and a mark" "#13131a #e4e1ec #96d69a kufic" "$OUTPUT"
+assert_eq "into three colors and a mark" "#13131a #e4e1ec #96d69a kufic" "$OUTPUT"
 for bad in '' 13131A-e4e1ec-96d69a-kufic 13131-e4e1ec-96d69a-kufic 13131aa-e4e1ec-96d69a-kufic \
     13131a-e4e1ec-96d69a-evil 13131a-e4e1ec-96d69a-Kufic 13131a-e4e1ec-96d69a 13131a-e4e1ec-96d69a-kufic-x \
     '13131a-e4e1ec-96d69a-kufic;id' '13131a-e4e1ec-96d69a-$(id)' $'13131a-e4e1ec-96d69a-kufic\nx' \
@@ -208,7 +208,7 @@ reset_calls
 capture haseen branding mark kufic
 assert_eq "following off: a mark change starts nothing" "" "$(calls)"
 rm -f "$XDG_CONFIG_HOME/haseen/shell.json"
-# theme set rendered kanagawa: back to the fixture's colours.
+# theme set rendered kanagawa: back to the fixture's colors.
 cat >"$CUR/colors.toml" <<'EOF'
 accent = "#96D69A"
 background = "#13131a"
@@ -295,7 +295,7 @@ reset_calls
 capture haseen plymouth follow now
 assert_status "now, with the boot image behind the theme" 0 "$STATUS"
 assert_eq "it says so, then waits for the user's service, which asks root" \
-    "notify-send -a haseen -i haseen Updating the boot splash The current theme's colours go into the boot image first.
+    "notify-send -a haseen -i haseen Updating the boot splash The current theme's colors go into the boot image first.
 $NOW_START" "$(calls)"
 reset_calls
 capture haseen plymouth follow now --dry-run
@@ -312,7 +312,7 @@ reset_calls
 capture haseen system reboot
 assert_status "reboot with the splash behind" 0 "$STATUS"
 assert_eq "the splash is rebuilt, then the machine reboots" \
-    "notify-send -a haseen -i haseen Updating the boot splash The current theme's colours go into the boot image first.
+    "notify-send -a haseen -i haseen Updating the boot splash The current theme's colors go into the boot image first.
 $NOW_START
 systemctl reboot" "$(calls)"
 reset_calls
@@ -462,10 +462,10 @@ apply() { capture env -i PATH="$PATH" HASEEN_PATH="$HASEEN_PATH" HASEEN_SYSROOT=
 apply 13131a-e4e1ec-96d69a-shield --dry-run
 assert_status "apply plans" 0 "$STATUS"
 assert_dry_pure "apply --dry-run" "$OUTPUT"
-assert_contains "the colours come from the name" "$OUTPUT" "boot splash: background #13131a, text #e4e1ec, accent #96d69a, mark shield"
+assert_contains "the colors come from the name" "$OUTPUT" "boot splash: background #13131a, text #e4e1ec, accent #96d69a, mark shield"
 assert_contains "the mark too, not the user's" "$OUTPUT" "render $HASEEN_PATH/branding/shield/mark.svg in #96d69a -> logo.png (mark: shield)"
 assert_contains "the script is installed" "$OUTPUT" "write /usr/share/plymouth/themes/haseen/haseen.script"
-assert_contains "in those colours (0x13/255)" "$OUTPUT" "bg_r = 0.075"
+assert_contains "in those colors (0x13/255)" "$OUTPUT" "bg_r = 0.075"
 assert_contains "one rebuild at a time, locked where only root can write" "$OUTPUT" "DRYRUN: lock /run/haseen/splash.lock"
 assert_contains "counted against the hourly limit" "$OUTPUT" "count this rebuild in /run/haseen/splash-rebuilds (at most 6 an hour)"
 assert_contains "the initramfs is rebuilt as haseen plymouth set does" "$OUTPUT" "DRYRUN: sudo mkinitcpio -P"
@@ -501,34 +501,34 @@ assert_status "an mkinitcpio configuration that does not evaluate: refused" 1 "$
 rm -f "$SYS/etc/mkinitcpio.conf.d/zz-broken.conf"
 rm -f "$XDG_CONFIG_HOME/haseen/shell.json"
 apply 13131a-13131a-13131a-kufic --dry-run
-assert_status "a request whose colours do not read is still applied" 0 "$STATUS"
+assert_status "a request whose colors do not read is still applied" 0 "$STATUS"
 assert_contains "with the prompt drawn readable" "$OUTPUT" \
     "the theme's accent #13131a reads at 1.00:1 on #13131a, under 4.5:1: drawn in #ffffff"
 assert_contains "in white" "$OUTPUT" "accent_r = 1.000"
 assert_contains "and recorded as asked" "$OUTPUT" "    | 13131a-13131a-13131a-kufic"
-assert_not_contains "without haseen's colour record, Limine's menu is left alone" "$OUTPUT" "limine-header.sh"
+assert_not_contains "without haseen's color record, Limine's menu is left alone" "$OUTPUT" "limine-header.sh"
 
-# Limine's menu wears the splash's colours once `haseen setup boot-menu
-# colours` recorded them as haseen's (plan 175): recoloured after the rebuild,
-# in the colours the splash draws.
+# Limine's menu wears the splash's colors once `haseen setup boot-menu
+# colors` recorded them as haseen's (plan 175): recolored after the rebuild,
+# in the colors the splash draws.
 mkdir -p "$SYS/boot/EFI/limine" "$SYS/var/lib/haseen/boot-menu"
 printf 'MZ fixture Limine EFI binary\n++CONFIG_B2SUM_SIGNATURE++%0128d\n' 0 >"$SYS/boot/EFI/limine/limine_x64.efi"
 printf 'term_background: 1a1b26\n/+Arch\n    //linux\n' >"$SYS/boot/limine.conf"
 printf 'term_background=1a1b26\n' >"$SYS/var/lib/haseen/boot-menu/colours"
 apply 13131a-e4e1ec-13131a-kufic --dry-run
 assert_status "with the record: apply plans" 0 "$STATUS"
-assert_dry_pure "apply with Limine colours" "$OUTPUT"
-assert_contains "Limine's menu is recoloured, the accent drawn readable" "$OUTPUT" \
-    "DRYRUN: sudo $HASEEN_PATH/lib/limine-header.sh colours /boot/limine.conf #13131a #e4e1ec #ffffff"
+assert_dry_pure "apply with Limine colors" "$OUTPUT"
+assert_contains "Limine's menu is recolored, the accent drawn readable" "$OUTPUT" \
+    "DRYRUN: sudo $HASEEN_PATH/lib/limine-header.sh colors /boot/limine.conf #13131a #e4e1ec #ffffff"
 assert_contains "after one rolling backup" "$OUTPUT" \
     "DRYRUN: sudo install -Dm0600 /boot/limine.conf /var/lib/haseen/boot-menu/limine.conf.followed"
 stamp_at="$(grep -n 'write /var/lib/haseen/splash' <<<"$OUTPUT" | cut -d: -f1)"
-menu_at="$(grep -n 'limine-header.sh colours' <<<"$OUTPUT" | cut -d: -f1)"
+menu_at="$(grep -n 'limine-header.sh colors' <<<"$OUTPUT" | cut -d: -f1)"
 assert_eq "the menu follows only after the splash is rebuilt and recorded" 1 "$((stamp_at < menu_at))"
 printf 'term_background: 1a1b26\nterm_background: 000000\n/+Arch\n' >"$SYS/boot/limine.conf"
 apply 13131a-e4e1ec-13131a-kufic --dry-run
-assert_status "a layout it does not recolour does not fail the splash" 0 "$STATUS"
-assert_contains "it says so" "$OUTPUT" "Limine's menu colours were not followed: it sets term_background: more than once"
+assert_status "a layout it does not recolor does not fail the splash" 0 "$STATUS"
+assert_contains "it says so" "$OUTPUT" "Limine's menu colors were not followed: it sets term_background: more than once"
 assert_not_contains "and edits nothing" "$OUTPUT" "limine-header.sh"
 rm -rf "${SYS:?}/boot" "${SYS:?}/var/lib/haseen/boot-menu"
 
@@ -698,37 +698,37 @@ capture haseen plymouth set --dry-run --no-rebuild
 assert_not_contains "--no-rebuild records nothing" "$OUTPUT" "/var/lib/haseen/splash"
 follow_on
 capture haseen plymouth set --dry-run --theme kanagawa
-assert_contains "--theme with following on: told the colours will not last" "$OUTPUT" "kanagawa's colours last until the next theme change or login"
+assert_contains "--theme with following on: told the colors will not last" "$OUTPUT" "kanagawa's colors last until the next theme change or login"
 follow_off
 assert_contains "plymouth set --help says it follows" "$(haseen plymouth set --help)" "Then the splash follows the theme"
 
-# Readable before pretty (review round 1): a text or accent colour under
+# Readable before pretty (review round 1): a text or accent color under
 # 4.5:1 on the background is drawn in white or black, whichever reads better;
-# the record keeps the theme's own colours, so following still compares them.
+# the record keeps the theme's own colors, so following still compares them.
 assert_eq "contrast: black on white" 2100 "$(lib 'plymouth_contrast "#000000" "#FFFFFF"')"
-assert_eq "contrast: a colour on itself" 100 "$(lib 'plymouth_contrast "#13131a" "#13131a"')"
+assert_eq "contrast: a color on itself" 100 "$(lib 'plymouth_contrast "#13131a" "#13131a"')"
 worst=2100
 for v in 00 11 22 33 44 55 66 77 88 99 aa bb cc dd ee ff; do
     g="#$v$v$v"
     r="$(lib "plymouth_contrast '$g' \"\$(plymouth_readable '$g' '$g')\"")"
     ((r < worst)) && worst=$r
 done
-assert_eq "on every grey, the replacement reads at 4.5:1 or more" 1 "$((worst >= 450))"
+assert_eq "on every gray, the replacement reads at 4.5:1 or more" 1 "$((worst >= 450))"
 cp "$CUR/colors.toml" "$SANDBOX/colors.keep"
 printf 'accent = "#13131a"\nbackground = "#13131a"\nforeground = "#13131a"\n' >"$CUR/colors.toml"
 capture haseen plymouth set --dry-run --no-follow
-assert_status "plymouth set with unreadable colours" 0 "$STATUS"
+assert_status "plymouth set with unreadable colors" 0 "$STATUS"
 assert_contains "says the text is replaced" "$OUTPUT" "the theme's text #13131a reads at 1.00:1 on #13131a, under 4.5:1: drawn in #ffffff"
 assert_contains "and the accent, which the prompt is drawn in" "$OUTPUT" "the theme's accent #13131a reads at 1.00:1 on #13131a, under 4.5:1: drawn in #ffffff"
 assert_contains "the prompt is white" "$OUTPUT" "accent_r = 1.000"
-assert_contains "the text colour too" "$OUTPUT" "fg_r = 1.000"
+assert_contains "the text color too" "$OUTPUT" "fg_r = 1.000"
 assert_contains "and so is the mark" "$OUTPUT" "in #ffffff -> logo.png"
-assert_contains "the record keeps the theme's colours" "$OUTPUT" "    | 13131a-13131a-13131a-kufic"
+assert_contains "the record keeps the theme's colors" "$OUTPUT" "    | 13131a-13131a-13131a-kufic"
 capture haseen plymouth status
 assert_contains "status says so" "$OUTPUT" "readable:  the theme's accent #13131a reads at 1.00:1 on #13131a, under 4.5:1: drawn in #ffffff"
 printf 'accent = "#787878"\nbackground = "#777777"\nforeground = "#ffffff"\n' >"$CUR/colors.toml"
 capture haseen plymouth set --dry-run --no-follow
-assert_contains "on a light grey, black" "$OUTPUT" "the theme's accent #787878 reads at 1.01:1 on #777777, under 4.5:1: drawn in #000000"
+assert_contains "on a light gray, black" "$OUTPUT" "the theme's accent #787878 reads at 1.01:1 on #777777, under 4.5:1: drawn in #000000"
 assert_contains "the prompt is black" "$OUTPUT" "accent_r = 0.000"
 assert_contains "white text there reads at 4.47:1, just under: black too" "$OUTPUT" "the theme's text #ffffff reads at 4.47:1 on #777777, under 4.5:1: drawn in #000000"
 cp "$SANDBOX/colors.keep" "$CUR/colors.toml"

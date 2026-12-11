@@ -3,7 +3,7 @@
   "id": "haseen.stage",
   "name": "Stage Manager",
   "version": "1.0.0",
-  "description": "Push the pointer against the screen's left edge and that monitor's other workspaces slide in as small stacks of their windows, turned towards the middle; click one to go there, move away or press Escape to close. Nothing shows until the push",
+  "description": "Push the pointer against the screen's left edge and that monitor's other workspaces slide in as small stacks of their windows, turned toward the middle; click one to go there, move away or press Escape to close. Nothing shows until the push",
   "kinds": [
     "service"
   ],
@@ -29,7 +29,7 @@
     "tilt": {
       "type": "integer",
       "default": 50,
-      "description": "How far each stack turns towards the middle of the screen, in degrees (0-60); 0 draws the stacks flat"
+      "description": "How far each stack turns toward the middle of the screen, in degrees (0-60); 0 draws the stacks flat"
     }
   },
   "permissions": []

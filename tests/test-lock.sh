@@ -277,7 +277,7 @@ ShellRoot {
 }
 QML
     )"
-    assert_eq "a hung password check can be cancelled, and a cancel is no wrong password" '{"busy":false,"message":"Cancelled","shown":true,"failed":0}' "$RESULT"
+    assert_eq "a hung password check can be canceled, and a cancel is no wrong password" '{"busy":false,"message":"Canceled","shown":true,"failed":0}' "$RESULT"
 
     # The held-lock marker names its Hyprland instance: a marker left by
     # another compositor (a crash and a new login, a nested session) must not

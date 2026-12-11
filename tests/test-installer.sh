@@ -84,7 +84,7 @@ assert_not_contains "no LUKS" "$OUTPUT" "luksFormat"
 assert_contains "btrfs on the partition itself" "$OUTPUT" "mkfs.btrfs -f -L root /dev/vda2"
 assert_contains "the root is found by UUID" "$OUTPUT" "root=UUID=<uuid-of-/dev/vda2>"
 assert_not_contains "no sd-encrypt hook" "$OUTPUT" "sd-encrypt"
-assert_not_contains "no optimised repositories" "$OUTPUT" "cachyos-v"$'3]'
+assert_not_contains "no optimized repositories" "$OUTPUT" "cachyos-v"$'3]'
 assert_contains "generic repositories" "$OUTPUT" "CachyOS repositories: generic x86-64"
 assert_contains "@snapshots comes back on the partition" "$OUTPUT" "subvol=@snapshots /dev/vda2 /mnt/.snapshots"
 

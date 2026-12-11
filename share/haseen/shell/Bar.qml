@@ -22,7 +22,7 @@ import qs.Haseen
 // Double-clicking the bar asks for transparency (plan 015, after Omarchy's
 // shell/plugins/bar/Bar.qml toggleTransparency, MIT, Copyright (c) David
 // Heinemeier Hansson; BarStrip.qml). `transparent` comes from
-// FrameTextColor: it turns true only once a legible text colour for the
+// FrameTextColor: it turns true only once a legible text color for the
 // wallpaper is known.
 PanelWindow {
     id: bar
@@ -114,12 +114,12 @@ PanelWindow {
     implicitHeight: thickness
     exclusionMode: ExclusionMode.Normal
     exclusiveZone: thickness
-    // Omarchy's bar colour, Theme.bar.background ([bar] background and its
+    // Omarchy's bar color, Theme.bar.background ([bar] background and its
     // alpha; Bar.qml:129 at v4.6.0-rc2, plan 220), or nothing over the
     // wallpaper.
     color: transparent ? Qt.rgba(Theme.bar.background.r, Theme.bar.background.g, Theme.bar.background.b, 0) : Theme.bar.background
     WlrLayershell.namespace: "haseen-bar"
-    // Quickshell picks an opaque buffer when the first colour is opaque, and
+    // Quickshell picks an opaque buffer when the first color is opaque, and
     // transparency would then render black. Ask for alpha up front.
     surfaceFormat.opaque: false
     WlrLayershell.layer: WlrLayer.Top
@@ -171,7 +171,7 @@ PanelWindow {
             barWindow: bar
             screen: bar.screen
             ids: strip.overflowShown
-            centre: strip.overflowCentre >= 0 ? strip.overflowCentre : strip.buttonCentre
+            center: strip.overflowCenter >= 0 ? strip.overflowCenter : strip.buttonCenter
             arranging: strip.arranging
             dropBefore: strip.drop !== null && strip.drop.section === "overflow" ? strip.drop.before : null
             onArrangeToggled: strip.setArranging(!strip.arranging)

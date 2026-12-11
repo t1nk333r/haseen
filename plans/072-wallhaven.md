@@ -7,7 +7,7 @@
 - **Risk**: LOW (three new commands that touch only the user's cache and backgrounds; a source switch in a panel that is off by default)
 - **Depends on**: 067
 - **Category**: theme
-- **Planned at**: 2026-10-07, owner request (io): Aether-like behaviour, wallpapers from wallhaven.cc directly in the theme generator flow
+- **Planned at**: 2026-10-07, owner request (io): Aether-like behavior, wallpapers from wallhaven.cc directly in the theme generator flow
 - **State**: DONE 2026-10-07 (`tests/test-wallhaven.sh`, 132 checks; nested-session screenshots of the Wallhaven grid and a preview from a downloaded picture). `haseen.themegen` stays off by default and **awaiting the owner's approval**, as in plan 067.
 
 ## Problem
@@ -103,7 +103,7 @@ not counted.
 `haseen.themegen` gains a source switch, **My wallpapers | Wallhaven**:
 
 - `WallhavenGrid.qml` (one component) is loaded on the first switch and kept. It holds:
-  - sort chips (Top, Latest, Random, Relevance, Views, Favourites);
+  - sort chips (Top, Latest, Random, Relevance, Views, Favorites);
   - a `GridView` of thumbnails (haseen.imagepicker's `ImageCard`, decoded at card size);
   - a progress track.
 - The panel's text field becomes the search: Enter searches, Left/Right move through the grid.

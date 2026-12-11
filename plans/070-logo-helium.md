@@ -4,7 +4,7 @@
 
 - **Priority**: P2
 - **Effort**: S
-- **Risk**: LOW (one more widget in the default bar, a new command, a migration that only adds the logo to a user's own bar sections, and catalogue/menu ordering)
+- **Risk**: LOW (one more widget in the default bar, a new command, a migration that only adds the logo to a user's own bar sections, and catalog/menu ordering)
 - **Depends on**: 017 059
 - **Category**: shell, apps
 - **Planned at**: 2026-10-07, owner requests (io): "Add the haseen icon to the bar, left of the workspaces, and make it open the menu." and "https://helium.computer/ is one of the three default browsers: 1. Zen, 2. Chromium, 3. Helium."
@@ -23,7 +23,7 @@ default"):
   `settings.menu` (empty: the top of the menu; when the menu is closed,
   `shell.qml` opens it). It now addresses its own shell by pid
   (`qs ipc --pid`), as the other bar widgets do. The mark is drawn with the
-  bar button's colour (`Theme` via `BarButton`).
+  bar button's color (`Theme` via `BarButton`).
 - Migration `1791365994-bar-logo.sh`: a user `shell.json` with its own bar
   sections hides the new default, so the logo goes at the start of their
   `bar.left`, unless it is already in `bar.left`, `bar.center`, `bar.right` or
@@ -43,7 +43,7 @@ watch, as with `haseen plugin enable`.
 
 ## The default browsers: Zen, Chromium, Helium
 
-- Catalogue (`haseen install app`, menu Install › Browser): the browser
+- Catalog (`haseen install app`, menu Install › Browser): the browser
   entries start `zen`, `chromium`, `helium`. Zen and Chromium are Flathub
   apps. Helium is not on Flathub (Flathub search API, 2026-10-07), so it is
   `helium-browser-bin` with source `aur`: `pkg_install_aur` takes it from
@@ -53,7 +53,7 @@ watch, as with `haseen plugin enable`.
   A browser lists its desktop ids, native package first and then the Flathub
   app id (`app.zen_browser.zen.desktop`, `org.chromium.Chromium.desktop`), and
   setting it picks the first installed one, so the Flathub installs the
-  catalogue makes can be the default handler.
+  catalog makes can be the default handler.
 - Menu Setup › Defaults › Browser lists Zen, Chromium, Helium first; Zen and
   Chromium show for the Flathub installs too.
 

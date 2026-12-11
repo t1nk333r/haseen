@@ -1,7 +1,7 @@
 # UPSTREAM — haseen.wooting
 
 `haseen.wooting` is a port of the owner's **t1nk33r.wooting** plugin, MIT,
-Copyright (c) 2026 t1nk33r. `LICENSE` here is that licence, unchanged. The
+Copyright (c) 2026 t1nk33r. `LICENSE` here is that license, unchanged. The
 owner wrote it; there is no third-party upstream.
 
 | | |
@@ -14,7 +14,7 @@ owner wrote it; there is no third-party upstream.
 
 | Original | haseen |
 |---|---|
-| `daemon/` (Rust crate `wootingd`) | `core/wootingd/`, built by `tools/build-sidecar.sh` into `share/haseen/sidecar/wootingd`; behaviour unchanged by the port (plan 153 later added profile settings, below) |
+| `daemon/` (Rust crate `wootingd`) | `core/wootingd/`, built by `tools/build-sidecar.sh` into `share/haseen/sidecar/wootingd`; behavior unchanged by the port (plan 153 later added profile settings, below) |
 | `Model.js`, `tests/model.test.js` | `Model.js`, `tests/model.test.js` here; the logic is unchanged by the port (plan 153 later added profile settings, below) |
 | `Panel.qml` (bar widget and its popup) | `Widget.qml` (bar), `Panel.qml` (the profile list, as haseen's lazy panel), `ProfileRow.qml` |
 | `LayoutPanel.qml` (keyboard layout overlay) | `Board.qml`, shown inside the panel by its Keyboard layout pill |
@@ -31,8 +31,8 @@ became haseen manifest settings with the same names and defaults.
 
 ## What changed
 
-- **Theme.** Colours come from haseen's `Theme` tokens: no `qs.Commons` or
-  `qs.Ui`, no colour literals; the layout view's translucent white key fills
+- **Theme.** Colors come from haseen's `Theme` tokens: no `qs.Commons` or
+  `qs.Ui`, no color literals; the layout view's translucent white key fills
   are `Theme.surfaceAlt`/`Theme.surface`, the key travel is the accent at the
   original's 0.15 + 0.85 × travel alpha.
 - **Shape.** haseen gives a plugin one lazy panel opened under its bar
@@ -61,7 +61,7 @@ became haseen manifest settings with the same names and defaults.
 
 - **Profile settings (plan 153).** wootingd decodes each profile's actuation
   point, Rapid Trigger with its sensitivity, continuous Rapid Trigger, Tachyon
-  Mode and colour from the two replies it already read for every profile
+  Mode and color from the two replies it already read for every profile
   (commands 39 and 55), and publishes them in each profile object. It sends
   no new command. `wootingd doctor` and `haseen wooting status` print them,
   and the panel shows them under each profile's name. The field meanings are

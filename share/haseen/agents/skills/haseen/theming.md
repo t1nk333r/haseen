@@ -20,18 +20,18 @@ and the user's own go in `~/.config/haseen/backgrounds/haseen/` (the old
 
 `haseen theme set` renders `$HASEEN_PATH/themed/*.tpl` (and the user's
 `~/.config/haseen/themed/*.tpl`) into `~/.local/state/haseen/current/theme/`,
-swaps it in, reloads Hyprland, terminals, btop and the GTK colour scheme, and
+swaps it in, reloads Hyprland, terminals, btop and the GTK color scheme, and
 runs the `theme-set` hook. The shell follows `current/theme/shell.json` live.
 Never edit `current/theme/` by hand: the next `theme set` replaces it.
 
-GTK 3 and GTK 4 apps, libadwaita ones included, take their colours from
-`current/theme/gtk.css` (libadwaita named colours such as `window_bg_color`
+GTK 3 and GTK 4 apps, libadwaita ones included, take their colors from
+`current/theme/gtk.css` (libadwaita named colors such as `window_bg_color`
 and `accent_bg_color`). `theme set` writes `~/.config/gtk-4.0/gtk.css` and
 `~/.config/gtk-3.0/gtk.css` once with an `@import` of it; a gtk.css that
 already exists is left alone, so add that import line yourself to keep your
 own. Restart a running GTK app to see a new theme.
 
-## Change colours
+## Change colors
 
 - **Tweak a stock theme**: put only the keys you change in
   `~/.config/haseen/themes/<same name>/colors.toml`; it is laid over the stock
@@ -47,14 +47,14 @@ own. Restart a running GTK app to see a new theme.
 Keys: `mode` (`dark`/`light`), `accent`, `selection`, `muted`, `background`
 and `foreground` (plus `dark_`, `darker_`, `lighter_`, `light_`, `bright_`
 variants), and the ANSI names `red yellow orange green cyan blue magenta
-brown` with `bright_` variants. Colours are `#rrggbb`.
+brown` with `bright_` variants. Colors are `#rrggbb`.
 
 ## Fonts, radius, spacing (the shell's look)
 
 The shell looks like Omarchy 4.5's (plan 115). Its sizes, spacing, state
 fills and surface roles are Omarchy's, rendered from `colors.toml` into
 `current/theme/shell.json` (`$HASEEN_PATH/themed/shell.json.tpl`): panels are
-the theme's background with a 2 px border in the Hyprland active-border colour
+the theme's background with a 2 px border in the Hyprland active-border color
 (its gradient where the theme has one, `hyprland_active_border`), hover and
 selection are the foreground at Omarchy's alphas.
 
@@ -81,7 +81,7 @@ when it sets none), and the shell reads it back from Hyprland. `haseen toggle
 gaps`, hyprmod and your own files still override it (plan 114). The screen
 frame is off by default; `"frame": { "enabled": true }` in
 `~/.config/haseen/shell.json` turns it on. Its inner radius is the windows'
-unless `frame.radius` is set. The colour tokens the shell gets are derived in
+unless `frame.radius` is set. The color tokens the shell gets are derived in
 `$HASEEN_PATH/themed/shell.json.tpl` (`surface` = background, `surfaceAlt` =
 foreground 8 % over it, `border` 40 %, `selection` 18 %, `urgent` = red, …),
 with Omarchy's `shellValues` beside them (plan 115).

@@ -41,7 +41,7 @@ Item {
     }
 
     // A 1000 px bar, 3 px between widgets, 6 px between sections, a 24 px
-    // button. Centre 100 px wide: it spans 450..550, so the right section
+    // button. Center 100 px wide: it spans 450..550, so the right section
     // may be at most 444 px long and the left one 444 px.
     function spec(left, center, right, extra) {
         const s = { length: 1000, spacing: 3, gap: 6, button: 24, hysteresis: 12,
@@ -81,7 +81,7 @@ Item {
         eq("fits: no button", false, roomy.button);
         eq("fits: fits", true, roomy.fits);
 
-        // The right section reaches the centre (20+150+300+12 = 482 > 444):
+        // The right section reaches the center (20+150+300+12 = 482 > 444):
         // its innermost movable widget, the one right of the tray, goes first.
         const full = O.fit(spec("w:200", "c:100", "haseen.tray:20 a:150 b:100 c2:100 d:100"));
         eq("right collision: innermost after the tray", ["a"], full.ids);
@@ -118,24 +118,24 @@ Item {
         eq("hidden widget in bar.overflow: not shown", [], zero.shown);
         eq("hidden widget in bar.overflow: no button", false, zero.button);
 
-        // The left section reaching the centre gives up its innermost
+        // The left section reaching the center gives up its innermost
         // (last) widget; the right section is left alone.
         const left = O.fit(spec("l1:200 l2:200 l3:100", "c:100", "haseen.tray:20 a:50"));
         eq("left collision: innermost (last) left widget", ["l3"], left.ids);
         eq("left collision: counted on the left", 1, left.autoLeft);
         eq("left collision: button shows on the right", true, left.button);
 
-        // No centre: the side sections collide with each other; the right
+        // No center: the side sections collide with each other; the right
         // one gives way first, then the left one.
-        eq("no centre: fits", [], ids(spec("x:300", "", "haseen.tray:20 a:400 b:200")));
-        eq("no centre: right gives way", ["a"], ids(spec("x:300", "", "haseen.tray:20 a:400 b:300")));
-        eq("no centre: right exhausted, then left", ["a", "l2"], ids(spec("l1:500 l2:500", "", "haseen.tray:20 a:100")));
+        eq("no center: fits", [], ids(spec("x:300", "", "haseen.tray:20 a:400 b:200")));
+        eq("no center: right gives way", ["a"], ids(spec("x:300", "", "haseen.tray:20 a:400 b:300")));
+        eq("no center: right exhausted, then left", ["a", "l2"], ids(spec("l1:500 l2:500", "", "haseen.tray:20 a:100")));
 
-        // A centre too wide for anything: everything movable goes, and the
+        // A center too wide for anything: everything movable goes, and the
         // bar still does not fit.
         const wide = O.fit(spec("", "c:900", "haseen.tray:20 a:50"));
-        eq("wide centre: every movable widget", ["a"], wide.ids);
-        eq("wide centre: still does not fit", false, wide.fits);
+        eq("wide center: every movable widget", ["a"], wide.ids);
+        eq("wide center: still does not fit", false, wide.fits);
 
         // Vertical bars use the same rule along their height (the sizes are
         // heights): a 700 px left bar, a 90 px clock in the middle (305..395),
@@ -144,9 +144,9 @@ Item {
                        left: w("ws:120"), center: w("clock:90"), right: w("haseen.tray:28 a:60 b:60 c2:60 d:60"),
                        overflow: [], pinned: [] };
         eq("vertical bar: fits", [], O.fit(tall).ids);
-        tall.length = 600; // centre 255..345: the bottom section may take 249
+        tall.length = 600; // center 255..345: the bottom section may take 249
         eq("vertical bar: shorter screen moves the topmost of the bottom section", ["a"], O.fit(tall).ids);
-        tall.length = 400; // centre 155..245: 149 left
+        tall.length = 400; // center 155..245: 149 left
         eq("vertical bar: much shorter moves more", ["a", "b", "c2"], O.fit(tall).ids);
 
         // Hysteresis: a widget that left comes back only with 12 px to spare.
@@ -196,13 +196,13 @@ Item {
                         right: [{ id: "haseen.tray", start: 800, end: 830 }, { id: "x", start: 834, end: 900 }, { id: "y", start: 904, end: 1000 }] };
         eq("drop past a widget's middle: in front of the next", { section: "left", before: "b", at: 52 }, O.dropTarget(30, spans, "z"));
         eq("drop in the gap near the left section: its end", { section: "left", before: "", at: 106 }, O.dropTarget(200, spans, "z"));
-        eq("drop in the gap near the centre: its start", { section: "center", before: "c", at: 468 }, O.dropTarget(400, spans, "z"));
-        eq("drop right of the centre: its end", { section: "center", before: "", at: 532 }, O.dropTarget(600, spans, "z"));
+        eq("drop in the gap near the center: its start", { section: "center", before: "c", at: 468 }, O.dropTarget(400, spans, "z"));
+        eq("drop right of the center: its end", { section: "center", before: "", at: 532 }, O.dropTarget(600, spans, "z"));
         eq("drop on the tray: after it", { section: "right", before: "x", at: 832 }, O.dropTarget(810, spans, "z"));
         eq("drop at the bar's end", { section: "right", before: "", at: 1000 }, O.dropTarget(1000, spans, "z"));
-        eq("the dragged widget is not a neighbour", { section: "right", before: "y", at: 902 }, O.dropTarget(880, spans, "x"));
-        const noCentre = { length: 1000, spacing: 4, left: spans.left, center: [], right: spans.right };
-        eq("an empty centre sits in the middle", { section: "center", before: "", at: 500 }, O.dropTarget(520, noCentre, "z"));
+        eq("the dragged widget is not a neighbor", { section: "right", before: "y", at: 902 }, O.dropTarget(880, spans, "x"));
+        const noCenter = { length: 1000, spacing: 4, left: spans.left, center: [], right: spans.right };
+        eq("an empty center sits in the middle", { section: "center", before: "", at: 500 }, O.dropTarget(520, noCenter, "z"));
 
         // Where a drop on the panel lands: rows left to right, top to bottom.
         const cellRects = [{ id: "a", x: 0, y: 0, w: 40, h: 30 }, { id: "b", x: 50, y: 0, w: 40, h: 30 }, { id: "c", x: 0, y: 40, w: 40, h: 30 }];
@@ -270,7 +270,7 @@ assert_eq "add: other bar keys survive" '["haseen.tray","me.a","me.b"]' "$(jq -c
 assert_eq "add: plugin entries survive" true "$(jq '.plugins["me.a"].enabled' "$(CFG)")"
 assert_eq "add: applied live" "qs: -p $HASEEN_PATH/shell ipc call bar overflow add me.a" "$(ipc_calls)"
 capture haseen bar overflow add haseen.clock
-assert_eq "add: centre widgets may go too, in order" '[["me.a","haseen.clock"],[]]' "$(lists)"
+assert_eq "add: center widgets may go too, in order" '[["me.a","haseen.clock"],[]]' "$(lists)"
 capture haseen bar overflow pin me.a
 ipc_calls >/dev/null
 assert_eq "pin: out of overflow, into pinned" '[["haseen.clock"],["me.a"]]' "$(lists)"

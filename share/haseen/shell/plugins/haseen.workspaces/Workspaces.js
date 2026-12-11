@@ -52,7 +52,7 @@ function scrollTarget(steps) {
 // With `haseen toggle monitor-workspaces on`, every monitor owns a block of ten
 // Hyprland ids (the laptop panel 1-10, the next monitor 11-20; Hyprland's side
 // is default/hypr/monitor-workspaces.lua) and each bar shows its own block,
-// labelled 1-0. Adapted from Omarchy 4.5's shell/plugins/bar/widgets/
+// labeled 1-0. Adapted from Omarchy 4.5's shell/plugins/bar/widgets/
 // Workspaces.qml@v4.5.0-rc1, commit f2bd3cef6, pull request 15655
 // (MIT, Copyright (c) David Heinemeier Hansson).
 

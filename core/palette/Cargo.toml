@@ -2,7 +2,7 @@
 name = "haseen-palette"
 version = "0.1.0"
 edition = "2021"
-description = "haseen's wallpaper palette generator: an image to a 16-colour theme (plan 034, Rust since plan 167)"
+description = "haseen's wallpaper palette generator: an image to a 16-color theme (plan 034, Rust since plan 167)"
 license = "MIT"
 # No rust-version, as the sidecar and wootingd declare none (plan 167, open
 # question 5): a cargo build that fails fetches the release instead.

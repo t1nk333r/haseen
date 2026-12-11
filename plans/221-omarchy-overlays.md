@@ -55,14 +55,14 @@ The overlay audit (Part A, written over 43ffde43 and rechecked here on
    renderer, which has no MultiEffect, and §6 said "no blur".
 2. **The lock field.** Omarchy's outline is always border-active, or
    border-error after a failure, through the border spec with its gradient
-   (:43-45); haseen used `lock.border` while unfocused and a flat colour. No
+   (:43-45); haseen used `lock.border` while unfocused and a flat color. No
    2 px cursor (:208-213). Strings "Password" and "Wrong password" where
    Omarchy says "Enter Password" and "Authentication failed (%1)"
    (`default/i18n/en/shell.json` at the tag, lines 408-411). A reader that
    kept failing just vanished; Omarchy crosses its glyph out in text-error
    and says "Fingerprint reader unavailable" 18 px under the field
-   (:261-294). The clock and date pushed the field about 60 px below centre.
-3. **Notification cards** (haseen.pager, the default daemon): a grey 1 px
+   (:261-294). The clock and date pushed the field about 60 px below center.
+3. **Notification cards** (haseen.pager, the default daemon): a gray 1 px
    border, red for a critical card, where Omarchy uses the [notifications]
    border spec max(1, space(2)) wide with its gradient for every card
    (`shell/plugins/notifications/Toast.qml` :244-252); the title at
@@ -128,7 +128,7 @@ The overlay audit (Part A, written over 43ffde43 and rechecked here on
   the monitor's scale) and is scaled back up, which looks the same at this
   width and takes 0.31 s for a 3840x2160 picture (`time magick …` below).
   Contrast -0.08 is `-function polynomial 0.92,0.04` (each channel 8 %
-  towards mid grey). This is an approximation of Qt's shader, whose source
+  toward mid gray). This is an approximation of Qt's shader, whose source
   is not on this machine; the value test checks the contrast arithmetic, not
   Qt's output.
 - `haseen theme bg blur [--screen WxH]` runs it. `haseen theme bg set|next`,
@@ -157,9 +157,9 @@ The overlay audit (Part A, written over 43ffde43 and rechecked here on
 
 ### 2. The lock field
 
-The field is centred on the screen, with the date and clock above it
+The field is centered on the screen, with the date and clock above it
 (spacing gap*2, as before). The outline is `_lockBorder("border-active")`,
-or `"border-error"` after a failure: `Theme.surfaceSpec` with every colour
+or `"border-error"` after a failure: `Theme.surfaceSpec` with every color
 at `lock.border-alpha`, as Omarchy reads it (:43-45), drawn flat on the
 rectangle or as a `BorderRing` for a gradient, 3 px. A 2 px cursor in
 `lock.text` once something is typed. Placeholder "Enter Password"; the
@@ -168,12 +168,12 @@ counts first, then fails with it); typing again clears the failure, as
 Omarchy's `clearFailureRequested` does (`Service.clearFailure`). A reader
 given up on (`_fingerprintGaveUp`) is now `fingerprintUnavailable`: U+F0EB1
 in `lock.textError` and "Fingerprint reader unavailable", italic, heading
-size, 18 px under the field. A failed scan colours the glyph in
+size, 18 px under the field. A failed scan colors the glyph in
 `lock.textError` rather than `Theme.urgent`. The shake (plan 207) is kept.
 
 ### 3. Notification cards
 
-haseen.pager's `Toast.qml` keeps every behaviour (decks, reply, snooze menu,
+haseen.pager's `Toast.qml` keeps every behavior (decks, reply, snooze menu,
 codes, marks for codes, links vetted by `Security.openArgv`) and takes
 Omarchy's drawing: the plate is a `PanelSurface` with
 `Theme.notifications.background` and `Theme.notifications.borderSpec`, the
@@ -207,7 +207,7 @@ with `git merge-tree`; a duplicate would merge silently and QML would then
 reject the file).
 
 haseen.notifications (the fallback) draws the same card in its own
-`NotificationCard.qml`: the same surface, border, metrics, colours, close
+`NotificationCard.qml`: the same surface, border, metrics, colors, close
 mark and button bar, the time from when it arrived (kept by id in the
 Service), an arrival drop of space(24) at easeOut over 250 ms, Omarchy's
 timeouts (the `timeout` setting is now the normal base, default 8000; low
@@ -297,7 +297,7 @@ a message about a finger) where Omarchy parses `/etc/pam.d/polkit-1`.
 - **Removing the lock clock and date** (the audit's item 2): the owner did
   not choose "Remove the lock clock".
 - **Omarchy's narrower one-line toasts** (`dynamicWidth`, Toast.qml) and its
-  keyboard mode for the deck: new behaviour beyond the brief; left for a
+  keyboard mode for the deck: new behavior beyond the brief; left for a
   later plan.
 - **Keeping "More"**: the bar has room for every button; three to a line is
   Omarchy's answer to many.
@@ -332,10 +332,10 @@ audit's item 20) and the wallpaper transition (item 17, plan 223).
 - `tests/test-polkit.sh` (new): 32/32. With three mutations (the identity
   line at more than one, no read-only during the flash, fingerprint mode
   while an answer is wanted) it fails 5 of 32. Then 41/41 with the
-  placeholder's order and colour (no message, a message, an error, a stale
+  placeholder's order and color (no message, a message, an error, a stale
   error before a new question, a message before one), Enter submitting and
   nothing sent while polkit asks for nothing. Each mutation fails it: the
-  message above the question 39/41, no error colour 40/41, the error first
+  message above the question 39/41, no error color 40/41, the error first
   40/41, no `onAccepted` 34/41, no `isResponseRequired` guard 38/41.
 - `tests/test-lock.sh`: 68/68, including the new background harness
   (a record naming the current background shows the picture, a stale one

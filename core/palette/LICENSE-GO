@@ -1,7 +1,7 @@
 Parts of haseen-palette (core/palette/src/: gif.rs, gomath.rs, gosort.rs,
 image.rs, inflate.rs, jpeg.rs, json.rs, png.rs, sample.rs, vp8.rs,
 vp8_tables.rs, vp8l.rs, webp.rs) are ported from Go's standard library and
-golang.org/x/image, under this licence:
+golang.org/x/image, under this license:
 
 Copyright 2009 The Go Authors.
 

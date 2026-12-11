@@ -4,7 +4,7 @@
 # Omarchy's Bluetooth panel and omarchy-bluetooth-device use it. Adapted from
 # Omarchy bin/omarchy-bluetooth-power (MIT, Copyright (c) David Heinemeier
 # Hansson): OMARCHY_BLUETOOTH_POWER_WAIT_SECONDS is
-# HASEEN_BLUETOOTH_POWER_WAIT_SECONDS; on/off/toggle honour --dry-run (plan
+# HASEEN_BLUETOOTH_POWER_WAIT_SECONDS; on/off/toggle honor --dry-run (plan
 # 093). rfkill and bluetoothctl run as the user, never through sudo.
 set -Eeuo pipefail
 # shellcheck source=../lib.sh

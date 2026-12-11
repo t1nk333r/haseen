@@ -1,14 +1,14 @@
 // Adapted from Omarchy shell/Ui/PanelActionButton.qml (v4.6.0-rc2, with
 // `outlined` and `iconSource`). MIT, Copyright (c) David Heinemeier Hansson.
 // haseen: theme tokens from qs.Haseen; flat borders; `urgent` names
-// Omarchy's destructive hover colour.
+// Omarchy's destructive hover color.
 import QtQuick
 import qs.Haseen
 
 // A small square icon button for an inline action at the edge of a panel row
 // or a hero: forget a network, unpair a device, refresh (plan 219). It is
 // borderless at rest and takes the hover-cursor fill under the pointer
-// (PanelActionButton.qml:28-72). `urgent` hovers in the urgent colour, for a
+// (PanelActionButton.qml:28-72). `urgent` hovers in the urgent color, for a
 // destructive action. The size is whole and odd, so a glyph (usually an odd
 // number of pixels wide) has the same room on both sides (:36-39).
 //
@@ -77,7 +77,7 @@ Rectangle {
 
     Text {
         visible: root.iconSource === ""
-        // Whole pixels, so the glyph does not round away from the fill's centre.
+        // Whole pixels, so the glyph does not round away from the fill's center.
         x: Math.round((root.width - width) / 2)
         y: Math.round((root.height - height) / 2)
         textFormat: Text.PlainText

@@ -445,7 +445,7 @@ function windscribeToggleArgs(key, value) {
 
 // `windscribe-cli` holds a lock for as long as it runs, and a second
 // invocation does not wait its turn: it prints this and exits without doing
-// the work. The backend serialises its own calls, so seeing it means something
+// the work. The backend serializes its own calls, so seeing it means something
 // outside the widget is talking to the app — the user at a terminal, or this
 // same widget on another monitor, since each bar instantiates it separately.
 // It is not an answer about the tunnel, and nothing should be concluded from
@@ -461,7 +461,7 @@ function isWindscribeCliLocked(text) {
 // that fails for reasons the panel had already been told about and forgot.
 //
 // The summary line deliberately does not use this — it states what the tool
-// reported, and an unrecognised firewall line is not a report that traffic is
+// reported, and an unrecognized firewall line is not a report that traffic is
 // blocked. One weighs a risk, the other states a fact.
 function windscribeBlocksWhileDown(status) {
   if (!status || !status.loaded) return false

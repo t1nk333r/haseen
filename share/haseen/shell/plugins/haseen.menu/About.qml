@@ -118,7 +118,7 @@ Column {
 
                 // The keys are `haseen about --facts`' English names
                 // (factNames), the values the machine's own. The menu's
-                // colours, as the rows around it (plan 223 §3, plan 232).
+                // colors, as the rows around it (plan 223 §3, plan 232).
                 text: index % 2 === 0 ? I18n.tr(fact.key) : fact.value
                 color: index % 2 === 0 ? Theme.menu.selectedText : Theme.menu.text
                 width: index % 2 === 0 ? implicitWidth : Math.min(implicitWidth, root.width * 0.7)

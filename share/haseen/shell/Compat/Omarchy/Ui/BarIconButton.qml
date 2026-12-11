@@ -2,7 +2,7 @@ import QtQuick
 import qs.Commons
 
 // qs.Ui.BarIconButton for Omarchy plugins (architecture 5.4): a WidgetButton
-// that paints one optically centred glyph, or an iconComponent.
+// that paints one optically centered glyph, or an iconComponent.
 //
 // Adapted from Omarchy's shell/Ui/BarIconButton.qml
 // (MIT, Copyright (c) David Heinemeier Hansson); the debug outlines are left out.

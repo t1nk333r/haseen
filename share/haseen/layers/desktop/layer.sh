@@ -137,7 +137,7 @@ desktop_gpu_system() {
     if [[ -n $drivers ]]; then
         info "gpu: keeping the installed NVIDIA driver ($(tr '\n' ' ' <<<"$drivers" | sed 's/ $//'))"
         if ! nvidia_has_gsp && grep -q -- '-open' <<<"$drivers"; then
-            warn "an open NVIDIA kernel module is installed but this GPU predates Turing (no GSP firmware) and will not initialise with it. Switch to the proprietary branch as root: 'chwd -i nvidia-dkms-580xx' (Pascal) or 'chwd -i nvidia-dkms-470xx' (Maxwell)."
+            warn "an open NVIDIA kernel module is installed but this GPU predates Turing (no GSP firmware) and will not initialize with it. Switch to the proprietary branch as root: 'chwd -i nvidia-dkms-580xx' (Pascal) or 'chwd -i nvidia-dkms-470xx' (Maxwell)."
         fi
     elif [[ $HASEEN_DISTRO == cachyos ]]; then
         # chwd picks the right NVIDIA profile from its own device-id table.
@@ -198,7 +198,7 @@ export TERMINAL=foot
 export ELECTRON_OZONE_PLATFORM_HINT=auto
 export QT_QPA_PLATFORM='wayland;xcb'
 # Qt apps take their palette from the GTK platform theme, which is the one
-# haseen already renders (themed/gtk.css.tpl + the gsettings colour scheme).
+# haseen already renders (themed/gtk.css.tpl + the gsettings color scheme).
 # The plugin is libqgtk3.so from qt6-base, so this costs no package; qt6ct or
 # Kvantum would be a second theme source to keep in sync for nothing. Omarchy
 # reached the same conclusion and dropped Kvantum (its migration 1785351479).

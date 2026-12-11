@@ -78,7 +78,7 @@ value, in its order: `general` (`looknfeel.lua@v4.5.0-rc1:7-22`), `decoration`
 (`:24-34`), `group` and its groupbar (`:36-62`), `animations.enabled`
 (`:64-66`), the five curves (`:70-74`), the fifteen animation calls (`:76-90`),
 `dwindle`, `scrolling`, `master`, `misc`, `cursor` and `binds` (`:92-127`).
-The fallback border colours are Omarchy's too, the 45° gradient
+The fallback border colors are Omarchy's too, the 45° gradient
 `rgba(33ccffee)`→`rgba(00ff99ee)` and `rgba(595959aa)` (`:3-4`); every theme
 replaces them, its template rendering Omarchy's `hyprland_active_border`
 (`share/haseen/themed/hyprland.lua.tpl`, identical to
@@ -141,7 +141,7 @@ haseen keeps its own order between the toggles and the user's files.
 
 It covers every key, not only the corners, because the `haseen` theme also sets
 `gaps_in` 5, `gaps_out` 5, `border_size` 3 and shadows: before this plan
-`haseen toggle gaps on` lost to them at the next reload. A hyprmod colour now
+`haseen toggle gaps on` lost to them at the next reload. A hyprmod color now
 also wins over the theme's.
 
 Existing renders need nothing: their first line already calls
@@ -168,10 +168,10 @@ Adopted, in `share/haseen/default/hypr/windowrules.lua`:
 | `haseen.transparent_window(match, opacity)`: opacity `0.985 0.96`, tag `+transparent-window` | `helpers.lua:316-320` |
 | terminals (the `terminal` tag), omawrite, 1Password and Nautilus see-through | `windows.lua:21-23` |
 | kanagawa's terminals at `0.99 0.985` (`themes/kanagawa/hyprland.lua`, restored with the helper; it had been dropped for lack of one) | `themes/kanagawa/hyprland.lua:17-18` |
-| the floating treatment: the `floating-window` tag floats, centres and sizes 875 × 600; NautilusPreviewer, Evince, imv, mpv, the GTK portal and file dialogs of Sublime, DesktopEditors and Nautilus get it | `apps/system.lua:1-20` |
+| the floating treatment: the `floating-window` tag floats, centers and sizes 875 × 600; NautilusPreviewer, Evince, imv, mpv, the GTK portal and file dialogs of Sublime, DesktopEditors and Nautilus get it | `apps/system.lua:1-20` |
 | 1Password and Bitwarden float, out of screen shares | `apps/1password.lua:3`, `apps/bitwarden.lua:1-6` |
-| LocalSend floats at 1100 × 700, its `Share` picker centred, see-through | `apps/localsend.lua:2-5` |
-| Steam floats, main window 1100 × 700 centred, friends 460 × 800 | `apps/steam.lua:1-3` (its `idle_inhibit` is haseen's fullscreen rule already) |
+| LocalSend floats at 1100 × 700, its `Share` picker centered, see-through | `apps/localsend.lua:2-5` |
+| Steam floats, main window 1100 × 700 centered, friends 460 × 800 | `apps/steam.lua:1-3` (its `idle_inhibit` is haseen's fullscreen rule already) |
 | Battle.net launcher 1280 × 800; its installer undecorated | `apps/battlenet.lua:4-16` |
 | Hermes HUD floats borderless | `apps/hermes.lua:2-5` |
 | browser tags (`chromium-based-browser`, `firefox-based-browser`) | `apps/browser.lua:2-3` |
@@ -186,7 +186,7 @@ Not adopted (recorded):
   JetBrains' `no_follow_mouse`, Telegram's `focus_on_activate`, GeForce NOW,
   Moonlight and RetroArch fullscreen with idle inhibit; Chromium's forced tiling
   and the YouTube/Zoom untag (`apps/browser.lua:4-7`) and hiding "is sharing"
-  windows (`:10`). They change behaviour, not the window look; the owner can
+  windows (`:10`). They change behavior, not the window look; the owner can
   ask for them.
 - **Omarchy's own windows**: `org.omarchy.*`, `Omarchy`, `About`, `TUI.float`,
   `omacalc`, `org.codeberg.dnkl.foot` (`apps/system.lua:7,26-30`) and the

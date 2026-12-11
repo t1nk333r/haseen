@@ -32,12 +32,12 @@ v4.6.0-rc2 release notes (`v4.6.0-rc2.md:82-83,92` in the survey's
 directory), "Add tooltips on bar indicator icons by @abdulkalam1233 in
 #19205", "Shake the lock screen field on a wrong password by @jankeesvw in
 #20682" and "Cycle workspace layouts as tiling, floating, scrolling and
-cascade floating windows from the centre by @dhh in #20769, #20795 and
+cascade floating windows from the center by @dhh in #20769, #20795 and
 #20801", plus the lock fix "Keep the lock screen dark after a media key wakes
 it by @raffsmagic in #18595" (`v4.6.0-rc2.md:190`) if haseen's lock had the
 same bug.
 
-Standing decisions kept: a new optional behaviour is off unless approved
+Standing decisions kept: a new optional behavior is off unless approved
 (CLAUDE.md) — nothing here adds a plugin or an always-visible element; no
 dock, no titlebars (plan 105 left Omarchy's out).
 
@@ -83,16 +83,16 @@ dock, no titlebars (plan 105 left Omarchy's out).
    tooltip (`haseen.privacy/Widget.qml:153`); haseen.idle and haseen.pager
    had none.
 4. **The floating layout stacks everything in the middle.** Plan 105's port
-   resized every floated window to the same size, centred it and stepped it
-   ±48 px around the centre (`workspace-modes.lua` before this plan,
-   `place()`), so a cascade could start above the centre, and the cycle went
+   resized every floated window to the same size, centered it and stepped it
+   ±48 px around the center (`workspace-modes.lua` before this plan,
+   `place()`), so a cascade could start above the center, and the cycle went
    dwindle -> scrolling -> floating. Omarchy 4.6 cycles dwindle -> floating ->
    scrolling and leaves a workspace asked for the layout it has alone
    (`bin/omarchy-hyprland-workspace-layout-toggle@v4.6.0-rc2:41,49-51`;
    70858c1db), floats a window sharing the screen where it tiled, drawn in
-   10 px, centring only one that had the screen or was out of view
+   10 px, centering only one that had the screen or was out of view
    (`default/hypr/workspace-modes.lua@v4.6.0-rc2:111-171,197`; cd5958025),
-   and cascades those down from the centre only, four 36 px steps
+   and cascades those down from the center only, four 36 px steps
    (`:32-35,105-107`; 02aa81bf4).
 
 ## Change
@@ -145,18 +145,18 @@ dock, no titlebars (plan 105 left Omarchy's out).
   `float_for_mode()` reads each window's tiled spot before floating any
   (`:223`); `place()` (`:161`) floats a window wholly in view (1 px of slack
   for a scaled monitor's floored size, `EDGE_SLACK`, `:50,167`) and not
-  taking over 80 % of both sides where it tiled, drawn in 10 px, and centres
+  taking over 80 % of both sides where it tiled, drawn in 10 px, and centers
   the rest at the old comfortable size, cascading 0, 36, 72, 108 px down and
-  right from the centre before starting over (`:44,107`). A window that
+  right from the center before starting over (`:44,107`). A window that
   opens on a floating workspace, is carried in, or leaves fullscreen there
-  (`:298,304,312`) gets no spot and is centred and cascaded: Omarchy floats
-  those with an open rule at the centre before they tile
+  (`:298,304,312`) gets no spot and is centered and cascaded: Omarchy floats
+  those with an open rule at the center before they tile
   (`default/hypr/workspace-modes.lua@v4.6.0-rc2:297-322`), which haseen does
   not port, and their passing tiled spot is the same for each one (see
   Review). Omarchy also lowers an in-place window by its titlebar; haseen has
   no titlebars, so nothing is lowered. A window without a position or with
   no size (a stub, or one not mapped yet: `tiled_spot()`, `:136-148`) is
-  centred.
+  centered.
 - Omarchy's `omarchy-hyprland-workspace-layout-toggle` shim
   (`share/haseen/omarchy/bin/`) describes 4.6's order, cites the 4.6 bind
   (`default/hypr/bindings/tiling.lua@v4.6.0-rc2:16`) and passes a layout
@@ -205,16 +205,16 @@ Claude Sonnet 5.5 reviewed pull request #161 and asked for changes.
 - **New windows stacked on a floating workspace.** The first head's
   `window.open` handler arranged the new window through the same path as a
   whole workspace floating, so it floated in its own tiled spot. A window
-  alone on a workspace fills it under plain dwindle (and was centred), but
+  alone on a workspace fills it under plain dwindle (and was centered), but
   under `haseen toggle one-window-ratio on` or scrolling's half-width column
   its lone spot shares the screen, and every new window floated in place at
   the same coordinates (the reviewer's stub: three opens of a 940x1030 spot
   all at 20,50, 920x1010). Fixed as asked: only `haseen.workspace_mode` and
   `M.apply` pass the tiled spot; opening, arriving and leaving fullscreen
-  centre and cascade. The reviewer named the open and fullscreen handlers;
+  center and cascade. The reviewer named the open and fullscreen handlers;
   the move handler gets the same, since a window carried in also tiles alone
   first. The new scenario "windows opening, carried in or back from
-  fullscreen cascade from the centre" in `tests/test-omarchy45-workspaces.sh`
+  fullscreen cascade from the center" in `tests/test-omarchy45-workspaces.sh`
   failed on the first head and passes now.
 - **An unmapped window** (0,0, size 0) on a monitor with nothing reserved
   would have been resized to -20x-20; `tiled_spot()` now needs a positive
@@ -244,14 +244,14 @@ Claude Sonnet 5.5 reviewed pull request #161 and asked for changes.
   plan): on a workspace with two tiled windows side by side, ALT + L to
   floating should leave each where it was, drawn in; then open three
   terminals there with `haseen toggle one-window-ratio on` and with
-  scrolling underneath: they should open centred, each 36 px down and right
+  scrolling underneath: they should open centered, each 36 px down and right
   of the last, not on top of each other.
 
 ## Evidence
 
 - Omarchy at `v4.6.0-rc2` (c3bc97e5), read with `git show`: the files and
   lines cited above; `git log v4.5.0..v4.6.0-rc2 -- default/hypr/workspace-modes.lua`
-  lists 70858c1db's neighbours cd5958025 and 02aa81bf4 and the titlebar
+  lists 70858c1db's neighbors cd5958025 and 02aa81bf4 and the titlebar
   commits left out.
 - Tests: see the table below.
 

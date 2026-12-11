@@ -8,7 +8,7 @@
 # off the live machine. Run directly, the fixtures land in the real ~/.config.
 [[ -v TESTS_RUN ]] || { echo "run it as: tests/run.sh ${BASH_SOURCE[0]}" >&2; return 2 2>/dev/null || exit 2; }
 # haseen.nvim (plan 065): `haseen setup nvim` clones a lazy.nvim config at a
-# pinned commit into an empty ~/.config/nvim with haseen's colourscheme bridge
+# pinned commit into an empty ~/.config/nvim with haseen's colorscheme bridge
 # and theme links; it refuses an existing config without --replace, backs it
 # up with it, leaves it alone with --if-absent and on a failed fetch; and
 # `haseen theme set` treats the bridge as the mark of a config to link. The
@@ -41,7 +41,7 @@ if not vim.uv.fs_stat(lazypath) then
 end
 vim.opt.rtp:prepend(lazypath)
 require("lazy").setup({ spec = { { import = "plugins" } }, defaults = { lazy = true } })'
-fput lua/plugins/colourscheme.lua 'return { "neanias/everforest-nvim", lazy = false, priority = 1000 }'
+fput lua/plugins/colorscheme.lua 'return { "neanias/everforest-nvim", lazy = false, priority = 1000 }'
 fput .gitignore 'lazy-lock.json'
 fgit add -A
 fgit commit -q -m pinned
@@ -104,7 +104,7 @@ assert_contains "theme set: theme.lua follows" "$(cat "$P/theme.lua")" "tokyonig
 # nvim_load NAME — start nvim on the sandbox's config, headless, with a stub
 # lazy.nvim that imports lua/plugins the way lazy does (sorted, module by
 # module), loads a fake theme plugin from ColorSchemePre the way lazy loads a
-# lazy colourscheme plugin (off the runtimepath until then), and fires User
+# lazy colorscheme plugin (off the runtimepath until then), and fires User
 # LazyDone. Prints the imported modules, g:colors_name, whether a spec
 # disabled LazyVim, and the last error.
 nvim_load() {
@@ -162,7 +162,7 @@ if command -v nvim >/dev/null; then
     nvim_load tokyonight-night
     assert_status "nvim: loads the seeded config" 0 "$STATUS"
     assert_eq "nvim: specs imported, the theme applied, LazyVim disabled" \
-        "colourscheme,haseen-all-themes,haseen-colorscheme,haseen-theme-hotreload,theme colors=tokyonight-night lazyvim_disabled=true err=" \
+        "colorscheme,haseen-all-themes,haseen-colorscheme,haseen-theme-hotreload,theme colors=tokyonight-night lazyvim_disabled=true err=" \
         "$OUTPUT"
 fi
 

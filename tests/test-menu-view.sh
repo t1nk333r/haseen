@@ -11,7 +11,7 @@
 # guard answer updates a real ListModel in place, keeps the selected row and
 # its delegate; and Theme.subtle's secondary text, which panels use, reads
 # at 3:1 on normal and selected rows in every stock theme, computed from
-# each theme's rendered shell.json with the shell's own colour code
+# each theme's rendered shell.json with the shell's own color code
 # (Haseen/Ink.js). The menu and the launcher draw descriptions at Omarchy's
 # plain 0.52 since plan 223 (MenuStyle.js DETAIL).
 

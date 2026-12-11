@@ -12,7 +12,7 @@ import "Media.js" as Media
 // lone glyph, has the whole label as its hover text (BarWidget.qml:107).
 // Left click toggles play/pause, a right or middle click opens the
 // haseen.media panel (plan 078), wheel up/down = previous/next. In a
-// vertical bar only the play/pause glyph shows. Paused keeps the bar colour:
+// vertical bar only the play/pause glyph shows. Paused keeps the bar color:
 // the glyph says it (plan 220).
 BarButton {
     id: root
@@ -35,7 +35,7 @@ BarButton {
 
     glyph: player && player.isPlaying ? "\uf04c" : "\uf04b"
     text: vertical ? "" : Media.truncate(full, typeof settings.maxLength === "number" ? settings.maxLength : 40)
-    // Playing or paused, the bar's colour: the glyph says which.
+    // Playing or paused, the bar's color: the glyph says which.
     color: Theme.barForeground
     visible: hasTrack
     implicitWidth: hasTrack ? contentWidth : 0

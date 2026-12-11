@@ -4,7 +4,7 @@
 # Run through tests/run.sh: it sources tests/lib.sh, whose sandbox moves HOME
 # off the live machine. Run directly, the fixtures land in the real ~/.config.
 [[ -v TESTS_RUN ]] || { echo "run it as: tests/run.sh ${BASH_SOURCE[0]}" >&2; return 2 2>/dev/null || exit 2; }
-# The licence rule (AGENTS.md): code adapted from Omarchy or DankMaterialShell
+# The license rule (AGENTS.md): code adapted from Omarchy or DankMaterialShell
 # keeps the upstream notice in its file header and has a row in NOTICE.md.
 # Every file whose leading comments say it was adapted, ported, copied, taken
 # or derived from either one (or after, following or based on it, beside an
@@ -34,7 +34,7 @@ notice_regexes() {
 # Omarchy or DankMaterialShell. The looser wordings ("after Omarchy's menu",
 # "follows", "based on") count only beside an "MIT, Copyright" notice: without
 # one they describe a look or an order (a capture bar after a DMS toolbar that
-# has no licence, a file sourced after omarchy/lib.sh), not borrowed code.
+# has no license, a file sourced after omarchy/lib.sh), not borrowed code.
 # Symbolic links are the dispatcher's names, not code of their own.
 adapted_files() {
     local root=$1
@@ -75,7 +75,7 @@ printf '#!/usr/bin/env bash\n# Adapted from Omarchy bin/thing.\n' >"$T/bin/hasee
 printf '#!/usr/bin/env bash\n# Our own code; Omarchy does this differently.\n' >"$T/bin/haseen-own"
 printf '// The bar drag, after Omarchy'"'"'s ghost panel\n// (MIT, Copyright (c) someone).\n' >"$T/share/x/lib/ghost.qml"
 printf '#!/usr/bin/env bash\n# Based on DMS lib/x.sh (v1, MIT, Copyright (c) someone).\n' >"$T/share/x/lib/based.sh"
-printf '// A toolbar after the DMS one (its look, none of its code: no licence).\n' >"$T/share/x/lib/Look.qml"
+printf '// A toolbar after the DMS one (its look, none of its code: no license).\n' >"$T/share/x/lib/Look.qml"
 printf '#!/usr/bin/env bash\n# Sourced after omarchy/lib.sh, never executed.\n' >"$T/share/x/lib/order.sh"
 ln -s haseen-thing-a "$T/bin/omarchy-thing"
 cat >"$T/NOTICE.md" <<'MD'

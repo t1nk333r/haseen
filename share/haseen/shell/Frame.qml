@@ -19,7 +19,7 @@ import qs.Haseen
 // corner square under the strip and the bar beside it). At a fractional
 // scale a shared edge falls inside a physical pixel (6 px at 1.25 is 7.5),
 // which neither surface then covers fully, and the wallpaper showed through
-// as a darker line. The pieces share one colour, so the overlap is
+// as a darker line. The pieces share one color, so the overlap is
 // invisible, and in the transparent mode both are clear.
 Scope {
     id: frame

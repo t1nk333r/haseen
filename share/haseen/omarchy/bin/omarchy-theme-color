@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# omarchy-theme-color — resolve colours from a theme's colors.toml, by default
+# omarchy-theme-color — resolve colors from a theme's colors.toml, by default
 # the current haseen theme's, for Omarchy's scripts and plugins (the owner's
 # Syncthing plugin reads it). Adapted from Omarchy bin/omarchy-theme-color
 # (MIT, Copyright (c) David Heinemeier Hansson): same flags, output and exit

@@ -34,10 +34,10 @@ haseen has the same bug, either in code it ported from Omarchy or in its own
 equivalent. A fix is made only where a test fails without it. These are bug
 fixes in plugins and commands the owner already has on by default (clock,
 calendar, weather, network, audio, tray, the capture picker), so nothing new
-is turned on. One is not a fix but new behaviour: keeping a copy after its
+is turned on. One is not a fix but new behavior: keeping a copy after its
 app closes changes what closing an app does to the clipboard, so it ships
 off behind haseen.clipboard's new `persist` setting (Problem 6), as the wave
-2 rule asks of new 4.6 behaviour that CLAUDE.md does not approve. Two
+2 rule asks of new 4.6 behavior that CLAUDE.md does not approve. Two
 candidates need more than a fix and are left to the owner (below).
 
 Skipped as other plans' work: battery (plan 213), idle and the screensaver
@@ -68,7 +68,7 @@ Omarchy clone, tag `v4.6.0-rc2`. "main" is haseen's `origin/main` at
 | Wine tray icons answer a double-click and a right click (#18597) | e1266465d | `haseen.tray/Widget.qml:102` and `TrayItem.qml:51` on main (port, `NOTICE.md:26`) | **Fixed** (Problem 7) |
 | Snap a bare capture click on any monitor (#19030) | 1b38e5831 | `share/haseen/omarchy/bin/omarchy-capture-region:51,63` on main (port) | **Fixed** (Problem 8) |
 | tdlm escapes what it queues (#18822) | 0f152103e | `functions.sh:336,433` on main quote with `printf %q` already | **Not affected** |
-| eff opens no editor on a cancelled pick (#18821) | 25724bb46 | haseen defines no `eff` (`grep -rn eff share/haseen/default/shell` prints nothing) | **Not affected** |
+| eff opens no editor on a canceled pick (#18821) | 25724bb46 | haseen defines no `eff` (`grep -rn eff share/haseen/default/shell` prints nothing) | **Not affected** |
 | notification-send `--help` prints usage (#18819) | 49e538be5 | `omarchy-notification-send:18` calls `omarchy_help`, which looks only at `$1` (`share/haseen/omarchy/lib.sh:77-86`) | **Not affected** |
 | Every swarm pane gets the whole command (#18818) | aed3b574f | `functions.sh:357,453` on main: `cmd="$2"` | **Fixed** (Problem 9) |
 | Keyboard and input-method errors translated (#18815) | f1afc61ed | haseen ports no `typing_setup.py`; `omarchy-setup-input` installs the engine and opens fcitx5-configtool (its header, lines 2-8) | **Not affected** |
@@ -213,7 +213,7 @@ lock.
   228-line EGL probe of the DRM device Hyprland holds
   (`bin/omarchy-hw-software-rendering`), a session marker, a reload, a toggle
   that keeps animations on, and a one-time notice. A notice is new on-screen
-  behaviour that needs the owner's approval, and plan 204 answered the
+  behavior that needs the owner's approval, and plan 204 answered the
   command as inert. Proposed as its own plan if wanted.
 - **Overlays after a monitor change (#20543, #20622).** Quickshell's monitor
   refresh can overwrite `Hyprland.focusedMonitor` with an answer older than
@@ -327,7 +327,7 @@ both fixed). `tools/check-docs.sh`: check-docs OK.
 
 The independent review of pull request #172 (Claude Sonnet 5.5) asked for
 changes. Its should-fix: the clipboard re-offer shipped on, against the wave
-2 rule, and did not honour a clear. wl-paste 2.3.0 never sets
+2 rule, and did not honor a clear. wl-paste 2.3.0 never sets
 `CLIPBOARD_STATE=clear` (checked above), so after `wl-copy --clear` or an
 auto-clear timer the watcher saw `nil` and brought the copy back; the test
 passed only because its fake cliphist handled a `clear` state wl-paste never

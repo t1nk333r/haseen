@@ -9,10 +9,10 @@
   2026-10-04), so it is the owner's local head: upstream `main` at
   `c389e73` ("fix: allow rapid SUPER+, notification dismissal (#42)",
   2026-09-27, still upstream's newest commit on 2026-10-04) plus the owner's
-  six local commits, as luna's own record says. Those commits' behaviours are
+  six local commits, as luna's own record says. Those commits' behaviors are
   kept here: Recent dismiss/clear, the Held Back Clear, left click opens the
   panel and right click silences, right click dismisses a card and middle
-  click opens its snooze menu, the bell's size and colour, and Clear all N on
+  click opens its snooze menu, the bell's size and color, and Clear all N on
   the front card.
 - **Ported:** 2026-10-04, haseen plan 025 (`plans/025-haseen-pager.md`).
 
@@ -57,7 +57,7 @@ settings live in `shell.json`), the Bubblewrap helper sandbox and its
 `requireSandbox` setting (no helpers left to sandbox), the Python unit tests,
 `assets/`, `docs/`, `security/` and CI files.
 
-## Behaviour changes
+## Behavior changes
 
 - **Names.** Every `omapager`/`oma` identifier is now haseen's: plugin id
   `haseen.pager`, IPC target `pager` (was `omapager`), debug target
@@ -120,7 +120,7 @@ settings live in `shell.json`), the Bubblewrap helper sandbox and its
   `NumberAnimation`. The repeating 900 ms copied-code closer is single-shot.
 - **Bar.** The bell appears only while something is quiet, notifications are
   held back (their count sits beside it) or a share offer is waiting
-  (`alwaysShow` keeps it); Omarchy's bar-centre reveal does not exist here.
+  (`alwaysShow` keeps it); Omarchy's bar-center reveal does not exist here.
   Left click opens the panel, right click silences or resumes.
 - **Panel.** No keyboard cursor over the source list and no tooltips; Escape
   closes it (panel host). History has a Clear button (`forgetHistory`).

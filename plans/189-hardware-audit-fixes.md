@@ -5,7 +5,7 @@
 - **Priority**: P2
 - **Effort**: S
 - **Risk**: LOW. Each fix is a few lines in one command or quirk body. The
-  only new behaviour at session start is one short shell script, run by
+  only new behavior at session start is one short shell script, run by
   Hyprland's config only while `laptop-display-off.lua` exists.
 - **Depends on**: 028 (the ledger), 031 (hardware quirks), 093 (the Omarchy
   hardware commands)

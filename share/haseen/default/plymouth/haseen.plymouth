@@ -1,6 +1,6 @@
 [Plymouth Theme]
 Name=haseen
-Description=haseen boot screen, coloured by the current theme
+Description=haseen boot screen, colored by the current theme
 ModuleName=script
 
 [script]

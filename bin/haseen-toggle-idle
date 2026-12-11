@@ -16,7 +16,7 @@ Usage: haseen toggle idle [on|off|toggle|status] [--dry-run]
 
 "off" keeps the session awake: no screensaver, no lock, no display
 power-off and no suspend after inactivity (Stay Awake). The bar shows a
-coffee cup while idle is off. "on" restores the normal idle behaviour.
+coffee cup while idle is off. "on" restores the normal idle behavior.
 Without an argument it toggles; "status" prints on or off.
 State: \$HASEEN_USER_STATE/flags/idle-off (idle actions off while it exists).
 EOF

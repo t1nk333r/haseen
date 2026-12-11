@@ -30,7 +30,7 @@ pub const CODE_FN: u16 = 0x409;
 /// other answer — a key that is *known* to do nothing is knowledge, and it is
 /// what stops the UI from drawing a documented default there.
 /// Kept as documentation of the probe and for the tests that pin the
-/// behaviour; the daemon stores it like any other code and never special-cases
+/// behavior; the daemon stores it like any other code and never special-cases
 /// it - naming a cell "unassigned" is the UI's job.
 #[allow(dead_code)]
 pub const CODE_UNASSIGNED: u16 = 0x400;

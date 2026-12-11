@@ -6,8 +6,8 @@ import qs.Haseen
 
 // What Omarchy's menu, clipboard and emoji cards show when nothing matches
 // (Menu.qml:1672-1697, Clipboard.qml:586-607, Emojis.qml:316-337): a glyph
-// at display-large size in the selected-text colour at 0.8 over one line of
-// title-size text at 0.7, centred. Place it with anchors.centerIn.
+// at display-large size in the selected-text color at 0.8 over one line of
+// title-size text at 0.7, centered. Place it with anchors.centerIn.
 Column {
     id: root
 

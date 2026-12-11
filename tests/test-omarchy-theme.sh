@@ -34,7 +34,7 @@ MINE=(omarchy-theme-bg-current omarchy-theme-bg-install omarchy-theme-bg-switche
     omarchy-theme-set-obsidian omarchy-theme-set-pi omarchy-theme-set-t3code
     omarchy-theme-set-tmux omarchy-theme-set-vscode omarchy-theme-switcher omarchy-theme-update)
 
-# The fixture theme: dark, with every colour the templates use.
+# The fixture theme: dark, with every color the templates use.
 FIXTURE_COLORS='mode = "dark"
 accent = "#5fafd7"
 selection = "#3a3a4a"
@@ -197,7 +197,7 @@ capture "$OMA/omarchy-theme-bg-install"
 assert_status "bg-install without a theme fails" 1 "$STATUS"
 assert_contains "bg-install says to set one" "$OUTPUT" "haseen theme set"
 
-# --- the fixture theme, colours and names -----------------------------------------
+# --- the fixture theme, colors and names -----------------------------------------
 box omarchy-theme-fixture
 fixture_theme fixture-night
 assert_eq "theme set left the fixture's colors.toml current" "yes" "$([[ -f $CUR/theme/colors.toml ]] && echo yes)"
@@ -279,7 +279,7 @@ f="$HOME/.claude/themes/haseen.json"
 assert_eq "claude.json renders to valid JSON" "valid" "$(valid_json "$f")"
 assert_eq "claude theme is named haseen" "haseen" "$(jq -r .name "$f" 2>/dev/null)"
 assert_eq "claude.json has no placeholder left" "" "$(grep -o '{{[^}]*}}' "$f" 2>/dev/null || true)"
-assert_contains "claude.json carries the fixture's colours" "$(<"$f")" "#5fafd7"
+assert_contains "claude.json carries the fixture's colors" "$(<"$f")" "#5fafd7"
 assert_eq "settings.json untouched without --activate" '{"theme": "dark", "keep": 1}' "$(<"$HOME/.claude/settings.json")"
 capture "$OMA/omarchy-theme-set-claude" --activate
 assert_eq "--activate sets custom:haseen and keeps the rest" "custom:haseen 1" "$(jq -r '"\(.theme) \(.keep)"' "$HOME/.claude/settings.json")"
@@ -312,7 +312,7 @@ assert_eq "obsidian manifest names haseen" "haseen" "$(jq -r .name "$SANDBOX/vau
 assert_eq "obsidian: the vault's chosen theme is left alone" "no" "$([[ -e $SANDBOX/vault/.obsidian/appearance.json ]] && echo yes || echo no)"
 
 capture "$OMA/omarchy-theme-set-keyboard-asus-rog"
-assert_eq "asus-rog: aura static colour = rendered keyboard.rgb (accent)" "asusctl aura effect static -c 5fafd7" "$(calls)"
+assert_eq "asus-rog: aura static color = rendered keyboard.rgb (accent)" "asusctl aura effect static -c 5fafd7" "$(calls)"
 : >"$CALLS"
 capture "$OMA/omarchy-theme-set-keyboard-f16"
 # colorsys.rgb_to_hsv(0x5f, 0xaf, 0xd7 /255): h*255 = 141, s*255 = 142.
@@ -336,16 +336,16 @@ chmod 0755 "$ROOT/etc/chromium/policies/managed"
 chmod 0777 "$ROOT/etc/brave/policies/managed"
 capture "$OMA/omarchy-theme-set-browser" --dry-run
 assert_dry_pure "set-browser" "$OUTPUT"
-assert_contains "browser: the theme's background as the policy colour" "$OUTPUT" \
+assert_contains "browser: the theme's background as the policy color" "$OUTPUT" \
     'DRYRUN: write /etc/chromium/policies/managed/color.json (mode 0644):
     | {"BrowserThemeColor": "#16161e", "BrowserColorScheme": "device"}'
 assert_contains "browser: a directory others can write is skipped" "$OUTPUT" "skipping /etc/brave/policies/managed"
 assert_not_contains "browser: a missing directory is never created" "$OUTPUT" "/etc/opt/chrome"
 assert_status "browser: a skipped directory is a failure" 1 "$STATUS"
-for bad_colour in 16161E "#16161e" 16161 zzzzzz; do
-    capture "$OMA/omarchy-theme-set-browser-policy" "$bad_colour" --dry-run
-    assert_status "browser-policy refuses '$bad_colour'" 1 "$STATUS"
-    assert_not_contains "browser-policy '$bad_colour' writes nothing" "$OUTPUT" "DRYRUN"
+for bad_color in 16161E "#16161e" 16161 zzzzzz; do
+    capture "$OMA/omarchy-theme-set-browser-policy" "$bad_color" --dry-run
+    assert_status "browser-policy refuses '$bad_color'" 1 "$STATUS"
+    assert_not_contains "browser-policy '$bad_color' writes nothing" "$OUTPUT" "DRYRUN"
 done
 printf '{"BrowserThemeColor": "#16161e", "BrowserColorScheme": "device"}\n' >"$ROOT/etc/chromium/policies/managed/color.json"
 chmod 0755 "$ROOT/etc/brave/policies/managed"
@@ -363,7 +363,7 @@ assert_dry_pure "set-tmux" "$OUTPUT"
 assert_contains "tmux: COLORFGBG for a dark theme" "$OUTPUT" "DRYRUN: tmux set-environment -g COLORFGBG 15;0"
 assert_contains "tmux: per session too" "$OUTPUT" "DRYRUN: tmux set-environment -t s0 COLORFGBG 15;0"
 assert_contains "tmux: window style" "$OUTPUT" "DRYRUN: tmux set-option -g window-style fg=#d0d0d8,bg=#16161e"
-assert_contains "tmux: cursor colour" "$OUTPUT" "DRYRUN: tmux set-option -g cursor-colour #eeeef4"
+assert_contains "tmux: cursor color" "$OUTPUT" "DRYRUN: tmux set-option -g cursor-colour #eeeef4"
 assert_contains "tmux: palette to every pane" "$OUTPUT" "DRYRUN: write the theme palette (OSC sequences) to /dev/pts/77"
 assert_contains "tmux: SIGWINCH to the pane's foreground group" "$OUTPUT" "DRYRUN: kill -WINCH -- -4242424"
 assert_contains "tmux: clients refreshed" "$OUTPUT" "DRYRUN: tmux refresh-client -t /dev/pts/77"
@@ -389,11 +389,11 @@ assert_eq "foot: only a child on a pts gets the palette" "" "$OUTPUT"
 capture "$OMA/omarchy-theme-set-foot"
 assert_eq "foot: nothing on a fixture" "" "$OUTPUT"
 
-# --- a theme with unresolved colours is not published --------------------------------
+# --- a theme with unresolved colors is not published --------------------------------
 box omarchy-theme-unresolved
 fixture_theme fixture-night
 mkdir -p "$HOME/.config/haseen/themed" "$HOME/.t3/userdata/themes" "$HOME/.claude"
-printf '{"name": "haseen", "accent": "{{ no_such_colour }}"}\n' >"$HOME/.config/haseen/themed/t3code.json.tpl"
+printf '{"name": "haseen", "accent": "{{ no_such_color }}"}\n' >"$HOME/.config/haseen/themed/t3code.json.tpl"
 printf '{"old": true}\n' >"$HOME/.t3/userdata/themes/haseen.json"
 capture "$OMA/omarchy-theme-set-t3code"
 assert_contains "t3code: an unresolved render is skipped" "$OUTPUT" "unresolved colors"
@@ -542,16 +542,16 @@ assert_contains "accent is normal blue" "$toml" 'accent = "#0000aa"'
 assert_contains "selection falls back to the foreground" "$toml" 'selection = "#e0e0e0"'
 assert_contains "color0 is the background" "$toml" 'color0 = "#101010"'
 assert_contains "color7 is the foreground" "$toml" 'color7 = "#e0e0e0"'
-assert_contains "a bright colour that is set" "$toml" 'color9 = "#ff5555"'
-assert_contains "a missing bright colour falls back to the normal one" "$toml" 'color12 = "#0000aa"'
+assert_contains "a bright color that is set" "$toml" 'color9 = "#ff5555"'
+assert_contains "a missing bright color falls back to the normal one" "$toml" 'color12 = "#0000aa"'
 printf 'accent = "#123456"\n' >"$legacy/colors.toml"
 capture "$OMA/omarchy-theme-colors-from-alacritty" "$legacy"
 assert_eq "an existing colors.toml is left alone" 'accent = "#123456"' "$(<"$legacy/colors.toml")"
 mkdir -p "$SANDBOX/partial"
 printf '[colors.normal]\nblack = "#000000"\n' >"$SANDBOX/partial/alacritty.toml"
 capture "$OMA/omarchy-theme-colors-from-alacritty" "$SANDBOX/partial"
-assert_contains "too few colours: a warning" "$OUTPUT" "skipping generation"
-assert_eq "too few colours: nothing written" "no" "$([[ -e $SANDBOX/partial/colors.toml ]] && echo yes || echo no)"
+assert_contains "too few colors: a warning" "$OUTPUT" "skipping generation"
+assert_eq "too few colors: nothing written" "no" "$([[ -e $SANDBOX/partial/colors.toml ]] && echo yes || echo no)"
 capture "$OMA/omarchy-theme-colors-from-alacritty"
 assert_status "colors-from-alacritty needs a directory" 1 "$STATUS"
 

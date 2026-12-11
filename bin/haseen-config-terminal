@@ -12,7 +12,7 @@ usage() {
 Usage: haseen config terminal [--dry-run] -- <command> [args...]
 
 Opens \$TERMINAL (foot when unset) with app-id haseen.floating, which the
-window rules float and centre, runs the command and waits for Enter.
+window rules float and center, runs the command and waits for Enter.
 EOF
 }
 

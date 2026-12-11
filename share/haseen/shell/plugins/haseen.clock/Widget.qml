@@ -12,7 +12,7 @@ import qs.Haseen.Widgets
 // Omarchy's clock (shell/plugins/panels/clock/BarWidget.qml, v4.6.0-rc2,
 // lines 17-19 and 163-176; MIT, Copyright (c) David Heinemeier Hansson; plan
 // 220): "dddd HH:mm" by default (the owner chose "Sunday 14:05",
-// 2026-12-06), 8.75 px either side, the figures centred (BarButton), and a
+// 2026-12-06), 8.75 px either side, the figures centered (BarButton), and a
 // label that is read, not pressed, so it does not shrink under a click.
 // showDayName still hides or adds the day name (ClockDayName).
 BarButton {

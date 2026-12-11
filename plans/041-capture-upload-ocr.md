@@ -77,11 +77,11 @@ by default, issue #8014, closed "not planned"), and **0x0.st** returns `503`,
   unannotated original. Tensaku's own Escape default keeps the window open
   (`close-on-esc` false, `src/sketch_board.rs` Escape handler), so Escape is
   given the exit action on the command line, whatever the user's config says.
-- **No saved file means cancelled** (`:251`): after Escape nothing is saved,
+- **No saved file means canceled** (`:251`): after Escape nothing is saved,
   copied or uploaded, and the command exits 0, as for an empty selection.
   Ctrl+S saves like Enter. Ctrl+C (copy and leave) and Ctrl+Shift+S (save
   where the user picks) leave no file either, so they also count as
-  cancelled; the user's own copy stays on the clipboard (Tensaku 0.29.0
+  canceled; the user's own copy stays on the clipboard (Tensaku 0.29.0
   `README.md`, Keyboard shortcuts).
 - **Unsaved shots keep their name.** With `--no-save` the file is uploaded
   under the name it would have been saved as (`:215`), which is the name an
@@ -98,7 +98,7 @@ by default, issue #8014, closed "not planned"), and **0x0.st** returns `503`,
 
 Owner decision (owner, 2026-10-14): Tensaku replaces satty, as it did in
 Omarchy (Omarchy migration `1781286586.sh`, "Replace Satty with Tensaku").
-Tensaku is a Satty fork under the same licence (MPL-2.0, its `NOTICE`), with
+Tensaku is a Satty fork under the same license (MPL-2.0, its `NOTICE`), with
 the same command-line flags and shortcuts. It is `aur:tensaku` in the desktop
 layer: prebuilt in `[omarchy]` (`omarchy/tensaku 0.29.0-1`), which haseen
 tries before the AUR, where its upstream maintainer publishes `tensaku`.
@@ -122,7 +122,7 @@ theme is harmless. The template uses the classes of Tensaku's
 `src/assets/default.css` (`outer_box`, `bottom_row`, `toolbar`, `toast`); the
 selected tool is a checked GTK toggle button. The
 annotation palette stays static and high-contrast: annotations are drawn on a
-picture of the themed screen, so theme-derived arrow colours would be the one
+picture of the themed screen, so theme-derived arrow colors would be the one
 thing on the shot you cannot see.
 
 ### Arabic OCR
@@ -137,7 +137,7 @@ layer.
 
 ### Circle to search (`haseen search screen [text|image]`)
 
-- The default is local OCR to the clipboard; recognised text is never put in
+- The default is local OCR to the clipboard; recognized text is never put in
   a notification.
 - `image` copies the PNG as a *sensitive* clipboard entry and opens the
   provider's own paste page; haseen uploads nothing.
@@ -216,7 +216,7 @@ part.
   link last on the clipboard. `shot-escape`: nothing printed, copied, uploaded
   or saved, and Escape closes the editor (`:770`; fails when the command drops
   `--actions-on-escape exit`). `shot-temp`: `--no-save --upload` (succeeding
-  and failing) and a cancelled `--edit --no-save` leave nothing in `TMPDIR`.
+  and failing) and a canceled `--edit --no-save` leave nothing in `TMPDIR`.
   The stub models Tensaku 0.29.0: Enter runs `--actions-on-enter` or the
   seeded `save-to-clipboard`, Escape runs only `--actions-on-escape`, and a
   file is written only by `save-to-file` (or a copy with `--save-after-copy`).
@@ -235,7 +235,7 @@ part.
   writing nothing.
 - `tests/test-seeds.sh:143`: a dangling `upload.toml` link is left a link and
   nothing is written through it (failed before).
-- `tests/test-theme.sh` renders `tensaku.css` with resolved colours and no
+- `tests/test-theme.sh` renders `tensaku.css` with resolved colors and no
   placeholder.
 
 ## Open
@@ -248,7 +248,7 @@ part.
   source (`src/sketch_board.rs`, `src/configuration.rs`) and `man tensaku`.
   The themed chrome was not seen on screen.
 - swappy writes its `-o` file whenever it closes, Escape included, so with
-  swappy an `--edit` cannot be cancelled.
+  swappy an `--edit` cannot be canceled.
 - A user config that sets both `auto-copy` and `save-after-copy` makes
   Tensaku save on every change, so Escape would still leave a file.
 - The foreign-owned capture dir case needs a subordinate uid

@@ -4,7 +4,7 @@
 # /etc/systemd/resolved.conf or NetworkManager's settings, as Omarchy's
 # does. The provider names follow Omarchy bin/omarchy-dns (MIT, Copyright (c)
 # David Heinemeier Hansson): Omarchy's network panel and menu compare the
-# capitalised Cloudflare, Google, DHCP and Custom it prints (plan 093).
+# capitalized Cloudflare, Google, DHCP and Custom it prints (plan 093).
 set -Eeuo pipefail
 # shellcheck source=../lib.sh
 source "$(dirname "$(readlink -f "$0")")/../lib.sh"

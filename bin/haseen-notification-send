@@ -49,7 +49,7 @@ exec_present=false
 exec_argv=()
 opt_consumed=0
 
-# Recognise a known option in both `--flag value` and `--flag=value` form, and
+# Recognize a known option in both `--flag value` and `--flag=value` form, and
 # return 1 for anything else so the caller can take it as a positional (the
 # headline) or refuse it. Sets opt_consumed to the number of words used.
 parse_option() {
@@ -133,7 +133,7 @@ while (($# > 0)); do
         # caller's shell already split those words; they are passed to exec as
         # discrete arguments and never re-parsed, so untrusted data in an
         # argument stays one argument and can never become a command. It is
-        # recognised only here, after the positionals, so a headline that is
+        # recognized only here, after the positionals, so a headline that is
         # literally "--exec" is text.
         shift
         exec_argv=("$@")

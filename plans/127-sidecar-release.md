@@ -6,7 +6,7 @@
 - **Effort**: S
 - **Risk**: MEDIUM. The installer now downloads two binaries. Nothing is
   installed unless the release's `SHA256SUMS` names the asset and the hash
-  matches, and an unreachable release falls back to the old behaviour (a tree
+  matches, and an unreachable release falls back to the old behavior (a tree
   with no daemon, plan 032), so the failure mode is the one that shipped
   before — not a broken install.
 - **Depends on**: 032

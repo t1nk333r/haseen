@@ -45,7 +45,7 @@ Scope {
     readonly property bool debugIpc: settings.debugIpc === true
 
     property bool panelOpen: false
-    property int pollElapsed: 0 // seconds towards the next regular poll
+    property int pollElapsed: 0 // seconds toward the next regular poll
     property bool scanning: false
     property var scanResults: []
     property var credentials: ({})
@@ -1916,7 +1916,7 @@ Scope {
     }
 
     // The poll at the configured cadence (pollSeconds, at least 5 s): a
-    // fixed 5 s tick counts towards it, because the timer rule wants a
+    // fixed 5 s tick counts toward it, because the timer rule wants a
     // literal interval (a cadence that is not a multiple of 5 rounds up).
     // With no service there is nothing to poll, and each poll would rewrite
     // an empty feed.json every FEED_MAX_WRITE_MS (architecture 6: no work

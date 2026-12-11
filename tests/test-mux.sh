@@ -99,10 +99,10 @@ assert_contains "reload is on q, not r" "$tmux_conf" "bind -N \"Reload configura
 assert_contains "yazi's sixels get through tmux" "$tmux_conf" "set -g allow-passthrough all"
 assert_contains "CSI-u is on, or M-S-Enter is M-Enter" "$tmux_conf" "set -g extended-keys-format csi-u"
 assert_contains "foot is told it speaks extended keys" "$tmux_conf" 'terminal-features "foot*:extkeys"'
-# The multiplexer takes its colours from the terminal, which the theme
+# The multiplexer takes its colors from the terminal, which the theme
 # pipeline already renders. A hex literal here would freeze one theme in.
-assert_eq "no colour literals in the tmux config" "" \
-    "$(grep -oE '#[0-9a-fA-F]{6}\b|colour[0-9]+' "$CONFIG/tmux/tmux.conf" | sort -u | tr '\n' ' ')"
+assert_eq "no color literals in the tmux config" "" \
+    "$(grep -oE '#[0-9a-fA-F]{6}\b|colou?r[0-9]+' "$CONFIG/tmux/tmux.conf" | sort -u | tr '\n' ' ')"
 # tpm is not installed by haseen; a `run` line for a plugin manager that is not
 # there prints an error on every tmux start.
 assert_not_contains "no plugin manager haseen does not ship" "$tmux_conf" "tpm"
@@ -116,7 +116,7 @@ assert_contains "images go to the desktop handler" "$yazi_conf" \
 assert_contains "PDFs go to the desktop handler" "$yazi_conf" \
     '{ mime = "application/pdf", use = ["document", "reveal"] }'
 assert_contains "the sixel bounds are explained" "$yazi_conf" "Foot => [Sixel]"
-assert_not_contains "no colours in yazi's settings file" "$yazi_conf" "[flavor]"
+assert_not_contains "no colors in yazi's settings file" "$yazi_conf" "[flavor]"
 keymap="$(cat "$CONFIG/yazi/keymap.toml")"
 assert_contains "the keymap only adds" "$keymap" "prepend_keymap"
 assert_contains "a shell opens in the hovered directory" "$keymap" 'shell "$SHELL" --block'
@@ -124,7 +124,7 @@ assert_contains "a shell opens in the hovered directory" "$keymap" 'shell "$SHEL
 # installs no yazi plugins, so a bind that calls one is a dead key.
 assert_eq "no bind calls a plugin haseen does not install" "" \
     "$(grep -o 'run = "plugin [a-z-]*"' "$CONFIG/yazi/keymap.toml" | tr '\n' ' ')"
-assert_eq "yazi's colours come from the theme pipeline" \
+assert_eq "yazi's colors come from the theme pipeline" \
     "$HOME/.local/state/haseen/current/theme/yazi.toml" \
     "$(readlink "$CONFIG/yazi/theme.toml")"
 

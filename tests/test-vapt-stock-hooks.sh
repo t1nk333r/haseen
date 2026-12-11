@@ -58,7 +58,7 @@ review() { # LABEL EXPECTED [ARCHIVE...] — $STOCK_PLAN rows name archive sourc
     assert_eq "$label: audit executes no fixture command" '' "$(find "$CALLS" -type f -printf '%f\n')"
 }
 # mtree_set OWNER-DIR PATH — re-record PATH's current digest in the owner's
-# local mtree, modelling a package that really ships those bytes.
+# local mtree, modeling a package that really ships those bytes.
 mtree_set() {
     python3 - "$ROOT" "$1" "$2" <<'EOF'
 import gzip, hashlib, sys
@@ -147,7 +147,7 @@ stock_case vapt-stock-unproven-owner
 tool nmap 7.99-1 'etc/ld.so.conf.d/nmap.conf=/usr/lib/nmap'
 review 'ldconfig maintenance with allowed glibc owner (control)' 0
 sed -i 's/^2\.44-1$/2.44-9/' "$ROOT"/var/lib/pacman/local/glibc-2.44-1/desc
-review 'relabelled local version with reference-equal bytes stays proven' 0
+review 'relabeled local version with reference-equal bytes stays proven' 0
 printf '\nlocal edit\n' >>"$ROOT/usr/bin/ldconfig"
 review 'bytes differing from every authenticated reference are refused' 1
 
@@ -254,7 +254,7 @@ capture python3 "$VAPT_META" keyring "$SANDBOX/archives/blackarch-keyring-202510
 assert_status 'changed keyring population scriptlet still rejected' 1 "$STATUS"
 
 # --- representative ordinary upgrade scriptlets: documented outcome ----------
-# Static notices are modelled; conditional/dynamic bodies need manual review
+# Static notices are modeled; conditional/dynamic bodies need manual review
 # (the owner's ordinary pacman -Syu outside VAPT), never assumed safe.
 stock_case vapt-stock-upgrade-scriptlets 'subject|1-1|https://example.org/'
 tool subject 2-1 $'.INSTALL=post_upgrade() {\n  echo "subject: restart your session"\n}'

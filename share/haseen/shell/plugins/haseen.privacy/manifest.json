@@ -3,7 +3,7 @@
   "id": "haseen.privacy",
   "name": "Privacy",
   "version": "1.0.0",
-  "description": "Coloured dots while the camera, microphone, screen or location is in use; hover shows which app",
+  "description": "Colored dots while the camera, microphone, screen or location is in use; hover shows which app",
   "kinds": [
     "bar-widget"
   ],

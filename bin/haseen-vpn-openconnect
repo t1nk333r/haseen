@@ -259,7 +259,7 @@ run_dialog() {
 run_dialog
 
 ((${#secret_keys[@]})) ||
-  die "authentication was cancelled, or the dialog returned no secrets"
+  die "authentication was canceled, or the dialog returned no secrets"
 
 # Write the dialog's own preferences back to the profile.
 #

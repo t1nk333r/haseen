@@ -1,4 +1,4 @@
--- Every colourscheme plugin a haseen stock theme names, installed but not
+-- Every colorscheme plugin a haseen stock theme names, installed but not
 -- loaded, so `haseen theme set` can switch a running nvim to any of them
 -- without a network clone. `haseen theme set` links this file into
 -- ~/.config/nvim/lua/plugins/; tests/test-nvim-theme.sh fails when a stock

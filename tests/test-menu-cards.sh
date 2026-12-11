@@ -24,7 +24,7 @@
 # where it was, a still pointer never takes the selection in the launcher,
 # clipboard or emoji grid, the launcher pages six rows, an unreadable emoji
 # list says so, a submenu with nothing to pick shows no cursor and no empty
-# state while its provider reads, and About draws on the [menu] colours.
+# state while its provider reads, and About draws on the [menu] colors.
 # Plan 240: a click on a submenu header's "←" goes back; the root has none.
 
 PLUGINS="$HASEEN_PATH/shell/plugins"
@@ -34,7 +34,7 @@ QS_BIN=${QS_BIN:-/usr/bin/qs}
 # --- static ---------------------------------------------------------------------
 launcher="$(cat "$PLUGINS/haseen.launcher/Panel.qml")"
 assert_eq "the launcher imports no compat module" "" "$(grep -nE '^import qs\.(Commons|Ui)\b' "$PLUGINS/haseen.launcher/Panel.qml" || true)"
-assert_eq "the launcher's rows change in one frame, with no colour animation" "" "$(grep -n 'ColorAnimation\|Behavior on' "$PLUGINS/haseen.launcher/Panel.qml" || true)"
+assert_eq "the launcher's rows change in one frame, with no color animation" "" "$(grep -n 'ColorAnimation\|Behavior on' "$PLUGINS/haseen.launcher/Panel.qml" || true)"
 assert_contains "the launcher's query is a FilterInput" "$launcher" "FilterInput {"
 assert_contains "the launcher's placeholder is Omarchy's" "$launcher" 'I18n.tr("Search apps") + "…"'
 for id in haseen.launcher haseen.clipboard haseen.emoji; do
@@ -61,7 +61,7 @@ assert_contains "descriptions are the foreground at 0.52 on every row" "$row" "o
 assert_contains "MenuCard draws a gradient border as a ring" "$(cat "$W/MenuCard.qml")" "sourceComponent: BorderRing {"
 root_order="$(sed -n '/^  \/\/ Root Menu/,/^$/p' "$HASEEN_PATH/default/menu.jsonc" | sed -n 's/^  "\([a-z]*\)".*/\1/p' | paste -sd' ')"
 about="$(cat "$PLUGINS/haseen.menu/About.qml")"
-assert_eq "About draws on the [menu] colours, not the bar's" "" "$(grep -nE 'Theme\.(accent|foreground)\b' <<<"$about" || true)"
+assert_eq "About draws on the [menu] colors, not the bar's" "" "$(grep -nE 'Theme\.(accent|foreground)\b' <<<"$about" || true)"
 assert_contains "About reads about.txt only when entered" "$(sed -n '/id: textFile/,/}/p' <<<"$about")" "preload: false"
 assert_contains "a right-click or the mouse Back button goes back" "$menu" "Qt.LeftButton | Qt.RightButton | Qt.BackButton"
 assert_contains "a click on the header's back arrow goes back" "$menu" "onClicked: backArrow.activated()"
@@ -182,7 +182,7 @@ ShellRoot {
                 probe.launcher.anchors.fill = host;
                 const card = probe.find(probe.launcher, c => c.contentTop !== undefined && c.ringBorder !== undefined);
                 probe.put("ring", card ? card.ringBorder : null);
-                probe.put("cardColour", card ? String(card.color) : "");
+                probe.put("cardColor", card ? String(card.color) : "");
                 probe.put("restRow", probe.launcher.rowHeightFor({ subtitle: "x" }));
                 probe.launcher.query = "fixture";
                 probe.put("queryRow", probe.launcher.rowHeightFor({ subtitle: "x" }));
@@ -337,7 +337,7 @@ RESULT="$(sed -n 's/^.*RESULT //p' <<<"$OUTPUT" | head -1)"
 r() { jq -c "$1" <<<"${RESULT:-null}"; }
 assert_eq "every card loads" "[]" "$(r '[to_entries[] | select(.key | startswith("error-")) | .value]')"
 assert_eq "a gradient [menu] border is drawn as a ring" "true" "$(r .ring)"
-assert_eq "the card is the [menu] background" '"#101010"' "$(r .cardColour)"
+assert_eq "the card is the [menu] background" '"#101010"' "$(r .cardColor)"
 assert_eq "launcher: a row at rest is 50 px, no description" "50" "$(r .restRow)"
 assert_eq "launcher: under a query a row with a description is 58 px" "58" "$(r .queryRow)"
 assert_eq "launcher: Escape clears the query first" '[true,""]' "$(r .escFirst)"

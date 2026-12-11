@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # omarchy-theme-set-keyboard-f16 — light a Framework Laptop 16 keyboard in the
-# current haseen theme's keyboard colour (its accent) with qmk_hid; haseen
+# current haseen theme's keyboard color (its accent) with qmk_hid; haseen
 # ships the udev rule that lets the user reach it
 # (default/udev/framework-qmk-hid.rules). Adapted from Omarchy
 # bin/omarchy-theme-set-keyboard-f16 (MIT, Copyright (c) David Heinemeier
-# Hansson): the colour is current/theme/keyboard.rgb when the theme ships one,
+# Hansson): the color is current/theme/keyboard.rgb when the theme ships one,
 # else Omarchy's keyboard.rgb template rendered from the current colors.toml;
 # the hue/saturation conversion is Python's colorsys.rgb_to_hsv done in awk,
 # so python3 is no longer needed; every qmk_hid call (--save writes the
@@ -20,7 +20,7 @@ usage() {
 Usage: omarchy-theme-set-keyboard-f16 [--dry-run]
 
 haseen's answer to Omarchy's command: sets the Framework 16 keyboard's QMK
-RGB effect, hue and saturation to the current haseen theme's keyboard colour
+RGB effect, hue and saturation to the current haseen theme's keyboard color
 and saves them. Does nothing without qmk_hid or without a current theme.
 EOF
 }

@@ -1,7 +1,7 @@
 import QtQuick
 import qs.Haseen
 
-// A small bordered text button in theme colours. Adapted from omapager
+// A small bordered text button in theme colors. Adapted from omapager
 // (https://github.com/njpatel/omapager, MIT, Copyright (c) 2026 Neil Jagdish
 // Patel), which used Omarchy's Button; haseen has no shared kit control, so
 // this is the one the cards and the panel share.

@@ -12,7 +12,7 @@ between parts. The engineering record is `plans/`, indexed by
   `grep -rn 'sudo ' bin share | grep -v common.sh`.
 - **Read system state through `sysroot_path`.** Tests run against fixture trees
   in `tests/fixtures/`, never against the live machine.
-- **Never edit the user's files after seeding them.** Behaviour that haseen owns
+- **Never edit the user's files after seeding them.** Behavior that haseen owns
   lives in `share/haseen/default/`, and user files include it. One exception
   (owner, 2026-10-08; confirmed 2026-10-13, plan 038): `haseen seed user`
   appends one include line for `share/haseen/default/shell/init.sh` to an
@@ -29,12 +29,12 @@ between parts. The engineering record is `plans/`, indexed by
   `pkg_install` for repo packages and `pkg_install_aur` for everything else,
   which applies the order. Prefer a repo, Chaotic-AUR or `[omarchy]` package
   over an AUR one when choosing a dependency. herdr and `xdg-terminal-exec`
-  (`omarchy:` manifest entries, catalogue `"source": "omarchy"`) come only
+  (`omarchy:` manifest entries, catalog `"source": "omarchy"`) come only
   from `[omarchy]` (owner, 2026-10-08; herdr's AUR build is AGPL-3.0). Never add `omarchy` or `omarchy-settings`
   (`PKG_DENY`), as a target or as a dependency: `pkg_guard_closure` prints the
   closure of every pacman install that would bring them in, asks, and refuses
   under `--yes`. One exception (owner, 2026-10-05; confirmed 2026-10-08 and
-  2026-10-13, plan 037): for the catalogue's `flea` entry
+  2026-10-13, plan 037): for the catalog's `flea` entry
   (`"pullsOmarchy": true`) `--yes` may accept them. No other entry may set
   `pullsOmarchy`.
 - **License: MIT.** You may adapt Omarchy and DMS code (MIT): keep the upstream
@@ -204,6 +204,13 @@ shellcheck is not installed on the author's laptop. Use
 
 ## Style
 
+- Spelling: American English everywhere, in code, strings, docs, plans and
+  commits (color, behavior, center, catalog, license, gray, canceled, labeled,
+  -ize) (owner, 2026-12-11, plan 281). Keep another program's own names as
+  they are: Limine's `interface_*_colour` keys, tmux's `clock-mode-colour` and
+  `cursor-colour`, the `/var/lib/haseen/boot-menu/colours` record, the
+  `Yaru-grey` icon theme, catppuccin's `flavour`, emoji keywords, and
+  verbatim quotes of the owner or upstream.
 - Bash: `set -Eeuo pipefail`, 4-space indent, functions `snake_case`. Comments
   say *why*.
 - Commands: `bin/haseen-<group>-<verb>` with `# haseen:summary` / `# haseen:args`

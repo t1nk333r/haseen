@@ -2,7 +2,7 @@ import QtQuick
 import qs.Haseen
 import qs.Haseen.Widgets
 
-// A labelled integer with - / + steppers; modified(value) on each committed
+// A labeled integer with - / + steppers; modified(value) on each committed
 // change, clamped to from..to (poll interval, queue page size).
 //
 // Adapted from SettingsView.qml in omARR (MIT, Copyright (c) 2026 luccast),

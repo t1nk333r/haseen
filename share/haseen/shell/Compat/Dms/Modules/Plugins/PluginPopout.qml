@@ -14,7 +14,7 @@ import qs.Compat as Compat
 // Avenge Media LLC).
 //
 // The window is haseen's, like the Omarchy PopupCard: a popup of the bar
-// window, `Theme.gap` off the bar, centred on the widget and kept on the bar,
+// window, `Theme.gap` off the bar, centered on the widget and kept on the bar,
 // drawn as a haseen panel card. The content exists only while the popout is
 // open. One popout or panel is open at a time (Compat.Runtime.requestPopout);
 // a click outside, Escape or the widget again closes it.
@@ -91,13 +91,13 @@ PopupWindow {
             if (!target || !window)
                 return;
             const w = root.implicitWidth, h = root.implicitHeight, m = root.margin;
-            const centre = window.contentItem.mapFromItem(target, target.width / 2, target.height / 2);
+            const center = window.contentItem.mapFromItem(target, target.width / 2, target.height / 2);
             let x, y;
             if (root.vertical) {
                 x = root.position === "left" ? window.width + m : -w - m;
-                y = Math.max(m, Math.min(centre.y - h / 2, window.height - h - m));
+                y = Math.max(m, Math.min(center.y - h / 2, window.height - h - m));
             } else {
-                x = Math.max(m, Math.min(centre.x - w / 2, window.width - w - m));
+                x = Math.max(m, Math.min(center.x - w / 2, window.width - w - m));
                 y = root.position === "bottom" ? -h - m : window.height + m;
             }
             popupAnchor.rect.x = Math.round(x);

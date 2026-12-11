@@ -48,7 +48,7 @@ The owner sent pocket-dots (GPL-3.0) and asked for its wallpaper
 transitions: colonies that eat through the old wallpaper in crisp square
 cells with a lit edge ("contagio"), and a quiet line that traces the new
 image's outline and fills in from it ("perfil"). Its demo frames are the
-reference for the look. Behaviour taken from pocket-dots (GPL-3.0,
+reference for the look. Behavior taken from pocket-dots (GPL-3.0,
 reference only, nothing copied): its effect maps come from a Python
 pre-pass with an ML segmentation model (`wallfx elige`); haseen computes
 everything in the shader, per pixel, with no prepared map, no Python and
@@ -98,7 +98,7 @@ command goes through, so the hand-over lives there:
 5. `background shown`, best effort.
 
 Under `--dry-run` it prints the three steps and calls nothing. With no
-haseen shell, DMS active, the same image, a colour instead of an image, or
+haseen shell, DMS active, the same image, a color instead of an image, or
 any answer but `loading`, swaybg restarts at once: the wallpaper always
 changes.
 
@@ -117,7 +117,7 @@ loading, playing, holding, leaving.
   show swaybg's gap.
 - Each cover (`TransitionCover.qml`) decodes both images asynchronously at
   the screen's pixel size with `PreserveAspectCrop`, which is swaybg's
-  `fill` (cover, centred), through Qt's image cache, so screens of one size
+  `fill` (cover, centered), through Qt's image cache, so screens of one size
   share a decode. Two frames after both are ready (`FrameAnimation`,
   `TransitionCover.qml:61`) the screen counts
   as covered; when every screen is, the effect starts and the CLI's poll
@@ -227,7 +227,7 @@ Both images are decoded with mipmaps only when the shader draws them.
   CI do not have; they skip with a message):
   - manifest, defaults, `ShaderEffect` only in `ShaderView.qml`, no other
     shader file in the shell, the covers' layer, input and exclusion, the
-    layer rule, no hex colour;
+    layer rule, no hex color;
   - the committed `.qsb` equals a fresh `qsb --qt6` compile when qsb 6.12
     is present (two compiles were byte-identical, `cmp`, 2026-11-12); CI's
     `ARCH_PACKAGES` (`.github/workflows/ci.yml:40`) has no

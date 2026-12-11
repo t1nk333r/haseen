@@ -30,7 +30,7 @@ Item {
     // (Background.qml:494-495).
     readonly property real reach: width / 2 + skew / 2 + 4
     readonly property real spread: reach * Math.max(0, Math.min(1, progress))
-    // The band's bottom-left corner: its bottom edge is centred at
+    // The band's bottom-left corner: its bottom edge is centered at
     // width / 2 - skew / 2, its top edge skew further right.
     readonly property real bandLeft: width / 2 - skew / 2 - spread
     // Qt 6.12's software renderer draws a layer's texture upside down and

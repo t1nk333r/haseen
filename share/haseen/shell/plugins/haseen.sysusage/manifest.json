@@ -26,7 +26,7 @@
     "warnAt": {
       "type": "number",
       "default": 80,
-      "description": "Percentage at which a reading turns the warning colour (95 % turns urgent)"
+      "description": "Percentage at which a reading turns the warning color (95 % turns urgent)"
     }
   },
   "permissions": [

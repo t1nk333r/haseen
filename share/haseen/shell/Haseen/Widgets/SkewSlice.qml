@@ -103,7 +103,7 @@ Item {
     }
 
     // Only the slanted shape takes clicks. A click in a cut corner goes to
-    // the neighbouring slice, which overlaps that corner.
+    // the neighboring slice, which overlaps that corner.
     MouseArea {
         anchors.fill: parent
         containmentMask: outline

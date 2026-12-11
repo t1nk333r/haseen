@@ -28,7 +28,7 @@ OmarrRow {
     signal approved
     signal declined
     signal requested
-    signal cancelled
+    signal canceled
 
     width: parent ? parent.width : implicitWidth
     implicitHeight: Math.max(poster.height, texts.implicitHeight) + Theme.gap * 1.5
@@ -155,7 +155,7 @@ OmarrRow {
                 visible: root.confirming
                 glyph: "\u{f0156}"
                 tooltipText: I18n.tr("Cancel")
-                onClicked: root.cancelled()
+                onClicked: root.canceled()
             }
         }
     }

@@ -5,7 +5,7 @@
 - **Priority**: P2
 - **Effort**: S
 - **Risk**: LOW. Each fix is local to one command or plugin. The widest
-  change of behaviour is `haseen agent crash`, which now opens the agent in
+  change of behavior is `haseen agent crash`, which now opens the agent in
   a terminal window through `omarchy-agent` instead of running it in the
   caller's process.
 - **Depends on**: 093 (omarchy-agent), 096 (typist, browser picker), 108
@@ -47,7 +47,7 @@ account holds that id, as it did before the primary could be renamed. The
 help text says so.
 
 **Test.** `tests/test-agent-accounts.sh`: rename the primary to Personal,
-add an account labelled Main (it gets the id `main`), and `--reauth main`
+add an account labeled Main (it gets the id `main`), and `--reauth main`
 logs in in `$STATE/claude/main` while `~/.claude.json` still holds the
 primary's email; `--reauth personal` and `--reauth primary` still log in in
 `~/.claude`. Before the fix the first assertion read `home=$HOME/.claude`.
@@ -109,7 +109,7 @@ not-a-PID refusals still hold. The test now covers `omarchy-agent` and
 copy `omarchy-agent`'s per-agent table, and still have no terminal or
 account pin.
 
-## 4. An account with no email and no typed name was labelled `null`
+## 4. An account with no email and no typed name was labeled `null`
 
 `bin/haseen-agent-account-add:211` and `acct_recover`
 (`share/haseen/lib/agent-accounts.sh:622`) fell back to
@@ -171,7 +171,7 @@ assertions fail); the last link's answer is still right.
 still have to wait for the first to be answered, which is the queue again.
 Holding a queued request until the open card is answered, so that each link
 of a burst gets its own card (the review's optional suggestion): a newer
-link replacing an open card is the picker's documented behaviour, and it is
+link replacing an open card is the picker's documented behavior, and it is
 also the only way out when a card cannot be answered (no screen to show it
 on). Holding requests behind the card would let one card that nobody can
 answer block every later link. Links a rule answers, the common case in a
@@ -189,7 +189,7 @@ open the picker again."). A pin or delete rewrote the file from the filtered
 list, dropping what the user had written there.
 
 **Fix.** `parseSnippets` keeps every entry at its place: a usable one
-normalised to `{name, text}`, an unusable one exactly as written.
+normalized to `{name, text}`, an unusable one exactly as written.
 `snippetRows` skips the unusable ones but keeps the file's index, the one
 the CLI reads. `pinSnippet` and `removeSnippet` keep the unusable entries.
 
@@ -215,7 +215,7 @@ readable by every local account on Arch.
 **Fix.** The comments now say what is true: no character is passed as text,
 but the key codes spell it, so typing a password with typist on a machine
 shared with another account shows it to that account. The worker's
-behaviour is unchanged.
+behavior is unchanged.
 
 **Test.** `tests/test-adopted-tools.sh` checks the worker says the codes can
 be read back and no longer says "where it would be readable".
@@ -278,7 +278,7 @@ two nits.
   the middle link's answer and on its caller's release. Section 6's claim
   that only the first was answered is gone. The `queued` field the old
   assertion checked existed only in the new code, so it was dropped.
-- *The first of two links that need a card is cancelled at once.* Not
+- *The first of two links that need a card is canceled at once.* Not
   taken; section 6's Rejected says why.
 - *A one-off failure in `tests/test-menu.sh`.* The reviewer reran it and
   it passed. Nothing to change.

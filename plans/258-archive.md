@@ -31,7 +31,7 @@ only). Its header says it consolidates the owner's own
 "plain sh, LARBS-era" (LARBS is Luke Smith's GPL-3.0 bootstrap). Since the
 extract half descends from that script, nothing of the waydots code is copied:
 `bin/haseen-archive-extract` and `bin/haseen-archive-create` are written from
-the behaviour alone (one entry point; unpack into a new folder beside the
+the behavior alone (one entry point; unpack into a new folder beside the
 archive; name the missing package instead of a shell error). No NOTICE.md row:
 no third-party code is used.
 
@@ -118,7 +118,7 @@ empty folders on this host:
   silently renamed, so haseen lists the names first (`7z l -ba -slt`, whose
   `-ba` hides the archive's own `Path =` header) and refuses an archive with
   an absolute or `..` name before anything is created.
-- **unrar** is not installed here, so its own behaviour is not verified.
+- **unrar** is not installed here, so its own behavior is not verified.
   haseen does not rely on it: the names (`unrar lb`) get the same check
   first, and `-o-` keeps existing files.
 

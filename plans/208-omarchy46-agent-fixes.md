@@ -129,7 +129,7 @@ through `uwsm-app`, which does not inherit the caller's environment.
 
 ### 4. A saved account key did not place its agent's unsplit line (low)
 
-`agents.sh` ranked a row by its key, then its agent id, then the catalogue
+`agents.sh` ranked a row by its key, then its agent id, then the catalog
 (origin/main's `share/haseen/lib/agents.sh:153-155`). After `haseen agent
 order claude:main pi codex`, Claude's line keyed plain `claude` (accounts
 off, or signed out) matched neither and dropped to the bottom. An unsplit row
@@ -192,7 +192,7 @@ head's count).
   haseen links only when asked, only for agents already used here.
 - **Dropping `--app-id` silently.** Omarchy's launchers and window rules
   single out these windows by their class. haseen already has
-  `omarchy-launch-tui` with app-id support, so honouring the flag costs one
+  `omarchy-launch-tui` with app-id support, so honoring the flag costs one
   line.
 - **Porting `--local-model`.** It needs `omarchy-models` and its Pi overlay,
   which are plan 206's.

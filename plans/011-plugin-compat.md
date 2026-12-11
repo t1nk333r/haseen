@@ -58,13 +58,13 @@ Left out (a plugin using them fails alone): the Omarchy panel/popout kit (Panel,
   - `reportError()` dedupes (one entry per bar/screen) and logs through `warnOnce` with the same key as the ready-time log, so every failure is exactly one log line.
 - `Compat/OmarchyHost.qml`:
   - It creates the barWidget entry via `Compat/Host.js` (`Qt.createComponent` + `createObject`). A compile error yields its first error line, e.g. `Panel.qml:290:5: PanelKeyCatcher is not a type`. The report is deferred so it never re-enters PluginSlot's url binding.
-  - It injects `bar`, `moduleName` and `settings` (bound). `bar` is the PluginBarApi facade: Theme colours, fontFamily, position, barSize = `Config.barHeight`, tooltips, the click-target list, `moduleWidgets` across screens via `Host.js`, and `run()` through `bash -lc` like Omarchy. Popouts log once, and `shell` is null.
+  - It injects `bar`, `moduleName` and `settings` (bound). `bar` is the PluginBarApi facade: Theme colors, fontFamily, position, barSize = `Config.barHeight`, tooltips, the click-target list, `moduleWidgets` across screens via `Host.js`, and `run()` through `bash -lc` like Omarchy. Popouts log once, and `shell` is null.
   - `Compat/Tooltip.qml` is a lazy PopupWindow for `bar.showTooltip`.
 - `Compat/DmsHost.qml` creates the widget component and sets `pluginId` (the DMS id, which plugins pass to `savePluginData`), `pluginService`, `section`, `parentScreen`, `barConfig` and the bar thickness. It re-runs `loadPluginData()` when shell.json settings change.
 - Omarchy modules (MIT notice in each header):
   - `Commons/Style.qml`: rem scaling of `Theme.fontSize`, spacing/font/bar tokens, state fills, `space()` and `duration()`. Nothing is polled.
   - `Commons/Color.qml` maps palette roles and surface groups to Theme tokens; `Commons/Util.qml` holds pure helpers.
-  - `Ui/BarWidget`, `WidgetButton`, `BarIconButton`, `BarIndicator` and `OpticalGlyph`, with the hex-coloured debug outlines removed.
+  - `Ui/BarWidget`, `WidgetButton`, `BarIconButton`, `BarIndicator` and `OpticalGlyph`, with the hex-colored debug outlines removed.
 - DMS modules (MIT notice in each header):
   - `Common/Theme.qml` maps 37 Material tokens onto Theme and provides `barIconSize`/`barTextSize`. `I18n.qml` is the identity.
   - `Common/SettingsData.qml`: pluginData is shell.json `plugins.<id>.settings` plus the values saved this session (in memory only).
@@ -98,7 +98,7 @@ Left out (a plugin using them fails alone): the Omarchy panel/popout kit (Panel,
   - Setup: a second instance with scratch `XDG_CONFIG_HOME`/`XDG_STATE_HOME` and a scratch `XDG_RUNTIME_DIR` that symlinks the Wayland, Hyprland and PipeWire sockets, so IPC never crosses instances. No keyboard or pointer injection. 10 owner plugins were copied into scratch `omarchy/plugins`, 9 DMS examples into scratch `DankMaterialShell/plugins`, and DashCounterExample into scratch `haseen/plugins`.
   - Screenshot (grim, viewed). The bar sat at the bottom because Omarchy crash notifications covered the top right. 6 Omarchy and 6 DMS plugins render.
     - Left: `1 2 3 4 · foot` (**t1nk33r.window-title**), `boregard` (dms.example-startup-check), `Control Center` (dms.popout-control-example).
-    - Right, DMS: `toggle 0` (dms.control-center-example); a magenta swatch `#ff00ff` (dms.color-demo, colour taken from shell.json settings via pluginData); `Default Text` (dms.example-variants); `counter 0` (dms.dash-counter-example from the user dir).
+    - Right, DMS: `toggle 0` (dms.control-center-example); a magenta swatch `#ff00ff` (dms.color-demo, color taken from shell.json settings via pluginData); `Default Text` (dms.example-variants); `counter 0` (dms.dash-counter-example from the user dir).
     - Right, Omarchy: `↓ 190K ↑ 3.9K` (**t1nk33r.nettraf**); a pacman glyph with `3` (**t1nk33r.updates**, `alwaysShow` from shell.json); a shield (**t1nk33r.omavet**); gears (**t1nk33r.settings**); a layout thumbnail (**t1nk33r.workspace-layout**).
     - Then the native tray, audio, network and battery.
   - `ipc call shell plugins` → `ready: true`, every compat record with `compat`, `origin` and `unsupported` (e.g. `dms.dash-counter-example` has origin user and unsupported `["dms:dash","dms:dashCard"]`; `t1nk33r.omavet` has unsupported `["service","panel"]`).

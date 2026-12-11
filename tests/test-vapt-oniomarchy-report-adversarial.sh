@@ -185,7 +185,7 @@ EOF
 capture python3 "$VAPT_META" closure extra/yattag-user --root "$ROOT"
 assert_status 'a retained private dependency is proven by the verified cache after disable' 0 "$STATUS"
 capture python3 "$VAPT_META" closure oniomarchy/supersdr --root "$ROOT"
-assert_status 'the cache never authorises a private target without opt-in' 1 "$STATUS"
+assert_status 'the cache never authorizes a private target without opt-in' 1 "$STATUS"
 printf 'x' >>"$ROOT$SOURCES/sync/oniomarchy.db"
 capture python3 "$VAPT_META" closure extra/yattag-user --root "$ROOT"
 assert_status 'an unverified cache proves nothing' 1 "$STATUS"

@@ -81,7 +81,7 @@ function command(action, binDir) {
 }
 
 // New guard answers merged over the cached ones, so answers the menu
-// learnt for rows outside this tree (catalog rows) survive.
+// learned for rows outside this tree (catalog rows) survive.
 function mergeGuards(prior, next) {
     const out = {
         w: {},

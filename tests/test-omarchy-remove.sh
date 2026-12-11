@@ -320,7 +320,7 @@ setup omarchy-remove-steam
 mkpkg steam
 mkdir -p "$HOME/.local/share/Steam/steamapps"
 capture fake omarchy-remove-gaming-steam
-assert_contains "steam: removed through the catalogue entry" "$(calls)" "haseen-remove [app] [steam] [--yes]"
+assert_contains "steam: removed through the catalog entry" "$(calls)" "haseen-remove [app] [steam] [--yes]"
 [[ -d $HOME/.local/share/Steam/steamapps ]] && _pass || _fail "steam: no answer keeps the library"
 capture fake omarchy-remove-gaming-steam --yes
 [[ -d $HOME/.local/share/Steam/steamapps ]] && _pass || _fail "steam: --yes alone keeps the library"
@@ -356,7 +356,7 @@ mkdir -p "$ROOT/etc/modprobe.d" "$ROOT/etc/modules-load.d"
 touch "$ROOT/etc/modprobe.d/blacklist-xpad.conf" "$ROOT/etc/modules-load.d/xpadneo.conf"
 capture oma omarchy-remove-gaming-xbox-controllers --dry-run
 assert_dry_pure "xbox-controllers" "$OUTPUT"
-assert_contains "xbox-controllers: haseen's files go with the catalogue entry" "$OUTPUT" \
+assert_contains "xbox-controllers: haseen's files go with the catalog entry" "$OUTPUT" \
     "DRYRUN: sudo rm -f /etc/modprobe.d/haseen-xpadneo.conf /etc/modules-load.d/haseen-xpadneo.conf"
 assert_contains "xbox-controllers: the package goes" "$OUTPUT" "DRYRUN: sudo pacman -Rns --noconfirm xpadneo-dkms"
 assert_contains "xbox-controllers: Omarchy's blacklist goes" "$OUTPUT" "DRYRUN: sudo rm -f -- /etc/modprobe.d/blacklist-xpad.conf"
@@ -543,7 +543,7 @@ stub systemctl "echo \"systemctl \$*\" >>'$LOG'; exit 0"
 stub tailscale "echo \"tailscale \$*\" >>'$LOG'; exit 0"
 capture fake omarchy-remove-service-tailscale
 assert_eq "tailscale: the machine leaves the tailnet first" "tailscale down" "$(head -n 1 "$LOG")"
-assert_contains "tailscale: removed with tailscaled through the catalogue entry" "$(calls)" "haseen-remove [app] [tailscale] [--yes]"
+assert_contains "tailscale: removed with tailscaled through the catalog entry" "$(calls)" "haseen-remove [app] [tailscale] [--yes]"
 assert_contains "tailscale: Omarchy's receiver is disabled, not deleted" "$(calls)" \
     "systemctl --user disable --now omarchy-tailscale-receive.service"
 assert_contains "tailscale: the web app goes" "$(calls)" "haseen-webapp-remove [Tailscale]"

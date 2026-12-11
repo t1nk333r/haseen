@@ -196,11 +196,11 @@ trig_sandbox trigger-record
 stub notify-send 'echo "notify-send $*" >>"$CALLS"
 case " $* " in *" -A "*) echo 7; echo exec ;; esac'
 stub xdg-open 'echo "xdg-open $*" >>"$CALLS"'
-# Fake gpu-screen-recorder: creates its -o file, finalises on SIGINT.
+# Fake gpu-screen-recorder: creates its -o file, finalizes on SIGINT.
 stub gpu-screen-recorder 'echo "gsr $*" >>"$CALLS"
 out=""; prev=""
 for a in "$@"; do [ "$prev" = "-o" ] && out=$a; prev=$a; done
-trap "echo finalised >>\"\$out\"; exit 0" INT
+trap "echo finalized >>\"\$out\"; exit 0" INT
 echo started >"$out"
 while :; do sleep 0.1; done'
 capture haseen capture screenrecord --geometry "0,0 100x100"
@@ -216,7 +216,7 @@ assert_status "second call stops" 0 "$STATUS"
 assert_contains "stop reported" "$OUTPUT" "Recording stopped"
 wait_for no_flag || true
 assert_eq "flag removed on stop" no "$([[ -e $FLAG ]] && echo yes || echo no)"
-assert_contains "recorder finalised on SIGINT" "$(cat "$HOME"/VIDEOS/screenrecording-*.mp4)" "finalised"
+assert_contains "recorder finalized on SIGINT" "$(cat "$HOME"/VIDEOS/screenrecording-*.mp4)" "finalized"
 # Plan 241: the start notice says how to stop in the toolbar's words; the
 # saved notice has an Open button, and clicking it opens the video.
 assert_contains "the start notice says how to stop" "$(<"$CALLS")" \
@@ -286,18 +286,18 @@ assert_eq "no focused window: no flag" no "$([[ -e $FLAG ]] && echo yes || echo 
 
 # --- reminders ---------------------------------------------------------------
 trig_sandbox trigger-reminder
-capture haseen reminder set 10 call mum
+capture haseen reminder set 10 call mom
 assert_status "reminder set" 0 "$STATUS"
 assert_contains "systemd-run timer" "$(<"$CALLS")" "systemd-run --user --quiet --collect --on-active=10m --unit=haseen-reminder-10m-"
 unit="$(grep -o 'haseen-reminder-10m-[0-9-]*' "$CALLS" | head -n1)"
-assert_eq "message saved" "call mum" "$(cat "$XDG_RUNTIME_DIR/haseen-reminders/$unit.message" 2>/dev/null)"
+assert_eq "message saved" "call mom" "$(cat "$XDG_RUNTIME_DIR/haseen-reminders/$unit.message" 2>/dev/null)"
 next=$((($(date +%s) + 600) * 1000000))
 stub systemctl "case \"\$*\" in
 *list-timers*) echo '[{\"unit\":\"$unit.timer\",\"next\":$next},{\"unit\":\"haseen-reminder-1m-1.timer\",\"next\":1}]' ;;
 *stop*) echo \"systemctl \$*\" >>\"\$CALLS\" ;;
 esac"
 capture haseen reminder show --json
-assert_eq "show lists the pending reminder only" "call mum|1" "$(jq -r '"\(.[0].message)|\(length)"' <<<"$OUTPUT")"
+assert_eq "show lists the pending reminder only" "call mom|1" "$(jq -r '"\(.[0].message)|\(length)"' <<<"$OUTPUT")"
 assert_eq "its JSON keeps the documented fields" '["at","atTime","message","remainingSeconds","unit"]' "$(jq -c '.[0] | keys' <<<"$OUTPUT")"
 capture haseen reminder clear
 assert_contains "clear stops timers" "$(<"$CALLS")" "systemctl --user stop haseen-reminder-*.timer"

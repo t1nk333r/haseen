@@ -3,7 +3,7 @@
 # (Omarchy binds SUPER + SHIFT + M to it). Adapted from Omarchy
 # bin/omarchy-launch-spotify (MIT, Copyright (c) David Heinemeier Hansson): the
 # focus goes through haseen's omarchy-launch-or-focus; a packaged
-# /usr/bin/spotify still comes first, then haseen's catalogue Spotify, the
+# /usr/bin/spotify still comes first, then haseen's catalog Spotify, the
 # Flathub com.spotify.Client, as `flatpak run`; with neither, `haseen install
 # app spotify` (plan 093). DRY_RUN=true prints the launch instead.
 set -Eeuo pipefail

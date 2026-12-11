@@ -94,7 +94,7 @@ restore_width() {
         resize_width_by "$window" $((width - current_width))
         return 0
     fi
-    # Which way a positive delta grows the window depends on its neighbours:
+    # Which way a positive delta grows the window depends on its neighbors:
     # nudge it once to find out, then converge.
     for probe in 10 -10; do
         resize_width_by "$window" "$probe"

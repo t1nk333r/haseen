@@ -7,7 +7,7 @@ import "EmojiSearch.js" as EmojiSearch
 import "../haseen.menu" as Menu
 
 // haseen.emoji on Omarchy's emoji card (shell/plugins/emojis/Emojis.qml,
-// plan 223): centred over the desktop, 400 x 500, a borderless query line
+// plan 223): centered over the desktop, 400 x 500, a borderless query line
 // over a grid of 44 px cells, no dim behind it (owner, 2026-10-25, plan
 // 123). Type to filter; Left and Right move one emoji and wrap at the ends,
 // Up and Down a row, PageUp and PageDown a page; Enter (or a click) types

@@ -95,7 +95,7 @@ Requirement 8. Anti-cheat on Windows (Vanguard, FACEIT, EA Javelin) requires Sec
 - `/tmp/tools/shellcheck --severity=warning -x bin/haseen-secureboot-* share/haseen/layers/secureboot/*.sh tests/test-secureboot.sh` → no findings. `bash -n` passes on all seven shell files. `jq empty` passes on both `files.json` fixtures.
 - `tests/run.sh tests/test-secureboot.sh tests/test-core.sh` → `237/237 passed` (secureboot 205, core 32, including `expected.preflight` for the four new fixtures).
 - Mutation check on a scratch copy of the tree. Each mutation turned tests red:
-  - honouring the drop-in for `ENABLE_ENROLL_LIMINE_CONFIG` → 4 failures;
+  - honoring the drop-in for `ENABLE_ENROLL_LIMINE_CONFIG` → 4 failures;
   - dropping the tracked/boot-chain blocker → 4;
   - removing the `protocol: efi` exemption → 3;
   - reordering the hook names → 1.
@@ -149,7 +149,7 @@ rc=0
 
 ### 2026-10-06: `--firmware-builtin` only when the firmware has default keys
 
-- Trigger: the plan 014 VM acceptance run (CachyOS 7.2.9, OVMF secboot build in Setup Mode, sbctl 0.18) failed at `sbctl enroll-keys --microsoft --firmware-builtin` because the firmware has no `dbDefault`. Nothing was enrolled. Decision 7 has the evidence and the corrected sbctl behaviour.
+- Trigger: the plan 014 VM acceptance run (CachyOS 7.2.9, OVMF secboot build in Setup Mode, sbctl 0.18) failed at `sbctl enroll-keys --microsoft --firmware-builtin` because the firmware has no `dbDefault`. Nothing was enrolled. Decision 7 has the evidence and the corrected sbctl behavior.
 - Owner decision (2026-10-06): pass `--firmware-builtin` only when the firmware exposes its built-in default key variables; otherwise warn and enroll own keys + Microsoft's. `--microsoft` stays unconditional, and every other gate (Setup Mode, verify gate, typed `ENROLL`, BitLocker/TPM2 warnings, sbctl >= 0.17) is unchanged.
 - Changed: `share/haseen/layers/secureboot/secureboot.sh` `sb_firmware_has_builtin_keys`; `bin/haseen-secureboot-setup` builds the enroll command from it, prints it on the `enrollment:` line and warns when the flag is left out; the fixtures `sb-{limine-setup-windows,sdboot-setup-tpm,grub-setup}` gained volatile `dbDefault`/`KEKDefault` efivars so their `--firmware-builtin` assertions stay meaningful. `tests/test-secureboot.sh` covers the two single-default cases (only `dbDefault`, only `KEKDefault`) in dry-run, and the both-present and neither-present cases in dry-run and in the recorded non-dry run.
 - Still open: a default variable that exists but is non-volatile makes sbctl refuse (`certs/builtin.go:46`, possible tampering). Setup still passes the flag then, and sbctl fails before writing anything, which is the safe outcome.

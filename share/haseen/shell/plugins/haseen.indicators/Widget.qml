@@ -14,7 +14,7 @@ import "Indicators.js" as Logic
 // watch brings the change back here, so nothing is polled.
 //
 // Only the indicators that are on take room in the bar. Omarchy reveals the
-// others inline, which widens the widget, and in the centre section that
+// others inline, which widens the widget, and in the center section that
 // shifted the clock and every other module on each hover. Here they open in a
 // strip laid over the bar beside the widget, so the bar never moves.
 //
@@ -22,7 +22,7 @@ import "Indicators.js" as Logic
 // is: a click turns it on or off in place (it dims or lights up), and the bar
 // takes the new layout, one cell wider or narrower, only once the pointer has
 // left. A block that resized under the pointer moved the cells away from it,
-// re-centred the modules beside it, and Qt re-checks the hover before it lays
+// re-centered the modules beside it, and Qt re-checks the hover before it lays
 // the bar out again, so the strip closed under a resting pointer and opened
 // again at the next unrelated repaint.
 //
@@ -66,7 +66,7 @@ Item {
 
     // The widget's corner in its window. Every ancestor's position is read,
     // so this follows the widget when the bar lays it out again (a
-    // neighbour's width changes, the section re-centres, the slot moves into
+    // neighbor's width changes, the section re-centers, the slot moves into
     // the overflow panel); mapToItem alone is not re-evaluated then.
     // inView is false while a clipping ancestor has no room for it (a widget
     // parked for the overflow panel).
@@ -161,7 +161,7 @@ Item {
 
     // The dimmed indicators, beside the widget on the bar's own row (above
     // it in a side bar), toward the start of the bar so the active block
-    // keeps its neighbour; at the start edge, on the other side. Over every
+    // keeps its neighbor; at the start edge, on the other side. Over every
     // other item of the window, so nothing reflows and nothing covers it.
     Loader {
         id: stripLoader
@@ -202,7 +202,7 @@ Item {
                         host: root
                         vertical: root.vertical
                         active: root.isOn(stripCell.modelData)
-                        // The strip has the bar's colour even when the
+                        // The strip has the bar's color even when the
                         // bar itself is see-through.
                         color: Theme.foreground
                     }

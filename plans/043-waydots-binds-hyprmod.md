@@ -37,7 +37,7 @@ CLI toggle is worse than no GUI.
 - **`ALT+TAB` is one Lua bind** that dispatches `cycle_next` then
   `bring_to_top`. Omarchy stacks two binds on the key, so the sheet lists it
   twice with two descriptions; one function is one bind, one description, same
-  behaviour.
+  behavior.
 - **The HYPER snap layer is pure Hyprland Lua** inside `binds.lua`: nothing to
   install, nothing in `bin/`, no subprocess per keypress. Usable area = monitor
   logical size minus the reserved edges; the box is a percentage of that,
@@ -93,7 +93,7 @@ CLI toggle is worse than no GUI.
 - **Snap arithmetic asserted exactly**: 1920×1080 at scale 1.25 with a 24 px
   reserved top (usable 1536×840 at y=24) → snap left resizes to {768,840} and
   moves to {0,24}; the same key again unfloats; snap right moves to {768,24};
-  snap 80 % centred → {1228,672} at {154,108}.
+  snap 80 % centered → {1228,672} at {154,108}.
 - `tests/test-keybinds.sh` (120 checks) loads the **real** `binds.lua` under a
   stub `hl` that records binds, descriptions and actions and replays key
   presses, and walks every bound command through `bin/haseen`'s own

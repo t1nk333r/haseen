@@ -64,7 +64,7 @@ fi
 run mkdir -p -- "$THEME_DIR"
 [[ -f $THEME_SOURCE ]] && replace_user_file "$THEME_DIR/theme.conf" <"$THEME_SOURCE"
 # Image= entries resolve in the theme's own directory; fcitx5's page and menu
-# glyphs are neutral grey and suit every palette.
+# glyphs are neutral gray and suit every palette.
 for glyph in "$PACKAGED_THEME"/*.svg; do
     [[ -e $glyph ]] && run ln -sfn -- "$glyph" "$THEME_DIR/${glyph##*/}"
 done

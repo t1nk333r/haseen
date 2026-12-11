@@ -107,7 +107,7 @@ and justified, and three commands.
   branch and its zone warning, the no-firewall branch, `--no-firewall`,
   `--v4l2`, unknown flags, the ifuse refusal in three states (1.2.0 / unknown
   / fixed 1.2.1), status at four health levels, `layer_remove`, and every
-  command's `--help` and its behaviour with no device, an unauthorised device
+  command's `--help` and its behavior with no device, an unauthorized device
   and two devices. Dry-run purity is asserted on every mutating path.
 - The USB classifier: an iPhone in the usbmux range, Android in ADB and MTP
   mode, a root hub and an Apple keyboard (05ac:024f, HID) that must not

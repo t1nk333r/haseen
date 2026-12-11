@@ -83,7 +83,7 @@ CTRL + A is approved (owner, 2026-12-01, plan 205) and recorded in
 
 ## What changed
 
-- **`share/haseen/lib/agents.sh`** — the catalogue (id, name, section, CLI,
+- **`share/haseen/lib/agents.sh`** — the catalog (id, name, section, CLI,
   Omarchy's package name, sign-in), the list model and the picker's offers.
   `agents_list_json` gives one row per installed agent, plus the default
   agent when it is not installed, so its star still shows; with `--accounts`
@@ -92,7 +92,7 @@ CTRL + A is approved (owner, 2026-12-01, plan 205) and recorded in
   `accounts()` on main; a review found the first head dropped lone signed-in accounts)
   (`haseen agent account list --json`, plan 108). Rows are keyed `id`,
   `id:account`, and from plan 206 `local:<model>`, ranked by the saved order,
-  then by the catalogue, so a new kind of row needs no change to the list.
+  then by the catalog, so a new kind of row needs no change to the list.
   OpenCode's row names the providers its `auth.json` holds a key for, by key
   name only. `agents_offer_json` lists the subscription and pay-as-you-go
   agents whose CLI is installed or whose package a binary repository carries
@@ -156,9 +156,9 @@ CTRL + A is approved (owner, 2026-12-01, plan 205) and recorded in
   SUPER + GRAVE stays a console, as the owner chose for plan 105.
 - **Provider logos** (`shell/plugins/agents/assets/*.svg`). They are the
   vendors' trademarks (Anthropic, OpenAI, xAI, Google, Meta, GitHub, ...),
-  drawn in fixed brand colours that ignore the Theme, and none records a
-  source or licence (`git log --diff-filter=A` shows them added in #6603,
-  #13992, #14040 and #19245 with no note). Omarchy's MIT licence covers its
+  drawn in fixed brand colors that ignore the Theme, and none records a
+  source or license (`git log --diff-filter=A` shows them added in #6603,
+  #13992, #14040 and #19245 with no note). Omarchy's MIT license covers its
   own code, not third parties' marks. The panel draws Nerd Font glyphs by
   kind instead; no asset is ported (`NOTICE.md` says so).
 - **Installing from the AUR on a click.** A CLI that only the AUR builds
@@ -176,7 +176,7 @@ CTRL + A is approved (owner, 2026-12-01, plan 205) and recorded in
 - **New `haseen-make-theme`/`haseen-make-plugin` skills adapted from
   Omarchy's.** haseen's skill already has the theming and plugin guides the
   prompts point at; a second copy would drift.
-- **Omarchy's instructions behaviour** (adopt, `.bak`, `ln -sfn`). It moves
+- **Omarchy's instructions behavior** (adopt, `.bak`, `ln -sfn`). It moves
   and relinks files that exist, which the owner's `~/.agents/AGENTS.md` and
   `~/.claude/CLAUDE.md` must never be.
 - **A second copy of the default agent in the state dir.** The brief asked
@@ -199,7 +199,7 @@ CTRL + A is approved (owner, 2026-12-01, plan 205) and recorded in
 `share/haseen/omarchy/commands.tsv` is unchanged here. Plan 204 adds 4.6's
 rows; its `omarchy-agent-make` and `omarchy-agent-instructions` rows can be
 shims to `haseen-agent-make` and `haseen-agent-instructions`, which keep the
-safe behaviour above.
+safe behavior above.
 
 ## Tests
 
@@ -251,11 +251,11 @@ Nits fixed: `haseen agent order` writes through `replace_user_file`
 (atomic). `haseen agent instructions` keeps a `~/.agents/AGENTS.md` that links
 to nothing and links no agent to it, runs an `EDITOR` with arguments
 (`code --wait`), says nothing was linked under `--dry-run`, and links crush's
-`~/.config/AGENTS.md` only when `~/.config/crush` exists; the star honours
+`~/.config/AGENTS.md` only when `~/.config/crush` exists; the star honors
 Omarchy's older `~/.config/omarchy/defaults/agent`, as `omarchy-default-agent`
 does. Not changed: the Arabic "Plugin" stays إضافة, the word the whole
 catalog already uses for plugins (`share/haseen/i18n/ar/shell.json`, the
 plugin-delete strings); `haseen setup default agent`'s read-and-rewrite of
 `60-haseen-defaults` predates this plan (150 runs lost nothing in review);
 Enter starting an agent with `omarchy-agent`'s own flags is Omarchy's
-behaviour.
+behavior.

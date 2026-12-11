@@ -457,7 +457,7 @@ for selected in no yes; do
     landed_review "unauthenticated replacement of a sudoers group_plugin (selected=$selected)" "$expected" "$LANDED_ARCHIVE"
 done
 
-# --- The root producer refuses unmodelled sudo selection ---
+# --- The root producer refuses unmodeled sudo selection ---
 # The producer writes only <sysroot>/var/cache/haseen-vapt.<id>/sudo-plugins,
 # into the existing root stage it never creates or chmods.
 PRODUCED=var/cache/haseen-vapt.landed/sudo-plugins
@@ -509,7 +509,7 @@ rm -f "$ROOT/etc/sudo.conf"
 printf 'passwd: files\ngroup: files\nsudoers: files ldap\n' >"$ROOT/etc/nsswitch.conf"
 producer_case 'nsswitch sudoers source other than files is refused' 1
 
-# --- RPATH: inherited DT_RPATH search is not modelled ------------------------
+# --- RPATH: inherited DT_RPATH search is not modeled ------------------------
 for tag in runpath rpath rpath-origin; do
     pam_case "vapt-landed-$tag"
     case "$tag" in
@@ -692,7 +692,7 @@ done
 
 # --- Root gateway: the privilege entry itself is not resolved via caller PATH
 # A caller PATH entry shadowing the gateway's interpreter (the fixture's
-# run_root analogue of sudo) never runs a privileged step; it passes through.
+# run_root analog of sudo) never runs a privileged step; it passes through.
 plan_case vapt-landed-root-gateway-path
 plan_archive libdep-1-1-x86_64.pkg.tar.gz libdep 1-1 ''
 plan_archive whois-5.6.4-1-x86_64.pkg.tar.gz whois 5.6.4-1 libdep
@@ -1588,7 +1588,7 @@ for target in physical logical; do
     auth_review "HARDLINK data-bearing member onto the $target root program path" 1 "$SELF_META" "$LANDED_ARCHIVE"
 done
 
-# A same-archive hardlink is only modelled when both paths are really
+# A same-archive hardlink is only modeled when both paths are really
 # extracted under plain directories: a skipped (NoExtract/NoUpgrade), backup
 # (.pacnew) or symlink-aliased path leaves the on-disk inode the retained one.
 for skip in noextract-target noupgrade-link backup-target alias-ancestor; do
@@ -1608,7 +1608,7 @@ for skip in noextract-target noupgrade-link backup-target alias-ancestor; do
     esac
     rb_add "$LANDED_ARCHIVE" usr/share/nmap/a.txt file 'inert ordinary data'
     rb_add "$LANDED_ARCHIVE" usr/share/nmap/b.txt hardlink usr/share/nmap/a.txt ''
-    auth_review "HARDLINK same-archive pair with a $skip path is not modelled" 1 "$VAPT_META" "$LANDED_ARCHIVE"
+    auth_review "HARDLINK same-archive pair with a $skip path is not modeled" 1 "$VAPT_META" "$LANDED_ARCHIVE"
 done
 
 umask "$RB_UMASK"
@@ -2030,7 +2030,7 @@ done
 
 # Two creators of the same new stdlib directory in one plan: the base python
 # update's safe header does not excuse the non-base companion's unsafe one
-# (which header wins at extraction is unmodelled). The base creator alone is
+# (which header wins at extraction is unmodeled). The base creator alone is
 # the authenticated control.
 for creators in base-only base-and-unsafe-companion; do
     rb_python_case "vapt-rd-stdlib-dir-creators-$creators"

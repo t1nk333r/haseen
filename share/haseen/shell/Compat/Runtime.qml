@@ -48,15 +48,15 @@ QtObject {
         function onOpenPanelsChanged() { if (runtime.nativeShell && runtime.nativeShell.openPanels.length) runtime.closePopout(); }
     }
     property int registryRevision: 0
-    property var _catalogueOwners: []
-    property var _catalogueComponents: ({})
+    property var _catalogOwners: []
+    property var _catalogComponents: ({})
     property QtObject barWidgetRegistry: QtObject {
         property var widgets: ({})
         property int revision: 0
         signal changed()
-        function metadataFor(id) { const entry = widgets[runtime.catalogueId(id)]; return entry ? entry.metadata : null; }
+        function metadataFor(id) { const entry = widgets[runtime.catalogId(id)]; return entry ? entry.metadata : null; }
         function availableIds() { return Object.keys(widgets); }
-        function has(id) { return !!widgets[runtime.catalogueId(id)]; }
+        function has(id) { return !!widgets[runtime.catalogId(id)]; }
     }
     property QtObject pluginRegistry: QtObject {
         readonly property var installedPlugins: runtime.installedManifests()
@@ -87,12 +87,12 @@ QtObject {
         function onRegistryChanged() {
             runtime.registryRevision++;
             runtime.pluginRegistry.pluginsChanged();
-            if (runtime._catalogueOwners.length) runtime.rebuildCatalogue();
+            if (runtime._catalogOwners.length) runtime.rebuildCatalog();
         }
     }
     property Connections configChanges: Connections {
         target: Config
-        function onMergedChanged() { if (runtime._catalogueOwners.length) runtime.rebuildCatalogue(); }
+        function onMergedChanged() { if (runtime._catalogOwners.length) runtime.rebuildCatalog(); }
     }
     function installedManifests() {
         const revision = registryRevision, out = {};
@@ -103,36 +103,36 @@ QtObject {
         }
         return out;
     }
-    function catalogueId(id) {
+    function catalogId(id) {
         const key = resolve(id), record = Plugins.registry[key];
         return record ? record.upstreamId || key : key;
     }
-    function acquireCatalogue(owner) {
-        if (_catalogueOwners.indexOf(owner) < 0) _catalogueOwners = _catalogueOwners.concat([owner]);
-        rebuildCatalogue(); return barWidgetRegistry;
+    function acquireCatalog(owner) {
+        if (_catalogOwners.indexOf(owner) < 0) _catalogOwners = _catalogOwners.concat([owner]);
+        rebuildCatalog(); return barWidgetRegistry;
     }
-    function releaseCatalogue(owner) {
-        _catalogueOwners = _catalogueOwners.filter(item => item !== owner);
-        if (!_catalogueOwners.length) {
+    function releaseCatalog(owner) {
+        _catalogOwners = _catalogOwners.filter(item => item !== owner);
+        if (!_catalogOwners.length) {
             barWidgetRegistry.widgets = {};
-            for (const id in _catalogueComponents) _catalogueComponents[id].component.destroy();
-            _catalogueComponents = {};
+            for (const id in _catalogComponents) _catalogComponents[id].component.destroy();
+            _catalogComponents = {};
             barWidgetRegistry.revision++; barWidgetRegistry.changed();
         }
     }
-    function rebuildCatalogue() {
+    function rebuildCatalog() {
         const entries = {}, components = {};
         for (const id in Plugins.registry) {
             const record = Plugins.registry[id];
             if (!record.valid || !Config.isEnabled(id) || record.kinds.indexOf("bar-widget") < 0) continue;
             // Nook injects bar/moduleName/settings after its Loader creates
             // the child. Native and DMS required/context contracts cannot be
-            // fulfilled by that injector, so this is an Omarchy-only catalogue.
+            // fulfilled by that injector, so this is an Omarchy-only catalog.
             if (record.compat !== "omarchy") continue;
-            const url = Plugins.entryUrl(id, "bar-widget"), previous = _catalogueComponents[id];
+            const url = Plugins.entryUrl(id, "bar-widget"), previous = _catalogComponents[id];
             const component = previous && previous.url === url ? previous.component : Qt.createComponent(url);
             if (component.status === 3) {
-                Plugins.warnOnce("compat-catalogue:" + id, "compat: widget catalogue cannot compile " + id + ": " + Host.firstError(component.errorString(), url));
+                Plugins.warnOnce("compat-catalog:" + id, "compat: widget catalog cannot compile " + id + ": " + Host.firstError(component.errorString(), url));
                 if (!previous || previous.component !== component) component.destroy();
                 continue;
             }
@@ -141,9 +141,9 @@ QtObject {
                 metadata: Object.assign({}, record.upstreamManifest ? record.upstreamManifest.barWidget || {} : {},
                     { id: record.upstreamId || id, name: record.name, description: record.description }) };
         }
-        for (const id in _catalogueComponents)
-            if (!components[id] || components[id].component !== _catalogueComponents[id].component) _catalogueComponents[id].component.destroy();
-        _catalogueComponents = components;
+        for (const id in _catalogComponents)
+            if (!components[id] || components[id].component !== _catalogComponents[id].component) _catalogComponents[id].component.destroy();
+        _catalogComponents = components;
         barWidgetRegistry.widgets = entries;
         barWidgetRegistry.revision++; barWidgetRegistry.changed();
     }

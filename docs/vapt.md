@@ -264,7 +264,7 @@ unsafe records, missing rows and ambiguous attributes require manual review.
 The user-side audit rechecks visible attributes, so a stale positive record
 cannot excuse a later visible ACL change. Archive, ELF and signature parsing
 stay unprivileged; the root producer reads only retained filesystem metadata.
-Fixture visibility cannot authorise live mutation.
+Fixture visibility cannot authorize live mutation.
 
 Post-commit privilege steps also guard PAM includes, modules and path
 arguments, sudo plugins, loader-environment selectors and their native
@@ -278,7 +278,7 @@ record supplies sudoers group-plugin paths; missing or replaceable records,
 or ancestry not owned by root, refuse the audit.
 
 Public mutating VAPT entrypoints refuse a nonempty `HASEEN_SYSROOT` before
-any change, so fixture evidence cannot authorise live package, key or
+any change, so fixture evidence cannot authorize live package, key or
 configuration operations. Dry-run and offline status remain available.
 
 ### Identities, aliases and dependencies
@@ -386,9 +386,9 @@ that lost the old records) are manual-refusal boundaries: the record stays,
 with the reason. haseen does not promise automatic repair of a torn system
 upgrade or a whole-workstation rollback.
 
-A root-owned lifecycle mutex serialises haseen's shared package and recovery
+A root-owned lifecycle mutex serializes haseen's shared package and recovery
 state across users. Root state is supported only under `/var/lib/haseen`; a
-different `HASEEN_STATE_DIR` is refused. The mutex does not serialise other
+different `HASEEN_STATE_DIR` is refused. The mutex does not serialize other
 package managers: do not run another package transaction while haseen
 provisions. Rejected trust or declined preparation is reported unavailable
 and skipped, not a failed mutation; apply returns nonzero only for actual
@@ -526,7 +526,7 @@ haseen vapt repo-disable oniomarchy                # remove the private descript
   `repo-disable`, or while unverified, such an item is reported "oniomarchy
   source disabled or unverified … provenance unverifiable" (degraded), not as
   drift. A recorded dependency no longer installed degrades status too. The
-  cache never offers a candidate or authorises an install.
+  cache never offers a candidate or authorizes an install.
 - **What stays after `repo-disable`.** Only the descriptor is removed. The
   added keys stay in the shared keyring, which pacman does not scope per
   repository, so approval expands machine-wide trust; revoking them is a
@@ -597,7 +597,7 @@ selected earlier; a resolution or a dry-run layer marker is not installation
 evidence.
 
 Apply validates source metadata before creating the lock or its parents. Real
-apply and remove serialise the same user's ownership journals with a
+apply and remove serialize the same user's ownership journals with a
 nonblocking lifecycle lock; a busy operation is refused, and dry-run opens no
 lock. Ownership records are written durably before their mutations, and
 metadata inspection does not borrow files outside a fixture through symlinks.
@@ -728,9 +728,9 @@ on an explicit request; every dry-run is offline and write-free.
 - `service-start ID` and `service-restart ID` ask in a terminal (`--yes`
   accepts the unknown exposure); `service-stop ID` asks nothing and needs no
   terminal. A verified unit whose manager state reads `unknown`
-  (`maintenance`, `refreshing`) is still acted on. Root authorisation is
+  (`maintenance`, `refreshing`) is still acted on. Root authorization is
   always required, ownership is rechecked right before the root gateway, and
-  nothing is enabled, preset, initialised or installed.
+  nothing is enabled, preset, initialized or installed.
   `--expect-unit UNIT --expect-fragment PATH` bind a displayed
   snapshot: a mismatch refuses before any privileged step; dry-run reports
   the check.
@@ -882,7 +882,7 @@ Back keeps the draft. The first Escape closes only an open address chooser.
 A selected address keeps the CLI's scoped literal byte for byte; unscoped
 link-local IPv6 requires a chosen interface scope.
 
-A repository-source read failure stays labelled with its diagnostics and
+A repository-source read failure stays labeled with its diagnostics and
 Retry, without clearing the other sections. The existing anchor's ownership
 and full selectable SHA-256 are shown independently of an inspected
 certificate, and removal Review repeats that fingerprint and its machine-wide

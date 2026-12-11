@@ -3,7 +3,7 @@ import Quickshell
 import Quickshell.Io
 import qs.Haseen
 
-// Text colour for the transparent bar (plan 015). Port of Omarchy's
+// Text color for the transparent bar (plan 015). Port of Omarchy's
 // refreshTransparentForeground (shell/plugins/bar/Bar.qml, MIT, Copyright (c)
 // David Heinemeier Hansson): haseen-bar-text-color samples the wallpaper
 // under the bar and answers whichever of the theme foreground and background
@@ -16,7 +16,7 @@ import qs.Haseen
 // background switcher points at the wallpaper; haseen's is
 // $HASEEN_USER_STATE/current/background, kept the same way by
 // `haseen theme bg`. Nothing polls: a run follows a change of transparency,
-// mist, bar position or size, theme colours, screen size, or the wallpaper
+// mist, bar position or size, theme colors, screen size, or the wallpaper
 // the link resolves to. Like Omarchy, one sample serves every screen.
 Scope {
     id: root
@@ -24,7 +24,7 @@ Scope {
     // The screen whose size the sample assumes.
     property var screen: null
     readonly property bool requested: Config.barTransparent
-    // True once a colour for the current request has landed. The bar turns
+    // True once a color for the current request has landed. The bar turns
     // transparent only then, so its text never flashes unreadable.
     property bool active: false
     // True while the last answer was "mist" (only asked for with bar.mist).

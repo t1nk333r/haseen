@@ -6,7 +6,7 @@ References, as read:
 - **Omarchy 4**: `/usr/share/omarchy/shell` (plugins/, bar/README.md, plugins/README.md), `/usr/share/omarchy/bin/omarchy-*`, `/usr/share/omarchy/default`.
 - **DMS**: https://github.com/AvengeMedia/DankMaterialShell (README; `quickshell/Modules/` listing; `Modules/DankBar/Widgets/`; `Modules/Settings/`; `quickshell/README.md`; `quickshell/translations/`).
 - **end-4 ii** (GPL, feature names only): https://github.com/end-4/dots-hyprland, `dots/.config/quickshell/ii/modules/ii/` {background, bar, cheatsheet, dock, lock, mediaControls, notificationPopup, onScreenDisplay, onScreenKeyboard, overlay, overview, polkit, regionSelector, screenCorners, screenTranslator, sessionScreen, sidebarLeft (aiChat, translator, anime), sidebarRight (bluetoothDevices, calendar, nightLight, notifications, pomodoro, quickToggles, todo, volumeMixer, wifiNetworks), verticalBar, wallpaperSelector}, `ii/services/` (Brightness, HyprlandXkb, Updates, Todo, TimerService, Translation, SongRec, AntiFlashbang…), `ii/translations/`, `ii/modules/settings/`.
-- **caelestia** (GPL, feature names only): https://github.com/caelestia-dots/shell (README with the full config reference; `modules/` {bar, dashboard, drawers, launcher, lock, nexus (settings), notifications, osd, session, sidebar, utilities (toasts, quickToggles, recordings), areapicker, background (desktopClock, visualiser), windowinfo, BatteryMonitor, IdleMonitors}).
+- **caelestia** (GPL, feature names only): https://github.com/caelestia-dots/shell (README with the full config reference; `modules/` {bar, dashboard, drawers, launcher, lock, nexus (settings), notifications, osd, session, sidebar, utilities (toasts, quickToggles, recordings), areapicker, background (desktopClock, visualizer), windowinfo, BatteryMonitor, IdleMonitors}).
 - **noctalia**: https://github.com/noctalia-dev/noctalia (MIT). Note: v5 is native C++/Wayland, not Quickshell. Sources: README; `docs/user/bar/widgets/*`, `docs/user/launcher/index.mdx`, `docs/user/configuration/shell.mdx` (accessibility, OSD kinds, `lang` + RTL, hot corners, session), `docs/user/services/*`.
 
 Legend: **H** has · **P** partial · **M** missing · **R** rejected by haseen · – not found in the reference.
@@ -90,7 +90,7 @@ Legend: **H** has · **P** partial · **M** missing · **R** rejected by haseen 
 |---|---|---|---|---|---|---|
 | Theme picker | H `haseen.themepicker`, 23 themes, Omarchy's carousel (plan 152) | H | H ThemeBrowser | H | H scheme | H |
 | Wallpaper picker | H `haseen.background`, `haseen.imagepicker` | H image-picker | H | H wallpaperSelector | H | H |
-| Colours from wallpaper | H on demand: `haseen theme wallpaper`, `haseen theme generate` (matugen, 067), Wallhaven (072) | – | H automatic matugen | H automatic | H dynamic scheme | H |
+| Colors from wallpaper | H on demand: `haseen theme wallpaper`, `haseen theme generate` (matugen, 067), Wallhaven (072) | – | H automatic matugen | H automatic | H dynamic scheme | H |
 | Slideshow / automation | **M** (`theme bg next` by hand) | – | H WallpaperCyclingTab | – | H random | H automation |
 | Light/dark schedule | M | – | H ThemeScheduleTab | – | H setMode | H theme-mode |
 | App templates | H themed/*.tpl, nvim | H | H | H | H | H |
@@ -124,7 +124,7 @@ Legend: **H** has · **P** partial · **M** missing · **R** rejected by haseen 
 | System monitor depth | P (no temps/disk/net in panel; sidecar has them, `Sidecar.qml:48-49`); no kill | – | H ProcessList with management | H resources | H storage/network | H system-monitor |
 | Screenshot (region/window/output, annotate) | H `haseen capture screenshot` (laqta or Omasnap; slurp and grim for scripts, Tensaku/swappy without either) | H | H | H regionSelector | H areapicker | H screenshot widget |
 | Recording | H gpu-screen-recorder, webcam | H | – | H overlay recorder | H recordings | – |
-| Colour picker | H CLI `haseen capture color` | – | H ColorPicker module | – | – | – |
+| Color picker | H CLI `haseen capture color` | – | H ColorPicker module | – | – | – |
 | OCR / reverse-image search | H Arabic+English OCR, `haseen search-screen` | H capture-text | – | H Google Lens | – | – |
 | QR | H | H | – | – | – | – |
 | Idle/caffeine | H screensaver/lock/dpms, Stay Awake | H | H separate AC/battery | H | H timeouts incl. suspendThenHibernate | H idle.mdx |
@@ -146,7 +146,7 @@ Legend: **H** has · **P** partial · **M** missing · **R** rejected by haseen 
 | Weather | H (wttr.in + Open-Meteo, GeoClue) | H | H | H | H | H |
 | Calendar events | **M** | – | H dankcalendar | – | – | H calendar service |
 | Todo / pomodoro / notes | M (reminders only) | H reminders | H Notepad | H todo, pomodoro, notes | – | – |
-| Dictation | M (Speech Note in catalogue) | H voxtype + indicator | – | H SongRec (song recognition) | – | – |
+| Dictation | M (Speech Note in catalog) | H voxtype + indicator | – | H SongRec (song recognition) | – | – |
 | Hot corners | M | – | – | H screenCorners | – | H hot_corners |
 | On-screen keyboard | P (DMS OSK via ydotool shim, plan 054) | – | – | H | – | – |
 | haseen-only | Secure Boot, contexts, crash recovery/safe mode, gestures, prayers, screensaver, border wipe, VAPT, dual-boot BootNext | | | | | |
@@ -169,7 +169,7 @@ Ranked by user value and fit with haseen's rules (events not polling, lazy panel
 12. **Lock screen extras.** Caps-lock warning, battery, keyboard layout, media controls, unread count, optional session buttons. Refs: caelestia lock (hideNotifs, enableSessionControls), DMS LockScreenTab/LockWidgetSettings, noctalia lockscreen. Approach: core change to `haseen.lock` `LockView.qml`, each item a setting; Caps-lock warning on by default. **S–M**
 13. **Workspace/window overview.** Grid of workspaces with window icons and titles; click or keys to focus and move. Refs: end-4 overview, DMS Overview/WorkspaceOverlays, noctalia window-switcher action. Approach: built-in overlay `haseen.overview`, off by default, no screen capture by default (memory). Not rejected anywhere; on demand. **M (L with live previews)**
 14. **Quick-settings card.** One on-demand card: Wi-Fi/BT/DND/night light/stay awake/context toggles plus volume/brightness/mic sliders and power profile. Refs: DMS ControlCenter, noctalia control-center, end-4 quickToggles/QuickSliders, caelestia quickToggles. Approach: built-in panel `haseen.quick`, off, opened by a bind. It only calls existing commands and flags. Overlaps menu Trigger › Toggle and the indicators widget, so it ranks below the items above. **M**
-15. **Wallpaper rotation.** Refs: DMS WallpaperCyclingTab, noctalia automation, caelestia `wallpaper -r`. Approach: `haseen setup bg-cycle <interval|off>` installs a systemd user timer running `haseen theme bg next` (or `wallhaven random`). Never regenerates colours automatically (§6). **S**
+15. **Wallpaper rotation.** Refs: DMS WallpaperCyclingTab, noctalia automation, caelestia `wallpaper -r`. Approach: `haseen setup bg-cycle <interval|off>` installs a systemd user timer running `haseen theme bg next` (or `wallhaven random`). Never regenerates colors automatically (§6). **S**
 16. **Script-backed bar widget.** Refs: Omarchy bar/README "Custom user modules" (`type: command`, interval, Waybar JSON), noctalia custom-button/text. Approach: built-in `haseen.command`, off. Minimum interval 2 s with a `// haseen:sample` gate, or `watch` a file instead of an interval. Supports requirement 2 (extendable). **S**
 17. **Choose which monitors get a bar.** Refs: caelestia `bar.excludedScreens` + per-monitor config, noctalia `monitors`, DMS per-monitor. Approach: `bar.screens` allowlist in `shell.json`, read by the `Variants` model in `shell.qml`. Per-output wallpaper is a separate M. **S**
 18. **Active-window title widget.** Refs: Omarchy ActiveWindow, DMS FocusedApp, end-4 ActiveWindow, caelestia activeWindow, noctalia active-window. Approach: built-in, off; Hyprland events. Replaces compat t1nk33r.window-title. **S**
@@ -185,7 +185,7 @@ Ranked by user value and fit with haseen's rules (events not polling, lazy panel
 28. **Light/dark theme schedule.** Refs: DMS ThemeScheduleTab, caelestia setMode, noctalia theme-mode. Approach: a timer pairing `haseen theme set A|B`. **S, low**
 29. **Hot corners.** Refs: noctalia hot_corners, end-4 screenCorners. Approach: built-in, off; invisible strips. **S, low**
 
-Not recommended, though no plan rejects them: taskbar/running apps (works against "no dock"), a QML screenshot region selector (slurp works), colour-picker GUI with history, Booru/anime, song recognition, anti-flashbang shader (shaders are banned by §6).
+Not recommended, though no plan rejects them: taskbar/running apps (works against "no dock"), a QML screenshot region selector (slurp works), color-picker GUI with history, Booru/anime, song recognition, anti-flashbang shader (shaders are banned by §6).
 
 ## 3. Deliberately rejected: do not propose again
 | Item | Reference that has it | Where haseen rejected it |
@@ -193,8 +193,8 @@ Not recommended, though no plan rejects them: taskbar/running apps (works agains
 | Dock | DMS, end-4, noctalia | `docs/architecture.md` §1 req 3 ("no dock") |
 | Native desktop widgets | DMS, end-4, caelestia, noctalia | §1 req 3 ("no desktop widgets"); DMS desktop plugins only via compat (plan 054) |
 | Settings GUI / keybind editor / ~90-tab hub | DMS, end-4, caelestia, noctalia | plan 045 "Rejected: A settings GUI" |
-| Blur, shaders, blurred live wallpaper, audio visualiser (cava) | DMS, caelestia, noctalia | §6 (no blur, no shaders; the border wipe is the one continuous animation) |
-| Automatic colour generation on wallpaper change | DMS, end-4, caelestia, noctalia | §6; plan 008 (matugen not installed for runtime). On-demand generation is plan 067 |
+| Blur, shaders, blurred live wallpaper, audio visualizer (cava) | DMS, caelestia, noctalia | §6 (no blur, no shaders; the border wipe is the one continuous animation) |
+| Automatic color generation on wallpaper change | DMS, end-4, caelestia, noctalia | §6; plan 008 (matugen not installed for runtime). On-demand generation is plan 067 |
 | Typing emoji by injecting keys with ydotool | end-4 (Ydotool) | plan 093 (no uinput); haseen types with wtype as Omarchy does (plan 223, superseding plan 018) |
 | One full-screen drawer/frame window | caelestia drawers | plan 015 |
 | Menu button as a separate widget | Omarchy | plan 016 (later the `haseen.logo` mark opens the menu, plan 070) |

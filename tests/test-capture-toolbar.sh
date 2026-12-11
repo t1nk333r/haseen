@@ -220,7 +220,7 @@ python3 -I "$PLUGIN/gamepad.py" --sysfs "$sys_dir" --dev "$dev_dir" >"$pad_out" 
 pad_pid=$!
 pad_wait "connected 1" || true
 assert_eq "the pad is found, the keyboard is not" "connected 1" "$(head -n1 "$pad_out")"
-# A, release; D-pad left, centre, right; stick right twice (one press), back,
+# A, release; D-pad left, center, right; stick right twice (one press), back,
 # left; the left trigger; Guide. A keyboard key on the other node.
 events "$kbd4" 1 30 1
 events "$pad3" 1 0x130 1 1 0x130 0 3 0x10 -1 3 0x10 0 3 0x10 1 3 0 30000 3 0 26000 3 0 0 3 0 -30000 3 2 250 3 2 10 1 0x13c 1
@@ -299,11 +299,11 @@ assert_status "an unknown format is refused" 2 "$STATUS"
 assert_contains "and named" "$OUTPUT" "--format wants mp3, opus, flac, wav, m4a or ogg, got: aiff"
 assert_eq "dry runs wrote nothing" "" "$(find "$HOME" -mindepth 1 -not -path "$HOME/.local" -not -path "$HOME/.local/state" -not -path "$HOME/.local/state/haseen*" -print -quit 2>/dev/null)"
 
-# A fake ffmpeg: writes its output file (the last argument), finalises on SIGINT.
+# A fake ffmpeg: writes its output file (the last argument), finalizes on SIGINT.
 stub ffmpeg 'echo "ffmpeg $*" >>"$CALLS"
 out=""
 for a in "$@"; do out=$a; done
-trap "echo finalised >>\"\$out\"; exit 0" INT
+trap "echo finalized >>\"\$out\"; exit 0" INT
 echo started >"$out"
 while :; do sleep 0.1; done'
 capture haseen capture audiorecord --format ogg
@@ -318,7 +318,7 @@ assert_status "the second call stops" 0 "$STATUS"
 assert_contains "stop reported" "$OUTPUT" "Recording stopped"
 wait_for no_flag || true
 assert_eq "the flag goes on stop" no "$([[ -e $FLAG ]] && echo yes || echo no)"
-assert_contains "ffmpeg finalised on SIGINT" "$(cat "$HOME"/MUSIC/audiorecording-*.ogg)" "finalised"
+assert_contains "ffmpeg finalized on SIGINT" "$(cat "$HOME"/MUSIC/audiorecording-*.ogg)" "finalized"
 # Plan 241: the start notice says how to stop in the toolbar's words, and the
 # saved notice has an Open button (a freedesktop action, run beside the
 # supervisor so the stop never waits on it).

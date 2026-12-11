@@ -124,7 +124,7 @@ Column {
         }
     }
 
-    // Today, centred; a click returns to it once the view has moved
+    // Today, centered; a click returns to it once the view has moved
     // (clock/Panel.qml:297-356). The type scale tops out at displayLarge.
     Item {
         width: parent.width

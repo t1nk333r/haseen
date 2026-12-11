@@ -11,7 +11,7 @@
 # monitor (make, model and serial, as per-monitor workspaces name it), not per
 # port. `haseen hardware monitor` against `hyprctl monitors all -j` fixtures
 # (tests/fixtures/monitors/): the identities, the record and its toggle, the
-# layout command and the neighbours that follow a change of size; the toggle
+# layout command and the neighbors that follow a change of size; the toggle
 # loaded by the real default/hypr/monitor-settings.lua against a fake hl,
 # with the monitor on another connector; Omarchy's monitor commands; the
 # panel's map and rows under the Qt JS engine and in the real Quickshell.
@@ -116,7 +116,7 @@ assert_eq "no bad value reaches it" "" "$(grep -E 'mode = "1x1|scale = "|transfo
 assert_contains "the odd identity is a quoted key" "$(cat "$TOGGLE")" '["X\") os.execute(\"id\") --"] = { position = "0x0" },'
 forget
 
-# --- layout and the neighbours of a new size --------------------------------------------
+# --- layout and the neighbors of a new size --------------------------------------------
 use laptop-dock
 capture haseen hardware monitor layout DP-1=0x0 eDP-1=3440x0 --dry-run
 assert_contains "layout --dry-run: one eval for both" "$OUTPUT" \
@@ -139,13 +139,13 @@ forget
 # pixels wide; the monitor right of it closes in after it, never onto it.
 use laptop-dock
 capture haseen hardware monitor set eDP-1 --scale 1.6
-assert_eq "a smaller panel: it first, then its neighbour closes in" \
+assert_eq "a smaller panel: it first, then its neighbor closes in" \
     'hyprctl eval hl.monitor({ output = "eDP-1", mode = "1920x1200@60", position = "0x0", scale = 1.6, transform = 0 }) hl.monitor({ output = "DP-1", mode = "3440x1440@165", position = "1200x0", scale = 1, transform = 0 })' "$(cat "$LOG")"
 forget
-# Growing to 1920 wide: the neighbour moves away first.
+# Growing to 1920 wide: the neighbor moves away first.
 use laptop-dock
 capture haseen hardware monitor set eDP-1 --scale 1
-assert_eq "a larger panel: its neighbour moves away first" \
+assert_eq "a larger panel: its neighbor moves away first" \
     'hyprctl eval hl.monitor({ output = "DP-1", mode = "3440x1440@165", position = "1920x0", scale = 1, transform = 0 }) hl.monitor({ output = "eDP-1", mode = "1920x1200@60", position = "0x0", scale = 1, transform = 0 })' "$(cat "$LOG")"
 forget
 # A quarter turn stands the monitor on its side: 3440 wide becomes 1440.
@@ -153,7 +153,7 @@ use identical-pair
 jq '(.[] | select(.name == "DP-1")) |= (.width = 3440 | .height = 1440 | .availableModes = ["3440x1440@60.00Hz"]) | (.[] | select(.name == "DP-2")).x = 3440' "$FIX/identical-pair.json" >"$MONITORS"
 capture haseen hardware monitor set DP-1 --transform 1
 assert_contains "a quarter turn: the turned monitor in place" "$(cat "$LOG")" 'output = "DP-1", mode = "3440x1440@60", position = "0x0", scale = 1, transform = 1 })'
-assert_contains "and its neighbour against the new edge" "$(cat "$LOG")" 'output = "DP-2", mode = "1920x1080@60", position = "1440x0"'
+assert_contains "and its neighbor against the new edge" "$(cat "$LOG")" 'output = "DP-2", mode = "1920x1080@60", position = "1440x0"'
 forget
 # The same footprint (a half turn): one monitor, one rule.
 use laptop-dock
@@ -236,7 +236,7 @@ assert_status "layout: through haseen" 0 "$STATUS"
 assert_eq "layout: kept per monitor" '"1920x0"' "$(jq -c '.monitors["Samsung Electric Company LC34G55T H4ZR"].position' "$RECORD")"
 : >"$LOG"
 capture "$OMA/omarchy-hyprland-monitor-layout" --resized eDP-1 1920x1200 1.25 1920x1200 1.6
-assert_contains "layout --resized: the neighbour closes in" "$(cat "$LOG")" 'output = "DP-1", mode = "3440x1440@165", position = "1200x0"'
+assert_contains "layout --resized: the neighbor closes in" "$(cat "$LOG")" 'output = "DP-1", mode = "3440x1440@165", position = "1200x0"'
 capture "$OMA/omarchy-hyprland-monitor-layout" --resized eDP-1 bogus 1 1920x1200 1
 assert_status "layout --resized: a bad size" 2 "$STATUS"
 forget
@@ -385,7 +385,7 @@ Item {
     Component.onCompleted: {
         const A = {name: "A", x: 0, y: 0, w: 1920, h: 1080}, B = {name: "B", x: 1920, y: 0, w: 1280, h: 720};
         out("dropSide", M.dropDisplay([A, B], "B", 1930, 400, 40));
-        out("dropCentre", M.dropDisplay([A, B], "B", 1920, 170, 40));
+        out("dropCenter", M.dropDisplay([A, B], "B", 1920, 170, 40));
         out("dropBelow", M.dropDisplay([A, B], "B", 300, 1100, 40));
         out("dropLeft", M.dropDisplay([A, B], "B", -1300, 0, 40));
         out("dropNone", [M.dropDisplay([A], "A", 0, 0, 8), M.dropDisplay([A, B], "nosuch", 0, 0, 8)]);
@@ -406,11 +406,11 @@ EOF
     qml_out="$(cd "$harness" && QT_QPA_PLATFORM=offscreen QT_FORCE_STDERR_LOGGING=1 timeout 30 "$QML_BIN" Harness.qml 2>&1 | sed -n 's/^.*RESULT //p')"
     r() { sed -n "s/^$1 //p" <<<"$qml_out"; }
     assert_eq "map: a drop beside lands against the side, nearest the drop" '[{"name":"A","x":0,"y":0,"w":1920,"h":1080},{"name":"B","x":1920,"y":360,"w":1280,"h":720}]' "$(r dropSide)"
-    assert_eq "map: within the snap it takes the neighbour's centre" '[{"name":"A","x":0,"y":0,"w":1920,"h":1080},{"name":"B","x":1920,"y":180,"w":1280,"h":720}]' "$(r dropCentre)"
+    assert_eq "map: within the snap it takes the neighbor's center" '[{"name":"A","x":0,"y":0,"w":1920,"h":1080},{"name":"B","x":1920,"y":180,"w":1280,"h":720}]' "$(r dropCenter)"
     assert_eq "map: a drop under lands below, snapped to the start" '[{"name":"A","x":0,"y":0,"w":1920,"h":1080},{"name":"B","x":320,"y":1080,"w":1280,"h":720}]' "$(r dropBelow)"
     assert_eq "map: a drop on the left normalizes the layout to 0x0" '[{"name":"A","x":1280,"y":0,"w":1920,"h":1080},{"name":"B","x":0,"y":0,"w":1280,"h":720}]' "$(r dropLeft)"
     assert_eq "map: nothing to place against, or no such monitor" '[null,null]' "$(r dropNone)"
-    assert_eq "map: placed above or left of the rest, centred" '[[{"name":"A","x":0,"y":720,"w":1920,"h":1080},{"name":"B","x":320,"y":0,"w":1280,"h":720}],[{"name":"A","x":1280,"y":0,"w":1920,"h":1080},{"name":"B","x":0,"y":180,"w":1280,"h":720}]]' "$(r place)"
+    assert_eq "map: placed above or left of the rest, centered" '[[{"name":"A","x":0,"y":720,"w":1920,"h":1080},{"name":"B","x":320,"y":0,"w":1280,"h":720}],[{"name":"A","x":1280,"y":0,"w":1920,"h":1080},{"name":"B","x":0,"y":180,"w":1280,"h":720}]]' "$(r place)"
     assert_eq "map: the same layout in any order" '[true,false]' "$(r same)"
     assert_eq "map: the layout command's arguments" '["DP-1=0x0","eDP-1=3440x120"]' "$(r args)"
     assert_eq "map: a scaled, turned footprint; mirrors and disabled stay off the map" '[{"name":"D","x":5,"y":6,"w":1440,"h":2560},[]]' "$(r rect)"

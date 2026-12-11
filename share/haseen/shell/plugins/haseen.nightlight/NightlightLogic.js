@@ -20,7 +20,7 @@ function scheduled(nowMinutes, sunset, sunrise) {
     return nowMinutes >= on && nowMinutes < off;
 }
 
-// Colour temperature in K: an integer in hyprsunset's useful range, else
+// Color temperature in K: an integer in hyprsunset's useful range, else
 // the 4000 K default.
 function temperature(v) {
     return (typeof v === "number" && isFinite(v) && v >= 1000 && v <= 20000) ? Math.round(v) : 4000;

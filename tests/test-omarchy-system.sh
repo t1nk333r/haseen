@@ -291,7 +291,7 @@ assert_status "transparent takes true, false or toggle" 1 "$STATUS"
 capture fk omarchy-bar put omarchy.clock
 assert_eq "a widget already in the bar stays where it is" "0 omarchy.clock is on the bar " "$STATUS $OUTPUT $(<"$CALLS")"
 capture fk omarchy-bar put omarchy.kblayout --after omarchy.clock --dry-run
-# The default centre is Omarchy's since plan 220: indicators, clock,
+# The default center is Omarchy's since plan 220: indicators, clock,
 # weather, media.
 assert_eq "put places after the anchor in the anchor's section" \
     "haseen-bar-add [haseen.kblayout] [center] [--before] [haseen.weather] [--dry-run]" "$(<"$CALLS")"
@@ -542,7 +542,7 @@ echo "10,20 300x200" >"$SANDBOX/slurp.txt"
 assert_eq "a region pick prints slurp's geometry" "10,20 300x200" "$(fk omarchy-capture-region region)"
 : >"$SANDBOX/slurp.txt"
 capture fk omarchy-capture-region region
-assert_status "a cancelled pick fails" 1 "$STATUS"
+assert_status "a canceled pick fails" 1 "$STATUS"
 # A bare click snaps to the monitor under it, focused or not, and the picker
 # hints the windows of every visible workspace; a mirroring monitor adds no
 # rectangle (Omarchy #19030, plan 216).

@@ -49,7 +49,7 @@ records() {
         [
             "^Keybindings$", "^Menu$", "^Terminal$", "^Browser$", "^File manager$",
             "^Launcher$", "^System menu$", "^Theme picker$", "^Background picker$",
-            "^Fullscreen$", "^Maximise$", "^Close window$", "^Lock screen$",
+            "^Fullscreen$", "^Maximize$", "^Close window$", "^Lock screen$",
             "^Toggle floating$", "^Toggle split$", "^Universal", "^Clipboard",
             "^Emoji", "^Colou?r picker$", "^Screenshot", "^Screen recording",
             "^Capture menu$", "^AI panel$", "^Calendar$", "notification|^Do not disturb$",

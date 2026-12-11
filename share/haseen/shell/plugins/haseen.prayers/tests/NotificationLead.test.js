@@ -1,6 +1,6 @@
 // Advance reminders follow the accent lead (plan 229, upstream OmaPrayers
 // 2.4.0), unless shell.json still holds the older notifyBeforeMinutes, which
-// haseen keeps honouring where upstream ignores it. Adapted from OmaPrayers' tests/NotificationLead.test.js at
+// haseen keeps honoring where upstream ignores it. Adapted from OmaPrayers' tests/NotificationLead.test.js at
 // omaprayers@4a4ae4e (MIT, Copyright (c) 2026 Salem Sayed; see ../LICENSE).
 // Upstream runs Panel.qml's tick; here the engine and notifier live in
 // Service.qml, so its real settings bindings and tick() run under a

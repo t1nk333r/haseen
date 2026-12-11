@@ -57,8 +57,8 @@ things go wrong:
    hurt (each read at v4.5.0-rc1):
    - **1791898365** (3b4c5d0da, #15301, "Boot in 1 second"): `sudo sed` on
      `limine.conf` on the ESP named by `/etc/default/limine` (`:11-30`), with
-     no Secure Boot re-enrolment: it changes the file whose hash haseen
-     enrols (`docs/architecture.md` §8), and haseen never lets Omarchy edit
+     no Secure Boot re-enrollment: it changes the file whose hash haseen
+     enrolls (`docs/architecture.md` §8), and haseen never lets Omarchy edit
      Limine (plan 093's `omarchy-refresh-limine` refusal).
    - **1790528634** (e7218e36f, #13429): `rm` of
      `~/.config/omarchy/plugins/omacom.elsewhen` when it is a link (`:23-25`):
@@ -276,7 +276,7 @@ pinned):
 | Omarchy 4.5 | haseen | Report |
 |---|---|---|
 | `left` | `bar.left` | — |
-| `centerBegin`, `center`, `centerEnd` | `bar.center`, in that order (haseen centres its centre section as a group) | one line per non-empty flank |
+| `centerBegin`, `center`, `centerEnd` | `bar.center`, in that order (haseen centers its center section as a group) | one line per non-empty flank |
 | `right` | `bar.right` | — |
 | `tray` (the tray's drawer) | the end of `bar.right` and `bar.overflow` (the panel behind the chevron; an overflow id must also sit in a section) | one line; `haseen.tray` itself stays in the bar, reported |
 | `bar.background` | `none` → `transparent: true`, `opaque` → `false`, `glassy` → `false` (haseen draws no blur, §6), read after the legacy `transparent` as Omarchy does | `glassy` and unknown values reported |

@@ -17,7 +17,7 @@
 # defaults and a changed mapping render to, what `haseen gestures apply`
 # writes and reloads (once, and nothing on a dry run), the notice when
 # gestures go off or come back, the `gestures` hardware quirk on a touchpad
-# laptop and a desktop, and the plugin itself — manifest, panel catalogue
+# laptop and a desktop, and the plugin itself — manifest, panel catalog
 # against the CLI, and the panel and widget in the real engine (a right click
 # opens the panel and switches nothing off). Omarchy 4.6's default gestures
 # (plan 215): off by default, what `haseen toggle default-gestures` renders,

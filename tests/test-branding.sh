@@ -46,7 +46,7 @@ assert_status "mark shield exits 0" 0 "$STATUS"
 assert_eq "it sets branding.mark" "shield" "$(jq -r .branding.mark "$CFG")"
 assert_eq "and keeps the rest of shell.json" "true" "$(jq -r .bar.transparent "$CFG")"
 assert_eq "mark prints the new choice" "shield" "$(haseen branding mark)"
-assert_contains "the app icon is the shield, coloured" "$(cat "$ICONS/scalable/apps/haseen.svg")" "haseen — shield"
+assert_contains "the app icon is the shield, colored" "$(cat "$ICONS/scalable/apps/haseen.svg")" "haseen — shield"
 assert_not_contains "with no currentColor left for an icon loader" "$(cat "$ICONS/scalable/apps/haseen.svg")" "currentColor"
 assert_contains "the symbolic icon keeps currentColor for GTK" "$(cat "$ICONS/symbolic/apps/haseen-symbolic.svg")" "currentColor"
 

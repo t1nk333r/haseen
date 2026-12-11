@@ -6,7 +6,7 @@
 # the stylesheet is current/theme/obsidian.css when the theme ships one, else
 # Omarchy's obsidian.css template rendered from the current colors.toml; the
 # vaults come from the native app's obsidian.json and from the Flatpak's
-# (haseen's catalogue installs md.obsidian.Obsidian); the theme folder and
+# (haseen's catalog installs md.obsidian.Obsidian); the theme folder and
 # its manifest are haseen's, not Omarchy's. A vault's chosen theme
 # (appearance.json) is never changed: pick haseen once in Obsidian
 # (plan 093).
@@ -55,7 +55,7 @@ for vault_path in "${vaults[@]}"; do
   "name": "haseen",
   "version": "1.0.0",
   "minAppVersion": "0.16.0",
-  "description": "Follows the colours of the current haseen theme",
+  "description": "Follows the colors of the current haseen theme",
   "author": "haseen",
   "authorUrl": "https://github.com/t1nk333r/haseen"
 }

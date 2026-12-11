@@ -1,10 +1,10 @@
 # shellcheck shell=bash
-# plymouth.sh — the boot screen, coloured by the current haseen theme. Sourced.
+# plymouth.sh — the boot screen, colored by the current haseen theme. Sourced.
 #
-# Behaviour taken from omarchy bin/omarchy-plymouth-set (MIT, David Heinemeier
-# Hansson): theme the splash from the active colour scheme, set it as the
+# Behavior taken from omarchy bin/omarchy-plymouth-set (MIT, David Heinemeier
+# Hansson): theme the splash from the active color scheme, set it as the
 # default, and rebuild the initramfs so the next boot shows it. haseen's theme
-# is drawn by a script, not composed from PNGs, so a theme change is a colour
+# is drawn by a script, not composed from PNGs, so a theme change is a color
 # substitution and this repository ships no binary assets: the two images,
 # the mark and a solid square, are rendered when the theme is installed.
 #
@@ -73,7 +73,7 @@ plymouth_theme_colors() {
     printf '%s %s %s\n' "${bg:-#171717}" "${fg:-#cccccc}" "${accent:-${fg:-#cccccc}}"
 }
 
-# plymouth_script BG FG ACCENT — the theme script with its colours filled in.
+# plymouth_script BG FG ACCENT — the theme script with its colors filled in.
 # Plymouth's script language takes components as 0..1 floats.
 plymouth_script() {
     local bg="${1#\#}" fg="${2#\#}" accent="${3#\#}" out
@@ -142,8 +142,8 @@ plymouth_install_block() {
     rm -rf "$tmp"
 }
 
-# plymouth_contrast A B — the WCAG 2 contrast ratio of two #rrggbb colours,
-# times 100 (100 for the same colour, 2100 for black on white).
+# plymouth_contrast A B — the WCAG 2 contrast ratio of two #rrggbb colors,
+# times 100 (100 for the same color, 2100 for black on white).
 plymouth_contrast() {
     awk -v a="${1#\#}" -v b="${2#\#}" '
         function ch(h,   v) {
@@ -158,7 +158,7 @@ plymouth_contrast() {
 # plymouth_readable BG COLOR — COLOR when it reads at 4.5:1 or more on BG
 # (WCAG AA for text), else white or black, whichever reads better: one of the
 # two always reaches 4.58:1, which near-white and near-black do not on a
-# mid grey. The disk password is typed on this screen, so it has to be
+# mid gray. The disk password is typed on this screen, so it has to be
 # readable before it is pretty, whatever a theme (or a wallpaper's palette)
 # chose.
 plymouth_readable() {
@@ -172,9 +172,9 @@ plymouth_readable() {
     fi
 }
 
-# plymouth_readability_note BG FG ACCENT — one line per colour the splash
+# plymouth_readability_note BG FG ACCENT — one line per color the splash
 # replaces (plymouth_readable), for `haseen plymouth set`, root's side and
-# status; nothing when the theme's colours read well. The prompt, the
+# status; nothing when the theme's colors read well. The prompt, the
 # scanner and the mark are drawn in the accent.
 plymouth_readability_note() {
     local bg="$1" name color drawn ratio
@@ -188,11 +188,11 @@ plymouth_readability_note() {
     done
 }
 
-# plymouth_install_theme BG FG ACCENT MARK — haseen's splash in these colours
+# plymouth_install_theme BG FG ACCENT MARK — haseen's splash in these colors
 # and this mark into $PLYMOUTH_THEME_DIR: the descriptor, the script, the mark
 # and the block.
 # What `haseen plymouth set` and the root side of following (`haseen plymouth
-# apply`) both install, so the two paths cannot drift. A text or accent colour
+# apply`) both install, so the two paths cannot drift. A text or accent color
 # that would not read on the background is replaced (plymouth_readable).
 plymouth_install_theme() {
     local bg="$1" fg accent
@@ -205,7 +205,7 @@ plymouth_install_theme() {
 }
 
 # plymouth_theme_ours — haseen's splash is installed and is the one plymouthd
-# shows. Following recolours only that: a splash the owner chose stays.
+# shows. Following recolors only that: a splash the owner chose stays.
 plymouth_theme_ours() {
     plymouth_installed || return 1
     [[ -r $(sysroot_path "$PLYMOUTH_THEME_DIR/haseen.plymouth") ]] || return 1
@@ -250,7 +250,7 @@ plymouth_request() {
     printf '%s-%s-%s-%s\n' "${bg,,}" "${fg,,}" "${accent,,}" "$4"
 }
 
-# plymouth_request_parse NAME — NAME is a well-formed request: three colours
+# plymouth_request_parse NAME — NAME is a well-formed request: three colors
 # of exactly six lowercase hex digits and one of haseen's marks, nothing
 # else. Sets PLYMOUTH_REQUEST=(#bg #fg #accent mark). The root side's only
 # input, so anything else is refused, never repaired.
@@ -483,7 +483,7 @@ plymouth_follow_last() {
 }
 
 # plymouth_matches — "yes", "pending" or "no (WHY)": whether the boot image
-# carries the current theme's colours and mark (plan 110).
+# carries the current theme's colors and mark (plan 110).
 plymouth_matches() {
     local want have last why
     want="$(plymouth_current_request)" || {

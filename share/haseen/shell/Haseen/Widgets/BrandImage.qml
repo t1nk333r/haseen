@@ -2,9 +2,9 @@ import QtQuick
 import Quickshell.Io
 import qs.Haseen
 
-// One of haseen's mark SVGs (Branding paths) in a theme colour. The files
+// One of haseen's mark SVGs (Branding paths) in a theme color. The files
 // fill with currentColor; the shell renders with the software backend (no
-// shader recolouring, architecture 6), so the colour is written into the SVG
+// shader recoloring, architecture 6), so the color is written into the SVG
 // text and the result loaded as a data URL. Size it with height; the width
 // follows the drawing's aspect ratio.
 Image {

@@ -1,4 +1,4 @@
-# Plan 252: `haseen install list FILE`, and seven Flathub apps in the catalogue
+# Plan 252: `haseen install list FILE`, and seven Flathub apps in the catalog
 
 ## Status
 
@@ -6,8 +6,8 @@
 - **Effort**: S
 - **Risk**: LOW. A new subcommand nothing calls by default; layer manifests
   read exactly as before (the extra kinds stay rejected for them); the seven
-  catalogue entries are offered, never installed by default.
-- **Depends on**: 017 (catalogue, `haseen install`), 024 (`omarchy:`), 037
+  catalog entries are offered, never installed by default.
+- **Depends on**: 017 (catalog, `haseen install`), 024 (`omarchy:`), 037
   (`PKG_DENY` and the closure guard), 185 (source order fixes)
 - **Category**: packages, waydots fold (wave 1)
 - **Planned at**: 2026-12-09, owner decision (below)
@@ -24,7 +24,7 @@ carry one `extras.txt` installed through haseen's own source order, instead
 of waydots' `packages/*.txt` lists and its own installer. The list of
 packages itself is private and stays in the overlay; only the mechanism comes
 to haseen. The brief also names seven Flathub apps the owner uses, to be
-offered in the catalogue.
+offered in the catalog.
 
 ## What changed
 
@@ -34,7 +34,7 @@ offered in the catalogue.
   `bin/haseen-install:95`). FILE uses the layer manifest format
   (`share/haseen/lib/packages.sh:3-12`: plain `pkg`, `aur:pkg`,
   `omarchy:pkg`, `#` comments, blank lines) plus three prefixes:
-  `flatpak:APP.ID`, `app:ID` (a catalogue id or package, as
+  `flatpak:APP.ID`, `app:ID` (a catalog id or package, as
   `haseen install app` resolves it) and `dev:LANG` (the development
   category, as `haseen install dev`).
 - No source-order logic is duplicated. The package lines go through
@@ -50,7 +50,7 @@ offered in the catalogue.
   among the package lines (`bin/haseen-install:102-104`; dying there, before
   `pkg_install_manifest`, where `pkg_refuse_denied` would only have stopped
   the run after earlier kinds installed), every `app:`/`dev:` name against
-  the catalogue (`list_resolve`, `bin/haseen-install:77`), and flatpak's
+  the catalog (`list_resolve`, `bin/haseen-install:77`), and flatpak's
   presence when the list has a Flathub app and does not install `flatpak`
   itself (`bin/haseen-install:116-124`). Errors name `FILE:LINE`.
 - `--dry-run` prints the plan, `--yes` passes through to pacman, paru and
@@ -68,13 +68,13 @@ offered in the catalogue.
   is unchanged.
 - An optional third argument `numbered` prints `LINE<TAB>NAME`, which
   `install_list` uses to name the line of a denied package or an unknown
-  catalogue name.
+  catalog name.
 
-### Catalogue (share/haseen/default/catalog.json)
+### Catalog (share/haseen/default/catalog.json)
 
 Seven Flatpak entries, placed in their category's block after the closest
-neighbour, icons from the same Nerd Font sets (nf-fa / nf-md) as the
-neighbours:
+neighbor, icons from the same Nerd Font sets (nf-fa / nf-md) as the
+neighbors:
 
 | id | category | ref | icon |
 |---|---|---|---|
@@ -103,7 +103,7 @@ org.telegram.desktop	Telegram	New era of messaging
 io.github.nozwock.Packet	Packet	Share files easily
 ```
 
-The 30 Flatpak refs already in the catalogue were checked the same way and
+The 30 Flatpak refs already in the catalog were checked the same way and
 all answered 200 (a made-up id answers 404), so `flathubVerified` moves from
 2026-10-04 to 2026-12-09.
 
@@ -111,7 +111,7 @@ all answered 200 (a made-up id answers 404), so `flathubVerified` moves from
 
 Approved, three nits. Two taken: a directory given as FILE is refused as
 "manifest not readable" (`[[ -f && -r ]]` in `manifest_entries`) instead of
-a bash read error, and an `app:`/`dev:` entry whose catalogue `when` guard
+a bash read error, and an `app:`/`dev:` entry whose catalog `when` guard
 fails here (Cursor, LM Studio and Steam are x86_64 only) stops the run at
 check time with its line number, before any other line is installed. The
 third is the plan 037 design, unchanged: `PKG_OMARCHY_APPROVED` is keyed on
@@ -123,7 +123,7 @@ same `--yes` acceptance as `app:flea` and `haseen install package flea`.
 - New `tests/test-install-list.sh` with `tests/fixtures/install-list/extras.txt`
   (one entry of each kind, comments, a blank line, a tab-indented line):
   routing per kind (repo pacman, Chaotic-AUR prebuilt, AUR build last,
-  `[omarchy]` only, Flathub user install, a pacman and a Flathub catalogue
+  `[omarchy]` only, Flathub user install, a pacman and a Flathub catalog
   app, a mise toolchain), `--yes` reaching pacman and flatpak, the deny
   guard for `omarchy`, `aur:omarchy-settings` and `omarchy:omarchy` (with the
   line, nothing planned), the closure guard under `--yes`, line-numbered
@@ -132,9 +132,9 @@ same `--yes` acceptance as `app:flea` and `haseen install package flea`.
   app used as `dev:`; a missing file, an empty list, flatpak missing (only
   where the host has none, since the stub PATH keeps `/usr/bin`), a layer
   manifest still refusing `flatpak:`, and `--help`.
-- Existing catalogue checks (`tests/test-catalog.sh`: unique ids, known
+- Existing catalog checks (`tests/test-catalog.sh`: unique ids, known
   sources, Flatpak id shape, required fields) cover the new entries; no test
-  counts catalogue entries.
+  counts catalog entries.
 
 ## Rejected
 

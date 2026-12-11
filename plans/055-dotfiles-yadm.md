@@ -124,7 +124,7 @@ Rejected:
   - the import with `--hypr`;
   - `DRYRUN: sudo pacman -S --needed yadm`, `yadm clone --no-bootstrap`,
     `yadm checkout -- .bashrc`.
-- yadm behaviour was read from upstream yadm 3.5.0:
+- yadm behavior was read from upstream yadm 3.5.0:
   - `--no-bootstrap`: line 784;
   - clone with `-b` passed through to `git clone`: lines 832-834;
   - only deleted paths checked out, differing files left: lines 862-880;

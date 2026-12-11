@@ -35,8 +35,8 @@ PanelWindow {
     required property var barWindow
     // Shown overflow ids, in panel order.
     required property var ids
-    // The overflow button's centre along the bar.
-    required property real centre
+    // The overflow button's center along the bar.
+    required property real center
     readonly property string edge: barWindow.position
     readonly property bool vertical: barWindow.vertical
     readonly property bool atStart: edge === "top" || edge === "left"
@@ -88,7 +88,7 @@ PanelWindow {
         return x >= card.x && y >= card.y && x < card.x + card.width && y < card.y + card.height;
     }
 
-    // The card's background contrasts with the widgets' text colour, which
+    // The card's background contrasts with the widgets' text color, which
     // follows the wallpaper while the bar is transparent (Theme.barForeground
     // is then either the theme's foreground or its background).
     function lightness(c: color): real {
@@ -187,7 +187,7 @@ PanelWindow {
     Rectangle {
         id: card
 
-        readonly property real along: Placement.offset(panel.centre, panel.vertical ? height : width, panel.barWindow.extent, Theme.gap)
+        readonly property real along: Placement.offset(panel.center, panel.vertical ? height : width, panel.barWindow.extent, Theme.gap)
         // A gap off the bar, sliding out from under it; the tail is on the
         // far side.
         readonly property real across: (panel.atStart ? Theme.gap : panel.tail) + (panel.atStart ? -1 : 1) * (1 - panel.reveal) * panel.travel

@@ -47,11 +47,11 @@ branch (commit 12d804a of that repo, read with `git --git-dir=… show`):
   `/dev/mapper` device (lines 23-25), and `fusermount -u` for a phone
   (line 18).
 
-**Licence.** Neither file carries a licence or authorship line. Their
+**License.** Neither file carries a license or authorship line. Their
 names, the `unopenedluks`/`normalparts`/`alldrives`/`phones` variables and
 the `simple-mtpfs -l | sed 's/^/📱 /'` phone row follow Luke Smith's voidrice
 `mounter`/`unmounter`, which are GPL-3.0. haseen is MIT, so nothing was
-copied: both commands are written anew from the behaviour above, and their
+copied: both commands are written anew from the behavior above, and their
 headers say so. No `NOTICE.md` row, since no code was adapted.
 
 ## What changes

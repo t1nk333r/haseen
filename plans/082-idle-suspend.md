@@ -113,7 +113,7 @@ practical case holds; a shell-side inhibitor would have to sit on a window.
 
 - **A shell Timer for suspend**: ext-idle-notify already counts in the compositor and knows the inhibitors.
 - **systemd-logind `IdleAction`**: system-wide config, root-owned, blind to Stay Awake and the contexts.
-- **Honouring `respectInhibitors: false` for suspend**: that setting exists for lock-under-video; a suspend
+- **Honoring `respectInhibitors: false` for suspend**: that setting exists for lock-under-video; a suspend
   under a playing video loses work.
 - **New key names (`dimAfter`, `screenOffAfter`)**: a second vocabulary for the same settings.
 - **Refusing values above 2147483 s in the shell (fallback to the default)** instead of holding them there:

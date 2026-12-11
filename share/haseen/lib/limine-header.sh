@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# limine-header.sh — change the menu wait (plan 104) or colours (plan 175) in Limine's config.
+# limine-header.sh — change the menu wait (plan 104) or colors (plan 175) in Limine's config.
 #   limine-header.sh set CONF TIMEOUT QUIET       set timeout: and quiet: (- removes one)
-#   limine-header.sh colours CONF BG FG ACCENT    the menu in these #rrggbb colours
-#   limine-header.sh uncolour CONF RECORD         the colour options RECORD holds put back
+#   limine-header.sh colors CONF BG FG ACCENT    the menu in these #rrggbb colors
+#   limine-header.sh uncolor CONF RECORD         the color options RECORD holds put back
 #   limine-header.sh restore CONF BACKUP          put CONF's bytes back from BACKUP
 # Run as root by bin/haseen-setup-boot-menu and bin/haseen-plymouth-apply
 # (through run_root; the ESP is 0700), never sourced. It takes Limine's own
@@ -22,15 +22,15 @@ if [[ $mode == set ]] && (($# == 4)); then
     if ! bootmenu_valid timeout "$3" || ! bootmenu_valid quiet "$4"; then
         die "not a timeout/quiet pair haseen writes: '$3' '$4'"
     fi
-elif [[ $mode == colours ]] && (($# == 5)); then
+elif [[ $mode == colors ]] && (($# == 5)); then
     for c in "$3" "$4" "$5"; do
-        [[ $c =~ ^#?[0-9a-fA-F]{6}$ ]] || die "not a #rrggbb colour: '$c'"
+        [[ $c =~ ^#?[0-9a-fA-F]{6}$ ]] || die "not a #rrggbb color: '$c'"
     done
-    spec="$(bootmenu_colour_spec "$3" "$4" "$5")"
-elif [[ $mode == uncolour ]] && (($# == 3)); then
+    spec="$(bootmenu_color_spec "$3" "$4" "$5")"
+elif [[ $mode == uncolor ]] && (($# == 3)); then
     [[ -f $3 && -r $3 ]] || die "not a readable record: $3"
     spec="$(cat -- "$3")"
-    bootmenu_colour_spec_valid <<<"$spec" || die "$3 does not hold colour options haseen wrote"
+    bootmenu_color_spec_valid <<<"$spec" || die "$3 does not hold color options haseen wrote"
 elif [[ $mode != restore ]] || (($# != 3)); then
     usage >&2
     exit 2
@@ -49,10 +49,10 @@ if [[ $mode == set ]]; then
     problems="$(bootmenu_problems "$conf")"
     [[ -z $problems ]] || die "$conf is not a layout haseen edits: ${problems//$'\n'/; }"
     bootmenu_render "$conf" "$3" "$4" >"$tmp"
-elif [[ $mode == colours || $mode == uncolour ]]; then
-    problems="$(bootmenu_colour_problems "$conf")"
-    [[ -z $problems ]] || die "$conf is not a layout haseen recolours: ${problems//$'\n'/; }"
-    bootmenu_render_colours "$conf" <<<"$spec" >"$tmp"
+elif [[ $mode == colors || $mode == uncolor ]]; then
+    problems="$(bootmenu_color_problems "$conf")"
+    [[ -z $problems ]] || die "$conf is not a layout haseen recolors: ${problems//$'\n'/; }"
+    bootmenu_render_colors "$conf" <<<"$spec" >"$tmp"
 else
     [[ -f $3 && -r $3 ]] || die "not a readable backup: $3"
     cat -- "$3" >"$tmp"
@@ -66,7 +66,7 @@ chmod --reference="$conf" "$tmp" 2>/dev/null || true
 mv -f -- "$tmp" "$conf"
 sync -f "$conf" 2>/dev/null || true
 case "$mode" in
-colours) echo "limine.conf: menu colours background ${3#\#}, text ${4#\#}, accent ${5#\#}" ;;
-uncolour) echo "limine.conf: menu colours put back" ;;
+colors) echo "limine.conf: menu colors background ${3#\#}, text ${4#\#}, accent ${5#\#}" ;;
+uncolor) echo "limine.conf: menu colors put back" ;;
 *) echo "limine.conf: timeout: $(bootmenu_value timeout "$conf"), quiet: $(bootmenu_value quiet "$conf")" ;;
 esac

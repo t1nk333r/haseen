@@ -32,7 +32,7 @@ parse_common_flags "$@"
 }
 require_not_root
 
-# haseen's catalogue entry removes the package and haseen's own two files;
+# haseen's catalog entry removes the package and haseen's own two files;
 # without the package installed, haseen's files (if any) go here too.
 files=(/etc/modprobe.d/blacklist-xpad.conf /etc/modules-load.d/xpadneo.conf)
 if pkg_present xpadneo-dkms; then

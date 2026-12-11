@@ -252,7 +252,7 @@ LUA_SECTION = re.compile(r"^-- ([A-Z][A-Za-z &/]*?) -{3,}\s*$", re.M)
 
 
 def collect_extra(catalog, origins):
-    """Shell strings kept outside the shell's code: catalogue categories and
+    """Shell strings kept outside the shell's code: catalog categories and
     the keybind sheet's bind descriptions and sections."""
     data = json.load(open(APP_CATALOG, encoding="utf-8")) if os.path.exists(APP_CATALOG) else {}
     for cat in data.get("categories", []):

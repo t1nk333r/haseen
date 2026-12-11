@@ -431,7 +431,7 @@ assert_eq "transparency: the focused window's opaque property" \
     "DRYRUN: hyprctl dispatch setprop address:0xc3 opaque toggle" "$OUTPUT"
 capture "$OMA/omarchy-hyprland-window-pop" --dry-run
 assert_dry_pure "window-pop" "$OUTPUT"
-assert_contains "window-pop: floats, sizes, centres, pins, raises and tags" "$OUTPUT" \
+assert_contains "window-pop: floats, sizes, centers, pins, raises and tags" "$OUTPUT" \
     "DRYRUN: hyprctl dispatch togglefloating address:0xc3
 DRYRUN: hyprctl dispatch resizeactive exact 1300 900 address:0xc3
 DRYRUN: hyprctl dispatch centerwindow address:0xc3
@@ -814,7 +814,7 @@ capture "$OMA/omarchy-file-select" --multiple --directory --extensions png
 assert_contains "file-select: several directories" "$(cat "$SANDBOX/zenity.args")" "--multiple"
 assert_not_contains "file-select: a directory takes no filter" "$(cat "$SANDBOX/zenity.args")" "--file-filter"
 echo 1 >"$SANDBOX/zenity.status"
-is "file-select: cancelled" 1 omarchy-file-select
+is "file-select: canceled" 1 omarchy-file-select
 echo 9 >"$SANDBOX/zenity.status"
 is "file-select: the chooser failed" 2 omarchy-file-select
 is "file-select: an unknown option" 2 omarchy-file-select --bogus

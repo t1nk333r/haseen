@@ -15,9 +15,9 @@ Usage: haseen remove <what> [args] [--dry-run] [--yes]
   package [NAME...]   explicitly installed packages; no NAME opens an fzf picker
   aur [NAME...]       foreign (AUR) packages; no NAME opens an fzf picker
   flatpak ID          a Flatpak app (user installation first, then system)
-  app NAME            a catalogue app (see: haseen install app --list)
-  font NAME           a catalogue Nerd Font
-  dev LANG            a mise toolchain from the catalogue
+  app NAME            a catalog app (see: haseen install app --list)
+  font NAME           a catalog Nerd Font
+  dev LANG            a mise toolchain from the catalog
 
 Packages go with 'pacman -Rns' (their unneeded dependencies too). Flatpak
 app data in ~/.var/app stays. Started without a terminal, it opens one.

@@ -99,7 +99,7 @@ assert_not_contains "never an omarchy- command" "$(jq -r '.[] | (.action // empt
 # Plan 071: Omarchy's Learn lists, searchable in the menu card.
 assert_eq "keybindings open the searchable list" "haseen keybinds list" "$(jq -r '."learn.keybindings".action' <<<"$JSON")"
 assert_eq "tmux opens its annotated list" "haseen tmux keybinds" "$(jq -r '."learn.tmux-keybindings".action' <<<"$JSON")"
-assert_eq "Omarchy's Install > Style > Font is the catalogue's fonts" "install.style|install.style.font" \
+assert_eq "Omarchy's Install > Style > Font is the catalog's fonts" "install.style|install.style.font" \
     "$(jq -r '."install.font" | "\(.parent)|\(.aliases | join(","))"' <<<"$JSON")"
 assert_eq "about runs haseen about" "haseen about" "$(jq -r '.about.action' <<<"$JSON")"
 assert_eq "apps uses the launcher provider" "apps" "$(jq -r '.apps.provider' <<<"$JSON")"
@@ -227,7 +227,7 @@ console.log([ins.map(r => r.id + (r.disabledNow ? '!' : '')).join(','), ins[1].a
     assert_eq "panel actions run in-process" "haseen.emoji" "$(model "console.log(panelAction('haseen shell ipc panel toggle haseen.emoji'))")"
 
     # ✓ marks presence (plan 088): Security information, refused and
-    # previous-snapshot rows are disabled without it; an installed catalogue
+    # previous-snapshot rows are disabled without it; an installed catalog
     # entry and a menu.jsonc `disabled:` guard keep it. `!` marks disabled.
     out="$(model "
 const info = ['empty', 'loading', 'error'].map(s => securityInfo('setup.security.vapt.tools', s, 'r')[0]);
@@ -244,7 +244,7 @@ console.log(labelFor({id: 'g', label: 'G', disabled: 'true'}, {}, {g: true}));
     assert_eq 'Security information rows: disabled, no ✓' 'No installed items!,Reading installed evidence…!,Could not read local status!' "$(sed -n 1p <<<"$out")"
     assert_eq 'a refused local action: disabled, no ✓' 'listener!,http-server' "$(sed -n 2p <<<"$out")"
     assert_eq 'a previous snapshot while refreshing: disabled, no ✓' 'listener!,http-server!,Reading installed evidence…!' "$(sed -n 3p <<<"$out")"
-    assert_eq 'an installed catalogue entry keeps ✓' 'Firefox ✓!,Zen' "$(sed -n 4p <<<"$out")"
+    assert_eq 'an installed catalog entry keeps ✓' 'Firefox ✓!,Zen' "$(sed -n 4p <<<"$out")"
     assert_eq 'a disabled: guard keeps ✓' 'G ✓' "$(sed -n 5p <<<"$out")"
 
     # The menu answers the Security enablement guard from the flag the shell

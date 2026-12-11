@@ -103,7 +103,7 @@ Singleton {
     readonly property int borderWidth: token("borderWidth")
 
     // Normal-state text and glyphs of bar widgets. It is the foreground, or
-    // while the bar is transparent the colour FrameTextColor.qml picks for the
+    // while the bar is transparent the color FrameTextColor.qml picks for the
     // wallpaper under the bar (plan 015). Panels keep using foreground.
     property color barForeground: foreground
 
@@ -115,10 +115,10 @@ Singleton {
         return Qt.alpha(foreground, Ink.readableAlpha(foreground, bg, Ink.SUBTLE, Ink.MIN_RATIO));
     }
 
-    // Captions, meta lines and labels under a title: the colour they sit
+    // Captions, meta lines and labels under a title: the color they sit
     // beside, darkened, as Omarchy's panels write Qt.darker(fg, 1.4)
     // (Ui/PanelHero.qml:23, plugins/panels/audio/Panel.qml:880). Not muted,
-    // a fixed palette colour that ignores what it is drawn next to.
+    // a fixed palette color that ignores what it is drawn next to.
     function dim(c: color): color {
         return Qt.darker(c, 1.4);
     }
@@ -134,7 +134,7 @@ Singleton {
         return space(card) - spacing.popupPadding * 2 - sides;
     }
 
-    // fg at alpha painted over an opaque bg, as one opaque colour.
+    // fg at alpha painted over an opaque bg, as one opaque color.
     function over(fg: color, alpha: real, bg: color): color {
         const c = Ink.over(fg, alpha, bg);
         return Qt.rgba(c.r, c.g, c.b, 1);
@@ -283,7 +283,7 @@ Singleton {
         return undefined;
     }
 
-    // A value as one colour: a role, a "section.key" reference followed
+    // A value as one color: a role, a "section.key" reference followed
     // through shellValues, or a hex/rgb()/rgba()/0xAARRGGBB literal; a
     // gradient gives its first stop.
     function flatColor(value: var, fallback: var): var {

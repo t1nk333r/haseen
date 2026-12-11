@@ -29,7 +29,7 @@ import "BarDrag.js" as BarDrag
 //   send it straight back. Where it lands is worked out against the bar as
 //   the drag found it (`frozen`), so the room moving does not move the
 //   target. Letting go saves it through `haseen bar move` (moveRequested,
-//   shell.qml); letting go anywhere else, Escape (Bar.qml) or a cancelled
+//   shell.qml); letting go anywhere else, Escape (Bar.qml) or a canceled
 //   grab puts it back with nothing saved. The tray never moves and nothing
 //   lands in front of it (Overflow.dropTarget, Overflow.move).
 // - Empty bar space, held for 200 ms or dragged past the threshold, moves
@@ -126,9 +126,9 @@ Item {
     // What the overflow panel shows, in order: for `bar status` too.
     readonly property var overflowShown: fit.shown
     property bool overflowOpen: false
-    // Where along the bar the open panel is centred when an opener other
+    // Where along the bar the open panel is centered when an opener other
     // than the chevron (the nook) opened it; -1 means the chevron.
-    property real overflowCentre: -1
+    property real overflowCenter: -1
     // The chevron: it points where the panel opens, and turns round while
     // it is open. The nook shows the same one.
     readonly property var overflowGlyphs: ({
@@ -153,8 +153,8 @@ Item {
     property var lengths: ({})
     // When a widget inside the overflow panel was last pressed (Date.now()).
     property real overflowPressTime: 0
-    // The button's centre along the bar, measured like an opener's centre.
-    readonly property real buttonCentre: (vertical ? track.y + overflowButton.y + overflowButton.height / 2 : track.x + overflowButton.x + overflowButton.width / 2) - overlap
+    // The button's center along the bar, measured like an opener's center.
+    readonly property real buttonCenter: (vertical ? track.y + overflowButton.y + overflowButton.height / 2 : track.x + overflowButton.x + overflowButton.width / 2) - overlap
 
     // The widget being dragged, where it would land (Overflow.dropTarget's
     // answer, or { section: "overflow", before }) or null, and the bar as the
@@ -316,7 +316,7 @@ Item {
     }
 
     // The bar spans its edge and the popups share its origin
-    // (PanelPlacement.place), so the slot's centre in this window's
+    // (PanelPlacement.place), so the slot's center in this window's
     // coordinates, less the overlap, is where along the edge a panel it
     // opens belongs. The overflow panel's window spans the same edge from
     // that origin (without the overlap), so a widget in it is measured the
@@ -326,7 +326,7 @@ Item {
         return {
             screen: screen,
             position: position,
-            centre: (vertical ? c.y : c.x) - (inTrack(slot) ? overlap : 0),
+            center: (vertical ? c.y : c.x) - (inTrack(slot) ? overlap : 0),
             extent: extent,
             time: Date.now(),
             id: slot.modelData
@@ -354,7 +354,7 @@ Item {
         overflowEditRequested(fit.ids.indexOf(id) >= 0 ? "pin" : "add", id);
     }
 
-    // The nook's click: open (or close) the panel centred under `item`,
+    // The nook's click: open (or close) the panel centered under `item`,
     // measured as reportPress measures a widget.
     function toggleOverflowFrom(item: Item): void {
         if (overflowOpen) {
@@ -362,7 +362,7 @@ Item {
             return;
         }
         const c = item.mapToItem(null, item.width / 2, item.height / 2);
-        overflowCentre = (vertical ? c.y : c.x) - overlap;
+        overflowCenter = (vertical ? c.y : c.x) - overlap;
         overflowOpen = true;
     }
 
@@ -581,7 +581,7 @@ Item {
     onOverflowOpenChanged: {
         if (!overflowOpen) {
             arranging = false;
-            overflowCentre = -1;
+            overflowCenter = -1;
         }
     }
 

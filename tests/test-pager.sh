@@ -8,7 +8,7 @@
 [[ -v TESTS_RUN ]] || { echo "run it as: tests/run.sh ${BASH_SOURCE[0]}" >&2; return 2 2>/dev/null || exit 2; }
 # haseen.pager (plan 025): the notification daemon ported from njpatel's
 # omapager. The manifest validates and provides the notifications role,
-# haseen.notifications steps aside for it, no hex colours, every Timer is
+# haseen.notifications steps aside for it, no hex colors, every Timer is
 # marked, nothing Omarchy-only or Python is left, Do Not Disturb is the dnd
 # flag, and the upstream pure-JS tests (Detect/Layout/Markup/Security/Store)
 # pass under node and under Qt's own engine (qmltestrunner).
@@ -46,7 +46,7 @@ while read -r entry; do
 done < <(jq -r '.entry[]' "$manifest")
 
 # --- haseen conventions ----------------------------------------------------------
-assert_eq "no hex colour literals" "" \
+assert_eq "no hex color literals" "" \
     "$(grep -rnE '#[0-9a-fA-F]{3,8}\b' "$PAGER" --include='*.qml' --include='*.js' || true)"
 assert_eq "bar widget text uses Theme.barForeground" "1" "$(grep -c 'Theme.barForeground' "$PAGER/Widget.qml")"
 # Code lines only: comments and UPSTREAM.md may name Omarchy and credit omapager.
@@ -274,7 +274,7 @@ ShellRoot {
         probe.out.expiries = [];
         ec.expired.connect(() => probe.out.expiries.push(probe.tick));
         // Plan 234: a reply that fails keeps what was typed; the text goes
-        // only once the field closes (sent, or cancelled).
+        // only once the field closes (sent, or canceled).
         const rc = c.createObject(probe, { row: rows.get(0), replying: true });
         const input = probe.find(rc, "replyInput");
         let sent = "";
@@ -328,9 +328,9 @@ QML
     assert_eq "from the same path" "image://icon//tmp/cover.png" "$(jq -r .source <<<"$result")"
     assert_eq "a sender's own file is never served from the cache" false "$(jq -r .cached <<<"$result")"
     assert_eq "against a bottom bar a card counts up from the deck's bottom (plan 157)" 10 "$(jq -r .bottomGap <<<"$result")"
-    assert_eq "and shrinks towards the bar" true "$(jq -r .bottomOrigin <<<"$result")"
+    assert_eq "and shrinks toward the bar" true "$(jq -r .bottomOrigin <<<"$result")"
     assert_eq "against a top bar it counts down from the top" 10 "$(jq -r .topY <<<"$result")"
-    assert_eq "and shrinks towards the top" true "$(jq -r .topOrigin <<<"$result")"
+    assert_eq "and shrinks toward the top" true "$(jq -r .topOrigin <<<"$result")"
     assert_eq "a card expires on its own time (plan 234)" 1 "$(jq -r .expiredOnce <<<"$result")"
     assert_eq "and, revived by an update as it leaves, expires again" 2 "$(jq -r '.expiries | length' <<<"$result")"
     assert_eq "Enter sends the reply (plan 234)" "on my way" "$(jq -r .replySent <<<"$result")"

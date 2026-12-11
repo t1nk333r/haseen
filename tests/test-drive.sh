@@ -29,7 +29,7 @@ capture haseen drive info /dev/nvme0n1
 assert_status "a drive can be described" 0 "$STATUS"
 assert_contains "the size is shown" "$OUTPUT" "/dev/nvme0n1 (476.9G)"
 assert_contains "vendor and model are not repeated" "$OUTPUT" "- PC711 NVMe SK hynix 512GB"
-assert_contains "the partitions are summarised" "$OUTPUT" "[vfat(/boot), crypto_LUKS]"
+assert_contains "the partitions are summarized" "$OUTPUT" "[vfat(/boot), crypto_LUKS]"
 
 capture haseen drive info /dev/nvme0n1p2
 assert_contains "a partition is described by its own size" "$OUTPUT" "/dev/nvme0n1p2 (476.4G)"

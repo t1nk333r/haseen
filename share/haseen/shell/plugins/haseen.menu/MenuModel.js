@@ -314,7 +314,7 @@ function shellQuote(value) {
 // Install/Remove from Catalog's share/haseen/default/catalog.json: one submenu
 // per category, one row per entry. Install rows of installed entries stay
 // listed, disabled and checked (✓); Remove lists installed entries only.
-// Entry names and descriptions are the catalogue's, shown as they are; a
+// Entry names and descriptions are the catalog's, shown as they are; a
 // category's label is translated with tr (tools/i18n.py collects them from
 // catalog.json), unless menu.jsonc declares the submenu, which wins.
 function catalogRows(menuId, catalog, installed, mode, tr) {
@@ -531,7 +531,7 @@ function searchScore(items, entry, query) {
     if (label === needle)
         score = entry.parent === "root" ? 2 : 0;
     // An installed app whose name holds the query as a whole word ("zen" for
-    // Zen Browser) beats exact-labelled menu rows like Install › Zen.
+    // Zen Browser) beats exact-labeled menu rows like Install › Zen.
     else if (entry.kind === "app" && label.split(/\s+/).indexOf(needle) >= 0)
         score = 0;
     else if (label.indexOf(needle) === 0)
@@ -642,7 +642,7 @@ function syncRows(model, rows) {
     return ops;
 }
 
-// What the menu learnt in this shell's lifetime, kept across opens: the panel
+// What the menu learned in this shell's lifetime, kept across opens: the panel
 // is destroyed on close, but a `.pragma library` script lives as long as the
 // engine. A reopened menu starts from the last guard answers and provider
 // rows instead of an empty set the batch (about a second on io) fills in.

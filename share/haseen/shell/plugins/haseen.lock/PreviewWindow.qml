@@ -30,6 +30,6 @@ PanelWindow {
         anchors.fill: parent
         preview: true
         service: win.service
-        onCancelled: win.service.closePreview()
+        onCanceled: win.service.closePreview()
     }
 }

@@ -43,7 +43,7 @@ through compat hosts, QML cannot sandbox them (architecture §5.2
     `file:///…/plugins/me.broken/Widget.qml[10:-1]: TypeError` from the
     nested run below;
   - its id as a whole word, because haseen's own warnings name ids. A
-    neighbouring id with a suffix (`me.broken-extra.v2`) does not match.
+    neighboring id with a suffix (`me.broken-extra.v2`) does not match.
 
   A plugin that is not built in beats a built-in, and after that a later
   mention beats an earlier one. Built-ins ship tested with haseen, and the

@@ -25,7 +25,7 @@
     knob and sends one `SetPosition` on release (the shared `TrackBar`, `live: false`);
   - shuffle, previous, play/pause, next, repeat (None → Playlist → Track, `nextLoop` `:109`);
   - the player's own volume (`Volume`), a bar like the audio panel's.
-- A control the player does not offer is hidden, not greyed (`Media.js:90` `controls`): previous, next and
+- A control the player does not offer is hidden, not grayed (`Media.js:90` `controls`): previous, next and
   play/pause follow `CanGoPrevious`/`CanGoNext`/`CanPlay|CanPause`; the time row needs `Position` and a
   length; dragging needs `CanSeek`; shuffle, repeat and volume need `CanControl` and the property itself.
 - Theme tokens only. The switcher pills and the seek and volume bars are the shared `qs.Haseen.Widgets`

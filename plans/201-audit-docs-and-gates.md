@@ -66,7 +66,7 @@ frame is off by default and that `frame.enabled` in `shell.json` turns it
 on.
 
 **Test.** None. No gate can tell a true prose claim from a false one. The
-check in finding 6 covers the paths that README's neighbours cite.
+check in finding 6 covers the paths that README's neighbors cite.
 
 ### 3 and 4. Omarchy- and DMS-adapted files with no NOTICE.md row
 

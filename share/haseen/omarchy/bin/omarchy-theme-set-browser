@@ -2,9 +2,9 @@
 # omarchy-theme-set-browser — tint Chromium-family browsers (Chromium and
 # Helium, Chrome, Edge, Brave) with the current haseen theme's background
 # through their managed policy, then make the running ones re-read it.
-# Adapted from Omarchy bin/omarchy-theme-set-browser and the colour parser of
+# Adapted from Omarchy bin/omarchy-theme-set-browser and the color parser of
 # install/helpers/browser-policy.sh (MIT, Copyright (c) David Heinemeier
-# Hansson): haseen renders no chromium.theme at theme set, so the colour is
+# Hansson): haseen renders no chromium.theme at theme set, so the color is
 # current/theme/chromium.theme when the theme ships one, else Omarchy's
 # template ({{ background_rgb }}) rendered from the current colors.toml;
 # Helium (haseen's default browser, which reads Chromium's policy
@@ -22,7 +22,7 @@ usage() {
 Usage: omarchy-theme-set-browser [--dry-run]
 
 haseen's answer to Omarchy's command: writes the current haseen theme's
-background colour as BrowserThemeColor into the existing Chromium, Chrome,
+background color as BrowserThemeColor into the existing Chromium, Chrome,
 Edge and Brave managed-policy directories (needs sudo), then has running
 Chromium, Helium, Chrome, Edge and Brave reload their policy.
 EOF
@@ -36,7 +36,7 @@ parse_common_flags "$@"
 BROWSER_POLICY_DEFAULT_COLOR="#1c2027"
 
 # browser_policy_theme_hex RGB — "r,g,b" (0-255 each; themes are
-# user-installed) as #rrggbb, else the default colour.
+# user-installed) as #rrggbb, else the default color.
 browser_policy_theme_hex() {
     local theme_rgb=$1
     if [[ $theme_rgb =~ ^[[:space:]]*([0-9]{1,3})[[:space:]]*,[[:space:]]*([0-9]{1,3})[[:space:]]*,[[:space:]]*([0-9]{1,3})[[:space:]]*$ ]] &&

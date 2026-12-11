@@ -113,7 +113,7 @@ Rejected:
 - **`tests/test-pager.sh`** (new, 55 checks):
   - manifest validation, kinds, `provides`, the two providers of `notifications`;
   - defaults: `fetchRemoteIcons` and `debugIpc` false, `historyHours` 24;
-  - the LICENSE notice, the entry contract, no hex colours, `Theme.barForeground`;
+  - the LICENSE notice, the entry contract, no hex colors, `Theme.barForeground`;
   - no Omarchy modules or `oma*` names in code, no Python, no shaders;
   - the timer rule (with single-shot ui-timeouts), DND through Flags, role functions;
   - the fallback guard and the kdeconnect.sh refusals;

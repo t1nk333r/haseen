@@ -125,7 +125,7 @@ assert_contains 'the audit names the payload and why' "$(vapt_field can-utils 7)
 assert_eq 'nothing lands in the GPGDir' '' "$(compgen -G "$ROOT/etc/pacman.d/gnupg/*" || true)"
 
 # The same rule through the audit directly, for each protected path, however
-# the member is spelt and through links. MEMBER is kind:path[=content|target].
+# the member is spelled and through links. MEMBER is kind:path[=content|target].
 tx_case vapt-onio-tx-pacman-trust
 vapt_package can-utils 2025.01-1
 vapt_onio_serve
@@ -182,7 +182,7 @@ a /etc/pacman.conf.d directory|dir:etc/pacman.conf.d
 a keyrings list|file:usr/share/pacman/keyrings/evil-trusted=D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0D0:128:
 a link replacing the keyrings directory|link:usr/share/pacman/keyrings=/tmp
 a ./-prefixed member|file:./etc/pacman.d/gnupg/gpg.conf-2=x
-a member spelt with // and /./|file:etc//pacman.d/./gnupg/gpg.conf-2=x
+a member spelled with // and /./|file:etc//pacman.d/./gnupg/gpg.conf-2=x
 a case-changed member|file:ETC/Pacman.D/gnupg/gpg.conf-2=x
 an absolute link to the GPGDir|link:usr/share/can-utils/conf=/etc/pacman.d/gnupg
 a file written through an incoming link|link:usr/share/can-utils/conf=/etc/pacman.d/gnupg file:usr/share/can-utils/conf/gpg.conf-2=x

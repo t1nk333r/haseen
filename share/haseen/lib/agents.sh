@@ -16,7 +16,7 @@
 # - The order is one key per line in $HASEEN_USER_STATE/agents/order. A key is
 #   an agent id (claude), an account (claude:work, when the panel splits
 #   accounts) or, from plan 206, a local model (local:<model>); the list
-#   ranks unknown keys by the catalogue, so a new kind of row needs no change
+#   ranks unknown keys by the catalog, so a new kind of row needs no change
 #   here.
 # - Packages come from a binary repository only: an official or CachyOS repo,
 #   Chaotic-AUR or [omarchy] (pkg_source's order). A CLI that only the AUR
@@ -60,7 +60,7 @@ AGENT_CATALOG=(
 )
 
 # agent_entry ID — sets A_ID A_NAME A_SECTION A_COMMAND A_PACKAGE A_LOGIN from
-# the catalogue; false for an id it does not list.
+# the catalog; false for an id it does not list.
 agent_entry() {
     local row
     for row in "${AGENT_CATALOG[@]}"; do
@@ -86,7 +86,7 @@ agent_key_ok() {
 agents_default() {
     local agent legacy="${XDG_CONFIG_HOME:-$HOME/.config}/omarchy/defaults/agent"
     agent="$("$AGENTS_BIN/haseen-setup-default" agent 2>/dev/null || true)"
-    # Omarchy's older default, which omarchy-default-agent still honours, so
+    # Omarchy's older default, which omarchy-default-agent still honors, so
     # the star and the bind agree.
     if [[ -z $agent && -r $legacy ]]; then read -r agent <"$legacy" || true; fi
     [[ -z $agent ]] || printf '%s\n' "$agent"
@@ -149,7 +149,7 @@ agents_list_json() {
                         else "" end)}]
               end)' <<<"$rows")"
     done
-    # The local models set up here follow the catalogue (plan 206). Whatever
+    # The local models set up here follow the catalog (plan 206). Whatever
     # the engine's files hold, they never cost the other lines.
     local local_rows
     local_rows="$(agents_local_rows_json "$default" 2>/dev/null)" || local_rows='[]'
@@ -159,7 +159,7 @@ agents_list_json() {
     # A row ranks by its own key, then its agent's (an account row whose
     # agent was saved unsplit), then its first saved account (an unsplit row
     # whose accounts were saved: signed out, or settings.accounts off), then
-    # the catalogue.
+    # the catalog.
     jq -c --argjson order "$(agents_order | jq -Rsc 'split("\n") | map(select(. != ""))')" '
         def pos(k): ($order | index(k));
         def account_pos(id): first($order | to_entries[] | select(.value | startswith(id + ":")) | .key);
@@ -244,7 +244,7 @@ agents_local_status() {
 # fact, never the panel's lines or offers.
 AGENTS_LOCAL_NUM='def num: if type == "number" and . >= 0 and . < 1e12 then . else null end;'
 
-# agents_local_recipes — list.json, the catalogue's recipes as this machine
+# agents_local_recipes — list.json, the catalog's recipes as this machine
 # sees them (available, installed, best, memory_gib, context, decode_tok_s,
 # each a number or null), or [] when it is missing or not an array.
 agents_local_recipes() {

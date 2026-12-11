@@ -13,7 +13,7 @@ import "Model.js" as Model
 // habit haseen had before, for muting the speakers and keeping the mic. Icon-only, as Omarchy's audio button
 // (shell/plugins/panels/audio/Panel.qml, v4.6.0-rc2, lines 465-476 and
 // 716-741; MIT, Copyright (c) David Heinemeier Hansson): muted keeps the bar
-// colour and shows the crossed speaker; settings.showPercentage puts the
+// color and shows the crossed speaker; settings.showPercentage puts the
 // volume left of the icon (plan 220).
 BarButton {
     id: root

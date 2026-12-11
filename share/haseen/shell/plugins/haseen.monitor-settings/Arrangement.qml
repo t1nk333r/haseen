@@ -7,7 +7,7 @@ import "Model.js" as Model
 // side), framed around their bounding box. Click one to show it in the panel
 // (picked). Drag one: on release it lands against a side of another, at the
 // spot nearest the drop that overlaps nothing, taking that monitor's start,
-// centre or end when within 12 px on screen (Model.dropDisplay), and
+// center or end when within 12 px on screen (Model.dropDisplay), and
 // arranged(layout) asks for the whole layout in one step. The box stays where
 // it landed until the next list replaces it. Adapted from the
 // ArrangementDiagram of juliusmork-sys's Monitor Settings Extender (MIT,

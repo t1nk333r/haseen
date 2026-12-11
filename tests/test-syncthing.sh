@@ -56,7 +56,7 @@ for key in $(grep -ohE 'settings\.[a-zA-Z]+' "$PLUGIN"/*.qml | cut -d. -f2 | sor
     assert_eq "declares the setting $key it reads" true "$(jq --arg k "$key" '.settings | has($k)' "$PLUGIN/manifest.json")"
 done
 assert_eq "no binary is shipped" "" "$(find "$PLUGIN" -type f ! -name '*.qml' ! -name '*.js' ! -name '*.json' || true)"
-assert_eq "no hex colour literals" "" "$(grep -rnE '#[0-9a-fA-F]{3,8}\b' "$PLUGIN" --include='*.qml' --include='*.js' || true)"
+assert_eq "no hex color literals" "" "$(grep -rnE '#[0-9a-fA-F]{3,8}\b' "$PLUGIN" --include='*.qml' --include='*.js' || true)"
 # (omarchy-syncthing is the upstream repository's name, not a command)
 assert_eq "no Omarchy dependency" "" "$(grep -rnE 'omarchy-|OMARCHY_PATH|qs\.Commons|qs\.Ui' "$PLUGIN" | grep -v 'omarchy-syncthing' || true)"
 assert_eq "no repeating timer: Syncthing's long poll drives updates" "" "$(grep -n 'repeat: true' "$PLUGIN"/*.qml || true)"
@@ -133,7 +133,7 @@ mv "$XDG_STATE_HOME/syncthing" "$SANDBOX/st-moved"
 capture haseen syncthing status
 assert_status "status: 69 without a config" 69 "$STATUS"
 STCONFDIR="$SANDBOX/st-moved" capture haseen syncthing gui-url
-assert_eq "STCONFDIR is honoured" "http://127.0.0.1:8384/" "$OUTPUT"
+assert_eq "STCONFDIR is honored" "http://127.0.0.1:8384/" "$OUTPUT"
 mv "$SANDBOX/st-moved" "$XDG_STATE_HOME/syncthing"
 
 # --- Model.js under the Qt JS engine -------------------------------------------

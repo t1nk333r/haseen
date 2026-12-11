@@ -9,7 +9,7 @@ import QtQuick
 // under the still pointer may take the selection.
 //
 // Ported from Omarchy shell/Ui/PointerMoveGate.qml (MIT, Copyright (c)
-// David Heinemeier Hansson), unchanged in behaviour.
+// David Heinemeier Hansson), unchanged in behavior.
 QtObject {
     id: root
 

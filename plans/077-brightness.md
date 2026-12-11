@@ -21,7 +21,7 @@
   - `ddcutil detect --brief` is parsed once (`ddc_detect`: "Invalid display" blocks skipped, connector and
     model kept, serial dropped) and cached in `$XDG_CACHE_HOME/haseen/ddc-displays.tsv` under a signature
     line (boot id, connected DRM outputs, i2c buses); see Review fixes for when it is detected again.
-  - The percent maths is in the command, so all kinds share it: absolute and relative percents are
+  - The percent math is in the command, so all kinds share it: absolute and relative percents are
     rounded to raw and clamped; a relative change moves at least one raw unit; `up`/`down` follow the
     4th-power curve the old binds used (`brightnessctl -e4`) for backlights and stay linear for keyboards
     and monitors; a backlight never goes below raw 2 (the old `-n2`). An unchanged value writes nothing.
@@ -112,7 +112,7 @@ Nest from `tools/nest-launch.sh`, scratch shell with `HASEEN_SYSROOT` pointing a
   the i2c group, while `off` says to rebuild. `status` reads the command there and prints a line naming
   the option; `--help` explains both verbs. The menu's Turn On/Off run the command in a held terminal,
   so the hint is what a NixOS user sees there.
-- Evidence: `tests/test-brightness.sh` 185/185: the cache-refresh and dry-run behaviour checks and the
+- Evidence: `tests/test-brightness.sh` 185/185: the cache-refresh and dry-run behavior checks and the
   verb-specific NixOS fixtures. The helpers are used at `bin/haseen-brightness:206-212` (read, not
   tested). Before these fixes: the three cache checks (no map, `list --rescan`, a
   map for another signature) fail on 5879d80 (154/157), the eleven NixOS checks with the previous
@@ -128,7 +128,7 @@ Nest from `tools/nest-launch.sh`, scratch shell with `HASEEN_SYSROOT` pointing a
 
 ## Rejected
 
-- brightnessctl's own percent maths (`set 5%+`): DDC needs the same rules, and raw values make the
+- brightnessctl's own percent math (`set 5%+`): DDC needs the same rules, and raw values make the
   calls testable.
 - Polling DDC from the panel: each read is ~50 ms of i2c traffic per monitor; read on open only.
 - An i2c group or a shipped udev rule: Arch's ddcutil already ships the `uaccess` rule.

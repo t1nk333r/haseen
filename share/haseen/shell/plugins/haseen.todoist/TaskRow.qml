@@ -5,7 +5,7 @@ import "Model.js" as Model
 // One task in the haseen.todoist panel: a complete button, the content
 // (struck through while it completes, an inline field while it is edited) and
 // the due label, red when overdue, and, when Settings turns it on, the
-// "#Project  @label" line (upstream 1.15, plan 228). The colour of the content and the button
+// "#Project  @label" line (upstream 1.15, plan 228). The color of the content and the button
 // is the task's priority as a Theme role (Model.priorityTone). A click on the
 // row opens the task on todoist.com.
 //
@@ -13,7 +13,7 @@ import "Model.js" as Model
 // Copyright (c) 2026 aryan-techie), as the owner's fork t1nk33r.todoist
 // 1.14.0; see LICENSE and UPSTREAM.md beside this file. haseen changes: its
 // own file on Theme tokens; priority roles instead of Todoist's fixed hex
-// colours.
+// colors.
 Item {
     id: row
 

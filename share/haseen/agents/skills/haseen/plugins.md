@@ -8,7 +8,7 @@ kind. User plugins live in `~/.config/haseen/plugins/<id>/`; built-ins in
 | Kind | What it is | Entry root | Shown when |
 |---|---|---|---|
 | `bar-widget` | an item in a bar section | `BarButton` or any `Item` | its id is in `shell.json` `bar.left/center/right` |
-| `panel` | a popup card under the bar widget that opened it (centred on the bar edge when a key opened it) | any `Item` with an implicit size | `haseen shell ipc panel toggle <id>` (bind a key) |
+| `panel` | a popup card under the bar widget that opened it (centered on the bar edge when a key opened it) | any `Item` with an implicit size | `haseen shell ipc panel toggle <id>` (bind a key) |
 | `service` | a non-visual object created at startup | `Scope` / `QtObject` | its id is in `shell.json` `services` |
 | `launcher-provider` | search results for the launcher; with `prefix: ""` it is asked beside the apps on every non-empty query | `QtObject` with `prefix` and `query(text)` | the launcher asks it |
 | `overlay` | a full-screen layer surface it owns (OSD, lock) | `Scope` with a `PanelWindow` | the plugin decides; keep it hidden at idle |
@@ -16,7 +16,7 @@ kind. User plugins live in `~/.config/haseen/plugins/<id>/`; built-ins in
 A plugin may have several kinds (one entry file each).
 
 A bar widget gets every press, click, wheel turn and double click as usual;
-the bar only picks the widget up once a left press has travelled about 15 px,
+the bar only picks the widget up once a left press has traveled about 15 px,
 and the user drops it where they want it. A widget that drags something itself
 keeps its drag: a `MouseArea` with `drag.target` or `preventStealing`, or a
 `Slider`, is never taken over. Set `readonly property bool barDraggable: false`
@@ -164,9 +164,9 @@ missing piece, `haseen shell ipc shell reload` checks again.
   `"\uf0e4"`), `text`, `color`, `highlighted`, signals `clicked(button)` and
   `scrolled(steps)`. Set `implicitWidth: 0` to hide the widget and give its
   slot back (the battery widget does this without a battery).
-- **Theme tokens only**, never colour literals like `"#ff0000"`:
+- **Theme tokens only**, never color literals like `"#ff0000"`:
   `Theme.background surface surfaceAlt foreground muted accent accentFg urgent
-  warning success border selection separator` (colours), `Theme.fontFamily
+  warning success border selection separator` (colors), `Theme.fontFamily
   fontMono` (fonts: both the user's monospace, a Nerd Font, so icons and text
   share them), `Theme.fontSize radius gap borderWidth gapsOut` (numbers),
   `Theme.mode` (`"dark"`/`"light"`). They follow `haseen theme set` live, and
@@ -207,7 +207,7 @@ missing piece, `haseen shell ipc shell reload` checks again.
 - Prefer events to polling: `Quickshell.Hyprland` (workspaces, focus),
   `Quickshell.Services.Pipewire`, `UPower`, `Quickshell.Networking`,
   `FileView { watchChanges: true }`, `SystemClock`.
-- No blur, no shaders, no wallpaper-derived colours, no Python.
+- No blur, no shaders, no wallpaper-derived colors, no Python.
 - Heavy things belong in a panel (created on open, freed on close), not in
   the bar.
 - Check with `haseen doctor` (shell RSS) before and after; mention anything

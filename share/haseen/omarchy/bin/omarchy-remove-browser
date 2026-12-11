@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # omarchy-remove-browser — remove one of the browsers Omarchy's installer
 # offers, in whichever form is installed: its package (Omarchy's) and its
-# Flatpak (haseen's catalogue), plus the flags file and policy files Omarchy's
+# Flatpak (haseen's catalog), plus the flags file and policy files Omarchy's
 # installer left. Adapted from Omarchy bin/omarchy-remove-browser (MIT,
 # Copyright (c) David Heinemeier Hansson): the six names, the cleanup paths
 # and the usage error are Omarchy's; omarchy-pkg-drop -> haseen remove
@@ -92,7 +92,7 @@ remove_pkgs "$pkg"
 [[ -z $flags_file ]] || delete_asked "Also delete the browser flags Omarchy copied" purge "$HOME/.config/$flags_file" || true
 
 # The managed policies Omarchy's installer and theme writer put there: its own
-# omarchy.json and the theme colour. The rest of the directory is not ours.
+# omarchy.json and the theme color. The rest of the directory is not ours.
 if [[ -n $policy ]]; then
     for f in "$policy/color.json" "$policy/omarchy.json"; do
         [[ -e $(sysroot_path "$f") ]] && run_root rm -f -- "$f"

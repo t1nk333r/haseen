@@ -1,7 +1,7 @@
 # UPSTREAM — haseen.typist
 
 `haseen.typist` is a port of **Typist**, MIT, Copyright (c) 2026 sanjuanjor.
-`LICENSE` in this directory is the upstream licence, unchanged.
+`LICENSE` in this directory is the upstream license, unchanged.
 
 | | |
 |---|---|

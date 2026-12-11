@@ -11,7 +11,7 @@
 # Run through tests/run.sh: it sources tests/lib.sh, whose sandbox moves HOME
 # off the live machine. Run directly, the fixtures land in the real ~/.config.
 [[ -v TESTS_RUN ]] || { echo "run it as: tests/run.sh ${BASH_SOURCE[0]}" >&2; return 2 2>/dev/null || exit 2; }
-# Plan 017: the app catalogue, `haseen install|remove` dispatch per source,
+# Plan 017: the app catalog, `haseen install|remove` dispatch per source,
 # update/time/password/restart/refresh plans, the LUKS typed-confirmation
 # gate, the flatpak layer and the floating-terminal re-exec. Hermetic: a copy
 # of the desk-cachyos-amd fixture extended per case, stub PATH, scratch HOME.
@@ -39,7 +39,7 @@ cat_root() {
 
 pkg_fixture() { mkdir -p "$ROOT/var/lib/pacman/local/$1-1.0-1"; }
 
-# --- catalogue validity --------------------------------------------------------
+# --- catalog validity --------------------------------------------------------
 assert_eq "catalog: valid JSON" 0 "$(jq empty "$CATALOG" >/dev/null 2>&1; echo $?)"
 assert_eq "catalog: unique ids" "" "$(jq -r '[.entries[].id] | group_by(.) | map(select(length > 1) | .[0]) | .[]' "$CATALOG")"
 assert_eq "catalog: known sources only" "" "$(jq -r '.entries[] | select(.source | IN("flatpak","pacman","aur","omarchy","mise") | not) | .id' "$CATALOG")"
@@ -59,7 +59,7 @@ assert_eq "catalog: dev databases run in docker" "" "$(jq -r '.entries[] | selec
 # pullsOmarchy lets --yes accept omarchy as a dependency: flea alone (owner).
 assert_eq "catalog: only flea pulls omarchy" "flea" "$(jq -r '.entries[] | select(.pullsOmarchy == true) | .id' "$CATALOG")"
 assert_eq "catalog: an omarchy puller comes from a repo, not Flathub" "aur" "$(jq -r '.entries[] | select(.pullsOmarchy == true) | .source' "$CATALOG")"
-# The vendor mimeapps.list names these, so the catalogue has to carry them.
+# The vendor mimeapps.list names these, so the catalog has to carry them.
 assert_eq "catalog: every default handler app is listed" "" "$(for id in yazi flea imv mpv papers; do jq -e --arg i "$id" 'any(.entries[]; .id == $i)' "$CATALOG" >/dev/null || echo "$id"; done)"
 assert_contains "catalog: Flathub verification date" "$(jq -r .flathubVerified "$CATALOG")" "2026-"
 assert_contains "catalog: browsers are Flatpaks" "$(jq -r '[.entries[] | select(.category == "browser") | .source] | unique | join(",")' "$CATALOG")" "flatpak"
@@ -152,7 +152,7 @@ assert_contains "aur: picker plan names the source order" "$OUTPUT" "then: hasee
 assert_not_contains "aur: picker plan builds nothing directly" "$OUTPUT" "-S --needed <picked>"
 capture haseen install app no-such-app --dry-run
 assert_status "app: unknown refused" 1 "$STATUS"
-assert_contains "app: unknown message" "$OUTPUT" "not in the catalogue"
+assert_contains "app: unknown message" "$OUTPUT" "not in the catalog"
 
 assert_dry_pure "install" "$all"
 assert_eq "install dry-runs wrote nothing but the fixture remote" "$HOME/.local/share/flatpak/repo/config" "$(find "$HOME" -type f)"
@@ -470,7 +470,7 @@ assert_contains "terminal: runs the same command" "$OUTPUT" "$REPO/bin/haseen-ti
 assert_not_contains "terminal: nothing ran outside it" "$OUTPUT" "STUB-CALLED"
 stub kitty 'echo "KITTY $*"'
 capture env -u HASEEN_INLINE TERMINAL=kitty bash -c 'haseen password user </dev/null'
-assert_contains "terminal: \$TERMINAL honoured" "$OUTPUT" "KITTY --class=haseen.floating"
+assert_contains "terminal: \$TERMINAL honored" "$OUTPUT" "KITTY --class=haseen.floating"
 capture env -u HASEEN_INLINE bash -c 'haseen install app --installed </dev/null'
 assert_not_contains "terminal: read-only queries stay inline" "$OUTPUT" "FOOT"
 
@@ -582,7 +582,7 @@ assert_contains "omarchy: refusal names the decision" "$OUTPUT" "haseen never in
 capture haseen install aur omarchy-settings --dry-run
 assert_status "omarchy-settings: still refused directly" 1 "$STATUS"
 
-# The new catalogue categories reach the CLI.
+# The new catalog categories reach the CLI.
 capture haseen install app --list media
 assert_contains "list: media" "$OUTPUT" $'mpv\tpacman\tmpv (video player)'
 assert_not_contains "list: category filter" "$OUTPUT" "firefox"

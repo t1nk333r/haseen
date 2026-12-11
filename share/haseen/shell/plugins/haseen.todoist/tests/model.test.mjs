@@ -85,7 +85,7 @@ test("statusMessage is silent on success and names every failure class", () => {
   // 429 — rate limited, with the delay the body gave and only that.
   const limited = M.statusMessage(429, '{"error_tag":"RATE_LIMITED","error_extra":{"retry_after":3}}')
   assert.match(limited, /rate limit/i)
-  assert.match(limited, /3/, "retry_after from the body is honoured")
+  assert.match(limited, /3/, "retry_after from the body is honored")
   const noDelay = M.statusMessage(429, "")
   assert.match(noDelay, /rate limit/i)
   assert.doesNotMatch(noDelay, /\d/, "no delay is invented when the body gives none")

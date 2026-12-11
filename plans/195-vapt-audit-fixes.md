@@ -231,7 +231,7 @@ blank line; a blank line ends a block; a repeated header is malformed
 (ValueError) instead of a reset.
 
 **Test.** `tests/test-vapt-discovery.sh`: a local `evil-1-1/desc` with forged
-group and licence values no longer makes `installed blackarch httpx …` print
+group and license values no longer makes `installed blackarch httpx …` print
 `exact`; its own name, version and lists parse intact; a repeated `%NAME%`
 fails.
 

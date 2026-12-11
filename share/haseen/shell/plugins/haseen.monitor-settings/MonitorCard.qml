@@ -241,7 +241,7 @@ Column {
         onPicked: value => card.pick("scale", value)
     }
 
-    // `haseen hardware monitor` keeps the corner and moves the neighbours
+    // `haseen hardware monitor` keeps the corner and moves the neighbors
     // around the turned footprint.
     PillRow {
         width: card.width

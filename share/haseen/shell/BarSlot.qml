@@ -27,8 +27,8 @@ import qs.Haseen.Widgets
 // A press belongs to the widget: a click, the wheel, the right and middle
 // buttons and a double click reach it exactly as without the bar around it.
 // A DragHandler on the slot only watches (a passive grab) until the pointer
-// has travelled `host.dragThreshold` with the left button held; then it
-// takes the pointer over, the widget's own press is cancelled (no click),
+// has traveled `host.dragThreshold` with the left button held; then it
+// takes the pointer over, the widget's own press is canceled (no click),
 // and the bar moves the widget where it is dropped (BarStrip.qml). A widget
 // keeps a drag of its own in two ways: by Qt's own rule, since a MouseArea
 // with drag.target or preventStealing, or a Slider, holds the mouse grab

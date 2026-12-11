@@ -240,8 +240,8 @@ EOF
     assert_eq "suspend monitor idle suspends" '["suspend"]' "$(r a-suspend-idle)"
     assert_eq "no suspend once idle-off is set" '[]' "$(r a-suspend-idle-off)"
     assert_eq "input after suspend does nothing" '[]' "$(r a-suspend-active)"
-    assert_eq "a suspend monitor honours inhibitors" '["screensaver:150:1","lock:300:1","dpms:330:1","suspend:600:1"]' "$(r m-suspend)"
-    assert_eq "the suspend monitor honours inhibitors even with respectInhibitors off" '["lock:60:0","suspend:600:1"]' "$(r m-suspend-ignores-respect)"
+    assert_eq "a suspend monitor honors inhibitors" '["screensaver:150:1","lock:300:1","dpms:330:1","suspend:600:1"]' "$(r m-suspend)"
+    assert_eq "the suspend monitor honors inhibitors even with respectInhibitors off" '["lock:60:0","suspend:600:1"]' "$(r m-suspend-ignores-respect)"
     assert_eq "no suspend monitor by default" '["screensaver:150:1","lock:300:1","dpms:330:1"]' "$(r m-default-no-suspend)"
     assert_eq "idle-off runs no monitor on battery either" '[]' "$(r m-idle-off)"
     assert_eq "unplugging changes only the overridden monitors' keys" \

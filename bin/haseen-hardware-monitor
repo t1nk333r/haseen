@@ -52,7 +52,7 @@ Usage: haseen hardware monitor <command> [--dry-run]
   layout NAME=XxY...      place monitors in one step and keep the positions
   layout --resized NAME OLD_SIZE OLD_SCALE NEW_SIZE NEW_SCALE [MODE [TRANSFORM]]
                           Omarchy's form: NAME changed size; move its
-                          neighbours to match
+                          neighbors to match
   save OUTPUT [options]   keep --mode, --position, --scale or --transform for
                           OUTPUT's monitor without applying them now
   reset [OUTPUT]          forget the recorded settings (all, or OUTPUT's) and

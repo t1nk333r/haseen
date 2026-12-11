@@ -11,7 +11,7 @@ import "Model.js" as Model
 // haseen.battery panel (plan 076). Icon-only, as Omarchy's power button
 // (shell/plugins/panels/power/Panel.qml:26,455-460 and Model.js:71-84,
 // v4.6.0-rc2; MIT, Copyright (c) David Heinemeier Hansson): one glyph per
-// tenth, a charging one per tenth while charging, the bar colour at every
+// tenth, a charging one per tenth while charging, the bar color at every
 // level (the low-battery warning is the battery service's notification);
 // settings.showPercentage puts the charge left of the icon (plan 220). A
 // right click shows or hides it and saves it (`haseen plugin settings`), as

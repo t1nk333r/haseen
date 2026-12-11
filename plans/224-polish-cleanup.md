@@ -75,14 +75,14 @@ third-party Omarchy plugin sees, as "keep it" requires.
    Arabic.
 5. **Plan 220 follow-ups.** Plan 220's Owner steps now say that a
    `shell.json` whose own `bar.right` lists `haseen.weather` but which has no
-   `bar.center` gets the weather in the centre and loses it on the right
+   `bar.center` gets the weather in the center and loses it on the right
    (`Overflow.sections`, `share/haseen/shell/Overflow.js:20`, keeps each id
-   once, left, centre, right), and that `haseen bar move haseen.weather right`
+   once, left, center, right), and that `haseen bar move haseen.weather right`
    keeps it there (it writes all three sections, `bin/haseen-bar-move:94-99`).
    Plan 180's "on by default" pill line carries a superseded note; the
    manifest default is `false` (`haseen.weather/manifest.json:33-36`).
-6. **Plan 225's wording.** Its Status said "Same behaviour in every changed
-   line". One line changed behaviour: in `omarchy-cmd-browser-handoff`, with
+6. **Plan 225's wording.** Its Status said "Same behavior in every changed
+   line". One line changed behavior: in `omarchy-cmd-browser-handoff`, with
    the system flags file missing, `cat` exits non-zero and, under pipefail,
    the old pipe failed even when the user's file held a custom flag, so the
    handoff went ahead and ignored it; now grep's status alone counts and the

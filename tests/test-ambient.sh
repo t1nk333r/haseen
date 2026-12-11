@@ -50,7 +50,7 @@ for id in "${AMBIENT[@]}"; do
 done
 dirs=("$SHELL_DIR/Haseen/Flags.qml")
 for id in "${AMBIENT[@]}"; do dirs+=("$PLUGINS/$id"); done
-assert_eq "no hex colour literals in ambient QML/JS" "" \
+assert_eq "no hex color literals in ambient QML/JS" "" \
     "$(grep -rnE '#[0-9a-fA-F]{3,8}\b' "${dirs[@]}" --include='*.qml' --include='*.js' || true)"
 assert_eq "flags are read only through qs.Haseen Flags" "" \
     "$(grep -rln 'flags/' "${dirs[@]:1}" --include='*.qml' || true)"
@@ -172,7 +172,7 @@ assert_contains "and --force still shows it" "$OUTPUT" "DRYRUN: haseen shell ipc
 rm -f "$OMARCHY_SS"
 # HASEEN_USER_STATE wins over XDG_STATE_HOME, as everywhere else.
 HASEEN_USER_STATE="$SANDBOX/alt-state" capture haseen toggle dnd on
-assert_eq "toggles honour HASEEN_USER_STATE" "yes" "$([[ -e $SANDBOX/alt-state/flags/dnd ]] && echo yes || echo no)"
+assert_eq "toggles honor HASEEN_USER_STATE" "yes" "$([[ -e $SANDBOX/alt-state/flags/dnd ]] && echo yes || echo no)"
 
 # --- haseen screensaver ---------------------------------------------------------
 sandbox ambient-screensaver

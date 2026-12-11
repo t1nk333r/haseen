@@ -69,7 +69,7 @@ parse_common_flags "$@"
 require_not_root
 
 if ! $DRY_RUN && ! in_sysroot && have lsusb && ! grep -qiE 'fingerprint|synaptics|goodix|elan|validity|egis|focaltech' < <(lsusb 2>/dev/null); then
-    warn "no fingerprint reader recognised on USB; continuing anyway"
+    warn "no fingerprint reader recognized on USB; continuing anyway"
 fi
 confirm "Enable fingerprint authentication for sudo, polkit and the lock screen?" || exit 1
 [[ -x $(sysroot_path /usr/bin/fprintd-enroll) ]] || pkg_install fprintd

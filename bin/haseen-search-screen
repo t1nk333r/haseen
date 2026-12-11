@@ -36,15 +36,15 @@ Usage: haseen search screen [text|image] [options]
 Freeze the screen, box a region, and act on it.
 
 Modes:
-  text    (default) recognise the text with tesseract, locally, and copy it
+  text    (default) recognize the text with tesseract, locally, and copy it
   image   act on the picture itself
 
 Options:
   --geometry "X,Y WxH"  use this rectangle instead of picking one
   --image FILE          act on an existing image instead of the screen
   --lang LANGS          tesseract languages (default: \$HASEEN_OCR_LANGS or ara+eng)
-  --print               also write the recognised text to stdout
-  --search              text mode: open a web search for the recognised text
+  --print               also write the recognized text to stdout
+  --search              text mode: open a web search for the recognized text
   --provider NAME       google (default), bing, yandex or tineye
   --upload              image mode: send the crop to Google Lens and open the
                         results. This uploads a picture of your screen to
@@ -208,7 +208,7 @@ if $DRY_RUN; then
     text)
         mapfile -t argv < <(ocr_argv "$([[ -n $IMAGE ]] && printf '%s' "$IMAGE" || printf 'stdin')")
         echo "DRYRUN: $src | tesseract ${argv[*]} | wl-copy"
-        $SEARCH && echo "DRYRUN: xdg-open $(provider_text_url "$PROVIDER" '<the recognised text>' || echo "($PROVIDER has no text search)")"
+        $SEARCH && echo "DRYRUN: xdg-open $(provider_text_url "$PROVIDER" '<the recognized text>' || echo "($PROVIDER has no text search)")"
         ;;
     image)
         echo "DRYRUN: $src > ${CAPTURE_DIR:-\$XDG_RUNTIME_DIR/haseen-search-screen}/capture-XXXXXXXX.png (private 0700 dir, deleted on exit)"
@@ -244,7 +244,7 @@ if [[ -z $IMAGE && -z $GEOMETRY ]]; then
     FREEZE_PID=$!
     sleep 0.1
     GEOMETRY="$(slurp 2>/dev/null)" || exit 0
-    [[ -n $GEOMETRY ]] || exit 0 # cancelled
+    [[ -n $GEOMETRY ]] || exit 0 # canceled
 fi
 
 if [[ $MODE == text ]]; then
@@ -270,7 +270,7 @@ if [[ $MODE == text ]]; then
         xdg-open "$url" >/dev/null 2>&1 || die "could not open a browser"
         notify "$(i18n "Searching the selection")" "$PROVIDER"
     else
-        # The recognised text is never put in a notification: it is the user's
+        # The recognized text is never put in a notification: it is the user's
         # screen content and a toast is a log everyone can read.
         notify "$(i18n "Copied the text in the selection")"
     fi

@@ -1,5 +1,5 @@
 // haseen.menu's look: Omarchy's menu (shell/plugins/menu/Menu.qml) as
-// numbers, so Panel.qml and tests/test-menu.sh read the same ones. Colours
+// numbers, so Panel.qml and tests/test-menu.sh read the same ones. Colors
 // come from the theme's [menu] section (Theme.menu, plan 223), whose
 // selected-background default is the foreground at SELECTED_FILL. Sizes are
 // Omarchy's pixels at its default base size of 12, haseen's default fontSize

@@ -5,7 +5,7 @@
 # Plan 258. The idea is the owner's waydots `archiver` (own code): one entry
 # point that picks the tool for the archive and names the missing package.
 # Its extract half came from an older LARBS-era script, so nothing of it is
-# carried over: this is written from the behaviour alone, on libarchive.
+# carried over: this is written from the behavior alone, on libarchive.
 #
 # The type comes from the content (file --mime-type), not the name. bsdtar
 # (libarchive, which pacman itself depends on) unpacks tar in every
@@ -42,7 +42,7 @@ compressed file (notes.txt.gz) becomes notes.txt beside it.
   --dry-run  print what would run
   --yes      install a missing tool without asking
 
-Formats are recognised by their content: tar (.gz .xz .zst .bz2 .lz4 ...),
+Formats are recognized by their content: tar (.gz .xz .zst .bz2 .lz4 ...),
 zip, 7z, rar, cpio, ISO, and single .gz .xz .zst .bz2 .lzma .lz4 files.
 Entries that would land outside the destination are refused.
 EOF

@@ -25,7 +25,7 @@
   - The critical notification has urgency critical. With an action set, it says
     "Suspending in 60 s: plug in or press Cancel" and carries a Cancel button. `haseen system
     suspend|hibernate|shutdown` runs 60 s later, unless Cancel was pressed, a charger came, or the charge
-    recovered. One countdown per crossing: once it ran, was cancelled, was called off by a charger or could
+    recovered. One countdown per crossing: once it ran, was canceled, was called off by a charger or could
     not be shown, nothing comes back until the level resets (the charge rises on a charger, or climbs 3
     points above `criticalAt`). A timer that fires more than 30 s late (the machine slept through it)
     starts a fresh notification and countdown and does not act.
@@ -83,7 +83,7 @@ logging stubs on the shell's PATH.
 - Cancel is directly visible on the critical card, not hidden behind an action affordance
   (`scratch-design/shots/1a-critical-card.png`).
 - The after-cancel screenshot has no critical card (`scratch-design/shots/1b-after-cancel.png`); its
-  state records `armed: false, cancelled: true, lastAction: ""`
+  state records `armed: false, canceled: true, lastAction: ""`
   (`scratch-design/shots/1c-battery-state-after-cancel.json`).
 
 ## Not verified
@@ -129,7 +129,7 @@ logging stubs on the shell's PATH.
 - **A charger flap sends one critical notification per crossing.** The model re-armed after a flap
   without a `critical` event, but every arm sends the Cancel notification, so each unplug sent another
   one. A charger that arrives while armed, without the charge rising, now calls the countdown off for
-  the crossing (`cancelled`, one "called off" notice). Re-arming would need a fresh Cancel
+  the crossing (`canceled`, one "called off" notice). Re-arming would need a fresh Cancel
   notification (fail closed), which is the repeat the contract rules out. Rejected: keeping the old
   toast up while on the charger and resuming under it, which leaves "plug in or press Cancel" on screen
   indefinitely on a charge-limited battery that never rises.

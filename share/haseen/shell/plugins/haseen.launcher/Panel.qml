@@ -19,9 +19,9 @@ import "Fuzzy.js" as Fuzzy
 //
 // Look (plans 117, 223): Omarchy's menu card, shell/plugins/menu/Menu.qml,
 // as a list, not Omarchy's app grid (owner, 2026-12-06). Placement
-// "overlay", the default, opens it as the menu opens: centred over the
+// "overlay", the default, opens it as the menu opens: centered over the
 // desktop in one frame, with no fade and no dim behind it (owner,
-// 2026-10-25, plan 123), on the theme's [menu] colours and border
+// 2026-10-25, plan 123), on the theme's [menu] colors and border
 // (MenuCard). A heading-size query line flush with the card's edge, "Search
 // apps…" at 0.58 until you type (Menu.qml:1403-1424); menu rows with the
 // [menu] selected fill and text over a 36 px icon column, a heading-weight
@@ -129,7 +129,7 @@ Item {
     // from the first, so it never depends on itself.
     readonly property int naturalHeight: card.contentTop + card.contentBottom + headerHeight + MenuMetrics.contentSpacing + bodyHeight
     readonly property int cardHeight: overlay && areaHeight > 0 ? Math.min(naturalHeight, areaHeight - gapsOut * 2) : naturalHeight
-    // Opens centred; the first keystroke freezes the top edge, so the card
+    // Opens centered; the first keystroke freezes the top edge, so the card
     // grows and shrinks downward as the rows change, as the menu's does.
     property int cardTop: -1
     readonly property int centeredTop: Math.max(gapsOut, Math.round((areaHeight - cardHeight) / 2))
@@ -452,7 +452,7 @@ Item {
                     // placed here.
                     onModelChanged: currentIndex = root.selectionAfterRebuild()
 
-                    // The selection changes in one frame, with no colour
+                    // The selection changes in one frame, with no color
                     // animation, as Omarchy's menu rows do.
                     delegate: Rectangle {
                         id: row

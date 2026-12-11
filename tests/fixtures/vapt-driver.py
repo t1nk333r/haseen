@@ -1073,7 +1073,7 @@ else:
     if mode == 'root':
         log('sudo', args)
     if mode == 'root' and os.environ.get('VAPT_FAKE_TRUST') == '1' and command == 'pacman-key':
-        # Records the trust request; no keyring is initialised or modified.
+        # Records the trust request; no keyring is initialized or modified.
         # VAPT_PACMAN_KEY_FAIL=<option> models an operational failure of that
         # option (a failed deletion).
         option = argv[0] if argv else ''

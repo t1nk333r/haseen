@@ -4,7 +4,7 @@ import "Model.js" as Model
 
 // Adapted from PanelLocation.qml in OmaPrayers (MIT, Copyright (c) 2026 Salem Sayed); see
 // LICENSE and UPSTREAM.md beside this file. Ported to qs.Haseen: `host` is
-// the haseen.prayers service, Theme supplies colours and sizes.
+// the haseen.prayers service, Theme supplies colors and sizes.
 
 // The location picker inside the panel's settings fold.
 //

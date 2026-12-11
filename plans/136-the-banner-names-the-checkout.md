@@ -6,7 +6,7 @@
 - **Effort**: XS
 - **Risk**: LOW. Two read-only `git` questions in the preflight banner; every
   failure path prints nothing, so a tarball or a broken git changes no
-  behaviour. No mutation, no network, no new dependency.
+  behavior. No mutation, no network, no new dependency.
 - **Depends on**: 127 (the sidecar fetch), 130 (the `go` shim test), 134 (the
   install stamp — the same `git rev-parse` the stamp already needs)
 - **Category**: install, ergonomics

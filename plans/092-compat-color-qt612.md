@@ -13,7 +13,7 @@
 ## Problem
 
 After plan 091 was installed on IO and `haseen-shell.service` restarted, the
-journal filled with compat colour warnings: 2,173 lines in the first minute,
+journal filled with compat color warnings: 2,173 lines in the first minute,
 for example `@Ui/Button.qml[83:-1]: TypeError: Cannot read property 'border'
 of undefined` (203 times) and `@Ui/CursorSurface.qml[26:3]: Unable to assign
 [undefined] to QColor` (168 times). The previous run of the same unit, six
@@ -40,7 +40,7 @@ second one named `Hue`:
 
 Every compat `Ui` control and the `Style` and `Border` singletons import
 QtQuick and read `Color.<role>` bare (82 lines in 24 files on `8a21c0a`), so
-under Qt 6.12 every Omarchy control draws with undefined colours. Of haseen's
+under Qt 6.12 every Omarchy control draws with undefined colors. Of haseen's
 compat singleton and type names, `Color` is the only one any of QtQuick,
 QtQml, QtQuick.Controls, QtQuick.Layouts or Quickshell exports (each name
 checked against the installed `qmltypes` on IO).

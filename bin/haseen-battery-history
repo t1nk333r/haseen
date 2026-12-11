@@ -83,7 +83,7 @@ done < <(busctl --system call "$UPOWER" /org/freedesktop/UPower "$UPOWER" Enumer
 # busctl prints the a(udu) reply flat: the type, the count, then each point's
 # time, value and state. UPower's own order is not guaranteed, so sort; drop
 # points it stamps 0 (no reading) and values outside 0-100. The resolution
-# caps the points UPower returns (it averages neighbours above it); 400 is
+# caps the points UPower returns (it averages neighbors above it); 400 is
 # more than a day of changes makes.
 busctl --system call "$UPOWER" "$battery" "$UPOWER.Device" GetHistory suu charge $((hours * 3600)) 400 2>/dev/null |
     awk '{

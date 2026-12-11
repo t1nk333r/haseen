@@ -95,7 +95,7 @@ window draws.
   The cache and the installed Omarchy hold the same stock themes, so a
   stock preview from either comes before a stock background from either.
   The cache comes first because it is fetched from the commit that haseen's
-  stock colours come from (`THEME_OMARCHY_COMMIT`), while an installed
+  stock colors come from (`THEME_OMARCHY_COMMIT`), while an installed
   Omarchy can be another release. A background's order is JavaScript's
   string order, which for ASCII names equals `sort` under `LC_ALL=C`.
 - **`haseen.themepicker/Panel.qml`** scans the three places with one

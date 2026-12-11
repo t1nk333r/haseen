@@ -90,7 +90,7 @@ takes `known || keyForDuplicate(row, notification) || nextKey()`.
   closes it at its sender (`Service.qml` after `refs[key] = notification`).
 - Count display: Omarchy shows none (no duplicate count in
   `shell/plugins/notifications/Toast.qml`; `grep -niE 'dup|count'` finds
-  only line clamps and the countdown colour), so haseen shows none.
+  only line clamps and the countdown color), so haseen shows none.
 
 ### 3. Omarchy 4.6's notification keys
 

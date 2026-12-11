@@ -13,9 +13,9 @@
 ## Problem, with evidence (nested Hyprland, theme `haseen`)
 
 1. **Janky refresh.** The menu was a PanelPopup with placement "center": a
-   layer surface sized to its content, which the compositor centres. Every row
+   layer surface sized to its content, which the compositor centers. Every row
    count change (each search keystroke, each `when` answer) resized the window,
-   and Hyprland re-centred it: the card jumped up and down, and one frame per
+   and Hyprland re-centered it: the card jumped up and down, and one frame per
    resize showed the old buffer stretched (frame `b-search-04`: a cut row at
    the bottom). The guard batch takes about 0.8 s on io (`bash -c "$(guardScript)"`
    timed), and the panel is destroyed on close, so every open re-ran it and
@@ -28,14 +28,14 @@
    late) took the cursor whenever the pointer jittered; Omarchy filters this
    with `PointerMoveGate`. The cursor row parked flush with the list edge
    (`ListView.Contain`), hiding what follows (`b-scroll-*`).
-3. **Subtitle colours.** Descriptions and launcher subtitles were `Theme.muted`:
+3. **Subtitle colors.** Descriptions and launcher subtitles were `Theme.muted`:
    #525252 on the panel #222222 is 1.9:1 and on the selection #864313 1.05:1 in
    `haseen` (`b-launcher-down-crop`: "Markdown Writer" invisible). Across the 23
    stock themes muted on selection is below 1.5:1 in 13.
 4. **Translucent launcher in the owner's screenshot.** The `layers` animation
    (`default/hypr/looknfeel.lua:83`, fade, speed 2) caught mid-way: frames
    `b-launcher-open-*` go from translucent to opaque in about 150 ms and the
-   launcher at rest is opaque. Not a colour problem; the launcher keeps its fade.
+   launcher at rest is opaque. Not a color problem; the launcher keeps its fade.
 
 ## Change
 
@@ -43,8 +43,8 @@
   haseen's data (menu.jsonc and its overlay, providers, `when`/`checked`/
   `disabled`, routes, the About view, IPC `menu toggle`, the `menu` role and
   the debugIpc hooks): a 300 px card (520 for Capture › Screenrecord and Style ›
-  Font) centred over a dimmed screen, no fade, "Go…"/title header that shows
-  the query, Omarchy's row size, icon column, fonts and colours mapped onto
+  Font) centered over a dimmed screen, no fade, "Go…"/title header that shows
+  the query, Omarchy's row size, icon column, fonts and colors mapped onto
   Theme (`MenuStyle.js`), the foreground-tint cursor with accent text and no
   moving highlight, the frozen top edge and height after the first step, the
   folded list with a peeking row and scroll scrims, the search ranking with a
@@ -92,12 +92,12 @@ web apps, no crash-capture/herdr/XCompose/direct-boot/reset/channels").
   (`setup.default.editor.neovim`, `…vscode`, `setup.config.hyprsunset`,
   `update.config.hyprsunset`, `install.style.font`, `update.omarchy`).
 - **Install/Remove**: the category submenus are declared in `menu.jsonc` in
-  Omarchy's order; the catalogue providers fill them (a static row wins over
+  Omarchy's order; the catalog providers fill them (a static row wins over
   a provider row of the same id, `MenuModel.swapProviderRows`). The
-  catalogue's Font category sits under Install › Style (`"parent"`), as
+  catalog's Font category sits under Install › Style (`"parent"`), as
   Omarchy's `install.style.font`.
 - **Header**: haseen's mark (`Branding.symbolicPath` through `BrandImage`, in
-  `Theme.accent`, `headingSize` high) centred in the rows' icon column; the
+  `Theme.accent`, `headingSize` high) centered in the rows' icon column; the
   "Go…"/title/query text starts where the row labels do. No search field.
 
 Mapping, Omarchy row → haseen (`h` = `haseen`):
@@ -113,18 +113,18 @@ Mapping, Omarchy row → haseen (`h` = `haseen`):
 | | Hardware: Laptop/Mirror Display, Hybrid GPU, Touchpad, Touchscreen | `h hardware …` |
 | | Hardware: Touchpad Haptics low/mid/high | `dell-xps-touchpad-haptics set …` directly, shown when the tool is present |
 | Style | Theme, Background, Font, Menu Bar (position, transparency), Screensaver, About | haseen's pickers and `h bar`, `h branding` |
-| | Unlock (Plymouth theme) | `h plymouth set` (the splash in the current theme's colours) |
+| | Unlock (Plymouth theme) | `h plymouth set` (the splash in the current theme's colors) |
 | | Hyprland (`looknfeel.lua`) | `h config edit ~/.config/hypr/local.lua` (haseen's user file for look and input) |
 | Setup | Monitors, Keybindings, Input, Network (DNS, QR), Plugins (enable, disable, add, remove), Security (fingerprint, FIDO2, SSHD, passwordless sudo), Config › Hyprland | existing `h setup`, `h config` rows |
 | | Defaults: agent, browser, terminal, editor | `h setup default …`; Copilot, Cursor CLI, Grok, Hermes, Muse Code, OpenClaw, Pi agents, Brave Origin and Edge browsers, Cursor and Sublime Text editors added to `bin/haseen-setup-default`, each row shown when its command is installed |
 | | Config › Hyprsunset, XCompose | `h config edit` on haseen's nightlight settings, on `~/.XCompose` |
 | Install | Package, AUR | `h install package`, `h install aur` |
 | | Web App | `h webapp install NAME URL [ICON]` after prompts |
-| | Style › Theme, Background, Font | `h theme install GIT-URL`; `h theme bg set FILE`; the catalogue's Font category |
-| | Service, Editor, Terminal, Browser, AI, Gaming, Development | the catalogue (`h install app ID`). Added to `catalog.json`: Brave Origin, Ollama, ChatGPT Desktop, Grok Bot, T3 Code, Hermes Desktop, OpenClaw, Perplexity, ONCE (packages from the repos or `[omarchy]`/AUR through `pkg_install_aur`'s order) |
+| | Style › Theme, Background, Font | `h theme install GIT-URL`; `h theme bg set FILE`; the catalog's Font category |
+| | Service, Editor, Terminal, Browser, AI, Gaming, Development | the catalog (`h install app ID`). Added to `catalog.json`: Brave Origin, Ollama, ChatGPT Desktop, Grok Bot, T3 Code, Hermes Desktop, OpenClaw, Perplexity, ONCE (packages from the repos or `[omarchy]`/AUR through `pkg_install_aur`'s order) |
 | | Development: PHP, Symfony, OCaml, Laravel, Phoenix | `h install package php composer`, `h install aur symfony-cli`, `h install package ocaml opam`; `composer global require laravel/installer` and `mix archive.install hex phx_new` in `h config terminal` |
 | | Gaming: Xbox Cloud Gaming | `h webapp install` with Omarchy's URL and icon |
-| Remove | Package, Web App, Development, Browser, Gaming, Services, AI, Dictation | `h remove package`, `h webapp remove`, the catalogue (Dictation is in AI), the same static Development and Xbox rows |
+| Remove | Package, Web App, Development, Browser, Gaming, Services, AI, Dictation | `h remove package`, `h webapp remove`, the catalog (Dictation is in AI), the same static Development and Xbox rows |
 | Update | Omarchy | `update.system`, `h update system` |
 | | Config › Hyprland, Hyprsunset, Shell, Plymouth | `h refresh` hyprland, nightlight, shell; `h plymouth set` |
 | | Extra Themes | `h theme fetch --all` |
@@ -154,7 +154,7 @@ Left out (`test-menu.sh` checks each is absent):
 | Install › Service › Chromium Account | edits Omarchy's `chromium-flags.conf` with its OAuth ids |
 | Install/Remove › Gaming › NVIDIA GeForce NOW | NVIDIA's own Flatpak remote, which Omarchy's installer adds; haseen installs Flatpaks from Flathub only (`com.nvidia.geforcenow` is not on Flathub: the Flathub API answers 404) |
 | Install/Remove › Gaming › Battle.net, RetroArch Game Launcher | Omarchy's Wine prefix and retro launcher scripts |
-| Install › Development › Ruby on Rails, Docker DB, JavaScript/PHP/Elixir submenus | the catalogue's flat Ruby, per-database Docker rows and toolchains do the same; the catalogue has no nesting |
+| Install › Development › Ruby on Rails, Docker DB, JavaScript/PHP/Elixir submenus | the catalog's flat Ruby, per-database Docker rows and toolchains do the same; the catalog has no nesting |
 | Remove › Theme | no haseen theme removal command |
 | Update › Channel | Omarchy's release channels |
 | Update › Config › Tmux | resets to Omarchy's tmux config |
@@ -175,7 +175,7 @@ Left out (`test-menu.sh` checks each is absent):
   haseen's; only renamed haseen ids get aliases.
 - Merged tree: the mark only on the root menu (haseen's header before the
   port): the header is the same on every level in Omarchy's card.
-- Merged tree: PHP, Symfony and OCaml as catalogue entries: the catalogue's
+- Merged tree: PHP, Symfony and OCaml as catalog entries: the catalog's
   development rule is mise or Docker toolchains (`test-catalog.sh`); they are
   menu rows on `haseen install package`/`aur` instead.
 
@@ -191,7 +191,7 @@ Left out (`test-menu.sh` checks each is absent):
   at 3:1 on normal and selected rows for all 23 rendered stock themes.
 - `tests/test-panel-placement.sh`: the overlay placement.
 - Nested session: frame sequences before (`b-*`) and after (`a-*`), Omarchy's
-  shell in a second nest at the same colours (`o-*`), side by side (`cmp-*`).
+  shell in a second nest at the same colors (`o-*`), side by side (`cmp-*`).
 - Merged tree, `tests/test-menu.sh`: root order; the listed Omarchy and
   haseen rows exist and the left-out ones do not; every action runs
   `haseen …` (each command resolving in `bin/`), `xdg-open 'https://…'` or

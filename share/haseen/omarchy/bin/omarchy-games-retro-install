@@ -4,7 +4,7 @@
 # bin/omarchy-games-retro-install (MIT, Copyright (c) David Heinemeier
 # Hansson): the same arguments, pickers and launcher. What changed (plan 093):
 #   - RetroArch is the retroarch package or the Flatpak org.libretro.RetroArch
-#     (haseen's app catalogue installs the Flatpak); a core name resolves to
+#     (haseen's app catalog installs the Flatpak); a core name resolves to
 #     the core of the RetroArch that will run it, and the launcher runs that
 #     one (flatpak run for the Flatpak).
 #   - The pickers are haseen's menu (haseen menu select) and the adopted

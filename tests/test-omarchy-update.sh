@@ -289,7 +289,7 @@ assert_status "enough space" 0 "$STATUS"
 stub gum 'case "$1" in style) shift; printf "%s\n" "$@" ;; confirm) exit 1 ;; esac'
 capture "$B/omarchy-update-confirm"
 assert_status "declined: exit 1" 1 "$STATUS"
-assert_contains "Update cancelled" "$OUTPUT" "Update cancelled"
+assert_contains "Update canceled" "$OUTPUT" "Update canceled"
 assert_not_contains "no Omarchy release link" "$OUTPUT" "omarchy"
 stub gum 'exit 0'
 capture "$B/omarchy-update-confirm"
@@ -447,7 +447,7 @@ mkdir -p "$ROOT/var/lib/pacman/local" "$SANDBOX/vm"
 export HASEEN_WINDOWS_DIR="$SANDBOX/vm" HASEEN_DOCKER_SOCKET="$SANDBOX/no-docker.sock"
 capture env HASEEN_SYSROOT="$ROOT" "$B/omarchy-windows-vm" install --dry-run
 assert_status "install dry-run" 0 "$STATUS"
-assert_contains "docker from haseen's catalogue" "$OUTPUT" "DRYRUN: sudo pacman -S --needed docker docker-compose"
+assert_contains "docker from haseen's catalog" "$OUTPUT" "DRYRUN: sudo pacman -S --needed docker docker-compose"
 assert_contains "FreeRDP and gum through haseen install" "$OUTPUT" "freerdp gum"
 assert_not_contains "never the docker group" "$OUTPUT" "usermod"
 assert_contains "the launcher runs this command" "$OUTPUT" "Exec=omarchy-windows-vm launch"

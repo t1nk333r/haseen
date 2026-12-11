@@ -72,7 +72,7 @@ jobs:
     container: archlinux:latest
     # The full suite took 85-88 minutes here by 2026-10-21 and plan 099's
     # cargo build pushed it past the old 90-minute limit (run 39613979814,
-    # cancelled at 90 min, nothing failed). It runs by hand now, or when a
+    # canceled at 90 min, nothing failed). It runs by hand now, or when a
     # change touches a global path (tests/lib.sh, this file); 150 leaves room
     # to grow, and a deadlock must still fail this job instead of consuming
     # hours.

@@ -13,7 +13,7 @@ source "$(dirname "$(readlink -f "$0")")/../lib.sh"
 omarchy_help "Usage: omarchy-capture-screenrecording-process [--pid <pid>]... [--signal INT|KILL] [--dry-run]
 
 haseen's answer to Omarchy's command: exit 0 while one of your screen
-recorders runs (with --signal, once it was signalled), 1 otherwise." "$@"
+recorders runs (with --signal, once it was signaled), 1 otherwise." "$@"
 usage() {
     echo "Usage: omarchy-capture-screenrecording-process [--pid <pid>]... [--signal INT|KILL]" >&2
     exit 2

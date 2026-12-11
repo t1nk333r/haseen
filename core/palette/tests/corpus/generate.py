@@ -4,7 +4,7 @@
     python3 core/palette/tests/corpus/generate.py [OUTDIR]
 
 Every picture is drawn here from arithmetic; none is a photograph. PNG and GIF
-are written by hand below so every colour type, bit depth, filter, interlace,
+are written by hand below so every color type, bit depth, filter, interlace,
 transparency and frame offset that Go's decoders treat differently is present;
 JPEG and WebP come from Pillow (libjpeg, libwebp), which is the only
 dependency. The committed files are the corpus: tests compare against them and
@@ -343,7 +343,7 @@ def main():
     img(mono(25), 80, 80, "CMYK").save(os.path.join(OUT, "jpg-cmyk.jpg"), quality=85)
 
     # WebP: lossy (VP8, YCbCr 4:2:0), lossless (VP8L, NRGBA) with few and
-    # many colours, and both with alpha (VP8X: NYCbCrA, NRGBA).
+    # many colors, and both with alpha (VP8X: NYCbCrA, NRGBA).
     img(sunset, 160, 100).save(os.path.join(OUT, "webp-lossy.webp"), quality=70, method=6)
     img(sunset, 600, 340).save(os.path.join(OUT, "webp-lossy-wide.webp"), quality=30, method=6)
     img(checker, 81, 67).save(os.path.join(OUT, "webp-lossless.webp"), lossless=True, quality=100, method=6)
@@ -355,10 +355,10 @@ def main():
     a.putalpha(Image.radial_gradient("L").resize((80, 60)).point(lambda v: 255 - v))
     a.save(os.path.join(OUT, "webp-lossless-alpha.webp"), lossless=True, quality=100, method=6)
 
-    # Refused: one colour is not enough; a header that claims 30000 px a side
+    # Refused: one color is not enough; a header that claims 30000 px a side
     # must fail before any pixel is read; a file that is not an image.
     w, h = 40, 40
-    write_png("bad-one-colour.png", w, h, 2, 8, [[(40, 90, 160)] * w for _ in range(h)])
+    write_png("bad-one-color.png", w, h, 2, 8, [[(40, 90, 160)] * w for _ in range(h)])
     huge = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 30000, 10, 8, 2, 0, 0, 0)) + chunk(b"IEND", b"")
     open(os.path.join(OUT, "bad-huge-header.png"), "wb").write(huge)
     open(os.path.join(OUT, "bad-not-an-image.png"), "wb").write(b"certainly not a png\n")

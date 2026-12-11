@@ -61,7 +61,7 @@ vapt_pacman_config() { vapt_meta config; }
 # __PYVENV_LAUNCHER__ (CPython's getpath applies them to the executable
 # path, and so to its ._pth/pyvenv.cfg search, even under -I), and BASH_ENV,
 # ENV, SHELLOPTS and PS4 (a non-interactive root shell, e.g. pacman-key or a
-# reviewed hook helper, sources BASH_ENV/ENV and honours an inherited
+# reviewed hook helper, sources BASH_ENV/ENV and honors an inherited
 # SHELLOPTS=xtrace with a command-substituting PS4). The inner env runs
 # after sudo/PAM built the environment, so it is the authoritative scrub;
 # SHELLOPTS is readonly in bash, so only the inner env drops it.
@@ -88,7 +88,7 @@ vapt_sealed_safe() {
 }
 # Root metadata steps: absolute interpreter, -I (ignores the PYTHON* variables
 # it governs, user site and the script directory) and -S (no site module),
-# running the layer's own module. getpath still honours PYTHONEXECUTABLE and
+# running the layer's own module. getpath still honors PYTHONEXECUTABLE and
 # __PYVENV_LAUNCHER__ (vapt_root_exec removes both) and its startup layout
 # selectors (._pth, pyvenv.cfg, build/prefix landmarks): the audit refuses
 # any such layout for this interpreter (metadata.py, root Python startup layout).

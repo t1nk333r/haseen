@@ -4,7 +4,7 @@
 
 - **Priority**: P2
 - **Effort**: S
-- **Risk**: LOW (the colours are unchanged; the only user files touched are `theme.name` and the background folder of a user who is on `greek-noir-akane`, through a migration)
+- **Risk**: LOW (the colors are unchanged; the only user files touched are `theme.name` and the background folder of a user who is on `greek-noir-akane`, through a migration)
 - **Depends on**: 004 020 028
 - **Category**: theme, defaults, migrations
 - **Planned at**: 2026-10-07, owner request on io: "greek-noir-akane becomes haseen's own theme `haseen`, the default for new installs"
@@ -14,7 +14,7 @@
 
 The default theme was `greek-noir-akane`: HANCORE's Greek Noir (MIT) as the
 owner runs it on luna, with the owner's "akane" active-border wipe. The owner
-wants it to be haseen's own derivative theme, named `haseen`, and the colours
+wants it to be haseen's own derivative theme, named `haseen`, and the colors
 of every new install. Existing users on the old name, io among them, must keep
 their theme and wallpaper.
 
@@ -33,10 +33,10 @@ Two facts found while doing it:
 - **Theme:** `share/haseen/themes/greek-noir-akane/` becomes
   `share/haseen/themes/haseen/`. `LICENSE` (2026 HANCORE, MIT) is kept.
   `UPSTREAM.md` and the `colors.toml` header credit HANCORE's Greek Noir and
-  name the theme `haseen`. The colours, `hyprland.lua`, `neovim.lua`
+  name the theme `haseen`. The colors, `hyprland.lua`, `neovim.lua`
   (aether), `vscode.json` ("Amp Dark") and `icons.theme` (Yaru-sage) are
   unchanged; none of them carried the old name. The theme ships no images and
-  no fetch list: the "akane" images have no known licence and it is not an
+  no fetch list: the "akane" images have no known license and it is not an
   Omarchy theme. The user's backgrounds go in `~/.config/haseen/backgrounds/haseen/`.
   The readable shell selection (`shell_selection`, `#864313`) comes from
   theme-lib unchanged.
@@ -62,7 +62,7 @@ Two facts found while doing it:
   3. It rewrites `theme.name` last, so a run that stops partway finishes on
      the next run.
 
-  `current/theme/` is left as it is, because its colours are identical.
+  `current/theme/` is left as it is, because its colors are identical.
 - **First-install check:** before the layers run, `install.sh` decides
   whether HOME is fresh. A HOME is fresh when it has no migration ledger, no
   `~/.config/haseen/shell.json` and no `current/theme.name`. Only a fresh HOME
@@ -72,7 +72,7 @@ Two facts found while doing it:
 ## Tests
 
 `tests/test-theme-haseen.sh` (65 checks) covers:
-- **Theme:** the old directory is gone; the licence, UPSTREAM, header and
+- **Theme:** the old directory is gone; the license, UPSTREAM, header and
   NOTICE credit HANCORE; `haseen` renders with the darkened selection;
   every `Theme.qml` fallback equals the rendered `shell.json`.
 - **Alias:** `theme set Greek-Noir-Akane` sets `haseen` with the notice, and
@@ -102,7 +102,7 @@ default and haseen's own stock theme.
    `backgrounds/haseen/1-akane.jpg`. The theme layer leaves the set theme
    alone.
 2. `haseen theme set haseen` re-renders `current/theme` under the new name,
-   with the same colours and the same 1-akane.jpg.
+   with the same colors and the same 1-akane.jpg.
 3. Check: `haseen theme current` prints `haseen` with no notice, and
    `readlink ~/.local/state/haseen/current/background` ends in
    `backgrounds/haseen/1-akane.jpg`.

@@ -8,7 +8,7 @@ import "Computer.js" as Computer
 
 // Your computer (plan 162): the processor and memory over the last 90 s, the
 // processor's temperature, and how full the root disk is, under the uptime
-// and the battery. Behaviour taken from pocket-dots' "Your computer" panel
+// and the battery. Behavior taken from pocket-dots' "Your computer" panel
 // (GPL-3.0, reference only, nothing copied).
 //
 // haseen-sidecar does the sampling. The plugin's service (Service.qml, plan

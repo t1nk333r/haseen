@@ -77,7 +77,7 @@ The review of pull request #186 approved `bin/haseen-vpn-awg` with four nits:
   `SaveConfig` profile, and "nothing refused reached polkit"); the other
   symlink checks pass there too, because main's `[[ -f ]]` and `<"$file"`
   already followed the link to the file awg-quick reads. Those checks pin
-  that behaviour: a link to a clean file runs under the link's own path; a
+  that behavior: a link to a clean file runs under the link's own path; a
   link to a hooked file, to a `SaveConfig` file, to a directory, a dangling
   link and a link whose own name is too long for an interface are refused.
 

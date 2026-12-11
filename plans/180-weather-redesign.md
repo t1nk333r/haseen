@@ -56,7 +56,7 @@ A rendered mockup of that, both tabs at 400 × 345 px, was answered "go".
     range bar on the days' shared scale (`Model.daysScale`,
     `Model.rangeBar`), high.
   - Tab 2: the same eight points as a temperature curve (`Model.curve`:
-    Catmull-Rom through slot centres, as cubic Béziers, drawn by a
+    Catmull-Rom through slot centers, as cubic Béziers, drawn by a
     `Shape` with an accent stroke and a fading fill). Temperatures above,
     icons and hours below. Then three days in columns. The curve is a
     timeline and reads left to right in every language. Everything else

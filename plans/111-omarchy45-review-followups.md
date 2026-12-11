@@ -21,7 +21,7 @@ No new owner decision. The owner's choices for the Omarchy 4.5 batch
 they chose ("Security & bug fixes (Recommended)", "Faster boot & logout",
 "Quake console", "Captive-portal sign-in", "Starship theme & per-theme
 wallpaper", and plan 110's "In the background" splash). Each item below only
-does what its review finding asked; no behaviour beyond it changes.
+does what its review finding asked; no behavior beyond it changes.
 
 ## Items
 
@@ -212,7 +212,7 @@ elseif lent[OUT]` matched, the timer fired with nothing showing, and Out kept
 the console's slide: the next scratchpad closed sliding up.
 
 **Done.** An `else bump(OUT)` ends the chain (`qconsole.lua:304-309`): nothing
-shows and Out was never lent, so the waiting borrow is cancelled. The
+shows and Out was never lent, so the waiting borrow is canceled. The
 `init.lua` recorder comment (`share/haseen/default/hypr/init.lua:119-129`) now
 says the record checks only a spec's shape: Hyprland may still reject a spec
 it stored (an unknown leaf, bezier or style), so it is what the config asked
@@ -294,7 +294,7 @@ code swapped back in to see each new check fail first:
 | 1 | `tests/test-core.sh` | 127/127 | 107/127 |
 | 2 | `tests/test-catalog.sh` | 218/218 | 216/218 |
 | 3 | `tests/test-secureboot.sh` + `tests/test-omarchy-guard.sh` | 420/420 | 414/420 |
-| 4 | the guard, Secure Boot, `test-omarchy-45.sh`, splash files | 960/960; 933/933 without user namespaces, 27 counted SKIPs | (no behaviour change) |
+| 4 | the guard, Secure Boot, `test-omarchy-45.sh`, splash files | 960/960; 933/933 without user namespaces, 27 counted SKIPs | (no behavior change) |
 | 5 | `tests/test-omarchy45-boot.sh` | 224/224 | (the function did not exist) |
 | 6 | `tests/test-omarchy45-workspaces.sh` | 111/111 | 110/111 |
 | 7 | `tests/test-splash-follow.sh` | 276/276 | 274/276 |

@@ -14,7 +14,7 @@
     "temperature": {
       "type": "integer",
       "default": 4000,
-      "description": "Colour temperature in K while the night light is on (1000-20000)"
+      "description": "Color temperature in K while the night light is on (1000-20000)"
     },
     "sunset": {
       "type": "string",

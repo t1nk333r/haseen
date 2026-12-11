@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # omarchy-install-dev-env — install a development environment by name.
 # Translates Omarchy bin/omarchy-install-dev-env (MIT, Copyright (c) David
-# Heinemeier Hansson): the languages haseen's catalogue has install as its
+# Heinemeier Hansson): the languages haseen's catalog has install as its
 # mise toolchains (haseen install dev: Python brings uv and Rust comes through
 # mise, so nothing is piped from curl into a shell); Omarchy's extra steps
 # stay (Rails, Hex/Rebar/Phoenix, rlwrap, Laravel's installer, the Symfony
@@ -82,7 +82,7 @@ ruby)
     echo -e "Installing Ruby on Rails...\n"
     haseen_install package libyaml
     have mise || haseen_install app mise
-    # Precompiled rubies, and .ruby-version files honoured.
+    # Precompiled rubies, and .ruby-version files honored.
     run mise settings add ruby.compile false
     run mise settings add idiomatic_version_file_enable_tools ruby
     haseen_install dev ruby

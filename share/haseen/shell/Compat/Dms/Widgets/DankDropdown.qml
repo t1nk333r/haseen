@@ -3,7 +3,7 @@ import QtQuick.Controls
 import qs.Common
 
 // qs.Widgets.DankDropdown for DankMaterialShell plugins (architecture 5.4): a
-// labelled (or compact) trigger that opens a list of string options. The
+// labeled (or compact) trigger that opens a list of string options. The
 // properties, the label/compact layout and the selection contract (the pick
 // becomes currentValue, then valueChanged(value) fires) follow dank-qml-common
 // DCommon/Widgets/DDropdown.qml, which DMS's DankDropdown wraps (MIT,

@@ -66,9 +66,9 @@ if [[ $wanted =~ ^[0-9A-Fa-f]{4}$ ]]; then
 else
     matches="$(jq -r --arg label "$wanted" '[.entries[] | select(.label | ascii_downcase == ($label | ascii_downcase))] | .[].id' <<<"$listing")"
     case "$(grep -c . <<<"$matches")" in
-    0) die "no active boot entry labelled '$wanted' (haseen boot list)" ;;
+    0) die "no active boot entry labeled '$wanted' (haseen boot list)" ;;
     1) id="$matches" ;;
-    *) die "several entries are labelled '$wanted'; use the id: $(tr '\n' ' ' <<<"$matches")" ;;
+    *) die "several entries are labeled '$wanted'; use the id: $(tr '\n' ' ' <<<"$matches")" ;;
     esac
     label="$(jq -r --arg id "$id" '.entries[] | select(.id == $id) | .label' <<<"$listing")"
 fi

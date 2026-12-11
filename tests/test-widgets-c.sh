@@ -10,7 +10,7 @@
 # Starter widgets C: haseen.imagepicker, haseen.background and haseen.agents,
 # the three panels ported from Omarchy's image-picker, background and agents
 # plugins. Manifests validate, the declared permissions match what the code
-# actually does, nothing polls, colours come from Theme only, the background
+# actually does, nothing polls, colors come from Theme only, the background
 # panel drives the existing `haseen theme bg` state instead of painting a
 # second wallpaper, and the two pure JS modules plus the /proc scanner run for
 # real (the scanner against a fixture tree, the JS under the Qt JS engine).
@@ -78,11 +78,11 @@ assert_eq "no plugin writes files of its own" "" \
     "$(grep -rnE 'writeAdapter|setText\(|blockWrite|FileView \{[^}]*write' "${DIRS[@]}" --include='*.qml' || true)"
 
 # --- theme tokens and the no-polling rule ---------------------------------------
-assert_eq "no hex colour literals" "" \
+assert_eq "no hex color literals" "" \
     "$(grep -rnE '#[0-9a-fA-F]{3,8}\b' "${DIRS[@]}" --include='*.qml' --include='*.js' || true)"
-# Every colour binding is a Theme token, a property of the component, or the
-# literal "transparent" (no colour of its own).
-assert_eq "colours come from Theme only" "" \
+# Every color binding is a Theme token, a property of the component, or the
+# literal "transparent" (no color of its own).
+assert_eq "colors come from Theme only" "" \
     "$(grep -rnE '(^|[^a-zA-Z])color(\.[a-z]+)?:' "${DIRS[@]}" --include='*.qml' | grep -vE 'Theme\.|card\.|root\.|modelData\.|"transparent"' || true)"
 assert_eq "panels use Theme.foreground, never the bar token" "" \
     "$(grep -rn 'Theme.barForeground' "${DIRS[@]}" --include='*.qml' || true)"
@@ -206,7 +206,7 @@ mkdir -p "$SANDBOX/empty/proc"
 capture bash "$scan"
 assert_status "an empty /proc is not an error" 0 "$STATUS"
 assert_eq "an empty /proc lists nobody" "" "$OUTPUT"
-# Plan 235: the agents plan 205's catalogue added are looked for too, Pi
+# Plan 235: the agents plan 205's catalog added are looked for too, Pi
 # (what the panel's own terminal button opens on a local model) among them.
 proc="$SANDBOX/more/proc"
 mkdir -p "$proc"

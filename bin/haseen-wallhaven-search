@@ -31,7 +31,7 @@ $WH_THUMBS.
   --top-range R   ${WH_RANGES[*]} (toplist only; default 1M)
   --ratio R       aspect ratios, e.g. 16x9 or 16x9,21x9
   --atleast WxH   smallest resolution (default: the focused monitor's)
-  --color HEX     wallhaven's colour filter, e.g. 336600
+  --color HEX     wallhaven's color filter, e.g. 336600
   --categories C  general/anime/people as 1 or 0 (default 111)
   --purity P      sfw/sketchy/nsfw as 1 or 0 (default 100). Anything but 100
                   needs your API key in $WH_KEY_FILE (mode 600).
@@ -84,7 +84,7 @@ fi
 [[ -z $atleast || $atleast =~ ^[1-9][0-9]*x[1-9][0-9]*$ ]] || die "--atleast looks like 2560x1440: $atleast"
 color="${color#\#}"
 color="${color,,}"
-[[ -z $color || $color =~ ^[0-9a-f]{6}$ ]] || die "a colour is six hex digits: $color"
+[[ -z $color || $color =~ ^[0-9a-f]{6}$ ]] || die "a color is six hex digits: $color"
 [[ $categories =~ ^[01]{3}$ && $categories != 000 ]] || die "--categories is three 0/1 digits, not all 0: $categories"
 [[ $purity =~ ^[01]{3}$ && $purity != 000 ]] || die "--purity is three 0/1 digits, not all 0: $purity"
 [[ $page =~ ^[1-9][0-9]{0,4}$ ]] || die "--page is a positive number: $page"

@@ -106,7 +106,7 @@ function fit(width, height, chrome) {
     };
 }
 
-// The strip that Omarchy centres on the screen, and the card around it that
+// The strip that Omarchy centers on the screen, and the card around it that
 // takes clicks without closing the picker (ImagePicker.qml:389, 393, 402).
 function stripWidth(g) {
     return g.expandedWidth + g.steps * (g.sliceWidth + g.spacing);
@@ -144,7 +144,7 @@ function reach(width, g) {
 
 // The rectangle { x, y, width, height, z } of the item `rel` places from the
 // selected one, in a carousel `width` wide (ImagePicker.qml:406-407,
-// 458-462). The selected item is centred, earlier items go left and later
+// 458-462). The selected item is centered, earlier items go left and later
 // ones right. A right-to-left carousel swaps the sides.
 function slot(rel, width, mirrored, g) {
     const previewX = (width - g.expandedWidth) / 2;

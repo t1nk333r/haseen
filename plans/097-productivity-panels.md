@@ -58,7 +58,7 @@ commits are not cited, because they leave the repository with the branch.
   holds it and it is in no argv. Requests go only to the Todoist API base
   (the helper takes a path, rejects `..` and `//`), with `--proto =https`.
 - Upstream's request rules, paging, status texts and keys are kept; the
-  priority colours map to theme roles; tasks open with `xdg-open` through
+  priority colors map to theme roles; tasks open with `xdg-open` through
   `Apps.launch`.
 - Polling: every 20 min while the panel is closed, every 2 min while it is
   open (`// haseen:sample`, architecture §6).
@@ -78,7 +78,7 @@ commits are not cited, because they leave the repository with the branch.
   (`setPanelOpen`) for the faster poll and art fetches.
 - Download clients are polled every 2 s only while one reports an active
   download or the panel is open; upstream polled them every 2 s always.
-- The regular poll counts fixed 5 s ticks towards `pollSeconds`:
+- The regular poll counts fixed 5 s ticks toward `pollSeconds`:
   the timer rule in `tests/test-surfaces.sh` reads only a literal interval,
   so a cadence that is not a multiple of 5 rounds up.
 
@@ -359,7 +359,7 @@ key. Jellyseerr and Overseerr answer the same API.
   fleet with its own key. Its two pending requests are listed by their
   looked-up titles, newest first, with their lines; the fleet row says
   "3 pending" and the detail the version. Approve posts once to
-  `request/9/approve`. Decline asks on its row, can be cancelled, and posts
+  `request/9/approve`. Decline asks on its row, can be canceled, and posts
   once to `request/7/decline`. `all` and `1/approve` send nothing. Every
   keyed request carries the header file, the status none, and the key never
   reaches an argv. Each title is looked up once. A request that arrives
@@ -370,7 +370,7 @@ key. Jellyseerr and Overseerr answer the same API.
   `movie/603`, with `tv/1399` asked a poll later).
 - `tests/Model.test.js`: the kind, scan, icons, URLs, ids, parsers, titles,
   lines, events, notification switch and fleet line.
-- `tests/run.sh --affected` 5191/5192 (the manifest and catalogue changes
+- `tests/run.sh --affected` 5191/5192 (the manifest and catalog changes
   select 59 test files). The one failure is `test-menu-back`: its IPC socket path
   in this checkout is 109 bytes, over the 108-byte limit, and run from a
   short bind mount it passes 34/34. `tools/lint.sh`, `tools/check-docs.sh`

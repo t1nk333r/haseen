@@ -25,7 +25,7 @@ OMARCHY_STATE="${XDG_STATE_HOME:-$HOME/.local/state}/omarchy"
 HYPR_SRC=""
 HYPR_DEST="$CONFIG_HOME/hypr"
 MERGE=false
-# Omarchy's install tree, read only to recognise its stock branding art.
+# Omarchy's install tree, read only to recognize its stock branding art.
 OMARCHY_SHARE="${OMARCHY_PATH:-/usr/share/omarchy}"
 # The events `haseen hook run` fires (bin/haseen-hook, architecture §7) that
 # Omarchy fires under the same name and arguments.
@@ -72,7 +72,7 @@ Anything without a haseen equivalent is listed at the end, never guessed.
 A user shell.json that already has settings is left alone unless --merge is
 given: then the import goes underneath (every key you set keeps your value;
 service plugins are added to your services; an imported bar widget your bar
-does not have is added beside its Omarchy neighbour, nothing of yours is
+does not have is added beside its Omarchy neighbor, nothing of yours is
 removed or reordered). Each file that is changed is
 copied to <file>.bak-<timestamp> first. Re-running changes nothing.
 

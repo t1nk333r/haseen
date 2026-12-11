@@ -144,7 +144,7 @@ mod go_tests {
 
     /// Wallpapers that leave the generator little contrast to work with.
     const LOW_CONTRAST: [(&str, Pix); 5] = [
-        ("mid-grey", |x, y| {
+        ("mid-gray", |x, y| {
             let v = (118 + (x + y) % 22) as u8;
             [v, v, v + (x % 3) as u8, 255]
         }),
@@ -158,7 +158,7 @@ mod go_tests {
                 45.0 + (y % 10) as f64,
             )
         }),
-        ("grey-wash", |x, y| hue_wash(x, y, 42.5, 15.0)),
+        ("gray-wash", |x, y| hue_wash(x, y, 42.5, 15.0)),
         ("pale-wash", |x, y| hue_wash(x, y, 40.0, 40.0)),
     ];
 
@@ -268,7 +268,7 @@ mod go_tests {
     fn clamp_anchors_on_low_contrast_sets() {
         let cases = [
             (
-                "dark mid-grey",
+                "dark mid-gray",
                 "#6e6e6e",
                 "#9a9a9a",
                 "#7a8cb0",
@@ -362,7 +362,7 @@ mod go_tests {
     }
 
     #[test]
-    fn clamp_anchors_keeps_passing_colours() {
+    fn clamp_anchors_keeps_passing_colors() {
         for light in [false, true] {
             let mut p: Palette = [
                 "#1a1b26", "#f7768e", "#9ece6a", "#e0af68", "#7aa2f7", "#bb9af7", "#7dcfff",
@@ -381,7 +381,7 @@ mod go_tests {
         }
     }
 
-    /// White and black are the only in-gamut colours at their lightness.
+    /// White and black are the only in-gamut colors at their lightness.
     #[test]
     fn fit_chroma_keeps_hue() {
         for h in [0.0, 29.0, 110.0, 142.0, 264.0, 330.0] {

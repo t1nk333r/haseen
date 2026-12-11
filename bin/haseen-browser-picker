@@ -18,7 +18,7 @@
 # the browser (44b2ae6); --default records the browser it replaces and
 # reports a desktop-specific list that keeps links away (7dcd7ab, 377a275);
 # while the plugin is off, links go back to that browser (7dcd7ab); the
-# fallback honours the newWindow setting (60270bf).
+# fallback honors the newWindow setting (60270bf).
 set -Eeuo pipefail
 # shellcheck source=../share/haseen/lib/common.sh
 source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
@@ -178,7 +178,7 @@ launch() {
     exit 0
 }
 
-# ask_shell — 0 with the argv in $dir/selection (empty: cancelled), 1 when the
+# ask_shell — 0 with the argv in $dir/selection (empty: canceled), 1 when the
 # shell or the plugin does not answer.
 ask_shell() {
     local shell_pid
@@ -237,7 +237,7 @@ fallback() {
         *) argv+=("$flag") ;;
         esac
     done
-    # The one setting the fallback honours: rules and ranking need the shell,
+    # The one setting the fallback honors: rules and ranking need the shell,
     # but where the window opens is launch mechanics (upstream 60270bf).
     if ! $window && [[ $family == firefox || $family == chromium ]] &&
         load_picker_config && [[ $(jq -r '.settings.newWindow // false' <<<"$PICKER_CONFIG") == true ]]; then
@@ -329,7 +329,7 @@ fi
 if ask_shell; then
     argv=()
     [[ -s $dir/selection ]] && mapfile -t -d '' argv <"$dir/selection"
-    # A cancelled picker writes nothing: a choice, not a failure.
+    # A canceled picker writes nothing: a choice, not a failure.
     ((${#argv[@]} > 0)) && [[ -n ${argv[0]} ]] || exit 0
     launch "${argv[@]}"
 fi

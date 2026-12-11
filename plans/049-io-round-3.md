@@ -25,17 +25,17 @@ Seven owner reports from io, after plan 048 went live:
 ## Decision and evidence
 
 **1. Panels under their icon.** Native panels were a layer-shell window
-anchored only to the bar edge, so Hyprland centred them. Every native widget
+anchored only to the bar edge, so Hyprland centered them. Every native widget
 opens its panel with a detached `qs ipc call panel toggle`, which carries no
 item; rather than change ten widgets, each bar slot reports where a press
 landed (a passive `PointHandler`, which never takes the press), and a toggle
 within 1.5 s of a press is placed under it: anchors on the bar edge and the
-bar's start, margin = widget centre − half the popup, clamped to `Theme.gap`
+bar's start, margin = widget center − half the popup, clamped to `Theme.gap`
 (`share/haseen/shell/PanelPlacement.js`). Without a press (key, CLI, menu) the
-panel stays centred as before. Rejected: an xdg-popup (`PopupWindow`) — it
+panel stays centered as before. Rejected: an xdg-popup (`PopupWindow`) — it
 loses keyboard focus when a panel is opened by a key. Omarchy compat popups were
 already anchored to their icon (`Compat/Omarchy/Ui/KeyboardPanel` `cardOrigin`).
-`t1nk33r.vigil` draws its own centred modal, as upstream; the plugin is
+`t1nk33r.vigil` draws its own centered modal, as upstream; the plugin is
 read-only, so it stays.
 
 **2. Seam.** Measured on io (eDP-1 at 1.25, frame 6 px, bar 28 px):
@@ -44,7 +44,7 @@ pixel 7 read (37,36,33) against (40,40,40) on both sides — 6 × 1.25 = 7.5, so
 both layers half-cover it and the wallpaper shows through. Every frame piece
 now reaches 1 px under the pieces it meets (bar margins −1 at its ends, strips
 and corner rows +1); exclusive zones are unchanged and the overlaps are the
-same colour. Measured in a nested Hyprland on a 1.25 output: the seam rows read
+same color. Measured in a nested Hyprland on a 1.25 output: the seam rows read
 (23,23,23) across, before and after shown in the PR.
 
 **3. "U" instead of the prayer icon.** `t1nk33r.omaprayers` draws U+EED3 in
@@ -77,7 +77,7 @@ password path (plan 048's two fixes) is unchanged and re-tested.
 `pinned` setting kept): the chevron pins the drawer open and keeps it pinned
 across restarts; hover-reveal is gone. Not ported: Omarchy's per-item
 pin/hide lists (they would clash with the boolean `pinned`) and symbolic-icon
-recolouring (needs a shader; the shell renders in software, architecture §6).
+recoloring (needs a shader; the shell renders in software, architecture §6).
 
 **7. Hover highlight** on every bar slot, native and compat: a `HoverHandler`
 and a `Theme.surfaceAlt` rectangle behind the widget.

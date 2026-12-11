@@ -13,7 +13,7 @@ import "Privacy.js" as Privacy
 //   red    (Theme.urgent)  screen: the `recording` flag (Flags) or a portal
 //                          screencast linked to a consumer
 //   blue   (Theme.accent)  location: GeoClue Manager.InUse (geoclue-watch.sh)
-// The iOS colours map onto theme tokens (architecture 7: no literals).
+// The iOS colors map onto theme tokens (architecture 7: no literals).
 // Hover lists the apps; a click on the red dot while recording stops it.
 //
 // PipeWire link groups come from Quickshell's own event stream. Node types

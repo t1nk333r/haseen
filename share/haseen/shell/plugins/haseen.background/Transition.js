@@ -77,8 +77,8 @@ function skipReason(o) {
 }
 
 // How much of an image's texture a screen shows, as swaybg's `fill` mode
-// shows it: scaled to cover the screen, centred, the overflow cut off. The
-// answer scales texture coordinates around their centre: u' = 0.5 +
+// shows it: scaled to cover the screen, centered, the overflow cut off. The
+// answer scales texture coordinates around their center: u' = 0.5 +
 // (u - 0.5) * x. Screen W x H, image w x h, any unit.
 function coverScale(W, H, w, h) {
     if (!(W > 0 && H > 0 && w > 0 && h > 0))

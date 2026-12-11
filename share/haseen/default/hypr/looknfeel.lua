@@ -8,7 +8,7 @@
 -- No blur and no shadows, as in Omarchy's default. Corners are square here:
 -- the theme's own hyprland.lua sets decoration.rounding when it rounds them
 -- (solitude, haseen), as Omarchy's themes do, and the shell reads Hyprland's
--- value back. Border colours here are the fallback; the theme file
+-- value back. Border colors here are the fallback; the theme file
 -- (~/.local/state/haseen/current/theme/hyprland.lua) replaces them.
 
 local active_border_color = { colors = { "rgba(33ccffee)", "rgba(00ff99ee)" }, angle = 45 }

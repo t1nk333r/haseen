@@ -304,7 +304,7 @@ impl Sampler {
 
     /// The block-device filesystems of /proc/self/mounts, one per device:
     /// btrfs mounts one device at every subvolume's mountpoint, and the
-    /// shortest path is the one a person recognises (/ rather than /var/log).
+    /// shortest path is the one a person recognizes (/ rather than /var/log).
     fn disks(&self) -> Vec<Disk> {
         // (device, mount point) as bytes: Go compared and opened the raw
         // strings, and only its encoder replaced invalid UTF-8.
@@ -396,7 +396,7 @@ fn statfs(path: &Path) -> Option<StatFs> {
 /// (k10temp before Linux 4.15) has its package sensor as temp1.
 fn hwmon_input(dir: &Path, labels: &[&str]) -> Option<PathBuf> {
     let entries = read_dir_sorted(dir)?;
-    let mut labelled = false;
+    let mut labeled = false;
     for want in labels {
         for name in &entries {
             let Some(base) = name.strip_suffix(b"_label") else {
@@ -405,7 +405,7 @@ fn hwmon_input(dir: &Path, labels: &[&str]) -> Option<PathBuf> {
             if !name.starts_with(b"temp") {
                 continue;
             }
-            labelled = true;
+            labeled = true;
             let label = concat(dir, &[b"/".as_slice(), name].concat());
             if read_text(&label).trim() == *want {
                 return Some(concat(dir, &[b"/".as_slice(), base, b"_input"].concat()));
@@ -413,7 +413,7 @@ fn hwmon_input(dir: &Path, labels: &[&str]) -> Option<PathBuf> {
         }
     }
     let temp1 = concat(dir, b"/temp1_input");
-    (!labelled && readable(&temp1)).then_some(temp1)
+    (!labeled && readable(&temp1)).then_some(temp1)
 }
 
 /// The fields after "iface:" in /proc/net/dev: receive bytes is the first,
@@ -505,7 +505,7 @@ mod tests {
     use super::*;
     use std::time::Duration;
 
-    /// One fixture hwmon device with labelled inputs: (label, millidegrees).
+    /// One fixture hwmon device with labeled inputs: (label, millidegrees).
     fn hwmon(root: &Path, dir: &str, name: &str, sensors: &[(&str, &str)]) {
         let base = root.join("sys/class/hwmon").join(dir);
         write(&base.join("name"), &format!("{name}\n"));
@@ -567,7 +567,7 @@ mod tests {
 
     // k10temp before Linux 4.15 labels nothing; its temp1 is the package.
     #[test]
-    fn cpu_temp_unlabelled() {
+    fn cpu_temp_unlabeled() {
         let root = TempDir::new();
         write(&root.0.join("sys/class/hwmon/hwmon0/name"), "k10temp\n");
         write(

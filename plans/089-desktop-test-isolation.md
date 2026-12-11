@@ -34,7 +34,7 @@ capacity-limited `/tmp`.
   (`tests/test-core.sh:7-11`). The Apps tests still cover uwsm, systemd scope
   and bare-command launches.
 
-Runtime shell and desktop behaviour are unchanged.
+Runtime shell and desktop behavior are unchanged.
 
 ## Diagnosis
 

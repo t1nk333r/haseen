@@ -319,7 +319,7 @@ Column {
             font.pixelSize: Theme.font.bodySmall
         }
 
-        // Capped, so a busy neighbourhood scrolls instead of growing the
+        // Capped, so a busy neighborhood scrolls instead of growing the
         // panel (:816, 400 px).
         Flickable {
             width: parent.width

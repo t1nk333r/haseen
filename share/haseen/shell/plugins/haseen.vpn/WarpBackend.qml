@@ -14,7 +14,7 @@ import "model/Warp.js" as Warp
 // Cloudflare WARP backend, driven by `warp-cli` talking to `warp-svc`.
 // Implements the backend contract documented in Service.qml.
 //
-// WARP routes through the nearest Cloudflare data centre and keeps the user's
+// WARP routes through the nearest Cloudflare data center and keeps the user's
 // country as the exit location, so there is nothing to pick a place from. The
 // targets are its tunnel modes instead.
 //

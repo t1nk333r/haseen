@@ -2,11 +2,11 @@
 # haseen:summary Pick an unmounted USB drive, SD card, encrypted drive or phone and mount it
 # haseen:args [--dry-run] [device] | --unlock <device> [--dry-run]
 #
-# Plan 256. The behaviour of the owner's waydots mounter script: list what can
+# Plan 256. The behavior of the owner's waydots mounter script: list what can
 # be mounted, pick one, let udisks mount it under /run/media/$USER (polkit,
 # no sudo), ask for a LUKS passphrase in a terminal, and mount a phone with
 # simple-mtpfs when that is installed. That script has the shape of Luke
-# Smith's voidrice `mounter` (GPL-3.0), so this is written from the behaviour
+# Smith's voidrice `mounter` (GPL-3.0), so this is written from the behavior
 # alone; no code of either is copied.
 set -Eeuo pipefail
 # shellcheck source=../share/haseen/lib/common.sh

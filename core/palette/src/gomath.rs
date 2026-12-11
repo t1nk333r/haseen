@@ -4,9 +4,9 @@
 //! Go's `math` functions, ported so a palette is the one the Go generator
 //! wrote, bit for bit, whatever C library this is linked against.
 //!
-//! It matters more than it looks: a grey pixel's OKLab `a` and `b` are
-//! round-off residues of the cube root, their angle is the colour's hue, and
-//! the scheme modes turn the most chromatic dominant colour's hue into the
+//! It matters more than it looks: a gray pixel's OKLab `a` and `b` are
+//! round-off residues of the cube root, their angle is the color's hue, and
+//! the scheme modes turn the most chromatic dominant color's hue into the
 //! whole palette. A libm `cbrt` or `pow` that differs in the last bit from
 //! Go's moves those hues. Go computes these in pure Go on amd64 (no
 //! assembly) except `Exp`, which is amd64 assembly from SLEEF, with an FMA

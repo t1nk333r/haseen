@@ -31,7 +31,7 @@ the reload plugin is named `omarchy-theme-hotreload.lua`.
   `User LazyReload`. It is enabled on `VeryLazy` only when nvim has a UI
   (`lazy/core/config.lua`: headless nvim never polls).
 - **Reload:** `omarchy-theme-hotreload.lua` listens for `LazyReload`. It
-  re-requires `plugins.theme`, clears highlights, unloads the colourscheme
+  re-requires `plugins.theme`, clears highlights, unloads the colorscheme
   plugin's modules, reloads the plugin if loaded (two themes on aether) or
   loads it, then applies `opts.colorscheme` and re-sources
   `plugin/after/transparency.lua`.
@@ -110,10 +110,10 @@ Rejected:
   - the import refuses before a theme is set.
 - The same file runs headless `nvim -l` checks:
   - every `themes/*/neovim.lua` and the rendered template parse, set a
-    colourscheme, and name only plugins (by lazy name, URL and branch) that
+    colorscheme, and name only plugins (by lazy name, URL and branch) that
     `haseen-all-themes.lua` lists;
   - firing `LazyReload` after `theme.lua` changed switches `g:colors_name`
-    (lazy internals stubbed, colourschemes real). The file runs twice, as
+    (lazy internals stubbed, colorschemes real). The file runs twice, as
     lazy does, and the switch still happens once.
 - Live on io, in a scratch copy of the owner's nvim config and lazy data:
   - `theme set gruvbox`, then the import, gave the link and the swap above;
@@ -123,7 +123,7 @@ Rejected:
     greek-noir-akane → aether (Function fg #88a57d), catppuccin-latte →
     catppuccin-latte (background light), everforest → everforest. After six
     reloads the `haseen-theme-hotreload` augroup held one autocmd;
-  - every stock theme's colourscheme exists in the cached plugin's `colors/`.
+  - every stock theme's colorscheme exists in the cached plugin's `colors/`.
 
 ## Not done
 

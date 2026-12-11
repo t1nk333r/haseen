@@ -144,7 +144,7 @@ assert_eq "no sudo outside common.sh's helpers" "" "$(awk '
     }' "${sudo_files[@]}")"
 unset sudo_files
 
-# Behaviour: every plugin command run against an Omarchy and a DMS plugin
+# Behavior: every plugin command run against an Omarchy and a DMS plugin
 # leaves both source trees byte-identical.
 sandbox plugin-preserve
 mkdir -p "$HOME/.config/omarchy/plugins/me.keep" "$HOME/.config/DankMaterialShell/plugins/dmsKeep"

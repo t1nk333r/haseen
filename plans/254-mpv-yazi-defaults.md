@@ -159,7 +159,7 @@ fragment's functions with `y` among them; nothing listed them before.
 
 - `lf` and `lfcd` aliases for yazi (waydots `:23-24`): old names from lf, the
   owner's habit, not a default.
-- A `--cwd-file` path under `$XDG_RUNTIME_DIR`: `mktemp -t` already honours
+- A `--cwd-file` path under `$XDG_RUNTIME_DIR`: `mktemp -t` already honors
   `$TMPDIR` and is what yazi's own recipe uses.
 
 ## Tests

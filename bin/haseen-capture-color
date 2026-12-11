@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# haseen:summary Pick a colour on screen and copy its hex value
+# haseen:summary Pick a color on screen and copy its hex value
 # haseen:args [--format hex|rgb|hsl|hsv|cmyk] [--dry-run]
 set -Eeuo pipefail
 
@@ -41,8 +41,8 @@ if $DRY_RUN; then
     exit 0
 fi
 require_cmds hyprpicker
-colour="$(hyprpicker -z -f "$format" 2>/dev/null || true)"
-[[ -n $colour ]] || exit 0 # cancelled
-printf '%s' "$colour" | wl-copy
-printf '%s\n' "$colour"
-notify "$(i18n "Colour copied")" "$colour"
+color="$(hyprpicker -z -f "$format" 2>/dev/null || true)"
+[[ -n $color ]] || exit 0 # canceled
+printf '%s' "$color" | wl-copy
+printf '%s\n' "$color"
+notify "$(i18n "Color copied")" "$color"

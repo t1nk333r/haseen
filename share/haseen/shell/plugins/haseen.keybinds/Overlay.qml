@@ -13,7 +13,7 @@ import "Sheet.js" as Sheet
 // the menu and launcher do; a click outside closes. Open with
 // `haseen shell ipc keybinds toggle` (SUPER + F1). An empty sheet says why:
 // reading, the CLI's error (the rows read before stay), or no match
-// (plan 232). It draws on the menu's card and [menu] colours with nothing
+// (plan 232). It draws on the menu's card and [menu] colors with nothing
 // dimming the screen behind it, as the menu, launcher and pickers do (owner,
 // 2026-12-08, plan 240; the no-dim rule of plan 123).
 //

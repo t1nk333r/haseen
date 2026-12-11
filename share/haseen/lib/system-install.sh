@@ -227,7 +227,7 @@ si_cpu_level() {
 }
 
 # si_pacman_conf LEVEL [HELD...] < pacman.conf — the live medium's
-# pacman.conf with CachyOS's optimised repositories for LEVEL put first, as
+# pacman.conf with CachyOS's optimized repositories for LEVEL put first, as
 # CachyOS's own installs carry them, and the local packages HELD under
 # [options] so an update never replaces them. Without either it is passed
 # through.

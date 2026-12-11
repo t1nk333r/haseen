@@ -4,7 +4,7 @@
 # through `haseen remove package`. Follows Omarchy bin/omarchy-remove-dev-env
 # (MIT, Copyright (c) David Heinemeier Hansson): the names, the usage error and
 # what each removes are Omarchy's. Differences: clojure and scala drop only
-# Omarchy's tools (haseen's catalogue entries also carry java, which stays);
+# Omarchy's tools (haseen's catalog entries also carry java, which stays);
 # rust uses haseen's mise toolchain when that is the installed one, else
 # Omarchy's rustup; ~/.gemrc goes only when it is the one-line file the
 # installers write; --dry-run prints the plan (plan 093).
@@ -47,7 +47,7 @@ mise_data="${MISE_DATA_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/mise}"
 
 # mise_unuse TOOL... — Omarchy's `mise uninstall --all` + `mise rm -g`: unuse
 # drops a tool from the global config and prunes its versions, as haseen's
-# catalogue does it.
+# catalog does it.
 mise_unuse() {
     local tool
     have mise || $DRY_RUN || die "mise is not installed"

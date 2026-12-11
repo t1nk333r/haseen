@@ -63,11 +63,11 @@ assert_status 'a 53rd name is never a requested target' 1 "$STATUS"
 adv_publish "[{$SUPERSDR,\"depends\":[\"oniomarchy-keyring\"]}]"
 adv_closure oniomarchy/supersdr
 assert_status 'the keyring is never a dependency' 1 "$STATUS"
-assert_contains 'a self-reference is refused for review, not labelled Omarchy' "$OUTPUT" 'oniomarchy self-reference requires review: supersdr depends on oniomarchy-keyring'
+assert_contains 'a self-reference is refused for review, not labeled Omarchy' "$OUTPUT" 'oniomarchy self-reference requires review: supersdr depends on oniomarchy-keyring'
 adv_publish "[{$SUPERSDR,\"depends\":[\"omarchy-settings\"]}]"
 adv_closure oniomarchy/supersdr
 assert_status 'an Omarchy dependency is refused' 1 "$STATUS"
-assert_contains 'and labelled Omarchy' "$OUTPUT" 'forbidden Omarchy: supersdr depends on omarchy-settings'
+assert_contains 'and labeled Omarchy' "$OUTPUT" 'forbidden Omarchy: supersdr depends on omarchy-settings'
 adv_publish "[{$SUPERSDR,\"depends\":[\"oniomarchy-keyring\"]}]"
 adv_closure oniomarchy/oniomarchy-keyring
 assert_status 'the keyring is never a requested target' 1 "$STATUS"

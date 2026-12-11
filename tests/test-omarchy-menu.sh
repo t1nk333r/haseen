@@ -338,7 +338,7 @@ done
 capture fake omarchy-reminder show --json
 assert_status "show --json" 0 "$STATUS"
 assert_eq "in Omarchy's shape" "2 true 2 reminders" "$(jq -r '"\(.count) \(.active) \(.tooltip)"' <<<"$OUTPUT")"
-assert_eq "a default message reads as none, labelled by its minutes" \
+assert_eq "a default message reads as none, labeled by its minutes" \
     "5 5-min reminder  haseen-reminder-5m-1.timer" \
     "$(jq -r '.reminders[0] | "\(.minutes) \(.label) \(.message) \(.timer)"' <<<"$OUTPUT")"
 assert_eq "a message is the label" "Tea Tea" "$(jq -r '.reminders[1] | "\(.label) \(.message)"' <<<"$OUTPUT")"
@@ -471,7 +471,7 @@ capture fake omarchy-plymouth-reset --dry-run
 assert_eq "plymouth-reset is haseen's splash" "haseen-plymouth-set [--dry-run]" "$(calls)"
 : >"$CALLS"
 capture fake omarchy-plymouth-set-by-theme catppuccin --dry-run
-assert_eq "plymouth-set-by-theme colours it from a haseen theme" "haseen-plymouth-set [--theme] [catppuccin] [--dry-run]" "$(calls)"
+assert_eq "plymouth-set-by-theme colors it from a haseen theme" "haseen-plymouth-set [--theme] [catppuccin] [--dry-run]" "$(calls)"
 capture fake omarchy-plymouth-set-by-theme no-such-theme
 assert_contains "an unknown theme" "$OUTPUT" "no haseen theme no-such-theme"
 

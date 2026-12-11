@@ -116,7 +116,7 @@ parse_flags() {
 # The jq that turns one profile into its settings line for `status`: what the
 # keyboard said and nothing it did not (wootingd sends null for that). These
 # are the profile's own values; keys with their own are not read (plan 153).
-# Millimetres keep two decimals, as Wootility shows them.
+# Millimeters keep two decimals, as Wootility shows them.
 # shellcheck disable=SC2016 # jq's variables, not the shell's
 SETTINGS_JQ='
     def mm: (. * 100 | round) as $h | "\($h / 100 | floor).\(($h % 100) + 100 | tostring | .[1:]) mm";

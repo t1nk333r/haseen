@@ -411,7 +411,7 @@ before pacman; someone else's override left alone; and the hook's command
 run against a fixture root. Removing the call from `update_pacman` fails
 four of those checks.
 
-The review's notes are taken too: the table now says the 4.6 splash-colours
+The review's notes are taken too: the table now says the 4.6 splash-colors
 sudoers rule is live once omarchy-settings 4.6 installs, hardened, and
 never called by haseen (plan 204's refusal); the guard command's duplicate
 of `omarchy_guard_root` is gone; and owner step 1 adds the btrfs recheck.

@@ -2,7 +2,7 @@
 //! plus, on request, the system stats DMS desktop plugins read (temperature,
 //! clock, network, disks). One sampler shared by every subscriber; the process
 //! list is read straight from /proc instead of forking top. Ported from the Go
-//! daemon's internal/sysusage (plan 167), behaviour unchanged.
+//! daemon's internal/sysusage (plan 167), behavior unchanged.
 
 mod gpu;
 mod nvidia;
@@ -318,7 +318,7 @@ impl Sampler {
     /// The one file per task this sampler reads every tick.
     fn read_proc_stat(&self, pid: i64) -> Option<ProcTimes> {
         let raw = std::fs::read(self.path(&format!("/proc/{pid}/stat"))).ok()?;
-        // comm is parenthesised and may hold spaces, so split after the last ')'.
+        // comm is parenthesized and may hold spaces, so split after the last ')'.
         let open = raw.iter().position(|&b| b == b'(')?;
         let close = raw.iter().rposition(|&b| b == b')')?;
         if close < open {

@@ -184,13 +184,13 @@ def service($raw):
      | note("bar.background \"glassy\": haseen draws no blur behind the bar (architecture 6), so it stays opaque")
    else note("bar.background \($bar.background | tojson) is not opaque, glassy or none, dropped") end)
 | (if ($bar.centerAnchor // "") != "" then
-     note("bar.centerAnchor (\($bar.centerAnchor)): haseen centres the centre section as a group, dropped")
+     note("bar.centerAnchor (\($bar.centerAnchor)): haseen centers the center section as a group, dropped")
    else . end)
 | reduce ($bar | keys_unsorted[] | select(IN("position", "transparent", "background", "centerAnchor", "layout") | not)) as $k (.;
     note("bar.\($k): no haseen equivalent, dropped"))
 # The six sections of Omarchy 4.5 (shell/Commons/Util.qml@v4.5.0-rc1:179) in
 # bar order, onto the three of haseen: centerBegin and centerEnd hang off the
-# centre box, so they join the haseen centre section, which is centred as one
+# center box, so they join the haseen center section, which is centered as one
 # group, before and after its widgets; tray (the drawer of the tray) is the
 # overflow panel.
 | reduce (["left", "left"], ["centerBegin", "center"], ["center", "center"], ["centerEnd", "center"],
@@ -199,7 +199,7 @@ def service($raw):
       (if (.cfg.bar // {}) | has($sec) then . else .cfg.bar[$sec] = [] end)
       | (if $osec == "centerBegin" or $osec == "centerEnd" then
            (if ($layout[$osec] | if type == "array" then length else 0 end) > 0 then
-              note("bar.\($osec): haseen has one centre section, centred as a group; its widgets go \(if $osec == "centerBegin" then "before" else "after" end) the centre ones")
+              note("bar.\($osec): haseen has one center section, centered as a group; its widgets go \(if $osec == "centerBegin" then "before" else "after" end) the center ones")
             else . end)
          elif $osec == "tray" and ($layout[$osec] | if type == "array" then length else 0 end) > 0 then
            note("bar.tray: haseen has no tray drawer; its widgets go to the overflow panel behind the chevron at the end of the bar")
@@ -255,7 +255,7 @@ omarchy_import_shell() {
 # the user's value. Two exceptions are additive, never removing an entry:
 # the imported services are appended to a services list the user has set,
 # and an imported bar widget that is in none of the bar's sections is put
-# into the user's section next to the imported neighbour it followed (or
+# into the user's section next to the imported neighbor it followed (or
 # preceded). A re-run therefore adds what a newer haseen maps (Omarchy's
 # indicators, the pager bell) to a bar the user arranged after an earlier
 # import; it also brings back an imported widget the user since removed. An

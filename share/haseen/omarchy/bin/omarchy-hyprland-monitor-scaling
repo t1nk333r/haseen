@@ -138,7 +138,7 @@ set_scale() {
         die "Hyprland reported no usable mode for $name"
 
     new="$(clean_scale "$requested_scale" "$width" "$height")"
-    # GTK only honours integer GDK_SCALE values: keep the nearest whole factor.
+    # GTK only honors integer GDK_SCALE values: keep the nearest whole factor.
     gdk="$(awk -v scale="$new" 'BEGIN { printf "%d", int(scale + 0.5) }')"
     lua="hl.monitor({ output = \"$name\", mode = \"${width}x${height}@${refresh}\", position = \"auto\", scale = $new })"
 

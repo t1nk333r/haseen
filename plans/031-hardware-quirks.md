@@ -24,7 +24,7 @@ Port the mechanism and the table, not all the bodies:
 - `share/haseen/hardware/quirks.tsv` is the dispatcher: one row of
   `id<TAB>match<TAB>summary`. A match rule is `*` or comma-separated terms that
   must all hold: `vendor:` `product:` `family:` `chassis:` (case-insensitive ERE
-  over DMI, which is Omarchy's `omarchy-hw-match` generalised), `probe:NAME`,
+  over DMI, which is Omarchy's `omarchy-hw-match` generalized), `probe:NAME`,
   `pci:VENDOR[/CLASS][:DEVICE]`, `usb:VID:PID`, `input:RE`, `cpu:RE`.
 - A body is `share/haseen/hardware/<id>.sh`, sourced by the dispatcher so it uses
   the same `run_root`/`write_root_file`/`write_user_file` helpers, and

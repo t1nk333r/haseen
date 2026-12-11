@@ -6,7 +6,7 @@
 // Quickshell types, so tests/test-computer.sh runs it headless under
 // /usr/lib/qt6/bin/qml.
 //
-// Behaviour taken from pocket-dots' "Your computer" panel (GPL-3.0,
+// Behavior taken from pocket-dots' "Your computer" panel (GPL-3.0,
 // reference only, nothing copied).
 
 // Interface strings stay English here and are translated where QML shows

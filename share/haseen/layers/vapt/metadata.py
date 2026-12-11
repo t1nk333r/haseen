@@ -112,7 +112,7 @@ def field_data(text):
     """A libalpm desc/depends/files record. As libalpm reads it, a %KEY%
     header opens a block only at a block start (the first line or after a
     blank line), and a list runs to the next blank line, so a value spelled
-    %NAME% (a group or licence a package chose) stays a value and never
+    %NAME% (a group or license a package chose) stays a value and never
     rewrites the name, version or URL. A repeated key is malformed (plan 195)."""
     data, key = {}, None
     for line in text.splitlines():
@@ -501,7 +501,7 @@ def repositories(root, dbpath=None):
 
 def sync_repositories(root, dbpath=None):
     if root:
-        # Fixture DB protocol, honouring DBPATH like libalpm: the sync DB of
+        # Fixture DB protocol, honoring DBPATH like libalpm: the sync DB of
         # DBPATH (a copied pre-refresh snapshot or a private refresh), else
         # the system sync DB; var/lib/haseen/vapt/repositories.json stands for
         # both when a fixture models no separate sync DB state.
@@ -755,7 +755,7 @@ def forbidden(record):
 def omarchy_refusal(*texts):
     """The label of a refusal by the generic 'omarchy' substring rules. They
     also match this private source's own name; that stays refused, but is
-    reported for review rather than mislabelled as Omarchy."""
+    reported for review rather than mislabeled as Omarchy."""
     lowered = ' '.join(texts).lower()
     if 'omarchy' in lowered.replace(ONIOMARCHY, ''):
         return 'forbidden Omarchy'
@@ -1039,7 +1039,7 @@ def retained_private_records(root):
     source when this operation did not opt in (or the source was disabled):
     the cached database whose exact bytes were verified at the last refresh,
     while the private state is not a conflict. These records only vouch for
-    an installed package; they are never candidates and authorise nothing."""
+    an installed package; they are never candidates and authorize nothing."""
     if WITH_ONIOMARCHY or oniomarchy_descriptor(root) == 'conflict' or oniomarchy_database(root)[0] != 'verified':
         return []
     try:
@@ -1495,7 +1495,7 @@ def audit_archives(root, filenames, keyring_population=None, plan=None, dbpath=N
     # --- new directories (physical, future view) -----------------------------
     # A directory the transaction CREATES gets its authority from libalpm's
     # extraction: every explicit header's owner/mode/xattrs (order across
-    # packages is not modelled, so all of them), or for an implicit parent a
+    # packages is not modeled, so all of them), or for an implicit parent a
     # root-owned 0777 & ~umask(>=022) directory; existing directories are never
     # re-permissioned. Keyed by the physical future path. A hand-over (an
     # existing directory an upgraded package drops while another package
@@ -1537,7 +1537,7 @@ def audit_archives(root, filenames, keyring_population=None, plan=None, dbpath=N
     # A hardlink entry's linkname is resolved on disk under the root; the new
     # path then shares that inode, which receives the entry's permissions,
     # owner, xattrs and any body (truncating it). Only the makepkg form is
-    # modelled: a zero-size link between two ordinary extracted payloads of
+    # modeled: a zero-size link between two ordinary extracted payloads of
     # the same archive (never .PKGINFO/.INSTALL/.MTREE/... metadata, which
     # ALPM skips or stores in its database), to the EARLIER one, with the same
     # permissions/owner and no xattrs on either, both paths under plain
@@ -1565,7 +1565,7 @@ def audit_archives(root, filenames, keyring_population=None, plan=None, dbpath=N
                     or entry[7] != 0 or linked[7] != 0 or entry[4:7] != linked[4:7]
                     or any(future_ambiguous(path) or not plain_ancestors(path) for path in (name, target))):
                 raise ValueError('unsupported hardlink entry /' + name + ' -> ' + entry[2] + ' (only a zero-size link '
-                                 'to an earlier identical-authority member is modelled; manual review required)')
+                                 'to an earlier identical-authority member is modeled; manual review required)')
     boundary = Path(root) if root else Path('/')
     # --- provenance: authenticated base-vendor artifacts (docs/vapt.md) ------
     # Base-vendor trust is never inferred from names, URLs or a package's own
@@ -2106,7 +2106,7 @@ def audit_archives(root, filenames, keyring_population=None, plan=None, dbpath=N
     def loader_candidates(name, extra, view):
         """Every object the loader could open for NAME in VIEW: each search
         directory (DIRS plus EXTRA, with glibc-hwcaps subtrees), ldconfig's
-        SONAME index and the current ld.so.cache. No precedence is modelled."""
+        SONAME index and the current ld.so.cache. No precedence is modeled."""
         if '/' in name or not name:
             raise ValueError('unsupported runtime dependency name ' + name)
         dirs = loader_dirs(view)
@@ -2120,7 +2120,7 @@ def audit_archives(root, filenames, keyring_population=None, plan=None, dbpath=N
         return found
     def runtime_closure(view, roots=None, attest=True):
         """All-candidate dynamic closure of the approved programs. No loader
-        precedence is modelled: every same-class candidate must be proven.
+        precedence is modeled: every same-class candidate must be proven.
         Without ATTEST retained objects are trusted as-is, but no
         unauthenticated incoming payload or removal may enter the closure."""
         roots = runtime_roots[view] if roots is None else roots
@@ -2169,7 +2169,7 @@ def audit_archives(root, filenames, keyring_population=None, plan=None, dbpath=N
             extra = set()
             if meta['rpath']:
                 # glibc applies an ancestor's DT_RPATH to indirect dependency
-                # searches; that inherited search state is not modelled.
+                # searches; that inherited search state is not modeled.
                 raise ValueError('DT_RPATH in reached runtime object /' + final + ' requires manual review')
             for entry in meta['runpath']:
                 for directory in entry.split(':'):
@@ -2527,7 +2527,7 @@ def audit_archives(root, filenames, keyring_population=None, plan=None, dbpath=N
     # libpython and executable directories. Only the stock layout is
     # supported: any such selector in the current or future view refuses,
     # whoever supplies it (retained, base-authenticated or not), because the
-    # import roots it would select are not modelled.
+    # import roots it would select are not modeled.
     def unsupported_layout(path):
         return ValueError('unsupported root Python startup layout /' + path + ': CPython would read it as a '
                           'startup selector or prefix landmark (manual review required)')
@@ -2541,9 +2541,9 @@ def audit_archives(root, filenames, keyring_population=None, plan=None, dbpath=N
                 else metadata_bytes(full) if full.is_file() and not full.is_symlink() else None)
         meta = elf_meta(data, real) if data is not None else None
         if meta is None:
-            raise ValueError('unmodelled root interpreter /' + real + ' (manual review required)')
+            raise ValueError('unmodeled root interpreter /' + real + ' (manual review required)')
         if meta['rpath'] or meta['runpath']:
-            raise ValueError('unmodelled root interpreter library search path /' + real + ' (manual review required)')
+            raise ValueError('unmodeled root interpreter library search path /' + real + ' (manual review required)')
         # The executable as invoked, every link hop, and the real file.
         executables = [path for path in exe_chain if re.fullmatch(r'python3[0-9.t]*', Path(path).name)]
         version = re.fullmatch(r'python(3)\.(\d+)(t?)', Path(real).name)
@@ -2554,13 +2554,13 @@ def audit_archives(root, filenames, keyring_population=None, plan=None, dbpath=N
             version = version or re.match(r'libpython(3)\.(\d+)(t?)\.so', needed)
             found = loader_candidates(needed, set(), view)
             if not found:
-                raise ValueError('unmodelled root interpreter: no ' + needed + ' candidate (manual review required)')
+                raise ValueError('unmodeled root interpreter: no ' + needed + ' candidate (manual review required)')
             found |= {directory + '/' + needed for directory in loader_dirs(view)}
             for path in found:
                 # getpath's library is the path the loader opened (dladdr).
                 libraries |= {path, guarded_chain(path, view)[-1]}
         if version is None:
-            raise ValueError('unmodelled root interpreter version /' + real + ' (manual review required)')
+            raise ValueError('unmodeled root interpreter version /' + real + ' (manual review required)')
         major, minor, thread = version.groups()
         selectors = {path + '._pth' for path in executables + sorted(libraries)}
         for path in executables:
@@ -2785,7 +2785,7 @@ def audit_archives(root, filenames, keyring_population=None, plan=None, dbpath=N
                 raise ValueError('unsupported PAM service graph ' + service)
             # Approved all-candidate policy: every present selector file for
             # SERVICE (/etc/pam.d and vendor) is guarded; no precedence is
-            # modelled, so a shadowed vendor file cannot hide a later change.
+            # modeled, so a shadowed vendor file cannot hide a later change.
             contexts = [directory + '/' + service for directory in ('etc/pam.d', 'usr/lib/pam.d')
                         if selector_bytes(directory + '/' + service, view) is not None]
             for context, tokens in ((context, tokens) for context in contexts
@@ -3474,7 +3474,7 @@ def recovery_record(path):
                b'reviewed-full-upgrade-commit-pending\tblackarch-staged\n': 'blackarch-staged'}
     data = metadata_bytes(Path(path), 4096)
     if data not in records:
-        raise ValueError('unrecognised full-upgrade recovery record; manual review required')
+        raise ValueError('unrecognized full-upgrade recovery record; manual review required')
     return records[data]
 
 
@@ -4105,7 +4105,7 @@ RC_VARIABLE = re.compile(r'\$(?:\{(HOME|XDG_CONFIG_HOME)\}|(HOME|XDG_CONFIG_HOME
 def rc_tokens(text):
     """The words and control operators of a POSIX/bash/zsh rc file, as far as
     finding its `. FILE` and `source FILE` commands needs: comments, quotes,
-    backslashes, line continuations and here-document bodies are honoured. A $
+    backslashes, line continuations and here-document bodies are honored. A $
     or ~ the shell would not expand (quoted or escaped) becomes NUL, so it can
     never expand into a path. Returns ('word', text) and ('op', operator)."""
     tokens, word, started, pending, heredocs, i = [], [], False, None, [], 0
@@ -4747,7 +4747,7 @@ BLACKARCH_OWNERTRUST_MAX = 4
 
 def openpgp_primaries(data):
     """The v4 primary fingerprints of an OpenPGP key file, binary or ASCII
-    armoured, computed as gpg does: SHA-1 over 0x99, the two-octet body length
+    armored, computed as gpg does: SHA-1 over 0x99, the two-octet body length
     and the public-key packet body. Subkeys, user IDs and signatures are
     skipped; other key versions have no 40-hex fingerprint and are left out.
     Anything that is not a sequence of complete packets fails closed."""
@@ -4761,11 +4761,11 @@ def openpgp_primaries(data):
                 state = 'outside'
             elif state == 'headers' and (not line or ': ' in line):
                 state = 'body' if not line else state
-            elif not line.startswith('='):  # '=' starts the armour checksum
+            elif not line.startswith('='):  # '=' starts the armor checksum
                 state = 'body'
                 body.append(line)
         if state != 'outside':
-            raise ValueError('unterminated ASCII-armoured key file')
+            raise ValueError('unterminated ASCII-armored key file')
         data = base64.b64decode(''.join(body), validate=True)
     def octets(start, count):
         if start + count > len(data):

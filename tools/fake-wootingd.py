@@ -6,7 +6,7 @@ Copyright (c) 2026 t1nk33r); plan 099. haseen added two things the real
 daemon does (core/wootingd/src/main.rs): a `profile set` is broadcast to every
 `subscribe`d connection as a {"event":"change",...} snapshot, and SIGTERM
 removes the socket before exiting, which is how the bar learns the daemon
-went away. Plan 153 added each profile's settings and colour, as the daemon
+went away. Plan 153 added each profile's settings and color, as the daemon
 now publishes them.
 
 Every reply shape here was captured from a live daemon run against the real
@@ -22,13 +22,13 @@ slots, of which only slot 0 holds a stored profile ("1 Typing Profile"), so
 "holds no stored profile" line while `profile set 4+` is "out of range".
 Slot 0's settings are that profile's as wootingd read them on firmware
 2.14.1; the settings of slots 1..3 are made up to cover Rapid Trigger,
-Tachyon Mode, a colour and a profile the daemon could not decode.
+Tachyon Mode, a color and a profile the daemon could not decode.
 
 usage: fake-wootingd.py SOCKET [options]
 
   --absent      behave as if no keyboard is connected
   --profiles N  model N stored profiles (1..4, default 1); slots past 0 are
-                stored but nameless, so they get the daemon's synthesised
+                stored but nameless, so they get the daemon's synthesized
                 "Profile N" label with named:false
   --active N    start with slot N active (default 0)
   --garbage     answer every verb with a line that is not JSON
@@ -60,7 +60,7 @@ SERIAL = "A00B0000W00T00000S00H00000"
 NODE = "/dev/hidraw5"
 FIRMWARE = "2.14.0"
 
-# Millimetres travel through json as marked strings, because the daemon writes
+# Millimeters travel through json as marked strings, because the daemon writes
 # them with two decimals (2.50) and json would write 2.5; dump() unmarks them.
 MM = "\x00mm:"
 

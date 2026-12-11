@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# omarchy-theme-set-foot — recolour running foot terminals to the current
+# omarchy-theme-set-foot — recolor running foot terminals to the current
 # haseen theme: foot does not reload its config, so the palette goes to each
 # terminal's tty as OSC sequences. `haseen theme set` already does this
 # (theme-lib.sh theme_retint_foot); this serves Omarchy's direct callers.

@@ -79,7 +79,7 @@ devices="$(adb devices 2>/dev/null | sed -n '2,$p' | awk '$2 == "device" { print
 if [[ -z $devices ]]; then
     unauthorized="$(adb devices 2>/dev/null | sed -n '2,$p' | awk '$2 == "unauthorized" { print $1 }' || true)"
     if [[ -n $unauthorized ]]; then
-        die "the phone ($unauthorized) has not authorised this computer: unlock it and accept the USB debugging prompt"
+        die "the phone ($unauthorized) has not authorized this computer: unlock it and accept the USB debugging prompt"
     fi
     die "no Android device: plug the phone in, unlock it and turn on USB debugging (check with: adb devices)"
 fi

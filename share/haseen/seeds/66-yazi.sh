@@ -3,9 +3,9 @@
 #
 # haseen:seed $CONFIG/yazi/yazi.toml|file manager settings and openers
 # haseen:seed $CONFIG/yazi/keymap.toml|the extra binds on top of yazi's defaults
-# haseen:seed $CONFIG/yazi/theme.toml|link to the theme pipeline's colours
+# haseen:seed $CONFIG/yazi/theme.toml|link to the theme pipeline's colors
 #
-# Same split as btop: the colours belong to the theme pipeline, so
+# Same split as btop: the colors belong to the theme pipeline, so
 # theme.toml is a link to what `haseen theme set` renders, and the seeded
 # files carry only what that does not cover. A dangling link is safe — yazi
 # maps ENOENT on theme.toml to "no user theme" and keeps its own

@@ -202,7 +202,7 @@ existing entry, nothing else changes, an atomic write, the `.haseen-bak` kept
 on the first one, and do not hand-edit the file while such a plugin saves.
 
 **Test.** Documentation only; `tests/test-compat-mirror.sh` already holds
-the behaviour the text now describes.
+the behavior the text now describes.
 
 **Rejected.** Adding the mirror to the "never edit the user's files" ground
 rule in CLAUDE.md: that rule is about files haseen seeded, and Omarchy's

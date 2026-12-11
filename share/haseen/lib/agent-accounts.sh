@@ -13,7 +13,7 @@
 #   selected by CLAUDE_CONFIG_DIR, CODEX_HOME or GROK_HOME. The CLI's own
 #   login writes its credentials into that home; haseen never copies, moves,
 #   prints or logs a credential file, and reads only display-safe fields out
-#   of one (the account id, email, organisation and plan name).
+#   of one (the account id, email, organization and plan name).
 # - Everything else (history, settings, skills, sessions) is a link back to
 #   the primary home, so a session continues across a switch.
 # - One registry per provider, <provider>.json beside the homes, in Omarchy's
@@ -80,7 +80,7 @@ acct_login_command() {
 
 # The primary home is where the CLI keeps a login when nothing says otherwise.
 # It is not read from CLAUDE_CONFIG_DIR and the like: those select an added
-# account, so honouring them would make whichever launched this the primary.
+# account, so honoring them would make whichever launched this the primary.
 acct_primary_home() { printf '%s/.%s\n' "$HOME" "$1"; }
 
 # Files the CLI writes at login: they hold the account's tokens. haseen only
@@ -152,7 +152,7 @@ acct_require_registry() {
 }
 
 # acct_plan_label TIER SUBSCRIPTION — "Max 20x" from default_claude_max_20x,
-# else the subscription name capitalised.
+# else the subscription name capitalized.
 acct_plan_label() {
     if [[ ${1,,} =~ max_([0-9]+x) ]]; then
         printf 'Max %s\n' "${BASH_REMATCH[1]}"

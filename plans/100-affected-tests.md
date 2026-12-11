@@ -128,7 +128,7 @@ reason:
 | `plans/**` | the engineering record; `tools/check-docs.sh` (CI `docs`) checks it |
 | `docs/**` | architecture, decisions, guides |
 | `*.md` | top-level docs: `README.md`, `AGENTS.md` (and its link `CLAUDE.md`), `handoff.md`, `NOTICE.md` |
-| `LICENSE` | the licence text |
+| `LICENSE` | the license text |
 | `.editorconfig`, `.gitignore` | editor and git settings |
 | `.gitleaksignore` | read only by `tools/secrets.sh` (CI `secrets`) |
 | `.shellcheckrc` | read only by shellcheck in `tools/lint.sh` (CI `lint`) |
@@ -268,7 +268,7 @@ and `tests/run.sh` with no arguments still runs everything.
      27 files' readers had not seen;
    - 44 libraries in `test-keybinds.sh` and `test-migrate.sh`, which copy
      `share/haseen/lib` and run their commands from the copy;
-   - 12 top-level shell files `test-compat.sh`'s colour probe links;
+   - 12 top-level shell files `test-compat.sh`'s color probe links;
    - 49 single commands, libraries and data files: the menu model runs the
      `checked` probes of `menu.jsonc` rows (`haseen context status` and six
      more) in `test-launcher-providers.sh` and `test-menu-radius.sh`;
@@ -415,7 +415,7 @@ and `tests/run.sh` with no arguments still runs everything.
   what the copy is used for, not every file copied; a change that broke only
   the copying itself would show on `main`.
 - **Not every merge gets a run of its own.** A running suite on `main` is
-  no longer cancelled, but a merge that queues behind it is replaced by a
+  no longer canceled, but a merge that queues behind it is replaced by a
   newer one, as above. The newest run covers every queued merge, so a miss
   still turns `main` red; the commit that caused it is then one of those
   merges, not necessarily the one the red run names.
@@ -467,11 +467,11 @@ what changed:
    `--check`. Four new cases in `tests/test-affected.sh` (root tab name,
    `bin/` tab name, newline name, `--check` on a tab name); against the
    selector at `d107e3b` they and the guard cases fail (64/75), now 75/75.
-3. **`main`'s full run must not be cancelled.** The owner chose the full
+3. **`main`'s full run must not be canceled.** The owner chose the full
    suite after each merge, but `cancel-in-progress: true` cancels a running
    suite on `main` when the next run in its group starts: run 39613318574
-   for `ed84608` was cancelled at 14:07 UTC, five minutes in, when run
-   39613979814 started. Cancelling now applies to pull requests only (CI,
+   for `ed84608` was canceled at 14:07 UTC, five minutes in, when run
+   39613979814 started. Canceling now applies to pull requests only (CI,
    above; Limitations).
 4. **Libraries a covered command sources.** A static scan of every covered
    `bin/haseen-*` for `share/haseen/lib/*` it sources found undeclared

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # omarchy-capture-region — pick a screen region over frozen screen content and
 # print it in slurp's "X,Y WxH" format (or monitor:NAME with --match-monitor);
-# exit 1 when the pick is cancelled. haseen's omarchy-capture-screenshot and
+# exit 1 when the pick is canceled. haseen's omarchy-capture-screenshot and
 # Omarchy's recorders use it. Adapted from Omarchy bin/omarchy-capture-region
 # (MIT, Copyright (c) David Heinemeier Hansson): the marker files are
 # $XDG_RUNTIME_DIR/haseen-capture-region-*, and --select-window falls back to
@@ -19,7 +19,7 @@
 #   --keep-freeze   leave the hyprpicker freeze running and print its PID as
 #                   the first output line (empty when none); the caller kills it
 #   --match-monitor print "monitor:NAME" when the pick is exactly a monitor
-# Omarchy's picker runs without errexit or nounset: a cancelled slurp and an
+# Omarchy's picker runs without errexit or nounset: a canceled slurp and an
 # empty probe are normal outcomes here, so its code is kept under its rules.
 set -o pipefail
 # shellcheck source=../lib.sh
@@ -28,7 +28,7 @@ omarchy_help "Usage: omarchy-capture-region [region|windows|smart|fullscreen] [-
        omarchy-capture-region --take-fullscreen | --take-window | --select-window <next|prev|left|right|up|down>
 
 Prints the picked geometry as 'X,Y WxH' (slurp's format), or monitor:NAME with
---match-monitor; exits 1 when the pick is cancelled. With --keep-freeze the
+--match-monitor; exits 1 when the pick is canceled. With --keep-freeze the
 first line is the PID of the screen freeze, which the caller ends." "$@"
 
 FULLSCREEN_MARKER="${XDG_RUNTIME_DIR:-/tmp}/haseen-capture-region-fullscreen"

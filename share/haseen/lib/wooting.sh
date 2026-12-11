@@ -2,7 +2,7 @@
 # wooting.sh — the one channel to the Wooting keyboard: wootingd's socket
 # (plan 099). Adapted from the owner's t1nk333r/haseen-wooting lib/ipc.sh at
 # 184f6fa (MIT, Copyright (c) 2026 t1nk33r); the functions are renamed
-# wooting_*, the behaviour is the same.
+# wooting_*, the behavior is the same.
 #
 # wootingd owns the Wooting vendor command interface (HID usage page 0xFF55).
 # Quickshell has no HID access at all, and only one process may usefully hold
@@ -43,7 +43,7 @@ wooting_socket_present() { [[ -S "$(wooting_socket)" ]]; }
 #   3  no socket, or the daemon never answered
 #   1  the daemon answered with something that is not a JSON object
 # The reply is passed through byte for byte: callers that want raw JSON get
-# the daemon's own line, not a re-serialised copy.
+# the daemon's own line, not a re-serialized copy.
 wooting_send() {
     local sock verb raw reply
     sock=$(wooting_socket)
@@ -87,7 +87,7 @@ WOOTING_UNIT_NAME=wootingd.service
 # The line that marks haseen's copies (share/haseen/default/udev/70-wootingd.rules,
 # share/haseen/default/systemd/wootingd.service).
 WOOTING_HASEEN_MARK="# haseen: setup wooting (plan 099)"
-# The plugin's rule: the header line its uninstall.sh recognises it by.
+# The plugin's rule: the header line its uninstall.sh recognizes it by.
 WOOTING_PLUGIN_RULE_MARK="Wooting Profiles plugin (t1nk33r.wooting)"
 # The plugin's unit: its Documentation= line, kept by its install.sh.
 WOOTING_PLUGIN_UNIT_MARK="Documentation=https://github.com/t1nk333r/haseen-wooting"

@@ -926,7 +926,7 @@ Column {
     }
 
     // ---------- Hero: icon · name and state · QR, speed test, Wi-Fi switch ----------
-    // The icon is the foreground's, the urgent colour behind a portal
+    // The icon is the foreground's, the urgent color behind a portal
     // (:1435-1572).
     PanelHero {
         id: hero
@@ -1320,7 +1320,7 @@ Column {
             text: !Networking.wifiHardwareEnabled ? I18n.tr("Wi-Fi is blocked by a hardware switch or rfkill.") : !Networking.wifiEnabled ? I18n.tr("Wi-Fi is off.") : I18n.tr("No Wi-Fi networks in range.")
         }
 
-        // Capped so a busy neighbourhood does not push the panel off-screen
+        // Capped so a busy neighborhood does not push the panel off-screen
         // (:1843, 252 px, rows 4 px apart).
         ListView {
             id: networkList

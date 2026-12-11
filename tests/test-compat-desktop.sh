@@ -204,7 +204,7 @@ ShellRoot {
                 r.passWaits = h.pass1.instance !== null || h.pass2.instance !== null;
                 r.kinds = [Plugins.registry["dms.placed-fixture"].kinds, Plugins.entryUrl("dms.placed-fixture", "overlay").endsWith("/Placed/Main.qml")];
                 r.placed = probe.placeOf("dms.placed-fixture");
-                r.centred = probe.placeOf("dms.free-fixture");
+                r.centered = probe.placeOf("dms.free-fixture");
                 // A check that never calls done is refused once its time is up.
                 Compat.DmsStartupGate.checkTimeoutMs = 400;
                 Compat.DmsStartupGate.run("dms.silent-fixture", ok => r.silent = ok);
@@ -262,7 +262,7 @@ QML
         assert_eq "a check that never calls done is refused after its timeout" false "$(get .silent)"
         assert_eq "with an error that says so" '["dms: startup check: startupCheck did not call done() within 0.4 s"]' "$(get .silentErrors)"
         assert_eq "settings.desktop places and sizes the widget" '[30,40,200,120]' "$(get .placed)"
-        assert_eq "without settings it is centred at the plugin's own size" '[840,460,240,160]' "$(get .centred)"
+        assert_eq "without settings it is centered at the plugin's own size" '[840,460,240,160]' "$(get .centered)"
         assert_eq "a refused check reports false" false "$(get .retry1)"
         assert_eq "a refusal is checked again on the next request" true "$(get .retry2)"
         assert_eq "a pass is then remembered" 2 "$(grep -c 'CHECK-RAN retry' <<<"$OUTPUT")"

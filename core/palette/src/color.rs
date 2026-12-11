@@ -1,13 +1,13 @@
-//! Colour spaces and conversions: sRGB, HSL, OKLab, OKLCH, WCAG contrast.
+//! Color spaces and conversions: sRGB, HSL, OKLab, OKLCH, WCAG contrast.
 //! A port of the Go generator's convert.go, oklab.go, accessibility.go and
 //! darken_lighten.go, themselves adapted from omacom/aether (MIT, NOTICE.md).
-//! Hex colours stay strings, as in Go: the dominant colours are upper case
+//! Hex colors stay strings, as in Go: the dominant colors are upper case
 //! and reach the palette as they are, so the case is part of the answer.
 
 use crate::gomath;
 use std::sync::OnceLock;
 
-/// A colour with channels 0-255 (not clamped).
+/// A color with channels 0-255 (not clamped).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Rgb {
     pub r: f64,

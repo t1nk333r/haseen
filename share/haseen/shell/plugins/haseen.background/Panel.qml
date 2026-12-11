@@ -223,7 +223,7 @@ Item {
 
         // One background. Every slice decodes it at the selected item's
         // size, so selecting a slice needs no second decode, and a 4K
-        // wallpaper costs that size, not 4K. The theme's background colour
+        // wallpaper costs that size, not 4K. The theme's background color
         // fills the slice until the decode finishes.
         slice: Component {
             Item {

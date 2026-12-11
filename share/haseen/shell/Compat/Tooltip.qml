@@ -7,7 +7,7 @@ import qs.Haseen
 // OmarchyHost waits Omarchy's 400 ms before it sets the target; this draws
 // Omarchy's bubble (shell/plugins/bar/Bar.qml, v4.6.0-rc2, lines 2146-2166;
 // MIT, Copyright (c) David Heinemeier Hansson; plan 220): Theme.tooltip
-// colours and border, 10 px by 7 px of padding, 6 px from the widget.
+// colors and border, 10 px by 7 px of padding, 6 px from the widget.
 LazyLoader {
     id: tip
 

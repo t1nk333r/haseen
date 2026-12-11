@@ -2,18 +2,18 @@
 //!
 //! Vendored from the owner's t1nk333r/haseen-wooting, daemon/src/main.rs at
 //! 184f6fa (MIT, Copyright (c) 2026 t1nk33r); plan 099, where only comments
-//! differed. Plan 153 adds each profile's own settings and colour to the
+//! differed. Plan 153 adds each profile's own settings and color to the
 //! snapshot and to `doctor`, read from replies the daemon already asked for.
 //! haseen builds it with tools/build-sidecar.sh next to haseen-sidecar.
 //!
 //! Speaks line-delimited JSON over a unix socket so that QML (Quickshell
 //! `Socket` + `SplitParser`) never touches HID. Quickshell 0.3.1 has no HID
-//! access at all, so this daemon is not an optimisation, it is the architecture.
+//! access at all, so this daemon is not an optimization, it is the architecture.
 //!
 //! Verbs (one per line):
 //!   status              -> full snapshot
 //!   profile get         -> active slot
-//!   profile list        -> slots, names, settings and colours
+//!   profile list        -> slots, names, settings and colors
 //!   profile set <n>     -> switch, verified by read-back
 //!   subscribe           -> snapshot now, then a line on every change
 //!   analog get          -> keys currently reporting travel
@@ -60,14 +60,14 @@ struct Profile {
     slot: u8,
     /// Name stored in firmware metadata, absent for a profile that has one.
     name: Option<String>,
-    /// Colour stored in the same metadata, absent unless the profile has one.
+    /// Color stored in the same metadata, absent unless the profile has one.
     color: Option<(u8, u8, u8)>,
     /// The profile's own actuation, Rapid Trigger and Tachyon Mode.
     settings: proto::ProfileSettings,
 }
 
 impl Profile {
-    /// The active slot when its own reads told nothing: no name, no colour,
+    /// The active slot when its own reads told nothing: no name, no color,
     /// no settings.
     fn bare(slot: u8) -> Profile {
         Profile { slot, name: None, color: None, settings: proto::ProfileSettings::default() }
@@ -176,7 +176,7 @@ impl Snapshot {
     }
 }
 
-/// Millimetres with two decimals, as Wootility shows them: 2.50, not 2.5.
+/// Millimeters with two decimals, as Wootility shows them: 2.50, not 2.5.
 /// null when the profile did not say.
 fn json_mm(hundredths: Option<u16>) -> String {
     match hundredths {
@@ -241,7 +241,7 @@ fn esc(s: &str) -> String {
     out
 }
 
-/// Everything that must be serialised: the device handle and the cache derived
+/// Everything that must be serialized: the device handle and the cache derived
 /// from it. One mutex, because there is exactly one device and every operation
 /// on it is a round trip.
 struct Core {
@@ -1063,11 +1063,11 @@ mod tests {
         assert_eq!(core.acquire_backoff, ACQUIRE_BACKOFF_TICKS);
     }
 
-    /// The profile objects clients read (plan 153): millimetres with two
-    /// decimals, flags, a #rrggbb colour, and null for what the keyboard did
+    /// The profile objects clients read (plan 153): millimeters with two
+    /// decimals, flags, a #rrggbb color, and null for what the keyboard did
     /// not say. The first profile is this 60HE+'s slot 2 as it reads.
     #[test]
-    fn snapshot_profiles_carry_settings_and_colour() {
+    fn snapshot_profiles_carry_settings_and_color() {
         let mut snap = Snapshot::absent();
         snap.present = true;
         snap.active = 2;

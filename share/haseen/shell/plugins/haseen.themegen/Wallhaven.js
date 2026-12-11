@@ -19,7 +19,7 @@ var SORT_LABELS = {
     random: N_("Random"),
     relevance: N_("Relevance"),
     views: N_("Views"),
-    favorites: N_("Favourites")
+    favorites: N_("Favorites")
 };
 var ID = /^[a-z0-9]{1,16}$/;
 var SEED = /^[a-zA-Z0-9]{6}$/;

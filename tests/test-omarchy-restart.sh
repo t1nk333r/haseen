@@ -100,7 +100,7 @@ capture env UWSM_FINALIZE_VARNAMES=x "$OMA/omarchy-restart-app" foot --dry-run
 assert_status "restart-app runs although nothing was running" 0 "$STATUS"
 wait_for "$LOG" "uwsm-app" || true
 assert_contains "the app's own --dry-run is its argument" "$(cat "$LOG")" "uwsm-app -- foot --dry-run"
-assert_contains "the old instance is signalled" "$(cat "$LOG")" "pkill -x -- foot"
+assert_contains "the old instance is signaled" "$(cat "$LOG")" "pkill -x -- foot"
 
 # --- signal reloads: btop, helix, opencode ----------------------------------------------
 sandbox omarchy-restart-signals
@@ -413,7 +413,7 @@ echo 'SNAPPER_CONFIGS="root home"' >"$HASEEN_SYSROOT/etc/conf.d/snapper"
 capture "$OMA/omarchy-snapshot" create --dry-run
 assert_status "snapshot create dry-run" 0 "$STATUS"
 assert_dry_pure "snapshot create" "$OUTPUT"
-assert_contains "a snapshot of root, labelled with haseen's version" "$OUTPUT" \
+assert_contains "a snapshot of root, labeled with haseen's version" "$OUTPUT" \
     "DRYRUN: sudo snapper -c root create -c number -d haseen $(<"$HASEEN_PATH/VERSION")"
 assert_contains "a snapshot of home" "$OUTPUT" "DRYRUN: sudo snapper -c home create -c number"
 assert_contains "then the number cleanup" "$OUTPUT" "DRYRUN: sudo snapper -c home cleanup number"

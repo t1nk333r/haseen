@@ -92,7 +92,7 @@ Executed 2026-10-04 against quickshell 0.3.1 and Hyprland 0.56.2 (Lua) on the li
 - Static checks:
   - `/tmp/tools/shellcheck --severity=warning -x tests/test-surfaces.sh` and `bash -n`: clean.
   - `jq empty` on the 7 manifests and `default/shell.json`: clean.
-  - qmllint with the `tools/lint.sh` flags over all shell QML: `Error-lines 0`. The remaining warnings on these plugins are the known artefacts: `[import]` of `qs.Haseen`, `PanelWindow` "not creatable", and Repeater `[required]`.
+  - qmllint with the `tools/lint.sh` flags over all shell QML: `Error-lines 0`. The remaining warnings on these plugins are the known artifacts: `[import]` of `qs.Haseen`, `PanelWindow` "not creatable", and Repeater `[required]`.
   - qmllint flagged `function move()` as shadowing `Positioner.move`; it was renamed to `shift()`.
 - `tests/run.sh tests/test-surfaces.sh` → `75/75 passed`.
   - `tests/run.sh tests/test-surfaces.sh tests/test-shell.sh` → `237/237 passed` (75 + 162). The first run gave 234/237 on test-shell: three hard-coded `services` expectations (`'["me.svc"]'`, `'[]'`) assumed the old empty default. Main changed them to derive the list from `default/shell.json`.

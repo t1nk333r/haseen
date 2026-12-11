@@ -214,13 +214,13 @@ use RFC 5737 networks (192.0.2.0/24, 198.51.100.0/24, 203.0.113.0/24).
   warns when ufw is installed but not enabled.
 - **Moving the mobile layer fully onto the library**: its presence check
   accepts rules haseen did not tag, and its firewalld path is the home zone,
-  not the default; both are tested behaviour, so it only tags and scopes.
+  not the default; both are tested behavior, so it only tags and scopes.
 
 ## Review round 1 (PR #213)
 
 Three should-fix items and five nits, all taken: the user's rules are not
-replaced, legacy rules are recognised, the union is stated everywhere,
-firewalld's untagged behaviour is documented, the remover tolerates a failed
+replaced, legacy rules are recognized, the union is stated everywhere,
+firewalld's untagged behavior is documented, the remover tolerates a failed
 delete, `firewall_parse_array` splits with `read -a` (no globbing), an
 unreadable rule file is a warning or a refusal, and the mobile probe is
 anchored. Fixtures `firewall-ufw-limit-ssh`, `firewall-ufw-bare-ssh` and
@@ -234,7 +234,7 @@ deleted, and `on` refuses an unreadable rule file as `off` does. Left as
 they are: the legacy retag deletes then adds (a moment with the range closed,
 once per host), `status` printing `off` beside a note for a user allow on a
 scoped key, and the mobile layer's own unscoped path having no conflict
-check (plan 040's behaviour, unchanged here).
+check (plan 040's behavior, unchanged here).
 
 ## Tests
 

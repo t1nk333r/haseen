@@ -111,7 +111,7 @@ assert_not_contains "the launcher no longer paints its old input box" "$(cat "$l
 lockview="$PLUGINS/haseen.lock/LockView.qml"
 assert_contains "the lock field is Omarchy's 381 x 67" "$(cat "$lockview")" "readonly property int fieldWidth: 381"
 assert_contains "with its 3 px outline" "$(cat "$lockview")" "readonly property int outlineThickness: 3"
-assert_contains "in [lock]'s active border colour" "$(cat "$lockview")" "Theme.lock.borderActive"
+assert_contains "in [lock]'s active border color" "$(cat "$lockview")" "Theme.lock.borderActive"
 assert_contains "over the [lock] fill" "$(cat "$lockview")" "Theme.lock.background"
 
 # Plan 122: the launcher opens at the menu's size, so SUPER + D and
@@ -134,7 +134,7 @@ assert_eq "the launcher's width is the menu's 300" "300" \
 # The launcher opens where the menu's card sits: the middle of the screen,
 # not under the bar (owner, 2026-10-26, "still in the sky move down"), as
 # the menu's own overlay card since plan 223.
-assert_eq "the launcher opens centred like the menu" "overlay" \
+assert_eq "the launcher opens centered like the menu" "overlay" \
     "$(jq -r '.settings.placement.default' "$PLUGINS/haseen.launcher/manifest.json")"
 assert_eq "and the menu still opens as its overlay card" "overlay" \
     "$(jq -r '.settings.placement.default' "$PLUGINS/haseen.menu/manifest.json")"
@@ -176,7 +176,7 @@ done
 # --- resource and theme rules -------------------------------------------------
 surface_dirs=()
 for id in "${SURFACES[@]}"; do surface_dirs+=("$PLUGINS/$id"); done
-assert_eq "no hex colour literals in surfaces" "" \
+assert_eq "no hex color literals in surfaces" "" \
     "$(grep -rnE '#[0-9a-fA-F]{3,8}\b' "${surface_dirs[@]}" --include='*.qml' --include='*.js' || true)"
 assert_eq "no Timer under 2000 ms except marked single-shot UI timeouts" "" "$(timer_violations "$SHELL_DIR")"
 # Windows owned by services exist only while shown (LazyLoader), apart from

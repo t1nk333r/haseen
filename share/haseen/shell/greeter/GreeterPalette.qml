@@ -2,7 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// The greeter's colours. Named GreeterPalette because QtQuick already has a
+// The greeter's colors. Named GreeterPalette because QtQuick already has a
 // `Palette` value type, and the shorter name silently resolves to that one. Deliberately **not** `qs.Haseen.Theme`: that pulls in
 // Config, Paths and the plugin registry, all of which read the logged-in
 // user's files, and the greeter runs as `greeter` with none of them. A login

@@ -326,7 +326,7 @@ capture env HASEEN_SYSROOT="$NONE" haseen setup sshd --dry-run
 assert_status "sshd with no firewall" 0 "$STATUS"
 assert_not_contains "sshd with no firewall: no rule" "$OUTPUT" "ufw"
 
-# --- the mobile layer tags its rules and honours a scope ----------------------
+# --- the mobile layer tags its rules and honors a scope ----------------------
 sandbox firewall-mobile
 mobile_apply() { capture env HASEEN_SYSROOT="$FIXTURES/mobile-plain" DRY_RUN=true bash -c 'source "$HASEEN_PATH/lib/layers.sh"; layer_run_apply mobile'; }
 mobile_apply

@@ -1,7 +1,7 @@
 # UPSTREAM — haseen.settings
 
 `haseen.settings` is a port of the plugin manager of **shell-settings**, MIT,
-Copyright (c) AyushKr2003. `LICENSE` here is the upstream licence, unchanged.
+Copyright (c) AyushKr2003. `LICENSE` here is the upstream license, unchanged.
 
 | | |
 |---|---|

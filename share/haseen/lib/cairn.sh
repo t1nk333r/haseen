@@ -53,7 +53,7 @@ cairn_version_gt() {
 # (RSA) and 3 (ECDSA), each with its public_key in field 1, and the signed
 # header data in field 10000, whose field 1 is the 16-byte crx_id. Chromium
 # derives an extension's ID from the SHA-256 of its key: the first 16 bytes
-# in hex, 0-f spelt a-p. Helium verifies the signatures when it installs;
+# in hex, 0-f spelled a-p. Helium verifies the signatures when it installs;
 # this check makes sure the file is Cairn before haseen points Helium at it.
 
 # _crx_varint — read a varint at P in H; sets V, advances P.

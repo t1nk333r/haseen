@@ -5,7 +5,7 @@
 - **Priority**: P1
 - **Effort**: XS
 - **Risk**: LOW. The card grows by under one pixel on each side it rounds;
-  its padding, font, colours and position do not change.
+  its padding, font, colors and position do not change.
 - **Depends on**: 079 (haseen.osd), 117 (Omarchy's OSD card)
 - **Category**: shell
 - **Planned at**: 2026-10-27
@@ -42,7 +42,7 @@ loses the right edge of the border, either entirely (English) or partly
 (Arabic, whose border is thinner on the right than on the left).
 
 The renderer is the condition. A test shell using the same `CardWindow.qml`
-and the GPU scene graph drew every border, centred or not, fresh or resized.
+and the GPU scene graph drew every border, centered or not, fresh or resized.
 With the `QT_QUICK_BACKEND = software` pragma added, the current file lost
 the English right border again.
 

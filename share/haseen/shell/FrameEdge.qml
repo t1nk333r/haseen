@@ -3,7 +3,7 @@ import Quickshell
 import Quickshell.Wayland
 import qs.Haseen
 
-// One thin frame strip along a screen edge: draws the frame colour, reserves
+// One thin frame strip along a screen edge: draws the frame color, reserves
 // its thickness, takes no input.
 PanelWindow {
     id: root

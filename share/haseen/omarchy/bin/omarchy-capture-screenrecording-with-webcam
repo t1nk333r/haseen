@@ -17,7 +17,7 @@ Usage: omarchy-capture-screenrecording-with-webcam [--dry-run]
 
 Starts haseen capture screenrecord --desktop-audio --microphone with the
 chosen webcam's overlay. Exits 1 when there is no webcam or the pick is
-cancelled.
+canceled.
 EOF
 }
 parse_common_flags "$@"

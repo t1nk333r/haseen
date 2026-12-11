@@ -75,7 +75,7 @@ plugin and `bin/haseen-sidecar`'s protocol code do not change.
 
 `core/sidecar/` with its own `Cargo.toml` and `Cargo.lock`.
 
-- wootingd is vendored with "behaviour unchanged" and has its own lock file
+- wootingd is vendored with "behavior unchanged" and has its own lock file
   and `[profile.release]` (`core/wootingd/Cargo.toml`). A workspace moves
   profiles and the lock to the workspace root, which rewrites both.
 - `tests/test-wootingd.sh:52-56` asserts wootingd's exact tracked files and
@@ -131,7 +131,7 @@ core/sidecar/
 `proto.rs` keeps the DMS attribution header from `proto.go` (Avenge Media
 LLC, MIT), and `NOTICE.md:36` changes its path in phase 2.
 
-The behaviour each module must keep follows. Where a rule looks odd it is
+The behavior each module must keep follows. Where a rule looks odd it is
 still the rule: the parity test compares against Go.
 
 #### main.rs (`cmd/haseen-sidecar/main.go`, 108 lines)
@@ -348,11 +348,11 @@ Reasons, verbatim: `nobody subscribed`, `the theme asks for no wipe`,
 `Hyprland refused the frame: <first line>`.
 
 - **theme.rs**: read `<state>/current/theme/colors.toml`; keys
-  `border_wipe` (colours separated by spaces) and `border_wipe_seconds`;
+  `border_wipe` (colors separated by spaces) and `border_wipe_seconds`;
   values trimmed of spaces and quotes; a missing file is an empty theme. A
-  colour is `rgba(` + 8 hex + `)`, `rgb(` + 6 hex + `)` or `0x` + 8 hex,
-  else the error `border_wipe: a colour is not rgba(RRGGBBAA), rgb(RRGGBB)
-  or 0xAARRGGBB`. The theme wants a wipe with two or more colours and
+  color is `rgba(` + 8 hex + `)`, `rgb(` + 6 hex + `)` or `0x` + 8 hex,
+  else the error `border_wipe: a color is not rgba(RRGGBBAA), rgb(RRGGBB)
+  or 0xAARRGGBB`. The theme wants a wipe with two or more colors and
   seconds above 0. Both patterns are matched by hand; no regex crate.
 - **frame.rs**: frames per turn = min(360, turn / shortest frame), at least
   1; interval = turn / frames; the angle in tenths of a degree is
@@ -495,13 +495,13 @@ the same lines and compares what comes back.
 - Fixtures cover: an empty root (`cpu` -1, `mem` null, `gpus` null); an AMD
   card; Intel `rc6`; Intel `freq`; `xe`; two cards with `boot_vga`; a mount
   with an escaped space; a process whose command holds `<`, `&` and a
-  parenthesis in its name; an unlabelled hwmon driver.
+  parenthesis in its name; an unlabeled hwmon driver.
 - Protocol cases: bad JSON, a wrong-typed id, `null`, an empty line,
   unknown method and stream, id 0, unsubscribe with and without a stream,
   `intervalMs` of 0, negative and a string, `processes` as a string,
   `capabilities`, `status`, `shutdown`.
-- Border wipe without Hyprland: no theme (`off`), a theme with two colours
-  and 36 s (`waiting`, `secondsPerTurn` printed as `36`), a bad colour
+- Border wipe without Hyprland: no theme (`off`), a theme with two colors
+  and 36 s (`waiting`, `secondsPerTurn` printed as `36`), a bad color
   (`colors.toml: …`). The loop itself against a fake Hyprland is the Rust
   integration tests' job.
 - Flags and exits: `-capabilities`, `--capabilities`, `-version`, a second
@@ -668,7 +668,7 @@ Recommended, with the trade-off stated for the owner (Open questions, Q6).
    files.
 2. `core/palette/` with its own lock: decoders for the four formats and
    SHA-256 from crates under MIT or Apache-2.0, default features off, the
-   closure listed in the plan with each licence and a `NOTICE.md` row for
+   closure listed in the plan with each license and a `NOTICE.md` row for
    the omacom/aether port (`NOTICE.md:39`). Same flags (`--light`,
    `--mode`, `--json`, `--version`), the same header limits (20000 px a
    side, 200 M pixels), the same cache path and atomic write.
@@ -779,7 +779,7 @@ checked that review and probed what it missed. Fixed before the merge:
 - **Connect with no timeout** (Sonnet 1, medium). A Hyprland alive but not
   accepting (a full backlog) blocked the wipe thread in `connect(2)` for
   good, so it handled no subscribe, unsubscribe or event. Go set the send
-  timeout before connecting and dialled the event socket with a 2 s limit.
+  timeout before connecting and dialed the event socket with a 2 s limit.
   `hypr::connect_within` now does the same for both sockets (test
   `a_full_backlog_times_out`).
 - **The ticker fired twice after a stall** (Sonnet 2). Now one step to the
@@ -840,7 +840,7 @@ musl, Q6 is port the palette (phase 3), Q7 accepts the three differences.
 The rest were not asked again and keep this plan's recommendation: Q3 the
 release stays a local script; Q4 `libc` stays the one dependency; Q5 no
 `rust-version` (a cargo build that fails now fetches the release, which is
-what an old compiler needs); Q8 and Q9 keep Go's behaviour; Q10 was moot
+what an old compiler needs); Q8 and Q9 keep Go's behavior; Q10 was moot
 (PR #126 merged first; merging main brought its `server.go` change and
 `server_test.go`, and both went with the Go server: the Rust
 daemon has one sampler thread, and `concurrent_subscribers` plus
@@ -952,7 +952,7 @@ above, this section is right.
 
 - **No dependencies, and no tolerance.** PR 3 planned decoder crates and a
   one-step tolerance for JPEG and lossy WebP. Both went, for one reason:
-  the palette is not stable under small changes. Grey pixels' OKLab
+  the palette is not stable under small changes. Gray pixels' OKLab
   residues decide their hues, and median cut splits on ties, so a one-bit
   difference in a cube root, or a chroma sample upsampled where Go left it
   subsampled, can move a palette entry by far more than one step. Go's
@@ -983,18 +983,18 @@ above, this section is right.
   `generate.py`, 94,030 bytes with the generator. Every picture is drawn from
   arithmetic; none is a photograph. PNG and GIF are written by hand to
   reach each path Go's decoders treat differently:
-  - PNG: 8- and 16-bit RGB and RGBA, grey at 2, 8 and 16 bits, grey with
+  - PNG: 8- and 16-bit RGB and RGBA, gray at 2, 8 and 16 bits, gray with
     alpha, tRNS, Adam7, paletted at 4 and 8 bits;
   - GIF: global and local tables, interlace, transparency, a frame offset,
     and a second frame that must be ignored.
 
   JPEG and WebP come from Pillow:
-  - JPEG: 4:2:0, 4:2:2, 4:4:4 at odd sizes, grey, progressive, restart
+  - JPEG: 4:2:0, 4:2:2, 4:4:4 at odd sizes, gray, progressive, restart
     markers, CMYK;
-  - WebP: lossy, lossless, a lossless image with few colours, and both with
+  - WebP: lossy, lossless, a lossless image with few colors, and both with
     alpha.
 
-  Three bad files cover one colour, a 30000 px header and a file that is
+  Three bad files cover one color, a 30000 px header and a file that is
   not an image.
 - **Goldens.** `core/palette/tests/golden/` holds what the Go generator
   wrote for the corpus, recorded on amd64 (an FMA CPU) before the Go code
@@ -1150,10 +1150,10 @@ CI change and the corpus script. Fixed:
   the scaler, `math`, `sort.Slice` and the quoting are ported from Go's
   standard library and golang.org/x/image, BSD-3-Clause, and `gomath.rs`
   carries fdlibm (Sun) and Cephes code through Go. `core/palette/LICENSE-GO`
-  holds the BSD licence and both notices, every ported file names it in its
+  holds the BSD license and both notices, every ported file names it in its
   header, the Sun and Cephes notices are kept above the functions they
   cover, NOTICE.md has two new rows (its section now says MIT, BSD-3-Clause
-  and other permissive licences), the binary keeps the licence text, and
+  and other permissive licenses), the binary keeps the license text, and
   the release uploads it as `haseen-palette-LICENSE-GO` and says so in its
   notes. CLAUDE.md names MIT sources to adapt; BSD-3-Clause is compatible
   and is recorded here as adopted for this crate.
@@ -1189,7 +1189,7 @@ CI change and the corpus script. Fixed:
   decoders anyway, and then a crate adds nothing.
 - **A tolerance on JPEG and WebP goldens.** It is not needed once the
   decoders are Go's, and a tolerance would have hidden a real drift in
-  the colour maths.
+  the color math.
 - **A cargo workspace with wootingd.** D1.
 - **`serde` + `serde_json`.** It prints an integral float as `50.0`, which
   breaks `tests/test-sidecar.sh:132` and the status line
@@ -1216,7 +1216,7 @@ CI change and the corpus script. Fixed:
 - **Switching users to Rust in phase 1.** The comparison has to be seen
   passing in CI before anything installs it.
 - **Changing the protocol while porting** (protocol 2, dropping the 500 ms
-  minimum, renaming fields). A port that also changes behaviour cannot be
+  minimum, renaming fields). A port that also changes behavior cannot be
   checked against its original.
 
 ## Verification
@@ -1309,8 +1309,8 @@ comparisons, before the Go code was removed):
 6. **Phase 3.** Port the palette (recommended: it is the only way Go leaves
    CI, lint and the release script) or leave it in Go? Leaving it is
    defensible: it is a one-shot tool with no resident cost, about three
-   thousand lines of colour arithmetic, and the port brings decoder crates
-   and a possible one-level colour shift. If it stays, phases 1 and 2 still
+   thousand lines of color arithmetic, and the port brings decoder crates
+   and a possible one-level color shift. If it stays, phases 1 and 2 still
    stand and the toolchain count stays at two.
 7. **Accepted wire differences.** Two are left after phase 1 (the other two
    were removed, "Phase 1, as built"): idle exit up to 1 s sooner, and with
@@ -1318,7 +1318,7 @@ comparisons, before the Go code was removed):
    where Go's choice is unordered. One is new: a request nested deeper than
    100 levels is `bad json`. All three fine?
 8. **Coalescing** the samples of subscribes that arrive within a few
-   milliseconds: keep Go's behaviour for good (one event each), or allow a
+   milliseconds: keep Go's behavior for good (one event each), or allow a
    follow-up plan to change it?
 9. **The 500 ms minimum interval** stays for compatibility, below §6's 2 s
    floor for shell Timers. Keep, or raise it in a later plan?

@@ -19,7 +19,7 @@ no IME or XCompose seeds, and no picker for wallpapers or images.
 
 ## Decision
 
-Port them as **config and script seeds**: the behaviour, in haseen's existing
+Port them as **config and script seeds**: the behavior, in haseen's existing
 shapes, with no new abstractions. One `NOTICE.md` row per item. Each lands
 independently.
 

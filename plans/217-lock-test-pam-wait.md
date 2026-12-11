@@ -40,7 +40,7 @@ round took longer than that.
 
 - **Retrying the harness on "no answer".** That hides a real hang behind
   a second run; a longer ceiling still fails when PAM never answers.
-- **Removing the PAM round** in favour of calling the service's failure
+- **Removing the PAM round** in favor of calling the service's failure
   path directly. The test exists to show a real PAM refusal reaches the
   view (plan 210).
 

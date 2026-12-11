@@ -2,7 +2,7 @@
 # v4.5.0-rc1 (d38b70c3c, #14705), its values unchanged. MIT, Copyright (c) David
 # Heinemeier Hansson; the palette is adapted from "Starship To Orbit", MIT,
 # Copyright (c) 2026 Erik Johansson (LICENSE beside this file). Its four
-# backgrounds are SpaceX photographs, not covered by either licence: haseen
+# backgrounds are SpaceX photographs, not covered by either license: haseen
 # never ships them, `haseen theme fetch starship` downloads them from Omarchy.
 
 mode = "dark"

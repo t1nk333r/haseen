@@ -107,7 +107,7 @@ make_root() {
     printf '1400\n' >"$drm/card1/gt_max_freq_mhz"
     printf 'DRIVER=xe\n' >"$drm/card2/device/uevent"
     printf '1000\n' >"$drm/card2/device/tile0/gt0/gtidle/idle_residency_ms"
-    # An unlabelled k10temp, which wins over the thermal zone.
+    # An unlabeled k10temp, which wins over the thermal zone.
     mkdir -p "$r/sys/class/hwmon/hwmon0" "$r/sys/class/thermal/thermal_zone0"
     printf 'k10temp\n' >"$r/sys/class/hwmon/hwmon0/name"
     printf '45250\n' >"$r/sys/class/hwmon/hwmon0/temp1_input"
@@ -208,7 +208,7 @@ EOF
     play wipe "$GOLDEN/wipe.script"
     same "the border wipe's states match the Go daemon's" wipe
     assert_contains "the comparison saw the theme's pace" "$(cat "$SANDBOX/wipe")" '"state":"waiting","reason":"Hyprland is not answering","secondsPerTurn":36'
-    assert_contains "and a colour refused" "$(cat "$SANDBOX/wipe")" '"reason":"colors.toml: border_wipe: a colour is not rgba(RRGGBBAA), rgb(RRGGBB) or 0xAARRGGBB"'
+    assert_contains "and a color refused" "$(cat "$SANDBOX/wipe")" '"reason":"colors.toml: border_wipe: a color is not rgba(RRGGBBAA), rgb(RRGGBB) or 0xAARRGGBB"'
 fi
 
 # --- flags, stdout and exits, as the Go daemon's ----------------------------------

@@ -6,7 +6,7 @@
 // from it.
 const { test, eq, Shared, Proton } = require("../harness.js")
 
-test("parseProtonStatus reads the labelled block", () => {
+test("parseProtonStatus reads the labeled block", () => {
   const status = Proton.parseProtonStatus([
     "Status: Connected",
     "Server: NL#42",
@@ -114,7 +114,7 @@ test("protonCountryTargets puts favorites first and filters over name and code",
   eq(Proton.protonCountryTargets(countries, [], "")[0].args, ["--country", "NL"])
 })
 
-test("favoriteCodes normalises and de-duplicates", () => {
+test("favoriteCodes normalizes and de-duplicates", () => {
   eq(Shared.favoriteCodes(" ch , NL ,ch, "), ["CH", "NL"])
   eq(Shared.favoriteCodes(null), [])
 })

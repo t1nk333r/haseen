@@ -2,7 +2,7 @@ import QtQuick
 import qs.Haseen
 import qs.Haseen.Widgets
 
-// @ID@: bar widget. Colours, fonts and spacing come from Theme only (no hex
+// @ID@: bar widget. Colors, fonts and spacing come from Theme only (no hex
 // literals). Prefer events over timers; a Timer under 2 s is not accepted.
 BarButton {
     id: root

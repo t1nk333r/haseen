@@ -6,7 +6,7 @@
 - **Effort**: M
 - **Risk**: LOW-MEDIUM. Per-monitor workspaces change what SUPER + 1..0 reach,
   so they ship off and change nothing until the owner turns them on. The
-  console, the floating step and the four new keys are new behaviour on keys
+  console, the floating step and the four new keys are new behavior on keys
   that were free; the floating mode subscribes to Hyprland events only while
   a workspace floats. All Hyprland code runs in the compositor's Lua, which
   no test here can drive live: it is proven against models of the `hl` calls
@@ -40,7 +40,7 @@ verbatim:
   boot menu", "New binds".
 
 Earlier standing decisions: adopt all Omarchy commands except Apple-hardware
-ones (plan 093); a new built-in plugin or optional behaviour is off by default
+ones (plan 093); a new built-in plugin or optional behavior is off by default
 unless the owner approved it on; no dock, titlebars, video wallpapers, theme
 intros or blur.
 
@@ -127,7 +127,7 @@ send anything.
   Super + Shift + grave, Super + Ctrl + Alt + F, Super + Ctrl + Alt + C or
   Super + Shift + Ctrl + arrows is bound in `binds.lua@eb89999` (Super + Ctrl
   + C is the capture menu, Super + Alt + C the calendar, Super + Alt + F
-  maximise; the HYPER layer is all four modifiers, so Super + Shift + Ctrl is
+  maximize; the HYPER layer is all four modifiers, so Super + Shift + Ctrl is
   distinct); `share/haseen/default/hypr/user/hyprland.lua` binds nothing; and
   `haseen import omarchy` turns the owner's imported `o.bind` lines into
   `haseen.rebind` (`share/haseen/lib/omarchy-import.sh:285`), which unbinds
@@ -198,7 +198,7 @@ send anything.
   149871896. `haseen.workspace_mode({ workspace, mode })` (`:235`): dwindle and
   scrolling are workspace rules as before; floating floats the workspace's
   tiled windows (`:123`), tagged `haseen-mode-floated`, sized min(1100, 64 %)
-  by min(760, 68 %) of the usable area, centred and stepped (`:87`); leaving
+  by min(760, 68 %) of the usable area, centered and stepped (`:87`); leaving
   floating tiles only what the tag claims, never a pinned window (`:141`);
   windows opening, carried in or out, or leaving fullscreen follow the mode
   (`:197`); a floating workspace focuses on click (`:175`). Dropped: the
@@ -376,7 +376,7 @@ shows the same row of numbers, per monitor when that is on.
   and rebinds nothing; enable's events, keys, the silent move and replay
   expressions; blocks across sessions and connectors; reclaim without a swap;
   hot-plug with the merge file; merge order and moves by hand; one monitor;
-  window to monitor with and without a neighbour); the floating mode against a
+  window to monitor with and without a neighbor); the floating mode against a
   fake of its `hl` calls (tiled modes subscribe to nothing; only claimed
   windows tile again; dialogs, fullscreen and pinned windows; opening and
   carrying windows; focus on click and the user's value back; a reload's
@@ -483,7 +483,7 @@ Before the review:
   enables special-workspace animations sees one opened in that window take
   the slide's direction.
 - **Hot-plugging a monitor, a docked laptop with the lid closed, replacing a
-  monitor**: modelled, not done.
+  monitor**: modeled, not done.
 - **The widget on a real bar with Hyprland**: it was loaded in the real
   Quickshell engine without Hyprland (its file watches), not on a bar with
   monitors.
