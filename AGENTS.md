@@ -87,6 +87,10 @@ between parts. The engineering record is `plans/`, indexed by
     installed, haseen's screenshots use it instead and the desktop layer
     does not install `omasnap` (owner, 2026-11-29, plan 202); haseen never
     installs laqta (no package source yet) and never removes Omasnap.
+  - Installed with the desktop layer (owner, 2026-12-12, plan 283): the GUI
+    file manager `nautilus` and its Quick Look previewer `sushi` (select a
+    file, press Space), with a migration for existing machines. yazi stays
+    the folder handler.
   - Screen sharing asks with a previewing picker (owner, 2026-12-09,
     plan 255): the desktop layer installs `hyprland-preview-share-picker`
     (`[omarchy]` only), and `haseen seed user` seeds `~/.config/hypr/xdph.conf`

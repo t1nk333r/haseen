@@ -3,6 +3,7 @@
 # haseen:covers share/haseen/default/hypr/**
 # haseen:covers share/haseen/layers/{base,chaotic,desktop,gaming,omarchy-repo}/**
 # haseen:covers share/haseen/lib/{greeter,layers,packages,preflight}.sh
+# haseen:covers share/haseen/migrations/1797029826-nautilus-sushi.sh
 # haseen:covers tests/fixtures/{desk-arch-hybrid,desk-arch-intel,desk-cachyos-amd}/**
 # haseen:covers tests/fixtures/desk-cachyos-nvidia-dm/**
 # Run through tests/run.sh: it sources tests/lib.sh, whose sandbox moves HOME
@@ -550,3 +551,36 @@ for lookup in absent failed; do
         "$(grep -E '^DRYRUN: .*(pacman|paru|yay) .*(herdr|xdg-terminal-exec|t3code-bin|omasnap|share-picker)' <<<"$OUTPUT" || true)"
     assert_contains "[omarchy] enabled, lookup $lookup: the layer completes" "$OUTPUT" "layer desktop applied"
 done
+
+# --- Nautilus and Sushi (owner, 2026-12-12, plan 283) ---------------------------
+# The desktop layer installs both from the official repos; a migration brings
+# them to machines whose desktop layer was applied before, and leaves an
+# installed pair or a machine without the layer alone.
+sandbox desk-nautilus
+desktop_dry "$FIXTURES/desk-cachyos-amd"
+assert_status "nautilus: the desktop applies" 0 "$STATUS"
+assert_contains "nautilus: Nautilus and Sushi come from the repos" \
+    "$(grep '^DRYRUN: sudo pacman -S --needed ' <<<"$OUTPUT")" " papers nautilus sushi "
+mroot="$SANDBOX/m"
+cp -a "$FIXTURES/desk-cachyos-amd/." "$mroot/"
+mkdir -p "$mroot/var/lib/haseen/layers" "$mroot/var/lib/pacman/local"
+printf 'version=0.1\napplied=2026-12-01T00:00:00Z\n' >"$mroot/var/lib/haseen/layers/desktop"
+nautilus_migrate() {
+    capture env DRY_RUN=true HASEEN_SYSROOT="$mroot" HASEEN_MIGRATION=1797029826-nautilus-sushi.sh \
+        bash -Eeuo pipefail "$HASEEN_PATH/migrations/1797029826-nautilus-sushi.sh"
+}
+nautilus_migrate
+assert_status "nautilus migration: plans" 0 "$STATUS"
+assert_dry_pure "nautilus migration" "$OUTPUT"
+assert_eq "nautilus migration: both, from the repos, and nothing else" \
+    "DRYRUN: sudo pacman -S --needed nautilus sushi" "$OUTPUT"
+mkdir -p "$mroot/var/lib/pacman/local/nautilus-51.2-1"
+nautilus_migrate
+assert_eq "nautilus migration: Nautilus installed, only Sushi is added" \
+    "0 DRYRUN: sudo pacman -S --needed sushi" "$STATUS $OUTPUT"
+mkdir -p "$mroot/var/lib/pacman/local/sushi-51.2-1"
+nautilus_migrate
+assert_eq "nautilus migration: both installed, nothing to do" "0 " "$STATUS $OUTPUT"
+rm -r "$mroot/var/lib/pacman/local/"{nautilus,sushi}-51.2-1 "$mroot/var/lib/haseen/layers/desktop"
+nautilus_migrate
+assert_eq "nautilus migration: without the desktop layer, nothing to do" "0 " "$STATUS $OUTPUT"
