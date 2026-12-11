@@ -764,9 +764,11 @@ locale (`LANG`), other apps and terminal output are left alone, and
   months as the `Qt.formatDate` and `Qt.formatDateTime` calls it replaced
   did; `I18n.locale` is the session's `Qt.locale()`).
 - **Fonts.** The base layer's `noto-fonts` (official repositories) carries
-  Noto Sans Arabic and its UI cut, Naskh and Kufi; the theme's fontconfig
-  lists them after the theme's Latin family (plan 047), so Arabic text in the
-  shell falls back to them.
+  Noto Sans Arabic and its UI cut, Naskh and Kufi, and the desktop layer adds
+  Vazirmatn (`aur:vazirmatn-fonts`, prebuilt in Chaotic-AUR). The theme's
+  fontconfig lists them after the theme's Latin family (plan 047): the
+  interface (sans-serif, monospace, the CSS system stacks) takes Vazirmatn
+  first, then Noto Sans Arabic; reading text (serif) takes Naskh (plan 271).
 
 ## 6. Resource rules (enforced in review)
 

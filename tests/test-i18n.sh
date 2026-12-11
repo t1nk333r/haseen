@@ -2,7 +2,7 @@
 # haseen:covers tools/i18n.py share/haseen/i18n/** share/haseen/lib/i18n.sh bin/haseen-language
 # haseen:covers share/haseen/shell/** share/haseen/default/menu.jsonc share/haseen/default/catalog.json
 # haseen:covers share/haseen/default/hypr/*.lua share/haseen/lib/{gestures,settings}.sh bin/**
-# haseen:covers share/haseen/layers/base/packages.txt share/haseen/themed/fonts.conf.tpl
+# haseen:covers share/haseen/layers/{base,desktop}/packages.txt share/haseen/themed/fonts.conf.tpl
 # Run through tests/run.sh: it sources tests/lib.sh, whose sandbox moves HOME
 # off the live machine. Run directly, the fixtures land in the real ~/.config.
 [[ -v TESTS_RUN ]] || { echo "run it as: tests/run.sh ${BASH_SOURCE[0]}" >&2; return 2 2>/dev/null || exit 2; }
@@ -78,10 +78,24 @@ rm -rf "$fake"
 
 # --- fonts -------------------------------------------------------------------------
 # Inter and the Nerd fonts carry no Arabic: the base layer's noto-fonts does
-# (Noto Sans Arabic, Naskh, Kufi and their UI cuts), and the theme's
-# fontconfig lists it after the theme's family (plan 047).
+# (Noto Sans Arabic, Naskh, Kufi and their UI cuts) and the desktop layer's
+# Vazirmatn does, and the theme's fontconfig lists them after the theme's
+# family (plans 047, 271).
 assert_contains "base installs noto-fonts" "$(grep -E '^noto-fonts\b' "$HASEEN_PATH/layers/base/packages.txt")" "noto-fonts"
 assert_contains "sans falls back to Noto Sans Arabic" "$(cat "$HASEEN_PATH/themed/fonts.conf.tpl")" "<string>Noto Sans Arabic</string>"
+# The interface's Arabic is Vazirmatn, reading text keeps Naskh (plan 271):
+# each generic's Arabic faces, in order, as the template lists them.
+arabic_faces() {
+    awk -v want="$1" '
+        /<test name="family"/ { cur = ($0 ~ "<string>" want "</string>") }
+        /<\/match>/ { if (cur) exit; cur = 0 }
+        cur && /<string>(Vazirmatn|Noto (Sans|Naskh) Arabic)<\/string>/ { gsub(/ *<\/?string>/, ""); printf "%s|", $0 }
+    ' "$HASEEN_PATH/themed/fonts.conf.tpl"
+}
+assert_eq "sans: Vazirmatn, then Noto Sans Arabic" "Vazirmatn|Noto Sans Arabic|Noto Naskh Arabic|" "$(arabic_faces sans-serif)"
+assert_eq "mono: Vazirmatn, then Noto Sans Arabic" "Vazirmatn|Noto Sans Arabic|Noto Naskh Arabic|" "$(arabic_faces monospace)"
+assert_eq "serif: Naskh, no Vazirmatn" "Noto Naskh Arabic|Noto Sans Arabic|" "$(arabic_faces serif)"
+assert_contains "desktop installs Vazirmatn by the source order" "$(grep -E '^aur:vazirmatn-fonts\b' "$HASEEN_PATH/layers/desktop/packages.txt")" "vazirmatn-fonts"
 
 # --- bash: notifications ----------------------------------------------------------
 cfg="$XDG_CONFIG_HOME/haseen"
