@@ -98,7 +98,10 @@ Scope {
     }
 
     function begin(from: string, to: string): string {
-        const picked = Transition.pick(settings.transition, lastEffect, Math.random());
+        // shell.qml defaults QT_QUICK_BACKEND to software; a GPU scene graph
+        // is the user's override (plan 270), as Compat/DmsHost.qml reads it.
+        const software = Quickshell.env("QT_QUICK_BACKEND") === "software";
+        const picked = Transition.pick(settings.transition, lastEffect, Math.random(), software);
         let why = Transition.skipReason({
             effect: picked,
             oldPath: from,

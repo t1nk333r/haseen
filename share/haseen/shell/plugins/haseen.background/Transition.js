@@ -28,12 +28,21 @@ function durationMs(value, effect) {
     return Math.round(Math.min(MAX_MS, Math.max(MIN_MS, n)));
 }
 
-// The effect for one change. auto is Omarchy's wipe (plan 223), on every
-// renderer; contagion and outline, which took turns under auto before, stay
-// one setting away. previous and rand are kept for callers and tests.
-function pick(value, previous, rand) {
+// The effect for one change. auto takes turns between contagion and outline,
+// the first at random (plan 161), on a GPU scene graph. On the software
+// renderer, where those two are only a crossfade, auto is Omarchy's wipe
+// (plan 223), which draws there (plan 270). A fixed setting stays.
+function pick(value, previous, rand, software) {
     const s = setting(value);
-    return s === "auto" ? "omarchy" : s;
+    if (s !== "auto")
+        return s;
+    if (software)
+        return "omarchy";
+    if (previous === "contagion")
+        return "outline";
+    if (previous === "outline")
+        return "contagion";
+    return rand < 0.5 ? "contagion" : "outline";
 }
 
 // Whether the effect is drawn by the shader. Only contagion and outline are,
