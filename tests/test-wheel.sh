@@ -2,6 +2,7 @@
 # haseen:covers share/haseen/shell/Haseen/Widgets/{BarButton,TrackBar}.qml
 # haseen:covers share/haseen/shell/plugins/haseen.audio/VolumeRow.qml
 # haseen:covers share/haseen/shell/plugins/haseen.calendar/Panel.qml
+# haseen:covers share/haseen/shell/plugins/haseen.menu/Panel.qml
 # haseen:covers share/haseen/shell/plugins/haseen.prayers/PrayerSlider.qml
 # haseen:covers share/haseen/shell/plugins/haseen.workspaces/Widget.qml
 # Run through tests/run.sh: it sources tests/lib.sh, whose sandbox moves HOME
@@ -18,12 +19,14 @@
 SHELL_DIR="$HASEEN_PATH/shell"
 
 # --- every wheel handler accumulates -----------------------------------------
-# The tray forwards the raw delta to the item (StatusNotifierItem.scroll) and
-# Compat hosts Omarchy's and DMS's own widgets: neither steps by itself.
+# The tray forwards the raw delta to the item (StatusNotifierItem.scroll),
+# the menu scrolls its list by pixels, three rows a notch (plan 223), and
+# Compat hosts Omarchy's and DMS's own widgets: none of them steps by itself.
 handlers="$(cd "$SHELL_DIR" && grep -rlE 'on[Ww]heel' --include='*.qml' . | grep -v '^\./Compat/' | sort)"
 for f in $handlers; do
     grep -q 'angleDelta\.y' "$SHELL_DIR/$f" || continue
     [[ $f == ./plugins/haseen.tray/TrayItem.qml ]] && continue
+    [[ $f == ./plugins/haseen.menu/Panel.qml ]] && continue
     assert_contains "${f#./}: the wheel adds deltas up before it steps" "$(cat "$SHELL_DIR/$f")" "heelDelta += event.angleDelta.y"
 done
 assert_eq "no wheel handler steps on the sign of one event" "" \
