@@ -1,0 +1,44 @@
+/* haseen console (plan 275). The look follows the owner's mockup: cards, a
+   muted label column, pill tags. Colors come from the variables below,
+   light and dark; nothing else names a color. */
+:root {
+  --background: #fafafa; --foreground: #1c1c1f; --card: #ffffff;
+  --border: #e3e3e8; --muted-foreground: #6b6b76;
+  --success: #1f8a4c; --warning: #a86200; --destructive: #c0352b; --info: #2f6fbf;
+  --radius: 10px;
+  --font-sans: system-ui, sans-serif; --font-mono: ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #141417; --foreground: #ececf1; --card: #1c1c21;
+    --border: #2e2e36; --muted-foreground: #9a9aa6;
+    --success: #4cc38a; --warning: #e5a54b; --destructive: #f07167; --info: #6aa7ff;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--background); color: var(--foreground); font-family: var(--font-sans); }
+.app { max-width: 960px; margin: 0 auto; padding: 16px; }
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.brand { font-weight: 700; font-size: 15px; margin-right: auto; display: flex; align-items: center; gap: 6px; }
+.brand small { font-family: var(--font-mono); font-weight: 400; color: var(--muted-foreground); font-size: 11px; }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 4px 10px; border: 1px solid var(--border); border-radius: 999px; }
+.chip.ok { color: var(--success); }
+.dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+.card.wide { grid-column: 1 / -1; }
+.card h2 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted-foreground); font-weight: 600; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; border-top: 1px solid var(--border); font-size: 13px; }
+.row:first-of-type { border-top: none; }
+.mono { font-family: var(--font-mono); font-size: 12px; }
+.muted { color: var(--muted-foreground); }
+.hint { font-size: 12px; color: var(--muted-foreground); margin-top: 8px; }
+.tag { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); white-space: nowrap; }
+.tag.ok { color: var(--success); }
+.tag.warn { color: var(--warning); }
+.tag.no { color: var(--destructive); }
+.tag.def { color: var(--info); }
+.timeline { list-style: none; margin: 0; padding: 0; }
+.timeline li { display: grid; grid-template-columns: 170px 110px 70px 1fr; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--border); font-size: 13px; }
+.timeline li:first-child { border-top: none; }
+@media (max-width: 600px) { .timeline li { grid-template-columns: 1fr 1fr; } }

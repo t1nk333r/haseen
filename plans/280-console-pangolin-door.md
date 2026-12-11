@@ -16,7 +16,7 @@
 - `haseen console door pangolin` installs newt as a system unit on this
   machine (owner, 2026-12-11, decision 6: one connector per machine). It
   writes the site and the private resource blueprint for
-  `console-<host>.<edge domain>`, with the upstream at `127.0.0.1`, granted to
+  `console-<host>.<edge domain>`, with the upstream at `127.0.0.1:8743`, granted to
   the claimed owner's user only. The domain, organization and overlay range
   come from config. None of them are in the repository.
 - Reusing the LAN's shared sites is rejected. It needs a LAN listener and an

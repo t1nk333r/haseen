@@ -5,9 +5,12 @@
 /share/haseen/sidecar/haseen-sidecar
 /share/haseen/sidecar/haseen-palette
 /share/haseen/sidecar/wootingd
+/share/haseen/sidecar/haseen-console
+/share/haseen/sidecar/haseen-console-helper
 # A cargo build run inside a crate (the build script and tests build outside)
 /core/sidecar/target/
 /core/palette/target/
+/core/console/target/
 /tools/vptr/vptr
 /tools/vptr/wlr-virtual-pointer-unstable-v1-client-protocol.h
 /tools/vptr/wlr-virtual-pointer-unstable-v1-protocol.c

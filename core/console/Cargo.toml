@@ -1,0 +1,34 @@
+[package]
+name = "haseen-console"
+version = "0.1.0"
+edition = "2021"
+description = "haseen console: an owner-only web console and its root helper (plan 275)"
+license = "MIT"
+# No rust-version, as the other crates in core/: built and tested with Arch's
+# rust (1.100 when it was written).
+
+# Two binaries share this crate. haseen-console-helper (root) needs only libc
+# and serde_json: one request per connection over a unix socket. haseen-console
+# (unprivileged) serves HTTP, so it takes tokio and hyper rather than a
+# hand-written parser: an HTTP server that faces a browser is the wrong place
+# to save dependencies (plan 275, "Phase 0"). Everything is pure Rust, so the
+# release builds static musl binaries as it does for the sidecar.
+[lib]
+name = "console"
+path = "src/lib.rs"
+
+[dependencies]
+bytes = "1"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+libc = "0.2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "net", "rt", "signal", "sync", "time"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"
+strip = true

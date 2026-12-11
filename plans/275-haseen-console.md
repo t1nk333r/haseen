@@ -16,7 +16,8 @@
 - **Category**: distribution, security
 - **Planned at**: 2026-12-10 (research and design, the owner's private notes)
   and 2026-12-11 (imported here; decisions 3 and 6 answered)
-- **State**: PLANNED 2026-12-11 (nothing built or installed)
+- **State**: IN PROGRESS 2026-12-12 (Phase 0, part 1 of 5: the skeleton;
+  `tests/test-console.sh` 72/72, the crate's 19 unit and 8 binary tests)
 
 ## Decisions (owner)
 
@@ -227,6 +228,103 @@ Tests:
   `tailscale` (plan 159).
 - A golden test checks that the helper's sshd drop-in equals the bash one.
 - Each change runs only the affected tests (`tests/run.sh --affected`).
+
+## Phase 0 progress
+
+The owner said "start" on 2026-12-12. Phase 0 lands in five parts, one pull
+request each, so each security piece is reviewed on its own:
+
+| Part | What | State |
+|---|---|---|
+| 1 | The skeleton: `core/console` with both binaries, the `console` layer, the three units, `haseen console status`, the build, release and CI wiring | this change |
+| 2 | The claim (`sudo haseen console claim`), passkeys and sessions on the loopback door | next |
+| 3 | The Tailscale door: whois, the self-node check, HTTPS | |
+| 4 | The Pangolin door: loopback peer, owner id, overlay check, passkey at login | |
+| 5 | The default layer (`DEFAULT_LAYERS`, `CLAUDE.md`, `AGENTS.md`), the migration and the lab acceptance in "Done when" | |
+
+### Part 1: what is built
+
+- `core/console/src/bin/haseen-console-helper.rs`, the root half. It reads
+  one JSON request line (64 KiB at most, 5 s to send it) per connection, one
+  connection at a time, and asks the kernel who connected (`SO_PEERCRED`,
+  `core/console/src/sys.rs`) before reading a byte: only root and
+  `haseen-console` may ask. The verb table is `core/console/src/proto.rs`:
+  `status` and `audit.tail` so far, every other name refused by name,
+  unexpected arguments refused (`deny_unknown_fields`, per-verb key lists).
+  Changes and every refusal go to `/var/lib/haseen-console/audit.jsonl`
+  (0600, moved to `.1` at 8 MiB); reads do not, or the dashboard's page loads
+  would bury what matters. A connection that closes without a byte is a
+  probe, not a request, and is not recorded.
+- `core/console/src/bin/haseen-console.rs`, the web half: hyper on a
+  one-thread tokio runtime, 32 connections at most, a 10 s header timeout and
+  a 120 s cap per connection. It refuses to start on an address that is not
+  loopback. Every request passes `web::admit` first (`core/console/src/web.rs`):
+  a loopback peer, a Host of the listen address or `localhost` with its port
+  (DNS rebinding), and GET or HEAD only. Every answer, refusals included,
+  carries a CSP that allows no script, `frame-ancestors 'none'`, `nosniff`,
+  `no-referrer`, COOP/CORP `same-origin` and `no-store`. The dashboard is
+  server-rendered with every helper value escaped.
+- The units (`share/haseen/systemd/system/haseen-console*`): the socket is
+  0660 root:haseen-console. The helper has no capabilities, no network
+  (`PrivateNetwork=yes`, `IPAddressDeny=any`, `AF_UNIX` only), a read-only
+  system and `@system-service` minus `@privileged @resources`; each later
+  verb widens it by exactly what it needs. The web half runs as
+  `haseen-console` with `IPAddressAllow=localhost` and `IPAddressDeny=any`,
+  so "no network listener" holds twice. `systemd-analyze verify` is clean.
+- The layer (`share/haseen/layers/console/layer.sh`, `share/haseen/lib/console.sh`):
+  the sysusers file, the units rendered with the tree's binaries quoted for
+  systemd (as wootingd's unit, plan 099), the socket and web half enabled.
+  `layer_remove` keeps the audit log, the claim and the user. It is not a
+  default layer yet (part 5).
+
+### Part 1: decisions and rejected options
+
+- **hyper and tokio for the web half**, not a hand-written HTTP parser (the
+  sidecar's one-dependency rule, plan 167, is right for a sampler, wrong for
+  a server that faces a browser), not axum (routing the console does not
+  need) and not tiny_http (no release since 2022). The helper uses only libc
+  and serde_json. The test pins the dependency list, so a new one is a
+  decision recorded here.
+- **The console builds in every `tools/build-sidecar.sh` run** and is
+  downloaded where it cannot be built, in a download of its own: every
+  release before the console's lacks its binaries, and a shared download
+  would have stopped the sidecar and the palette from installing
+  (`tests/test-console.sh`, "a release without the console still installs").
+  `HASEEN_BUILD_CONSOLE=0` leaves it out; the other build tests set it.
+- **amd64 only** in the release (`tools/release-sidecar.sh`): haseen's
+  desktops are x86_64.
+- **Port 8743 on loopback**, and the same port on every door. The plan
+  named 8443, but on luna 8443 is already taken on the tailnet addresses
+  (`ss -ltn`, 2026-12-12), where part 3's door must listen; 8743 is free
+  there and in no IANA entry (`/etc/services`). The Pangolin door's upstream
+  becomes `127.0.0.1:8743`.
+- **Not in the install picker** (`LAYER_PICKABLE=false`) until part 5: the
+  picker numbers every pickable layer, and a half-built console should not
+  be one tick away in a new install.
+- **Passkeys (part 2) need a choice.** webauthn-rs links OpenSSL, which the
+  static musl release cannot carry without vendoring it. To weigh in part 2:
+  vendored OpenSSL, or a narrow ES256-only verifier on RustCrypto's `p256`.
+
+### Part 1: independent review (2026-12-12)
+
+A fresh reviewer, given the code and not these notes, found nine problems,
+none high. Each is fixed in this change unless said otherwise:
+
+| # | Finding | Fix | Evidence |
+|---|---|---|---|
+| 1 | The root unit ran whatever `$HASEEN_PATH` pointed to; from a checkout outside `/home`, any process of the user could swap the helper and get root on the next connection | the layer refuses a binary unless it and every directory above it are root-owned and writable by root only (`console_trusted_binary`), and checks its `--version`; the stand-in variables work only in a fixture tree | `tests/test-console.sh` "a binary in a user's tree is not"; a live dry run refused the worktree's own build |
+| 2 | Refusals rotated the audit log away in about a second (130,000 lines in 0.9 s) | refusals capped at 30 a minute with one counting line, changes never capped, every entry also to the journal, 3 generations kept | `audit::tests::refusals_are_capped_and_counted_changes_are_not`, `rotates_keeping_generations` |
+| 3 | A client sending a byte every 4 s held the one-at-a-time helper (5 s was per read) | one 5 s deadline for the whole request | `helper_drops_a_client_that_trickles` |
+| 4 | Any local user could bind 127.0.0.1:8443 while the console was down and collect part 2's claim code | systemd binds the port (`haseen-console.socket`) from boot and across restarts; the binary takes the passed socket and refuses one that is not loopback | a `systemd-socket-activate` run: loopback served, `0.0.0.0` refused |
+| 5 | `&` and `\` in the binary path were mangled in `ExecStart=` (bash 5.2 `patsub_replacement`) | quoted replacements; a path with a control character is refused | the test's stand-in path holds `"`, `%`, `&` and `\` |
+| 6 | A read error in `audit.tail` spun forever | only non-JSON and non-UTF-8 lines are skipped; other errors end the read | `a_read_error_ends_the_tail` |
+| 7 | Two Host headers (first won) or an absolute-form target passed the Host check | exactly one Host, and an absolute-form target's own host must be allowed too | `web::tests::refuses_other_peers_hosts_and_methods`, the binary test |
+| 8 | 32 idle connections kept the console unavailable | 64 connections, each closed after 30 s | — (a local denial of service; the doors in parts 3 and 4 put identity in front) |
+| 9 | A downloaded helper is trusted as far as the release it came from, and a failed build could leave an older one to be installed | a failed build removes the old pair, and the layer checks the version; **open**: pin each version's console hashes in the tree, or sign the release, before part 5 makes the layer a default | `tests/test-console.sh` "no build and no download removes an older helper" |
+
+Notes for part 2 from the same review: cookies and WebAuthn are not scoped
+by port, so `Sec-Fetch-Site` must be `same-origin` (not `same-site`) and the
+WebAuthn origin check must include the port.
 
 ## Later phases
 

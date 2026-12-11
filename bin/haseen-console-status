@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# haseen:summary Show haseen console's state: binaries, user, units, claim and doors
+# haseen:args [--dry-run]
+#
+# Plan 275. A pure read of the files the console layer installs, as
+# `haseen layer status console` prints them, plus whether the console answers
+# on 127.0.0.1 when this is the live machine.
+set -Eeuo pipefail
+# shellcheck source=../share/haseen/lib/common.sh
+source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
+# shellcheck source=../share/haseen/lib/console.sh
+source "$HASEEN_PATH/lib/console.sh"
+
+usage() {
+    cat <<USAGE
+Usage: haseen console status
+
+Shows the console's binaries, its system user, its three units, whether the
+machine is claimed and which doors are open. Install it with
+'haseen layer apply console'.
+USAGE
+}
+
+parse_common_flags "$@"
+((${#REST[@]} == 0)) || {
+    usage >&2
+    exit 2
+}
+status=0
+console_status_lines || status=$?
+if ! in_sysroot && command -v curl >/dev/null; then
+    if curl -fsS -m 3 -o /dev/null "http://$CONSOLE_LISTEN/healthz" 2>/dev/null; then
+        echo "ok: answering on http://$CONSOLE_LISTEN"
+    elif ((status != 1)); then
+        echo "missing: nothing answers on http://$CONSOLE_LISTEN"
+        status=2
+    fi
+fi
+exit "$status"

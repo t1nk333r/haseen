@@ -22,16 +22,16 @@ CRATE="$REPO/core/wootingd"
 nocargo="$SANDBOX/nocargo"
 mkdir -p "$nocargo"
 for tool in bash env cat dirname readlink mkdir; do ln -s "$(command -v "$tool")" "$nocargo/$tool"; done
-capture env PATH="$nocargo" HASEEN_BUILD_SIDECAR=0 bash "$REPO/tools/build-sidecar.sh" "$SANDBOX/out/haseen-sidecar"
+capture env PATH="$nocargo" HASEEN_BUILD_SIDECAR=0 HASEEN_BUILD_CONSOLE=0 bash "$REPO/tools/build-sidecar.sh" "$SANDBOX/out/haseen-sidecar"
 assert_status "without cargo the build skips wootingd and succeeds" 0 "$STATUS"
 assert_contains "without cargo it says what then does not work" "$OUTPUT" "no cargo; wootingd not built, so haseen.wooting and 'haseen setup wooting' cannot work"
-capture env PATH="$nocargo" HASEEN_BUILD_SIDECAR=0 HASEEN_REQUIRE_CARGO=1 bash "$REPO/tools/build-sidecar.sh" "$SANDBOX/out/haseen-sidecar"
+capture env PATH="$nocargo" HASEEN_BUILD_SIDECAR=0 HASEEN_BUILD_CONSOLE=0 HASEEN_REQUIRE_CARGO=1 bash "$REPO/tools/build-sidecar.sh" "$SANDBOX/out/haseen-sidecar"
 assert_status "HASEEN_REQUIRE_CARGO=1 makes a missing cargo an error" 1 "$STATUS"
 assert_eq "nothing was built" "no" "$([[ -e $SANDBOX/out/wootingd ]] && echo yes || echo no)"
 # rustup's proxy without a toolchain: on PATH, but it does not run.
 printf '#!/bin/sh\nexit 1\n' >"$nocargo/cargo"
 chmod +x "$nocargo/cargo"
-capture env PATH="$nocargo" HASEEN_BUILD_SIDECAR=0 bash "$REPO/tools/build-sidecar.sh" "$SANDBOX/out/haseen-sidecar"
+capture env PATH="$nocargo" HASEEN_BUILD_SIDECAR=0 HASEEN_BUILD_CONSOLE=0 bash "$REPO/tools/build-sidecar.sh" "$SANDBOX/out/haseen-sidecar"
 assert_status "a cargo that does not run skips wootingd too" 0 "$STATUS"
 assert_contains "and says so" "$OUTPUT" "cargo does not run"
 rm -f "$nocargo/cargo"
@@ -57,7 +57,7 @@ assert_eq "no build output in the tracked crate" "./Cargo.lock ./Cargo.toml ./LI
 
 # --- the build into the tree, out of tree ----------------------------------------
 dest="$SANDBOX/tree/sidecar"
-capture env HASEEN_BUILD_SIDECAR=0 "$REPO/tools/build-sidecar.sh" "$dest/haseen-sidecar"
+capture env HASEEN_BUILD_SIDECAR=0 HASEEN_BUILD_CONSOLE=0 "$REPO/tools/build-sidecar.sh" "$dest/haseen-sidecar"
 assert_status "build-sidecar builds wootingd" 0 "$STATUS"
 assert_contains "it says where" "$OUTPUT" "build-sidecar: $dest/wootingd"
 assert_eq "wootingd lands beside haseen-sidecar" yes "$([[ -x $dest/wootingd ]] && echo yes || echo no)"

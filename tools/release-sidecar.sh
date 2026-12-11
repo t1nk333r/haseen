@@ -10,7 +10,9 @@
 # x86_64-unknown-linux-musl aarch64-unknown-linux-musl). Assets are replaced
 # (`--clobber`) on every run: one release per version, re-cut at the same
 # version when a helper changes, and the SHA256SUMS beside them is what the
-# installer checks.
+# installer checks. haseen console's haseen-console and haseen-console-helper
+# (core/console, plan 275) join them for amd64 only: the console is for
+# haseen's x86_64 desktops.
 set -Eeuo pipefail
 
 REPO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
@@ -74,14 +76,24 @@ for arch in amd64 arm64; do
         install -m 0755 "$TMP/target/$target/release/haseen-$crate" "$TMP/haseen-$crate-linux-$arch"
     done
 done
+if ! HASEEN_VERSION="$VERSION" CARGO_TARGET_DIR="$TMP/target" \
+    cargo build --release --locked --quiet --target x86_64-unknown-linux-musl \
+    --manifest-path "$REPO/core/console/Cargo.toml"; then
+    echo "release-sidecar: the x86_64-unknown-linux-musl build of core/console failed (rustup target add x86_64-unknown-linux-musl?)" >&2
+    exit 1
+fi
+for name in haseen-console haseen-console-helper; do
+    install -m 0755 "$TMP/target/x86_64-unknown-linux-musl/release/$name" "$TMP/$name-linux-amd64"
+done
 rm -rf -- "$TMP/target"
 
 # Each helper must at least start and know its version before it is
 # published: amd64 here, arm64 under qemu when this machine has it.
 check_version() { # ARCH RUNNER...
-    local arch="$1" got name
+    local arch="$1" got name names=(haseen-sidecar haseen-palette)
     shift
-    for name in haseen-sidecar haseen-palette; do
+    [[ $arch != amd64 ]] || names+=(haseen-console haseen-console-helper)
+    for name in "${names[@]}"; do
         got="$("$@" "$TMP/$name-linux-$arch" -version 2>&1)" || got="failed: $got"
         if [[ $got != "$VERSION" ]]; then
             echo "release-sidecar: $name-linux-$arch -version said '$got', not $VERSION" >&2
@@ -118,7 +130,7 @@ if $DRY_RUN; then
     exit 0
 fi
 
-NOTES="Prebuilt static haseen-sidecar (core/sidecar/) and haseen-palette (core/palette/), both Rust, for linux/amd64 and linux/arm64, built at $(git -C "$REPO" rev-parse --short HEAD). A machine without the toolchains downloads these when install.sh runs (tools/build-sidecar.sh, plan 127); SHA256SUMS is checked before anything is installed. haseen-palette ports BSD-3-Clause code from Go; its license is haseen-palette-LICENSE-GO."
+NOTES="Prebuilt static haseen-sidecar (core/sidecar/) and haseen-palette (core/palette/), both Rust, for linux/amd64 and linux/arm64, and haseen console's haseen-console and haseen-console-helper (core/console/) for linux/amd64, built at $(git -C "$REPO" rev-parse --short HEAD). A machine without the toolchains downloads these when install.sh runs (tools/build-sidecar.sh, plan 127); SHA256SUMS is checked before anything is installed. haseen-palette ports BSD-3-Clause code from Go; its license is haseen-palette-LICENSE-GO."
 if ! gh release view "$TAG" >/dev/null 2>&1; then
     gh release create "$TAG" \
         --title "haseen-sidecar $VERSION" \

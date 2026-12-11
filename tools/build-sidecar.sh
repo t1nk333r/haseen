@@ -23,9 +23,15 @@
 # work (haseen.wooting, `haseen setup wooting`): it serves one off-by-default
 # plugin, so it never stops an install. HASEEN_REQUIRE_CARGO=1 makes that an
 # error instead.
+# haseen console's two binaries, haseen-console and haseen-console-helper,
+# come from core/console/ (Rust, plan 275) and are fetched the same way where
+# they cannot be built (amd64 only), in a download of their own: a release
+# that does not carry them yet never stops the daemon and the palette from
+# installing. Without them the console layer refuses to apply; nothing else
+# needs them.
 # HASEEN_BUILD_SIDECAR=0 leaves out the daemon and the palette,
 # HASEEN_BUILD_DAEMON=0 the daemon only, HASEEN_BUILD_PALETTE=0 the palette
-# only, HASEEN_BUILD_WOOTINGD=0 wootingd.
+# only, HASEEN_BUILD_WOOTINGD=0 wootingd, HASEEN_BUILD_CONSOLE=0 the console.
 set -Eeuo pipefail
 
 REPO="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
@@ -200,6 +206,37 @@ build_palette() {
 
 # wootingd builds outside the tree: cargo's target directory would otherwise
 # land in core/wootingd/ (a tracked path) and in every copy of the tree.
+# build_console — both console binaries from one cargo build, else the
+# release's (plan 275).
+build_console() {
+    local target why=""
+    if ! command -v cargo >/dev/null; then
+        why="no cargo"
+    elif ! cargo_runs; then
+        why="cargo does not run"
+    else
+        target="${CARGO_TARGET_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/haseen/console-target}"
+        if HASEEN_VERSION="$VERSION" CARGO_TARGET_DIR="$target" \
+            cargo build --release --locked --quiet --manifest-path "$REPO/core/console/Cargo.toml" &&
+            [[ -x $target/release/haseen-console && -x $target/release/haseen-console-helper ]]; then
+            install_asset haseen-console "$target/release/haseen-console"
+            install_asset haseen-console-helper "$target/release/haseen-console-helper"
+            echo "build-sidecar: $OUT_DIR/haseen-console and haseen-console-helper ($VERSION)"
+            return 0
+        fi
+        why="the console's cargo build failed (see above)"
+    fi
+    # No build: an older pair left in the tree must not stay to be installed
+    # and run as root (plan 275's review). A download puts this version's
+    # back; without one the console layer refuses to apply.
+    rm -f -- "$OUT_DIR/haseen-console" "$OUT_DIR/haseen-console-helper"
+    if [[ ${HASEEN_FETCH_SIDECAR:-1} == 0 ]]; then
+        echo "build-sidecar: $why; haseen-console not built" >&2
+        return 0
+    fi
+    fetch_assets "$why" haseen-console haseen-console-helper
+}
+
 wootingd_skipped() {
     echo "build-sidecar: $1; wootingd not built, so haseen.wooting and 'haseen setup wooting' cannot work (pacman -S rust, then run this again)" >&2
     [[ ${HASEEN_REQUIRE_CARGO:-0} != 1 ]]
@@ -237,4 +274,5 @@ if [[ ${HASEEN_BUILD_SIDECAR:-1} != 0 ]]; then
         fetch_assets "$why" "${FETCH[@]}"
     fi
 fi
+[[ ${HASEEN_BUILD_CONSOLE:-1} == 0 ]] || build_console
 [[ ${HASEEN_BUILD_WOOTINGD:-1} == 0 ]] || build_wootingd
