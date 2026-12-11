@@ -1,0 +1,14 @@
+[Unit]
+Description=haseen: keep every agent's usage record fresh
+# Plan 266. Off by default: `haseen agent usage on` enables it, `off`
+# disables it. Five minutes is the refresh an Omarchy agents panel asks for
+# itself (refreshIntervalSec 300).
+
+[Timer]
+OnActiveSec=1min
+OnUnitActiveSec=5min
+AccuracySec=1min
+Unit=haseen-agent-usage-refresh.service
+
+[Install]
+WantedBy=timers.target

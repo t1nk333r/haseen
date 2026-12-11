@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# haseen:summary Keep every agent's usage record fresh in the background (off by default)
+# haseen:args [on|off|status|refresh] [--dry-run]
+#
+# Plan 266. An Omarchy agents panel (Omarchy's own, or a clone such as the
+# owner's t1nk33r.agents) refreshes its records by running
+# $OMARCHY_PATH/bin/omarchy-agent-usage-update. Without Omarchy installed that
+# path is missing, so the panel's Claude, Codex and Fireworks lines stop at
+# whatever an earlier run wrote. haseen's own updater writes the same records
+# to the directory those panels read ($HASEEN_USER_STATE/agents/usage), and
+# this command runs it on a user timer. OMARCHY_PATH stays unset: haseen's
+# Omarchy commands read it as Omarchy's own installed tree (omarchy/lib.sh).
+# Off until turned on, like every background job here; the state is the
+# timer's enable link in timers.target.wants.
+set -Eeuo pipefail
+# shellcheck source=../share/haseen/lib/common.sh
+source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
+
+TIMER=haseen-agent-usage-refresh.timer
+WANTS="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/timers.target.wants/$TIMER"
+
+usage() {
+    cat <<EOF
+Usage: haseen agent usage [on|off|status|refresh] [--dry-run]
+
+"on" refreshes every agent's usage record (Claude, Codex, Fireworks, Grok,
+Kimi and the rest omarchy-agent-usage-update collects) every five minutes in
+the background, for an agents panel that cannot run the updater itself, such
+as an Omarchy agents plugin on a machine without Omarchy. Each run asks the
+providers for fresh limits and reuses recent local scans. "off" stops it.
+"status" prints on or off; "refresh" runs one collection now, as the timer
+does. The records go to $HASEEN_USER_STATE/agents/usage.
+State: the user timer $TIMER (enabled = on).
+EOF
+}
+
+parse_common_flags "$@"
+set -- "${REST[@]}"
+(($# <= 1)) || {
+    usage >&2
+    exit 2
+}
+action=${1:-status}
+is_on() { [[ -L $WANTS ]]; }
+
+case $action in
+status)
+    if is_on; then echo on; else echo off; fi
+    ;;
+refresh)
+    run "$HASEEN_PATH/omarchy/bin/omarchy-agent-usage-update" --limits-only
+    ;;
+on | off)
+    require_not_root
+    verb=enable
+    [[ $action == off ]] && verb=disable
+    run systemctl --user "$verb" --now "$TIMER" ||
+        die "systemctl --user $verb --now $TIMER failed"
+    $DRY_RUN || echo "Agent usage refresh $action"
+    ;;
+*)
+    usage >&2
+    exit 2
+    ;;
+esac
