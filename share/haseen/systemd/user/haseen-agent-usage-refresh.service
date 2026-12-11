@@ -1,0 +1,11 @@
+[Unit]
+Description=haseen: refresh every agent's usage record
+# Plan 266. Started by haseen-agent-usage-refresh.timer, which
+# `haseen agent usage on` enables. Runs omarchy-agent-usage-update
+# --limits-only: fresh limits from each provider, recent local scans reused.
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/env haseen agent usage refresh
+TimeoutStartSec=5min
+Slice=background.slice
