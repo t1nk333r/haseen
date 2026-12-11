@@ -22,6 +22,9 @@ source "$HASEEN_PATH/lib/hardware.sh"
 SI_ROOT=/mnt
 # The default layers install.sh applies (install.sh DEFAULT_LAYERS).
 SI_DEFAULT_LAYERS="base chaotic omarchy-repo desktop theme flatpak shell"
+# The shortest disk passphrase accepted (owner, 2026-12-11, plan 265: was 8).
+# cryptsetup itself sets no minimum here.
+SI_LUKS_MIN=4
 # Answers a config file may carry, and nothing else.
 SI_KEYS=(disk wipe serial hostname username password encrypt luks_passphrase
     timezone keymap locale layers finish localpkgs kernel_params protect)
@@ -112,7 +115,7 @@ si_validate_part() {
 si_check_disk_answers() {
     [[ ${SI[disk]:-} == /dev/* ]] || errs+=("disk must be a /dev path (got '${SI[disk]:-}')")
     case "${SI[encrypt]:-}" in
-    yes) [[ ${#SI[luks_passphrase]} -ge 8 ]] || errs+=("luks_passphrase needs at least 8 characters") ;;
+    yes) [[ ${#SI[luks_passphrase]} -ge $SI_LUKS_MIN ]] || errs+=("luks_passphrase needs at least $SI_LUKS_MIN characters") ;;
     no) ;;
     *) errs+=("encrypt must be yes or no") ;;
     esac
