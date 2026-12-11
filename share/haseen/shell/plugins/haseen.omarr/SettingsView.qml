@@ -176,7 +176,7 @@ Column {
         const draft = {
             kind: formKind,
             name: nameField.text,
-            url: urlField.text,
+            url: Model.withScheme(urlField.text),
             group: Model.normalizeGroup(groupField.text, ""),
             notifyGrab: formNotifyGrab,
             notifyImport: formNotifyImport,

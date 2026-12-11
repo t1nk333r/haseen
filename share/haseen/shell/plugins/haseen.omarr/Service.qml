@@ -50,6 +50,7 @@ Scope {
     property var scanResults: []
     property var credentials: ({})
     property var seenIds: []
+    property string seenWritten: "" // seen.json's text as last read or written
     property var snapshots: []
     property var nowFeed: ({ downloads: [], calendar: [], warnings: [], sessions: [], onDeck: [], recent: [], downloadingCount: 0, downCount: 0 })
     property var qbitReady: ({})
@@ -246,8 +247,14 @@ Scope {
         root.enqueueWrite(root.stateDir, "credentials.json", Model.serializeCredentials(root.credentials), "");
     }
 
+    // The queue drains every 2 s while a download runs or the panel is open;
+    // seen.json is written only when its ids changed since the last write.
     function persistSeen() {
-        root.enqueueWrite(root.stateDir, "seen.json", Model.serializeSeenFile(root.seenIds), "");
+        const text = Model.serializeSeenFile(root.seenIds);
+        if (text === root.seenWritten)
+            return;
+        root.seenWritten = text;
+        root.enqueueWrite(root.stateDir, "seen.json", text, "");
     }
 
     function enqueueWrite(dir, name, text, thenKind) {
@@ -578,17 +585,14 @@ Scope {
     function commitSnapshot(next, service, seedEvents) {
         const prev = root.snapshotMap[next.id] || Model.emptySnapshot(service);
         const events = Model.eventsFromPoll(prev, next, service);
-        const ids = [];
-        for (let i = 0; i < events.length; i++)
-            ids.push(events[i].id);
         if (root.seeding || seedEvents) {
-            root.seenIds = Model.rememberIds(root.seenIds, ids);
+            root.seenIds = Model.rememberIds(root.seenIds, Model.seenEventIds(events));
         } else {
             for (let e = 0; e < events.length; e++) {
                 if (!Model.shouldNotify(events[e], service, root.seenIds))
                     continue;
                 root.sendToast(events[e], service);
-                root.seenIds = Model.rememberIds(root.seenIds, [events[e].id]);
+                root.seenIds = Model.rememberIds(root.seenIds, Model.seenEventIds([events[e]]));
             }
         }
         const map = {};
@@ -746,7 +750,7 @@ Scope {
         if (!service)
             return;
         if (req.kind === "poster") {
-            root.finishArt(req.outputPath, parsed.status >= 200 && parsed.status < 400);
+            root.finishArt(req.outputPath, parsed.status >= 200 && parsed.status < 300);
             return;
         }
         let snap = Model.applyServiceMeta(root.cloneSnap(root.snapshotFor(service)), service);
@@ -1661,6 +1665,11 @@ Scope {
             if (root.detailQueueId === service.id && root.detailQueuePage > 1)
                 root.turnQueuePage(service.id, 0);
         }
+        // The polls ask for page 1 only: a removed, paused or resumed job on a
+        // later page shows its change once that page is asked for again,
+        // behind the command in the queue.
+        if ((service.kind === "sabnzbd" || service.kind === "qbittorrent") && root.detailQueueId === service.id && root.detailQueuePage > 1)
+            root.turnQueuePage(service.id, 0);
         Qt.callLater(root.forcePoll);
     }
 
@@ -1763,6 +1772,7 @@ Scope {
         printErrors: false
         onLoaded: {
             root.seenIds = Model.parseSeenFile(text());
+            root.seenWritten = Model.serializeSeenFile(root.seenIds);
             root.seenLoaded = true;
         }
         onLoadFailed: {

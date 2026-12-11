@@ -126,6 +126,10 @@ Column {
     }
 
     function showTab(id: string): void {
+        // A field that is hidden keeps the keys and swallows the panel's
+        // letters, so leaving SEARCH hands them back.
+        if (id !== "search")
+            releaseField();
         tab = id;
         confirmId = "";
         confirmMedia = "";
@@ -139,10 +143,25 @@ Column {
             searchField.forceActiveFocus();
     }
 
+    // A page of the list shown. Another page of a search is of the query
+    // searched, not of what the field holds since.
     function load(page: int): void {
+        loadQuery(page, tab === "search" ? searchField.text : "");
+    }
+
+    function turnPage(page: int): void {
+        loadQuery(page, tab === "search" ? (browse.query || "") : "");
+    }
+
+    function loadQuery(page: int, query: string): void {
         confirmMedia = "";
         if (service)
-            service.browseSeerr(snapId, tab, tab === "search" ? searchField.text : "", page);
+            service.browseSeerr(snapId, tab, query, page);
+    }
+
+    function releaseField(): void {
+        if (searchField.activeFocus)
+            panel.restoreKeys();
     }
 
     function search(): void {
@@ -165,6 +184,7 @@ Column {
     }
 
     onSnapIdChanged: {
+        releaseField();
         tab = "requests";
         confirmId = "";
         confirmMedia = "";
@@ -311,7 +331,19 @@ Column {
             anchors.verticalCenter: parent.verticalCenter
             placeholderText: I18n.tr("Search movies and series")
             maximumLength: 100
-            onAccepted: root.search()
+            // A key the field does not use would reach the panel's own keys
+            // (Panel.handleKey): Enter would open Seerr in the browser and
+            // close the panel, an arrow move the fleet or leave the detail.
+            // They stay here; Escape still closes the panel.
+            Keys.priority: Keys.AfterItem
+            Keys.onPressed: event => {
+                const key = event.key;
+                if (key === Qt.Key_Return || key === Qt.Key_Enter)
+                    root.search();
+                else if (key !== Qt.Key_Up && key !== Qt.Key_Down && key !== Qt.Key_Left && key !== Qt.Key_Right && key !== Qt.Key_Tab && key !== Qt.Key_Backtab)
+                    return;
+                event.accepted = true;
+            }
         }
 
         OmarrButton {
@@ -416,7 +448,7 @@ Column {
             glyph: I18n.rightToLeft ? "\u{f0054}" : "\u{f004d}"
             tooltipText: I18n.tr("Previous page")
             enabled: root.browse.page > 1 && root.browse.state !== "loading"
-            onClicked: root.load(root.browse.page - 1)
+            onClicked: root.turnPage(root.browse.page - 1)
         }
 
         Text {
@@ -432,7 +464,7 @@ Column {
             glyph: I18n.rightToLeft ? "\u{f004d}" : "\u{f0054}"
             tooltipText: I18n.tr("Next page")
             enabled: root.browse.page < root.browse.pages && root.browse.state !== "loading"
-            onClicked: root.load(root.browse.page + 1)
+            onClicked: root.turnPage(root.browse.page + 1)
         }
     }
 }
