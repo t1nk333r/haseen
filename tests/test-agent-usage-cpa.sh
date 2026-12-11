@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# haseen:covers share/haseen/libexec/agent-usage-cpa
+# haseen:covers share/haseen/libexec/agent-usage-cpa bin/haseen-agent-cpa-key
 # haseen:covers share/haseen/omarchy/bin/omarchy-agent-usage-update
 # haseen:covers share/haseen/shell/plugins/haseen.agents/manifest.json
 # Run through tests/run.sh: it sources tests/lib.sh, whose sandbox moves HOME
@@ -98,3 +98,87 @@ capture env HASEEN_CPA_USAGE_URL="file://$SANDBOX/missing.txt" "$CPA"
 assert_contains "and so is the unreachable message" "$OUTPUT" \
     "تعذّر الوصول إلى المصدّر على file://$SANDBOX/missing.txt"
 rm -f "$HOME/.config/haseen/language"
+
+# --- the management API (plan 269) -------------------------------------------
+# A stub curl answers auth-files from a fixture with fake accounts, as the
+# proxy would for the key "good-key" and refuses any other; it records its
+# arguments and the header it was given on stdin. Every other URL still goes
+# to the real curl, which only reads files here.
+MGMT="https://cpa.example.invalid/v0/management"
+cat >"$SANDBOX/auth-files.json" <<'JSON'
+{"files":[
+ {"label":"one@example.com","name":"claude-one.json","disabled":false,"success":4981,"failed":23,
+  "quota":{"signals":{"Anthropic-Ratelimit-Unified-7d-Utilization":"0.07","Anthropic-Ratelimit-Unified-7d-Reset":"1797332400",
+   "Anthropic-Ratelimit-Unified-5h-Utilization":"0.5","Anthropic-Ratelimit-Unified-5h-Reset":"1797300000",
+   "Anthropic-Ratelimit-Unified-Status":"allowed"}}},
+ {"label":"off@example.com","name":"claude-off.json","disabled":true,"success":0,"failed":0,"quota":{"signals":{}}},
+ {"label":"two@example.com","name":"claude-two.json","disabled":false,"success":29666,"failed":63,
+  "quota":{"signals":{"anthropic-ratelimit-unified-7d-utilization":"0.17","anthropic-ratelimit-unified-7d-reset":"1797202800"}}}
+]}
+JSON
+stub curl "case \"\$*\" in
+*/v0/management/*)
+    printf '%s\\n' \"\$*\" >>'$SANDBOX/curl-args'
+    hdr=\$(cat)
+    out=; prev=; for a in \"\$@\"; do [ \"\$prev\" = -o ] && out=\$a; prev=\$a; done
+    case \"\$*\" in *down.invalid*) printf 000; exit 7 ;; esac
+    if [ \"\$hdr\" = 'Authorization: Bearer good-key' ]; then cp '$SANDBOX/auth-files.json' \"\$out\"; printf 200
+    else : >\"\$out\"; printf 401; fi ;;
+*) exec /usr/bin/curl \"\$@\" ;;
+esac"
+rm -f "$HOME/.config/haseen/shell.json"
+
+capture env -u HASEEN_CPA_USAGE_URL HASEEN_CPA_MANAGEMENT_URL="$MGMT" HASEEN_CPA_MANAGEMENT_KEY=good-key "$CPA"
+assert_status "the management API answers" 0 "$STATUS"
+assert_eq "the row is ready" "true CLIProxyAPI" "$(jq -r '"\(.ready) \(.name)"' <<<"$OUTPUT")"
+assert_eq "enabled accounts and their requests" "Accounts active: 2/3 · requests: 34.6k · failed: 86" \
+    "$(jq -r .usageStatusText <<<"$OUTPUT")"
+assert_eq "every window of every enabled account, fullest first" \
+    "one@example.com · 5h 0.5|two@example.com · 7d 0.17|one@example.com · 7d 0.07" \
+    "$(jq -r '[.limits[] | "\(.label) \(.percent)"] | join("|")' <<<"$OUTPUT")"
+assert_eq "with the provider's reset time" "2026-12-13T23:00:00Z" "$(jq -r '.limits[1].resetsAt' <<<"$OUTPUT")"
+assert_not_contains "a disabled account is left out" "$OUTPUT" "off@example.com"
+assert_eq "only auth-files is asked for, never the usage queue" "" "$(grep -v '/v0/management/auth-files' "$SANDBOX/curl-args" || true)"
+assert_not_contains "and the key is not on curl's command line" "$(cat "$SANDBOX/curl-args")" "good-key"
+
+stub secret-tool '[ "$*" = "lookup haseen-cpa management" ] && printf good-key'
+capture env -u HASEEN_CPA_USAGE_URL HASEEN_CPA_MANAGEMENT_URL="$MGMT/" "$CPA"
+assert_eq "the key comes from the Secret Service" "true" "$(jq -r .ready <<<"$OUTPUT")"
+
+stub secret-tool 'exit 1'
+capture env -u HASEEN_CPA_USAGE_URL HASEEN_CPA_MANAGEMENT_URL="$MGMT" "$CPA"
+assert_status "no key is no failure" 0 "$STATUS"
+assert_eq "it says how to add one" "false|No management key: run haseen agent cpa key set" \
+    "$(jq -r '"\(.ready)|\(.usageStatusText)"' <<<"$OUTPUT")"
+capture env -u HASEEN_CPA_USAGE_URL HASEEN_CPA_MANAGEMENT_URL="$MGMT" HASEEN_CPA_MANAGEMENT_KEY=wrong "$CPA"
+assert_eq "a refused key is named" "Management key refused at $MGMT" "$(jq -r .usageStatusText <<<"$OUTPUT")"
+capture env -u HASEEN_CPA_USAGE_URL HASEEN_CPA_MANAGEMENT_URL="https://down.invalid/v0/management" HASEEN_CPA_MANAGEMENT_KEY=good-key "$CPA"
+assert_eq "an unreachable API is named" "Management API unreachable at https://down.invalid/v0/management" \
+    "$(jq -r .usageStatusText <<<"$OUTPUT")"
+
+capture env HASEEN_CPA_USAGE_URL="file://$SANDBOX/metrics.txt" HASEEN_CPA_MANAGEMENT_URL="$MGMT" HASEEN_CPA_MANAGEMENT_KEY=good-key "$CPA"
+assert_eq "with the exporter too, its totals are the status" "1.5k requests · 1.7M tokens · \$4.75 · 7 errors" \
+    "$(jq -r .usageStatusText <<<"$OUTPUT")"
+assert_eq "and the accounts' windows the limits" "one@example.com · 5h" "$(jq -r '.limits[0].label' <<<"$OUTPUT")"
+
+mkdir -p "$HOME/.config/haseen"
+jq -n --arg url "$MGMT" '{plugins: {"haseen.agents": {settings: {managementUrl: $url}}}}' >"$HOME/.config/haseen/shell.json"
+capture env -u HASEEN_CPA_USAGE_URL HASEEN_CPA_MANAGEMENT_KEY=good-key "$CPA"
+assert_eq "the haseen.agents managementUrl setting is read" "true" "$(jq -r .ready <<<"$OUTPUT")"
+capture env -u HASEEN_CPA_USAGE_URL "$CPA" --dry-run
+assert_eq "a dry run says what it would read" "DRYRUN: read $MGMT/auth-files and write the agents usage record" "$OUTPUT"
+rm -f "$HOME/.config/haseen/shell.json"
+
+# --- haseen agent cpa key ----------------------------------------------------
+capture haseen agent cpa key status
+assert_eq "no key stored" "none" "$OUTPUT"
+stub secret-tool '[ "$1" = lookup ] && printf good-key'
+capture haseen agent cpa key status
+assert_eq "a stored key, never printed" "stored" "$OUTPUT"
+capture haseen agent cpa key set --dry-run </dev/null
+assert_contains "set stores it under haseen-cpa=management" "$OUTPUT" \
+    "DRYRUN: secret-tool store --label=haseen: CLIProxyAPI management key haseen-cpa management"
+capture haseen agent cpa key clear --dry-run
+assert_contains "clear removes it" "$OUTPUT" "DRYRUN: secret-tool clear haseen-cpa management"
+capture haseen agent cpa key sideways
+assert_status "an unknown action is refused" 2 "$STATUS"
