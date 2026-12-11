@@ -285,6 +285,8 @@ Item {
             T.durationMs(0, "omarchy"), T.durationMs(0, "contagion"), T.durationMs(2000, "omarchy")]);
         out("pick", [T.pick("auto", "", 0.2), T.pick("auto", "", 0.8), T.pick("auto", "contagion", 0.2), T.pick("auto", "outline", 0.9),
             T.pick("fade", "contagion", 0.1), T.pick("none", "", 0.1), T.pick("bogus", "outline", 0.1)]);
+        out("pickSoftware", [T.pick("auto", "", 0.2, true), T.pick("auto", "contagion", 0.2, true), T.pick("contagion", "", 0.2, true),
+            T.pick("auto", "omarchy", 0.8, false)]);
         out("shader", [T.drawsWithShader("contagion", false), T.drawsWithShader("outline", false), T.drawsWithShader("fade", false),
             T.drawsWithShader("contagion", true), T.drawsWithShader("outline", true)]);
         const base = { effect: "contagion", oldPath: "/a.png", newPath: "/b.png", reduceMotion: false, context: "" };
@@ -313,7 +315,8 @@ r() { sed -n "s/^.*RESULT $1 //p" <<<"$qml_out"; }
 assert_eq "the setting: one of five, else auto" '["outline","auto","auto","none","omarchy"]' "$(r settings)"
 assert_eq "the duration: the effect's own by default (0.84 s omarchy, 1.8 s the rest), held to 0.4-5 s" \
     '[1800,2000,400,5000,1800,840,1800,2000]' "$(r duration)"
-assert_eq "auto is Omarchy's wipe (plan 223); a fixed effect stays" '["omarchy","omarchy","omarchy","omarchy","fade","none","omarchy"]' "$(r pick)"
+assert_eq "auto takes turns between contagion and outline on a GPU (plan 270); a fixed effect stays" '["contagion","outline","outline","contagion","fade","none","contagion"]' "$(r pick)"
+assert_eq "auto is Omarchy's wipe on the software renderer (plan 223); a fixed effect stays" '["omarchy","omarchy","contagion","outline"]' "$(r pickSoftware)"
 assert_eq "only contagion and outline, only on a GPU, use the shader" '[true,true,false,false,false]' "$(r shader)"
 assert_eq "why a change is instant" '["","off","no old image","no new image","same image","animations off","game",""]' "$(r skip)"
 assert_eq "cover: the texture share a screen shows, as swaybg's fill" \
@@ -410,7 +413,7 @@ QML
         local run
         run="$(mktemp -d "$SANDBOX/run.XXXXXX")"
         chmod 700 "$run"
-        setsid env XDG_RUNTIME_DIR="$run" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software \
+        setsid env XDG_RUNTIME_DIR="$run" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND="${BACKEND:-software}" \
             QT_NO_XDG_DESKTOP_PORTAL=1 FX="$1" MODE="${2:-skips}" timeout -k 5 30 "$QS_BIN" -p "$qsh" >"$SANDBOX/svc.out" 2>&1 &
         local group=$!
         STATUS=0
@@ -424,9 +427,14 @@ QML
     assert_eq "service: a relative path is skipped" '"skip not a path"' "$(s relative)"
     assert_eq "service: a skip leaves it idle" '"idle"' "$(s idleAfterSkip)"
     assert_eq "service: a change starts loading" '"loading"' "$(s begin)"
-    assert_eq "service: auto picks Omarchy's wipe" '"omarchy"' "$(s effect)"
+    assert_eq "service: auto on the software renderer picks Omarchy's wipe" '"omarchy"' "$(s effect)"
     assert_eq "service: images that never draw end at the load bound" '"idle"' "$(s after)"
     assert_eq "service: and it says why" '"too slow to load"' "$(s status)"
+    # The service reads the renderer from QT_QUICK_BACKEND (plan 270); it
+    # draws nothing in this mode, so the GPU setting needs no GL display.
+    BACKEND=rhi svc_run auto
+    assert_eq "service: auto on the GPU scene graph picks contagion or outline" 'ours' \
+        "$(case "$(s effect)" in '"contagion"'|'"outline"') echo ours ;; *) s effect ;; esac)"
     svc_run none
     assert_eq "service: transition none is a cut" '"skip off"' "$(s begin)"
     svc_run fade glue
@@ -538,7 +546,7 @@ QML
         local run
         run="$(mktemp -d "$SANDBOX/run.XXXXXX")"
         chmod 700 "$run"
-        setsid env XDG_RUNTIME_DIR="$run" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software \
+        setsid env XDG_RUNTIME_DIR="$run" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND="${BACKEND:-software}" \
             QT_NO_XDG_DESKTOP_PORTAL=1 timeout -k 5 30 "$QS_BIN" -p "$qsc" >"$SANDBOX/covers.out" 2>&1 &
         local group=$!
         wait "$group" || true
