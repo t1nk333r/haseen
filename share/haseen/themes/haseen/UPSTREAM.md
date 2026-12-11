@@ -10,8 +10,12 @@ derivative of HANCORE's Greek Noir; until plan 066 it shipped as
   - `hyprland.lua`: the owner's "akane" variant. The active border is a clockwise wipe driven by Hyprland's `borderangle` animation; gaps are 5 and rounding is 4.
   - `colors.toml`: `mode = "dark"` added; the header names the theme `haseen`.
 - **Not shipped:**
-  - the backgrounds (the "akane" images have no known licence);
+  - the backgrounds. The "akane" images have no known license. Greek Noir's
+    own `backgrounds/BG1.png`, `BG2.jpg` and `BG3.png` are fetched at runtime
+    instead: `haseen theme fetch haseen` downloads them from the upstream at
+    commit `50152bb`, checked against `share/haseen/layers/theme/upstream-assets.txt`
+    (plan 273). Its `omarchy.png` (Omarchy's logo) is left out;
   - the preview image;
   - the files for apps haseen does not theme: mako, walker, waybar, swayosd, hyprlock, steam, heroic, vencord and cava.
 
-  Put your own backgrounds in `~/.config/haseen/backgrounds/haseen/`. `haseen theme bg next` cycles through them.
+  Put your own backgrounds in `~/.config/haseen/backgrounds/haseen/`; they are listed before the fetched ones. `haseen theme bg next` cycles through them.

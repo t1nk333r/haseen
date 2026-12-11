@@ -238,3 +238,51 @@ mkdir -p "$HOME/.config/haseen"
 printf '{}\n' >"$HOME/.config/haseen/shell.json"
 capture "$REPO/install.sh" --dry-run </dev/null
 assert_contains "an existing shell.json runs the migration" "$OUTPUT" "DRYRUN: run migration $MIGRATION"
+
+# --- Greek Noir's backgrounds (plan 273) --------------------------------------
+# haseen ships no images; `theme fetch` takes Greek Noir's three backgrounds
+# from HANCORE's repository at a pinned commit, never the akane images or
+# Omarchy's logo. The migration starts that fetch only for a user on haseen
+# with no background at all.
+GN_PIN=50152bb8392fae480950e2dae33b10c91035dc56
+GN_MIGRATION=1797012979-haseen-theme-backgrounds.sh
+haseen_sandbox theme-haseen-fetch
+CACHE="$HOME/.cache/haseen/themes"
+upstream="$HASEEN_PATH/layers/theme/upstream-assets.txt"
+assert_contains "the pin is Greek Noir's" "$(cat "$HASEEN_PATH/layers/theme/theme-lib.sh")" \
+    "[haseen]=\"HANCORE-linux/omarchy-greek-noir-theme $GN_PIN\""
+assert_contains "the manifest records the same pin" "$(head -6 "$upstream")" "$GN_PIN"
+assert_eq "three backgrounds hashed, no logo, no akane" \
+    "haseen/backgrounds/BG1.png haseen/backgrounds/BG2.jpg haseen/backgrounds/BG3.png" \
+    "$(awk '!/^#/ && NF == 3 { print $3 }' "$upstream" | tr '\n' ' ' | sed 's/ $//')"
+assert_eq "BG1's hash at the pin" "52e7fa1c4b066c907a49d7b8c1e913a1d43d770c981b1e066450f2689272846a 1565673" \
+    "$(awk '$3 == "haseen/backgrounds/BG1.png" { print $1, $2 }' "$upstream")"
+capture haseen theme fetch haseen --dry-run
+assert_status "fetch haseen --dry-run" 0 "$STATUS"
+assert_contains "Greek Noir's backgrounds come from HANCORE at the pin" "$OUTPUT" \
+    "DRYRUN: fetch https://raw.githubusercontent.com/HANCORE-linux/omarchy-greek-noir-theme/$GN_PIN/backgrounds/BG1.png -> $CACHE/haseen/backgrounds/BG1.png (1565673 bytes"
+assert_eq "three images planned" "3" "$(grep -c '^DRYRUN: fetch' <<<"$OUTPUT")"
+assert_dry_pure "fetch haseen" "$OUTPUT"
+capture haseen theme fetch --all --dry-run
+assert_contains "--all includes haseen" "$OUTPUT" "/$GN_PIN/backgrounds/BG3.png -> $CACHE/haseen/backgrounds/BG3.png"
+assert_contains "--all still includes Omarchy's themes" "$OUTPUT" "/omacom/omarchy/"
+
+# run_gn_migration — the migration with fetching on, as a dry run.
+run_gn_migration() {
+    capture env -u HASEEN_THEME_FETCH DRY_RUN=true HASEEN_MIGRATION="$GN_MIGRATION" \
+        bash -Eeuo pipefail "$HASEEN_PATH/migrations/$GN_MIGRATION"
+}
+haseen theme set haseen >/dev/null 2>&1
+run_gn_migration
+assert_status "migration on haseen, no background" 0 "$STATUS"
+assert_contains "it starts the fetch" "$OUTPUT" "DRYRUN: haseen-theme-fetch --quiet haseen (detached)"
+mkdir -p "$BGS/haseen"
+printf 'jpg' >"$BGS/haseen/mine.jpg"
+run_gn_migration
+assert_status "migration with the user's own image" 0 "$STATUS"
+assert_eq "no download the user did not ask for" "" "$OUTPUT"
+rm -rf "$BGS/haseen"
+haseen theme set gruvbox >/dev/null 2>&1
+run_gn_migration
+assert_status "migration on another theme" 0 "$STATUS"
+assert_eq "another theme is left alone" "" "$OUTPUT"

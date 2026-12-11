@@ -172,12 +172,44 @@ assert_eq "oversize not kept" "" "$(ls -A "$CACHE/gruvbox/backgrounds" 2>/dev/nu
 
 capture haseen theme fetch no-such-theme
 assert_status "unknown theme refused" 1 "$STATUS"
-assert_contains "refusal says why" "$OUTPUT" "not an Omarchy stock theme"
+assert_contains "refusal says why" "$OUTPUT" "not an Omarchy stock theme or haseen's own"
+
+# haseen's own theme comes from its upstream's tree (plan 273):
+# <mirror>/<commit>/<path>, not <mirror>/<commit>/themes/<name>/.
+GN_PIN="$(awk '/^ *\[haseen\]=/ { sub(/"$/, "", $2); print $2 }' "$share/layers/theme/theme-lib.sh")"
+assert_eq "haseen's pin is a commit" "40" "${#GN_PIN}"
+g="$mirror/$GN_PIN"
+mkdir -p "$g/backgrounds"
+img_png "$g/backgrounds/BG1.png" noir
+img_jpg "$g/backgrounds/BG2.jpg" wolf
+grow() { printf '%s %s haseen/%s\n' "$(sha256sum <"$g/$1" | cut -d' ' -f1)" "$(stat -c %s "$g/$1")" "$1"; }
+{
+    echo "# test manifest for $GN_PIN"
+    grow backgrounds/BG1.png
+    grow backgrounds/BG2.jpg
+} >"$share/layers/theme/upstream-assets.txt"
+: >"$SANDBOX/curl.log"
+capture haseen theme fetch haseen
+assert_status "fetch haseen" 0 "$STATUS"
+assert_contains "haseen summary" "$OUTPUT" "haseen: 2 images in $CACHE/haseen (2 fetched, 0 cached)"
+for f in backgrounds/BG1.png backgrounds/BG2.jpg; do
+    assert_eq "fetched haseen $f intact" "$(sha256sum <"$g/$f")" "$(sha256sum <"$CACHE/haseen/$f" 2>/dev/null)"
+done
+assert_eq "haseen requests name its own pin, no themes/ folder" "" "$(grep -v -- "-- file://$g/backgrounds/" "$SANDBOX/curl.log")"
+printf 'X' | dd of="$CACHE/haseen/backgrounds/BG2.jpg" bs=1 seek=20 conv=notrunc status=none
+mv "$g/backgrounds/BG2.jpg" "$SANDBOX/BG2.jpg"
+img_jpg "$g/backgrounds/BG2.jpg" WOLF
+capture haseen theme fetch haseen
+assert_status "haseen hash mismatch fails" 1 "$STATUS"
+assert_contains "mismatch names haseen's own commit" "$OUTPUT" "haseen/backgrounds/BG2.jpg: sha256 does not match commit ${GN_PIN:0:7}, deleted"
+mv -f "$SANDBOX/BG2.jpg" "$g/backgrounds/BG2.jpg"
+
 capture haseen theme fetch tokyo-night --all
 assert_status "--all takes no name" 2 "$STATUS"
 capture haseen theme fetch --all --dry-run
 assert_contains "--all covers every theme" "$OUTPUT" "DRYRUN: fetch file://$mirror/$PIN/themes/gruvbox/preview.png"
 assert_contains "--all covers nord" "$OUTPUT" "DRYRUN: fetch file://$mirror/$PIN/themes/nord/preview.png"
+assert_contains "--all covers haseen" "$OUTPUT" "cached: haseen/backgrounds/BG1.png"
 
 # --- theme set starts the fetch in the background ---------------------------
 rm -rf "$CACHE/tokyo-night"
