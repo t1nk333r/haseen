@@ -6,9 +6,9 @@ import qs.Haseen.Widgets
 import "Model.js" as Model
 
 // haseen.updates' list (plan 095), opened by a right click on the bar count.
-// It stands in for the original widget's tooltip: the pending packages
-// ("name old -> new", AUR ones marked), at most `listLines` of them, and why
-// a check was incomplete. Opening it asks `haseen update check` once, which
+// It stands in for the original widget's tooltip: a newer haseen first
+// (plan 268), the pending packages ("name old -> new", AUR ones marked), at
+// most `listLines` of them, and why a check was incomplete. Opening it asks `haseen update check` once, which
 // answers from its cache when a check ran in the last minute; Check now
 // forces a new one; Update runs `haseen update` in its own floating terminal
 // (Apps.launch) and closes the panel.
@@ -58,7 +58,7 @@ Column {
         Text {
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
-            text: I18n.tr("Package updates")
+            text: I18n.tr("Updates")
             color: Theme.accent
             font.family: Theme.fontFamily
             font.pixelSize: Theme.font.title
@@ -68,7 +68,7 @@ Column {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             text: {
-                const n = Model.total(root.result);
+                const n = Model.packages(root.result);
                 return n > 0 ? I18n.tn("%1 update · repo %2 · AUR %3", "%1 updates · repo %2 · AUR %3", n, root.result.repo, root.result.aur) : I18n.tr(Model.summary(root.result, checkProc.running));
             }
             color: Theme.subtle(Theme.surface)

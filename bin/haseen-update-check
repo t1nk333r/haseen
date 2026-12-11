@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # haseen:summary Count pending repo and AUR updates without installing anything (JSON)
-# haseen:args [--force] [--dry-run]
+# haseen:args [--force] [--packages-only] [--dry-run]
 #
 # Adapted from the owner's t1nk33r.updates widget script (updates.sh, MIT,
 # Copyright (c) t1nk33r), adopted as haseen.updates in plan 095.
@@ -15,25 +15,41 @@
 # without one) and holds a flock around the check. A bar on every monitor and
 # a "Check now" therefore never collide, and a caller arriving right behind
 # another reuses its result from a short-lived cache instead of fetching again.
+#
+# haseen itself (plan 268): where haseen's own copy of the repository exists
+# (lib/self-update.sh, which haseen-update-notify keeps), it is fetched and
+# the installed commit compared with the branch, as `haseen update` does. A
+# newer commit is "haseen": {"target": "<commit>"}; otherwise, offline or
+# without a copy, "haseen" is null. The copy is never cloned here: a bar's
+# check must not start a download of the whole repository.
 set -Eeuo pipefail
 
 HASEEN_PATH="${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}"
 # shellcheck source=../share/haseen/lib/packages.sh
 source "$HASEEN_PATH/lib/packages.sh"
+# shellcheck source=../share/haseen/lib/install-stamp.sh
+source "$HASEEN_PATH/lib/install-stamp.sh"
+# shellcheck source=../share/haseen/lib/self-update.sh
+source "$HASEEN_PATH/lib/self-update.sh"
 
 usage() {
     cat <<EOF
-Usage: haseen update check [--force] [--dry-run]
+Usage: haseen update check [--force] [--packages-only] [--dry-run]
 
 Prints one JSON object and exits 0, also when a check fails:
-  {"repo":N,"aur":N,"lines":["pkg old -> new", ...],"errors":["..."],"cached":bool}
+  {"repo":N,"aur":N,"lines":["pkg old -> new", ...],"errors":["..."],
+   "haseen":{"target":"<commit>"} or null,"cached":bool}
 
 AUR lines end in "  (AUR)". A failed check is named in "errors" and its
 count is not trusted; a result without errors is cached for
-\$HASEEN_UPDATES_CACHE_TTL seconds (60).
+\$HASEEN_UPDATES_CACHE_TTL seconds (60). "haseen" names the newer commit of
+haseen's branch when the installed tree lacks it; it is null when haseen is
+current, offline, or has no copy of its repository yet (the first
+'haseen update' or update notice makes one).
 
-  --force    ignore the cache and check again
-  --dry-run  print the checks it would run; nothing is checked or cached
+  --force          ignore the cache and check again
+  --packages-only  leave haseen out ("haseen" is null) and skip the cache
+  --dry-run        print the checks it would run; nothing is checked or cached
 
 'haseen update' installs them.
 EOF
@@ -41,9 +57,13 @@ EOF
 
 parse_common_flags "$@"
 force=false
+self=true
 for arg in "${REST[@]}"; do
     case "$arg" in
     --force) force=true ;;
+    # The cache holds haseen's answer too, so a packages-only run neither
+    # reads nor writes it.
+    --packages-only) self=false force=true ;;
     *)
         usage >&2
         exit 2
@@ -74,6 +94,7 @@ cache_ttl="${HASEEN_UPDATES_CACHE_TTL:-60}"
 repo_lines=()
 aur_lines=()
 errors=()
+haseen_json=null
 
 # json_list ITEM... — a JSON array of strings ([] for none).
 json_list() {
@@ -86,8 +107,8 @@ json_list() {
 
 emit() { # CACHED
     jq -cn --argjson repo "$(json_list "${repo_lines[@]}")" --argjson aur "$(json_list "${aur_lines[@]}")" \
-        --argjson errors "$(json_list "${errors[@]}")" --argjson cached "$1" \
-        '{repo: ($repo | length), aur: ($aur | length), lines: ($repo + ($aur | map(. + "  (AUR)"))), errors: $errors, cached: $cached}'
+        --argjson errors "$(json_list "${errors[@]}")" --argjson cached "$1" --argjson haseen "$haseen_json" \
+        '{repo: ($repo | length), aur: ($aur | length), lines: ($repo + ($aur | map(. + "  (AUR)"))), errors: $errors, haseen: $haseen, cached: $cached}'
 }
 
 strip_ansi() { sed $'s/\033\\[[0-9;]*m//g'; }
@@ -137,6 +158,24 @@ collect_aur() {
     fi
 }
 
+# collect_haseen — haseen_json names the branch's commit when the installed
+# tree is behind it (or older and apart from it, or unstamped), as
+# `haseen update`'s preview tells them apart. A fetch that fails is no error:
+# packages are what the count is trusted for, and the next check fetches again.
+collect_haseen() {
+    local dir prefix installed at target
+    dir="$(self_update_dir)"
+    [[ -d $dir/.git ]] || return 0
+    (self_update_fetch) >/dev/null 2>&1 || return 0
+    target="$(git -C "$dir" rev-parse --short "$SELF_UPDATE_REF" 2>/dev/null)" || return 0
+    prefix="$(self_update_prefix)"
+    installed="$(install_stamp_get "$prefix" commit || true)"
+    at="$(install_stamp_get "$prefix" date || true)"
+    case "$(self_update_relation "$dir" "$installed" "$target" "$at")" in
+    behind | apart | unknown) haseen_json="$(jq -cn --arg t "$target" '{target: $t}')" ;;
+    esac
+}
+
 if [[ ! -e $(sysroot_path /etc/arch-release) ]]; then
     errors+=("not an Arch-based system")
     emit false
@@ -147,6 +186,9 @@ if $DRY_RUN; then
     run env CHECKUPDATES_DB="$db_dir" checkupdates --nocolor
     helper="$(aur_helper)"
     [[ -z $helper ]] || run "$helper" -Qua
+    if $self && [[ -d $(self_update_dir)/.git ]]; then
+        (self_update_fetch) || true
+    fi
     exit 0
 fi
 
@@ -185,9 +227,10 @@ fi
 
 collect_repo
 collect_aur
+! $self || collect_haseen
 
 # Only a clean result is worth caching: a failure is retried at the next check.
-if ((${#errors[@]} == 0)); then
+if $self && ((${#errors[@]} == 0)); then
     tmp="$(mktemp -- "$cache_file.XXXXXX")"
     emit true >"$tmp"
     mv -f -- "$tmp" "$cache_file"

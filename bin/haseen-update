@@ -215,7 +215,7 @@ preview() {
         printf '  packages   counted by: haseen update check\n'
         return 0
     fi
-    counts="$("$HASEEN_EXE" update check --force 2>/dev/null || true)"
+    counts="$("$HASEEN_EXE" update check --packages-only 2>/dev/null || true)"
     if jq -e '(.errors | length) == 0' <<<"$counts" >/dev/null 2>&1; then
         printf '  packages   %s from the repositories, %s from the AUR\n' \
             "$(jq -r .repo <<<"$counts")" "$(jq -r .aur <<<"$counts")"

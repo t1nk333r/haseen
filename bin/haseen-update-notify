@@ -80,9 +80,10 @@ fi
 # notify about.
 packages=0
 if $DRY_RUN; then
-    echo "DRYRUN: haseen update check"
+    echo "DRYRUN: haseen update check --packages-only"
 else
-    counts="$("$exe" update check 2>/dev/null || true)"
+    # haseen was compared above; the packages-only check fetches nothing again.
+    counts="$("$exe" update check --packages-only 2>/dev/null || true)"
     if jq -e '(.errors | length) == 0' <<<"$counts" >/dev/null 2>&1; then
         mapfile -t lines < <(jq -r '.lines[]' <<<"$counts")
         packages=${#lines[@]}
