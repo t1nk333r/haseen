@@ -72,7 +72,7 @@ snap_sandbox() {
     stub slurp 'echo "slurp" >>"$CALLS"; echo "0,0 10x10"'
     # Hyprland answers the two reads the immediate captures make.
     stub hyprctl 'case "$*" in
-"activewindow -j") echo "{\"at\":[0,0],\"size\":[10,10]}" ;;
+"activewindow -j") echo "{\"stableId\":\"1800004c\",\"at\":[0,0],\"size\":[10,10]}" ;;
 "monitors -j") echo "[{\"name\":\"eDP-1\",\"focused\":true}]" ;;
 *) echo "STUB-CALLED: hyprctl $*" >&2; exit 97 ;;
 esac'
@@ -159,7 +159,9 @@ check_own() {
     assert_not_contains "$label: no Omasnap" "$OUTPUT" "omasnap"
 }
 check_own "--geometry" "DRYRUN: grim -g 1,2 30x40 $PICS/screenshot-" --geometry "1,2 30x40"
-check_own "window is the focused window at once" "grim -g <focused window>" window
+check_own "window is the focused window by itself, at once" "DRYRUN: grim -T <focused window> $PICS/screenshot-" window
+check_own "window crops the screen to it if that fails" "DRYRUN: if that fails: grim -g <focused window> $PICS/screenshot-" window
+check_own "window --stdout plans the same fallback" "DRYRUN: if that fails: grim -g <focused window> -" window --stdout
 check_own "output is the focused monitor at once" "grim -o <focused monitor>" output
 check_own "screen is every monitor" "DRYRUN: grim  $PICS/screenshot-" screen
 check_own "--format (dms screenshot always passes one)" "grim -g <slurp selection>" region --format png
@@ -177,6 +179,34 @@ assert_eq "a saved screenshot prints its path and nothing else" "0|$(shots)" "$S
 for ((i = 0; i < 50; i++)); do grep -q "Screenshot saved" "$CALLS" && break; sleep 0.1; done
 assert_contains "its saved notice has an Open button" "$(calls)" \
     "notify-send -a haseen -i $(shots) -p -A exec=Open -- Screenshot saved ~/PICTURES/screenshot-"
+# Plan 272: grim -T takes Hyprland's stableId, so a notification over the
+# window stays out of the picture; the options reach both plans.
+rm -rf -- "$PICS"
+: >"$CALLS"
+capture haseen capture screenshot window --format jpg --quality 70 --cursor --no-notify
+assert_eq "window: grim captures the toplevel by its stableId" \
+    "grim -T 1800004c -t jpeg -q 70 -c $(shots)" "$(grep '^grim ' "$CALLS")"
+rm -f -- "$(shots)"
+# A grim or compositor without toplevel capture: grim -T fails before it
+# writes, and the screen cropped to the window is taken instead.
+stub grim 'echo "grim $*" >>"$CALLS"; [ "$1" = -T ] && { echo "cannot find toplevel" >&2; exit 1; }; for a in "$@"; do o=$a; done; [ "$o" = - ] && printf PNG || printf PNG >"$o"'
+: >"$CALLS"
+capture haseen capture screenshot window --cursor --no-notify
+assert_eq "no toplevel capture: still saved" "0|$(shots)" "$STATUS|$(grep -v '^Warning:' <<<"$OUTPUT")"
+assert_eq "no toplevel capture: the window's rectangle instead" \
+    "grim -T 1800004c -c $(shots)|grim -g 0,0 10x10 -c $(shots)" "$(grep '^grim ' "$CALLS" | paste -sd'|')"
+assert_contains "no toplevel capture: says so on stderr" "$OUTPUT" "cropping the screen to it instead"
+assert_not_contains "no toplevel capture: grim's own complaint is not passed on" "$OUTPUT" "cannot find toplevel"
+rm -f -- "$(shots)"
+capture haseen capture screenshot window --stdout
+assert_eq "no toplevel capture, --stdout: the fallback writes the picture once" PNG "$(grep -v '^Warning:' <<<"$OUTPUT")"
+# No stableId (an older Hyprland): the rectangle, as before.
+stub hyprctl 'case "$*" in "activewindow -j") echo "{\"at\":[5,6],\"size\":[7,8]}" ;; *) echo "STUB-CALLED: hyprctl $*" >&2; exit 97 ;; esac'
+: >"$CALLS"
+capture haseen capture screenshot window --no-notify
+assert_eq "no stableId: grim crops to the rectangle at once" "grim -g 5,6 7x8 $(shots)" "$(grep '^grim ' "$CALLS")"
+rm -f -- "$(shots)"
+stub grim 'echo "grim $*" >>"$CALLS"; for a in "$@"; do o=$a; done; [ "$o" = - ] && printf PNG || printf PNG >"$o"'
 capture haseen capture screenshot scroll --upload
 assert_status "a scrolling capture takes none of haseen's own options" 1 "$STATUS"
 assert_contains "and says why" "$OUTPUT" "a scrolling screenshot is the snap tool's"
