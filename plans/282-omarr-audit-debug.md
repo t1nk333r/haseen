@@ -189,6 +189,9 @@ location's and not this plan's. In the checkout all 115 pass.
 
 ## Not fixed, and why
 
+All of these but the last were fixed in plan 284 (owner, 2026-12-12), and
+the last one too: the request files are emptied after a removal.
+
 - A torrent that finishes and drops off page 1 (sorted by speed) gets no
   "finished" notification. The fix needs a second request per poll for
   the hashes that went missing; left for its own plan.

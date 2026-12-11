@@ -49,6 +49,9 @@ unmodified with their `NOTICE` and `LICENSE-APACHE`.
   notification per row it already had.
   A service going down or coming back notifies every time: health changes
   are edge-triggered and stay out of `seen.json` (plan 282).
+  A torrent that finished and left the polled page (sorted by speed) is
+  asked for by hash, so its finish still notifies; an older Seerr request
+  that slides into the page after an approval does not (plan 284).
 - **qBittorrent login.** qBittorrent refuses a wrong password with 200
   "Fails.", and a ban or other credentials with 401 or 403. The row shows
   "Login failed", and the same URL and credentials
@@ -72,6 +75,10 @@ unmodified with their `NOTICE` and `LICENSE-APACHE`.
   one regular poll (`pollSeconds`) gets no card, but still its finished or
   failed notification. The regular poll ticks every 5 s toward
   `pollSeconds`, so a cadence that is not a multiple of 5 rounds up.
+- **Removing a service.** Its id is never handed out again (the cache's
+  art and cookie jar are keyed by it), its queued requests go with their
+  marks, and the request files that held its key are emptied once the
+  queue is idle (plan 284).
 - **Opening.** Services and items open with `xdg-open` through `Apps.launch`,
   outside the shell's cgroup. haseen has no web-app launcher yet, so media
   pages open in the default browser instead of `omarchy-launch-webapp`.

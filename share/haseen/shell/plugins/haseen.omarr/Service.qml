@@ -54,6 +54,10 @@ Scope {
     property var snapshots: []
     property var nowFeed: ({ downloads: [], calendar: [], warnings: [], sessions: [], onDeck: [], recent: [], downloadingCount: 0, downCount: 0 })
     property var qbitReady: ({})
+    // Ids no new service may take: the cache's (Model.cachedServiceIds) and
+    // the ones removed this session.
+    property var retiredIds: []
+    property bool scrubRequestFiles: false
     // qBittorrent logins it refused, by service id: {key, at} (Model.qbitLoginHeld).
     // The same credentials are not sent again while one holds.
     property var qbitLoginFailed: ({})
@@ -98,6 +102,9 @@ Scope {
     property int detailQueuePage: 1
     property int detailQueueTotal: 0
     property string detailQueueId: ""
+    // The page last asked for (turnQueuePage); its answer alone is shown.
+    property string detailWantId: ""
+    property int detailWantPage: 1
     // The bar status in English, for feed.json and the test hook; the panel
     // shows statusLabel, the same line in the interface language.
     property string statusText: "omARR"
@@ -286,7 +293,7 @@ Scope {
     }
 
     function addService(draft, creds) {
-        const next = Model.addService(root.pluginSettings, draft);
+        const next = Model.addService(root.pluginSettings, draft, root.retiredIds.concat(Object.keys(root.credentials || {})));
         persistSettings(next);
         if (creds && next.services.length) {
             const added = next.services[next.services.length - 1];
@@ -303,13 +310,30 @@ Scope {
     }
 
     function removeService(id) {
+        const key = String(id);
         persistSettings(Model.removeService(root.pluginSettings, id));
-        const answered = root.copyMap(root.listsAnswered);
-        delete answered[String(id)];
-        root.listsAnswered = answered;
-        const failed = root.copyMap(root.qbitLoginFailed);
-        delete failed[String(id)];
-        root.qbitLoginFailed = failed;
+        if (root.retiredIds.indexOf(key) === -1)
+            root.retiredIds = root.retiredIds.concat([key]);
+        // What was queued for it goes, its marks released, and what the
+        // session kept under its id with it.
+        const dropped = root.reqQueue.filter(req => req && String(req.serviceId) === key);
+        root.reqQueue = root.reqQueue.filter(req => !req || String(req.serviceId) !== key);
+        root.releaseRequests(dropped);
+        for (const name of ["listsAnswered", "qbitLoginFailed", "qbitReady", "healthMisses", "snapshotMap"]) {
+            const map = root.copyMap(root[name]);
+            delete map[key];
+            root[name] = map;
+        }
+        const asked = {};
+        for (const ak in root.seerrAsked) {
+            if (ak.indexOf(key + "|") !== 0)
+                asked[ak] = root.seerrAsked[ak];
+        }
+        root.seerrAsked = asked;
+        // The header and body files hold the last key or password sent; they
+        // are emptied once the queue is idle (pump), not now: a request
+        // between its header and its curl would go out without its key.
+        root.scrubRequestFiles = true;
         if (!root.credentialsWritable()) {
             Qt.callLater(root.rebuildSnapshots);
             return;
@@ -361,6 +385,7 @@ Scope {
     // of state is dropped: it may carry stale or no keys. Port scans carry
     // none and stay.
     onReadyChanged: {
+        root.releaseRequests(root.reqQueue.filter(req => req && req.kind !== "scan"));
         root.reqQueue = root.reqQueue.filter(req => req && req.kind === "scan");
         if (root.ready)
             root.forcePoll();
@@ -368,6 +393,25 @@ Scope {
 
     function cred(id) {
         return Model.credentialFor(root.credentials, id);
+    }
+
+    // Requests taken out of the queue unsent leave nothing marked as on its
+    // way: a title lookup still "looking" would hold its Seerr page back for
+    // the session, a request "sending" would refuse that title again, and
+    // art "pending" would never be asked for.
+    function releaseRequests(reqs) {
+        for (const req of reqs || []) {
+            if (!req)
+                continue;
+            if (req.kind === "seerr-title")
+                root.keepSeerrTitle(req.titleKey, null);
+            else if (req.kind === "poster")
+                root.finishArt(req.outputPath, false);
+            else if (req.kind === "seerr-create" && root.seerrAskedFor(req.serviceId, req.mediaKey) === "sending")
+                root.setSeerrAsked(req.serviceId, req.mediaKey, "");
+            else if (req.kind === "seerr-browse")
+                root.finishSeerrBrowsePart(req, 0, "");
+        }
     }
 
     function enqueue(req) {
@@ -381,6 +425,11 @@ Scope {
         if (!root.ready || root.settling || apiProc.running || secretProc.running || root.writeQueue.length)
             return;
         if (!root.reqQueue.length) {
+            if (root.scrubRequestFiles && root.dirsReady) {
+                root.scrubRequestFiles = false;
+                root.enqueueWrite(root.cacheDir, "header.txt", "", "");
+                root.enqueueWrite(root.cacheDir, "body.txt", "", "");
+            }
             root.refreshDerived();
             return;
         }
@@ -488,6 +537,16 @@ Scope {
         return existing ? existing : Model.emptySnapshot(service);
     }
 
+    function commitQbitPage(service, snap, items, offPage, status) {
+        root.setHealthMisses(service.id, 0);
+        snap = Model.applyHttpHealth(snap, status);
+        snap.queue = items;
+        snap.queueTotal = 0;
+        snap.queuePage = 1;
+        snap.offPage = offPage;
+        root.commitSnapshot(snap, service);
+    }
+
     function cloneSnap(snap) {
         const next = Model.emptySnapshot(snap);
         const keys = ["health", "statusText", "version", "machineId", "paused", "speed", "queue", "queuePage", "queueTotal", "pending", "pendingTotal", "calendar", "activity", "wanted", "sessions", "onDeck", "recent"];
@@ -496,7 +555,11 @@ Scope {
         return next;
     }
 
+    // Only the page last asked for is shown: an answer for one the user has
+    // since turned past or back from is dropped.
     function setDetailQueue(id, page, items, total) {
+        if (String(id || "") !== root.detailWantId || Model.listPage(page) !== root.detailWantPage)
+            return;
         root.detailQueueId = String(id || "");
         root.detailQueuePage = Model.listPage(page);
         root.detailQueue = items || [];
@@ -504,6 +567,8 @@ Scope {
     }
 
     function clearDetailQueue() {
+        root.detailWantId = "";
+        root.detailWantPage = 1;
         root.detailQueueId = "";
         root.detailQueuePage = 1;
         root.detailQueue = [];
@@ -514,12 +579,16 @@ Scope {
         const service = root.serviceById(serviceId);
         if (!service)
             return;
-        const current = root.detailQueueId === serviceId ? root.detailQueuePage : 1;
+        // From the page asked for last, so two quick clicks on Next go two
+        // pages, not twice to the same one.
+        const current = root.detailWantId === serviceId ? root.detailWantPage : root.detailQueueId === serviceId ? root.detailQueuePage : 1;
         const page = Model.listPage(current + (parseInt(delta, 10) || 0));
         if (page <= 1) {
             root.clearDetailQueue();
             return;
         }
+        root.detailWantId = String(serviceId);
+        root.detailWantPage = page;
         const auth = root.cred(service.id);
         if (service.kind === "sonarr" || service.kind === "radarr") {
             root.enqueue({
@@ -666,11 +735,28 @@ Scope {
         };
         const signature = Model.feedSignature(state);
         const now = Date.now();
-        if (!Model.feedWriteDue(root.feedWrittenAt, root.feedSignature, signature, now))
+        if (!Model.feedWriteDue(root.feedWrittenAt, root.feedSignature, signature, now)) {
+            // A change inside the floor is written when it ends: nothing may
+            // ask again, as when the last service was just removed.
+            if (signature !== root.feedSignature && !feedRetry.running)
+                feedRetry.restart();
             return;
+        }
+        feedRetry.stop();
         root.feedWrittenAt = now;
         root.feedSignature = signature;
         root.enqueueWrite(root.stateDir, "feed.json", Model.feedJson(state, now), "");
+    }
+
+    // One shot, after a change was held back by the feed's write floor; no
+    // poll of its own.
+    // haseen:ui-timeout
+    Timer {
+        id: feedRetry
+
+        interval: Model.FEED_MIN_WRITE_MS
+        repeat: false
+        onTriggered: root.publishFeed()
     }
 
     // ---- The download card: one notification per job set, kept by the
@@ -746,13 +832,28 @@ Scope {
             root.handleScan(req, parsed.status);
             return;
         }
-        const service = root.serviceById(req.serviceId);
-        if (!service)
-            return;
+        // These settle marks the session keeps whether or not their service
+        // is still there: one removed meanwhile must not leave them set.
         if (req.kind === "poster") {
             root.finishArt(req.outputPath, parsed.status >= 200 && parsed.status < 300);
             return;
         }
+        if (req.kind === "seerr-title") {
+            const ok = parsed.status >= 200 && parsed.status < 400;
+            root.keepSeerrTitle(req.titleKey, ok ? Model.parseSeerrTitleInfo(parsed.body) : ({}));
+            return;
+        }
+        if (req.kind === "seerr-browse") {
+            root.finishSeerrBrowsePart(req, parsed.status, parsed.body);
+            return;
+        }
+        if (req.kind === "seerr-create") {
+            root.finishSeerrCreate(req, parsed.status);
+            return;
+        }
+        const service = root.serviceById(req.serviceId);
+        if (!service)
+            return;
         let snap = Model.applyServiceMeta(root.cloneSnap(root.snapshotFor(service)), service);
         if (req.kind === "generic") {
             root.commitHealth(service, snap, parsed.status);
@@ -884,12 +985,26 @@ Scope {
                 root.setDetailQueue(service.id, req.page, qbitItems, 0);
                 return;
             }
-            root.setHealthMisses(service.id, 0);
-            snap = Model.applyHttpHealth(snap, parsed.status);
-            snap.queue = qbitItems;
-            snap.queueTotal = 0;
-            snap.queuePage = 1;
-            root.commitSnapshot(snap, service);
+            const gone = Model.qbitGoneHashes(root.snapshotFor(service).queue, qbitItems, root.pageSize);
+            if (gone.length) {
+                // The page waits for the torrents that left it, so their
+                // finish is diffed with it (Model.eventsFromPoll's offPage).
+                root.enqueue({
+                    kind: "qbit-gone",
+                    serviceId: service.id,
+                    url: Model.qbitTorrentsByHashUrl(service.url, gone),
+                    cookieRead: req.cookieRead,
+                    items: qbitItems,
+                    pageStatus: parsed.status
+                });
+                return;
+            }
+            root.commitQbitPage(service, snap, qbitItems, [], parsed.status);
+            return;
+        }
+        if (req.kind === "qbit-gone") {
+            const ok = parsed.status >= 200 && parsed.status < 300;
+            root.commitQbitPage(service, snap, req.items, ok ? Model.parseQbitTorrents(parsed.body, root.pageSize) : [], req.pageStatus);
             return;
         }
         if (req.kind === "qbit-transfer") {
@@ -928,19 +1043,6 @@ Scope {
             if (!(req.page > 1))
                 root.setHealthMisses(service.id, 0);
             root.nameSeerrRequests(service, "all", req.page > 1 ? req.page : 1, asked.items, asked.total);
-            return;
-        }
-        if (req.kind === "seerr-title") {
-            const ok = parsed.status >= 200 && parsed.status < 400;
-            root.keepSeerrTitle(req.titleKey, ok ? Model.parseSeerrTitleInfo(parsed.body) : ({}));
-            return;
-        }
-        if (req.kind === "seerr-browse") {
-            root.finishSeerrBrowsePart(req, parsed.status, parsed.body);
-            return;
-        }
-        if (req.kind === "seerr-create") {
-            root.finishSeerrCreate(req, parsed.status);
             return;
         }
         if (req.kind === "jellyfin-identity") {
@@ -1011,6 +1113,13 @@ Scope {
         }
         if (req && req.kind === "seerr-create") {
             root.finishSeerrCreate(req, 0);
+            return;
+        }
+        // The page answered; only the torrents that left it did not.
+        if (req && req.kind === "qbit-gone") {
+            const gone = root.serviceById(req.serviceId);
+            if (gone)
+                root.commitQbitPage(gone, Model.applyServiceMeta(root.cloneSnap(root.snapshotFor(gone)), gone), req.items, [], req.pageStatus);
             return;
         }
         if (!req || !Model.isHealthKind(req.kind) || req.page > 1)
@@ -1828,6 +1937,7 @@ Scope {
                 ready[root.cacheDir + "/" + name] = true;
             }
             root.artReady = ready;
+            root.retiredIds = Model.cachedServiceIds(lines.map(line => String(line || "").trim()));
             root.dirsReady = true;
             root.rebuildSnapshots();
         }

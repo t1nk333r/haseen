@@ -400,11 +400,16 @@ function uniquifyIds(services) {
   return list
 }
 
-function newServiceId(services) {
+// The next id past every one in use and every one retired: a removed
+// service's id left posters (svc-N-*.jpg), a cookie jar and session state
+// under its name, which a new service given the same id would inherit.
+function newServiceId(services, retired) {
   var list = Array.isArray(services) ? services : []
+  var ids = list.map(function(entry) { return String(entry && entry.id || "") })
+    .concat(Array.isArray(retired) ? retired.map(String) : [])
   var max = 0
-  for (var i = 0; i < list.length; i++) {
-    var match = String(list[i] && list[i].id || "").match(/^svc-(\d+)$/)
+  for (var i = 0; i < ids.length; i++) {
+    var match = ids[i].match(/^svc-(\d+)$/)
     if (match) {
       var n = parseInt(match[1], 10)
       if (n > max) max = n
@@ -413,10 +418,22 @@ function newServiceId(services) {
   return "svc-" + (max + 1)
 }
 
-function addService(settings, draft) {
+// The service ids the cache still holds files for: posters and fanart
+// (svc-N-…) and qBittorrent's cookie jar (qbit-svc-N.cookies).
+function cachedServiceIds(names) {
+  var list = Array.isArray(names) ? names : []
+  var out = []
+  for (var i = 0; i < list.length; i++) {
+    var match = String(list[i] || "").match(/^(?:qbit-)?(svc-\d+)[-.]/)
+    if (match && out.indexOf(match[1]) === -1) out.push(match[1])
+  }
+  return out
+}
+
+function addService(settings, draft, retired) {
   var data = normalizeSettings(settings)
   var next = draft && typeof draft === "object" ? draft : {}
-  next.id = newServiceId(data.services)
+  next.id = newServiceId(data.services, retired)
   next.order = data.services.length
   data.services.push(normalizeService(next, data.services.length))
   return data
@@ -1163,6 +1180,30 @@ function qbitLoginUrl(base) {
 function qbitTorrentsUrl(base, page, pageSize) {
   return apiUrl(base, "/api/v2/torrents/info?limit=" + clampPageSize(pageSize) +
     "&offset=" + listOffset(page, pageSize) + "&sort=dlspeed&reverse=true")
+}
+
+// Torrents by hash, for the ones that left the polled page (qbitGoneHashes).
+function qbitTorrentsByHashUrl(base, hashes) {
+  var list = toList(hashes).filter(isTorrentHash)
+  return apiUrl(base, "/api/v2/torrents/info?hashes=" + list.join("%7C"))
+}
+
+// The poll asks for page 1 by speed. A torrent that finishes drops to 0 and
+// often off the page among the seeding ones, so its finish would never be
+// seen; the ones downloading at the last poll and missing now are asked for
+// by hash (at most a page of them).
+function qbitGoneHashes(prevQueue, nextQueue, pageSize) {
+  var shown = {}
+  var next = toList(nextQueue)
+  for (var i = 0; i < next.length; i++) shown[String(next[i] && next[i].id)] = true
+  var out = []
+  var prev = toList(prevQueue)
+  for (var p = 0; p < prev.length; p++) {
+    var row = prev[p]
+    if (!row || shown[String(row.id)] || !isTorrentHash(row.id) || !isActiveDownload(row)) continue
+    out.push(String(row.id))
+  }
+  return out.slice(0, clampPageSize(pageSize))
 }
 
 function qbitTransferUrl(base) {
@@ -2477,7 +2518,7 @@ var FEED_DOWNLOAD_FIELDS = {
   status: "t", timeleft: "t", protocol: "t", speed: "n"
 }
 var FEED_MEDIA_FIELDS = {
-  id: "t", posterId: "n", serviceId: "t", serviceName: "t", kind: "t", title: "t",
+  id: "t", posterId: "i", serviceId: "t", serviceName: "t", kind: "t", title: "t",
   subtitle: "t", rating: "n", ratingSource: "t", progress: "n", watched: "b"
 }
 var FEED_CALENDAR_FIELDS = {
@@ -2502,6 +2543,9 @@ function feedUrl(url) {
 
 function feedValue(spec, value) {
   if (spec === "n") return Number(value) || 0
+  // An art id: a number for Sonarr's and Radarr's, as before; Jellyfin's is a
+  // 32-character hex id, which Number() turned into 0.
+  if (spec === "i") return /^\d+$/.test(String(value)) ? Number(value) : feedText(value)
   if (spec === "b") return value === true
   if (spec === "u") return feedUrl(value)
   return feedText(value)
@@ -2597,7 +2641,8 @@ function feedJson(state, nowMs) {
 // material signature moved (never closer than FEED_MIN_WRITE_MS), or when the
 // last write is older than FEED_MAX_WRITE_MS so updatedAt still advances on an
 // idle desktop. Never on a timer of its own -- Service.qml calls this from the
-// refresh that every poll already ends with.
+// refresh that every poll already ends with, and once more after the floor
+// when it held a change back (feedRetry, a one-shot).
 function feedWriteDue(prevWrittenAt, prevSignature, signature, nowMs) {
   var now = Number(nowMs) || 0
   var last = Number(prevWrittenAt) || 0
@@ -2701,13 +2746,25 @@ function eventsFromPoll(prev, next, service) {
   if (after.kind === "seerr") {
     // A new request waiting for approval; one approved at once (a request
     // made with the right to) is no news.
+    // Only the first page is polled, newest first: once one is approved, an
+    // older request slides up into the page. Seerr numbers requests in
+    // order, so while the last page left some out, one older than the newest
+    // listed is one of those, no news.
     var prevPending = toList(before.pending)
     var nextPending = toList(after.pending)
     var asked = {}
-    for (var pq = 0; pq < prevPending.length; pq++) asked[String(prevPending[pq].id)] = true
+    var newest = 0
+    var partial = (Number(before.pendingTotal) || 0) > prevPending.length
+    for (var pq = 0; pq < prevPending.length; pq++) {
+      asked[String(prevPending[pq].id)] = true
+      var seenNumber = Number(prevPending[pq].id)
+      if (partial && seenNumber > newest) newest = seenNumber
+    }
     for (var nq = 0; nq < nextPending.length; nq++) {
       var request = nextPending[nq]
       if (!request.id || asked[request.id]) continue
+      var number = Number(request.id)
+      if (number > 0 && number < newest) continue
       events.push({
         id: "request-" + after.id + "-" + request.id,
         type: "request",
@@ -2721,8 +2778,10 @@ function eventsFromPoll(prev, next, service) {
   if (after.kind === "qbittorrent") {
     var prevMap = {}
     for (var p = 0; p < prevQueue.length; p++) prevMap[String(prevQueue[p].id)] = prevQueue[p]
-    for (var n = 0; n < nextQueue.length; n++) {
-      var torrent = nextQueue[n]
+    // offPage: the torrents that left the page, asked for by hash this poll.
+    var torrents = nextQueue.concat(toList(after.offPage))
+    for (var n = 0; n < torrents.length; n++) {
+      var torrent = torrents[n]
       var was = prevMap[torrent.id]
       if (!was) continue
       var finished = torrent.progress >= 1 || String(torrent.status).indexOf("up") !== -1
@@ -3005,6 +3064,7 @@ if (typeof module !== "undefined" && module.exports) {
     pluginSettings: pluginSettings,
     settingsPayload: settingsPayload,
     newServiceId: newServiceId,
+    cachedServiceIds: cachedServiceIds,
     addService: addService,
     updateService: updateService,
     removeService: removeService,
@@ -3056,6 +3116,8 @@ if (typeof module !== "undefined" && module.exports) {
     sabApiUrl: sabApiUrl,
     qbitLoginUrl: qbitLoginUrl,
     qbitTorrentsUrl: qbitTorrentsUrl,
+    qbitTorrentsByHashUrl: qbitTorrentsByHashUrl,
+    qbitGoneHashes: qbitGoneHashes,
     qbitTransferUrl: qbitTransferUrl,
     qbitPauseUrl: qbitPauseUrl,
     qbitResumeUrl: qbitResumeUrl,
