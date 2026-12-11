@@ -134,6 +134,34 @@ assert_contains "the picked layer joins the defaults" "$OUTPUT" "layers=base cha
 assert_contains "the host name asked later" "$OUTPUT" "| tty-lab"
 assert_not_contains "no password shows" "$OUTPUT" "user-Pass-7"
 assert_not_contains "no passphrase shows" "$OUTPUT" "disk-Pass-99"
+
+# Plan 265: a disk passphrase of 4 characters is enough. The rule is not shown
+# up front; a shorter one is refused at once, before it is typed again.
+stub gum '
+printf "%s\n" "$*" >>"'"$SANDBOX"'/gum.log"
+case "$*" in
+choose\ --header\ Disk*) echo "/dev/vda 40G QEMU HARDDISK" ;;
+choose*) echo ai ;;
+confirm*) exit 0 ;;
+*--password*Disk\ passphrase\ \(again\)*) printf %s "abcd" ;;
+*--password*Disk*) n=$(cat "'"$SANDBOX"'/disk-tries" 2>/dev/null || echo 0); echo $((n + 1)) >"'"$SANDBOX"'/disk-tries"
+    if ((n == 0)); then printf %s "abc"; else printf %s "abcd"; fi ;;
+*--password*) printf %s "user-Pass-7" ;;
+*Computer\ name*) echo tty-lab ;;
+*user\ name*) echo noor ;;
+*keymap*) echo us ;;
+filter*) echo Asia/Riyadh ;;
+style*) ;;
+esac'
+: >"$SANDBOX/gum.log"; rm -f "$SANDBOX/disk-tries"
+capture haseen-installer --dry-run
+assert_status "a 4-character disk passphrase is accepted" 0 "$STATUS"
+disk_qs="$(grep -- '--password --placeholder Disk' "$SANDBOX/gum.log")"
+assert_not_contains "the rule is not shown up front" "$disk_qs" "characters"
+assert_contains "a shorter one is refused at once" "$(cat "$SANDBOX/gum.log")" "Needs at least 4 characters; try again."
+assert_eq "it is asked again, and confirmed once" "Disk passphrase|Disk passphrase|Disk passphrase (again)" \
+    "$(sed -n 's/^input --password --placeholder //p' <<<"$disk_qs" | paste -sd'|')"
+rm -f "$SANDBOX/disk-tries"
 rm -f "$SANDBOX/stubs/gum" "$SANDBOX/stubs/lsblk" "$SANDBOX/stubs/timedatectl"
 
 # --- a machine's preset: local packages, kernel parameters, protected disks --
@@ -212,10 +240,10 @@ capture haseen-installer --config "$(conf wipe=/dev/sda)" --yes --dry-run
 assert_status "wipe must repeat the disk" 1 "$STATUS"
 assert_contains "it names the disk" "$OUTPUT" "needs wipe=/dev/nvme0n1"
 assert_not_contains "nothing ran" "$OUTPUT" "sgdisk"
-capture haseen-installer --config "$(conf username=Root! luks_passphrase=short timezone=Mars/Base layers='base vapt nope')" --yes --dry-run
+capture haseen-installer --config "$(conf username=Root! luks_passphrase=abc timezone=Mars/Base layers='base vapt nope')" --yes --dry-run
 assert_status "bad answers refuse" 1 "$STATUS"
 assert_contains "bad user name" "$OUTPUT" "username 'Root!'"
-assert_contains "short passphrase" "$OUTPUT" "luks_passphrase needs at least 8"
+assert_contains "short passphrase" "$OUTPUT" "luks_passphrase needs at least 4"
 assert_contains "unknown time zone" "$OUTPUT" "unknown timezone 'Mars/Base'"
 assert_contains "vapt is not offered" "$OUTPUT" "the vapt layer is not offered"
 assert_contains "unknown layer" "$OUTPUT" "unknown layer 'nope'"

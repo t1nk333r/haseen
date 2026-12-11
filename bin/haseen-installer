@@ -62,10 +62,18 @@ done
 # --- answers ------------------------------------------------------------------
 
 # ask_secret LABEL — read a secret twice at the terminal; prints it.
+# ask_secret PROMPT [MIN]: a secret typed twice. With MIN, a shorter one is
+# refused before the second entry, and only then is the rule named (owner,
+# 2026-12-11, plan 265: a placeholder vanishes at the first key, so the rule
+# it carried was never seen).
 ask_secret() {
-    local a b
+    local a b min="${2:-0}"
     while true; do
         a="$(gum input --password --placeholder "$1")"
+        if ((${#a} < min)); then
+            gum style --foreground 1 "Needs at least $min characters; try again." >&2
+            continue
+        fi
         b="$(gum input --password --placeholder "$1 (again)")"
         [[ -n $a && $a == "$b" ]] && { printf '%s' "$a"; return; }
         gum style --foreground 1 "They differ or are empty; try again." >&2
@@ -93,7 +101,7 @@ ask_disk() {
     SI[disk]="${choice%% *}"
     if gum confirm --default=yes 'Encrypt the disk (LUKS2)?'; then
         SI[encrypt]=yes
-        SI[luks_passphrase]="$(ask_secret 'Disk passphrase (8 characters or more)')"
+        SI[luks_passphrase]="$(ask_secret 'Disk passphrase' "$SI_LUKS_MIN")"
     else
         SI[encrypt]=no
     fi
