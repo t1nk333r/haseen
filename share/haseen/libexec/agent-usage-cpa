@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # agent-usage-cpa — the CLIProxyAPI backbone as one usage record for the agents
-# panel, read from its exporter's OpenMetrics endpoint.
+# panel, read from its exporter's OpenMetrics endpoint, its management API's
+# credential list, or both.
 #
-#   agent-usage-cpa [--url URL] [--force] [--limits-only] [--dry-run]
+#   agent-usage-cpa [--url URL] [--management-url URL] [--force] [--limits-only] [--dry-run]
 #
 # CLIProxyAPI backs haseen.agents and several accounts here, and it already
 # knows what it carried; nothing else on this machine counts its traffic.
@@ -18,6 +19,17 @@
 # prints no record and omarchy-agent-usage-update writes none. Read-only: the
 # one output is the record on stdout.
 #
+# The management API (plan 269, owner 2026-12-11): with a management URL
+# (--management-url, HASEEN_CPA_MANAGEMENT_URL, or haseen.agents'
+# `managementUrl`, ending in /v0/management) and its key (HASEEN_CPA_MANAGEMENT_KEY,
+# else the Secret Service entry `haseen agent cpa key set` stores), it GETs
+# `auth-files`: each credential's success and failure counts and the
+# rate-limit headers the proxy last saw from its provider. Every
+# `…-Unified-<window>-Utilization` of an enabled credential becomes a limit,
+# with its `-Reset` as resetsAt. Only `auth-files` is ever read: the API's
+# usage queue is destructive and belongs to the exporter alone (plan 124). The
+# key reaches curl on stdin, never on its command line.
+#
 # It sits in share/haseen/libexec, not beside Omarchy's collectors in
 # omarchy/bin: that directory is exactly Omarchy's command set (`tests/
 # test-omarchy-commands.sh`), and this is haseen's own row for a backbone
@@ -32,17 +44,21 @@ source "$HASEEN_PATH/lib/i18n.sh"
 
 usage() {
     cat <<'TEXT'
-Usage: agent-usage-cpa [--url URL] [--force] [--limits-only] [--dry-run]
+Usage: agent-usage-cpa [--url URL] [--management-url URL] [--force] [--limits-only] [--dry-run]
 
 Prints one JSON usage record for the agents panel from cpa-usage-exporter's
-OpenMetrics endpoint. URL: --url, $HASEEN_CPA_USAGE_URL, or the haseen.agents
-`usageUrl` setting; with none, it prints nothing.
+OpenMetrics endpoint (URL: --url, $HASEEN_CPA_USAGE_URL, or the haseen.agents
+`usageUrl` setting), from CLIProxyAPI's management API (URL ending in
+/v0/management: --management-url, $HASEEN_CPA_MANAGEMENT_URL, or the
+haseen.agents `managementUrl` setting; key: $HASEEN_CPA_MANAGEMENT_KEY or
+`haseen agent cpa key set`), or from both. With neither, it prints nothing.
 TEXT
 }
 parse_common_flags "$@"
 set -- "${REST[@]}"
 
 url=""
+mgmt=""
 while (($#)); do
     case $1 in
     --url)
@@ -51,6 +67,14 @@ while (($#)); do
             exit 1
         }
         url=$2
+        shift
+        ;;
+    --management-url)
+        (($# >= 2)) || {
+            usage >&2
+            exit 1
+        }
+        mgmt=$2
         shift
         ;;
     --force | --limits-only)
@@ -66,23 +90,104 @@ while (($#)); do
     esac
     shift
 done
+# setting KEY — one haseen.agents setting from shell.json, "" without it.
+setting() {
+    [[ -r $HASEEN_USER_CONFIG/shell.json ]] || return 0
+    jq -r --arg k "$1" '.plugins["haseen.agents"].settings[$k] // ""' "$HASEEN_USER_CONFIG/shell.json" 2>/dev/null || true
+}
 [[ -n $url ]] || url=${HASEEN_CPA_USAGE_URL:-}
-if [[ -z $url && -r $HASEEN_USER_CONFIG/shell.json ]]; then
-    url="$(jq -r '.plugins["haseen.agents"].settings.usageUrl // ""' "$HASEEN_USER_CONFIG/shell.json" 2>/dev/null || true)"
-fi
-[[ -n $url ]] || exit 0
+[[ -n $url ]] || url="$(setting usageUrl)"
+[[ -n $mgmt ]] || mgmt=${HASEEN_CPA_MANAGEMENT_URL:-}
+[[ -n $mgmt ]] || mgmt="$(setting managementUrl)"
+mgmt=${mgmt%/}
+[[ -n $url || -n $mgmt ]] || exit 0
 
 if $DRY_RUN; then
-    echo "DRYRUN: read $url and write the agents usage record"
+    [[ -z $url ]] || echo "DRYRUN: read $url and write the agents usage record"
+    [[ -z $mgmt ]] || echo "DRYRUN: read $mgmt/auth-files and write the agents usage record"
     exit 0
 fi
 
-if ! text="$(curl -fsS -m 10 "$url" 2>/dev/null)"; then
-    jq -nc --arg message "$(i18n "Exporter unreachable at %1" "$url")" '{
+# not_ready MESSAGE — the row, saying why it has no numbers.
+not_ready() {
+    jq -nc --arg message "$1" '{
         schemaVersion: 1, id: "cpa", name: "CLIProxyAPI", ready: false,
         updatedAt: (now | todate), hasLocalStats: false,
         usageStatusText: $message
     }'
+}
+
+# Short human counts: 950, 12k, 3.4M.
+human() {
+    awk -v n="$1" 'BEGIN {
+        if (n >= 1e9) printf "%.1fG", n / 1e9
+        else if (n >= 1e6) printf "%.1fM", n / 1e6
+        else if (n >= 1e3) printf "%.1fk", n / 1e3
+        else printf "%d", n
+    }'
+}
+
+# --- the management API's credentials (plan 269) ---------------------------
+mgmt_status="" mgmt_limits="[]"
+if [[ -n $mgmt ]]; then
+    key=${HASEEN_CPA_MANAGEMENT_KEY:-}
+    if [[ -z $key ]] && have secret-tool; then
+        key="$(secret-tool lookup haseen-cpa management 2>/dev/null || true)"
+    fi
+    if [[ -z $key ]]; then
+        not_ready "$(i18n "No management key: run haseen agent cpa key set")"
+        exit 0
+    fi
+    body="$(mktemp)"
+    trap 'rm -f -- "$body"' EXIT
+    code="$(printf 'Authorization: Bearer %s\n' "$key" |
+        curl -sS -m 10 -H @- -o "$body" -w '%{http_code}' "$mgmt/auth-files" 2>/dev/null || true)"
+    unset key
+    case $code in
+    200) ;;
+    401 | 403)
+        not_ready "$(i18n "Management key refused at %1" "$mgmt")"
+        exit 0
+        ;;
+    *)
+        not_ready "$(i18n "Management API unreachable at %1" "$mgmt")"
+        exit 0
+        ;;
+    esac
+    if ! creds="$(jq -c '[(.files // [])[] | objects | select(.disabled != true)
+            | {label: ((.label // .name // "") | tostring),
+               ok: ((.success // 0) | numbers), failed: ((.failed // 0) | numbers),
+               signals: ((.quota.signals // {}) | objects)}]' "$body" 2>/dev/null)"; then
+        not_ready "$(i18n "Management API unreachable at %1" "$mgmt")"
+        exit 0
+    fi
+    all="$(jq '(.files // []) | length' "$body")"
+    # Every utilization window of every enabled credential, fullest first.
+    mgmt_limits="$(jq -c '[.[] | . as $c | $c.signals | to_entries[]
+            | (.key | capture("^(?i:anthropic-ratelimit-unified)-(?<w>[^-]+)-(?i:utilization)$")) as $m
+            | select(.value | tostring | test("^[0-9.]+$"))
+            | {label: ($c.label + " · " + $m.w), percent: (.value | tonumber),
+               resetsAt: ($c.signals | to_entries
+                   | map(select(.key | ascii_downcase == ("anthropic-ratelimit-unified-" + ($m.w | ascii_downcase) + "-reset")))
+                   | first(.[].value | tostring | select(test("^[0-9]+$")) | tonumber | todate) // null)}]
+        | sort_by(-.percent) | .[:6]' <<<"$creds")"
+    mgmt_status="$(i18n "Accounts active: %1/%2 · requests: %3 · failed: %4" \
+        "$(jq length <<<"$creds")" "$all" "$(human "$(jq '[.[].ok] | add // 0' <<<"$creds")")" \
+        "$(human "$(jq '[.[].failed] | add // 0' <<<"$creds")")")"
+    if [[ -z $url ]]; then
+        jq -nc --arg status "$mgmt_status" --argjson limits "$mgmt_limits" '{
+            schemaVersion: 1, id: "cpa", name: "CLIProxyAPI", ready: true,
+            updatedAt: (now | todate), hasLocalStats: false,
+            usageStatusText: $status,
+            limits: $limits
+        }'
+        exit 0
+    fi
+fi
+
+# --- the exporter (plan 124) -------------------------------------------------
+if ! text="$(curl -fsS -m 10 "$url" 2>/dev/null)"; then
+    not_ready "$(i18n "Exporter unreachable at %1" "$url")"
     exit 0
 fi
 
@@ -95,15 +200,6 @@ errors="$(sum cpa_request_errors_total)"
 tokens="$(sum cpa_tokens_total)"
 cost="$(awk '$0 ~ "^cpa_estimated_cost_total(\\{| )" { v = $NF; if (v ~ /^[0-9.eE+-]+$/) s += v } END { printf "%.2f", s }' <<<"$text")"
 
-# Short human counts: 950, 12k, 3.4M.
-human() {
-    awk -v n="$1" 'BEGIN {
-        if (n >= 1e9) printf "%.1fG", n / 1e9
-        else if (n >= 1e6) printf "%.1fM", n / 1e6
-        else if (n >= 1e3) printf "%.1fk", n / 1e3
-        else printf "%d", n
-    }'
-}
 
 status="$(i18n "%1 requests · %2 tokens · %3" "$(human "$requests")" "$(human "$tokens")" "\$$cost")"
 ((errors == 0)) || status+=" · $(i18n_n "%1 error" "%1 errors" "$errors")"
@@ -123,6 +219,8 @@ limits="$(grep -E '^cpa_quota_used_ratio\{' <<<"$text" | awk -v quota="$quota_la
         printf "%.6f\t%s\n", value, label
     }' | sort -rn | head -3 | jq -Rnc '[inputs | split("\t") | {label: .[1], percent: ((.[0] | tonumber) * 10000 | round / 10000)}]')"
 
+# With the management API too, its per-credential windows are the limits.
+[[ $mgmt_limits == "[]" ]] || limits=$mgmt_limits
 jq -nc --arg status "$status" --argjson limits "$limits" '{
     schemaVersion: 1, id: "cpa", name: "CLIProxyAPI", ready: true,
     updatedAt: (now | todate), hasLocalStats: false,

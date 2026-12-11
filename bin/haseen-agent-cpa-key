@@ -1,0 +1,48 @@
+#!/usr/bin/env bash
+# haseen:summary Store CLIProxyAPI's management key for the agents usage record
+# haseen:args set|clear|status [--dry-run]
+#
+# Plan 269. agent-usage-cpa reads CLIProxyAPI's management API (`auth-files`)
+# with this key. It lives in the Secret Service under haseen-cpa=management,
+# as `haseen ai key set` keeps API keys: never in shell.json, never in a file
+# of haseen's. "set" reads it from the prompt (hidden) or stdin.
+set -Eeuo pipefail
+# shellcheck source=../share/haseen/lib/common.sh
+source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
+
+usage() {
+    cat <<'EOF'
+Usage: haseen agent cpa key set|clear|status [--dry-run]
+
+"set" stores CLIProxyAPI's management key in the Secret Service (secret-tool,
+attribute haseen-cpa=management), read from the prompt (hidden) or stdin.
+"clear" removes it. "status" prints stored or none, never the key.
+The agents usage record reads it with the haseen.agents `managementUrl`
+setting, the proxy's address ending in /v0/management:
+  printf '{"settings":{"managementUrl":"https://cpa.example/v0/management"}}' |
+      haseen plugin settings haseen.agents
+EOF
+}
+parse_common_flags "$@"
+((${#REST[@]} == 1)) || {
+    usage >&2
+    exit 2
+}
+$DRY_RUN || require_cmds secret-tool
+case ${REST[0]} in
+set)
+    [[ -t 0 ]] && info "enter CLIProxyAPI's management key (input hidden)"
+    run secret-tool store --label="haseen: CLIProxyAPI management key" haseen-cpa management
+    $DRY_RUN || info "management key stored"
+    ;;
+clear)
+    run secret-tool clear haseen-cpa management
+    ;;
+status)
+    if secret-tool lookup haseen-cpa management >/dev/null 2>&1; then echo stored; else echo none; fi
+    ;;
+*)
+    usage >&2
+    exit 2
+    ;;
+esac

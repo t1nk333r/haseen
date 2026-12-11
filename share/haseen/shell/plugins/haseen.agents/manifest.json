@@ -40,6 +40,11 @@
       "type": "string",
       "default": "",
       "description": "cpa-usage-exporter's OpenMetrics URL (e.g. http://127.0.0.1:9185/metrics); the CLIProxyAPI row is read from it, and nothing is read while it is empty"
+    },
+    "managementUrl": {
+      "type": "string",
+      "default": "",
+      "description": "CLIProxyAPI's management API, ending in /v0/management; the CLIProxyAPI row reads each credential's requests and rate-limit windows from its auth-files with the key `haseen agent cpa key set` stores (plan 269), and nothing is read while it is empty"
     }
   },
   "permissions": [
