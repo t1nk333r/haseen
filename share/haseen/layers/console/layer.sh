@@ -48,6 +48,7 @@ layer_apply() {
     install_root_file "$CONSOLE_SYSUSERS_SRC" "$CONSOLE_SYSUSERS" 0644
     run_root systemd-sysusers "$CONSOLE_SYSUSERS"
     run_root install -d -m 0755 "${CONSOLE_ETC_DIRS[@]}"
+    install_root_file "$CONSOLE_ENV_DROPIN_SRC" "$CONSOLE_ENV_DROPIN" 0644
     local u
     for u in "${CONSOLE_UNITS[@]}"; do
         console_render_unit "$u" | write_root_file "$CONSOLE_UNIT_DIR/$u" 0644
@@ -84,7 +85,7 @@ layer_remove() {
     for u in "${CONSOLE_UNITS[@]}"; do
         files+=("$CONSOLE_UNIT_DIR/$u")
     done
-    run_root rm -f "${files[@]}" "$CONSOLE_SYSUSERS"
+    run_root rm -f "${files[@]}" "$CONSOLE_SYSUSERS" "$CONSOLE_ENV_DROPIN"
     run_root systemctl daemon-reload
     info "haseen console removed; $CONSOLE_STATE_DIR (audit log), $CONSOLE_CONFIG_DIR and the user $CONSOLE_USER are kept"
 }

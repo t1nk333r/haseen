@@ -340,6 +340,9 @@ body.auth { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction
 .picker-item.muted { color: var(--muted); }
 .picker > .btn { align-self: flex-start; }
 .others { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.unit-block + .unit-block { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.unit-block > strong { display: block; margin-bottom: 8px; font-size: 13px; }
+.var-row .row-sub { overflow-wrap: anywhere; }
 .user-form { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
 
 @media (max-width: 1000px) {

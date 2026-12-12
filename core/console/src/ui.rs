@@ -40,6 +40,7 @@ fn icon(name: &str) -> String {
         "folder" => "M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z",
         "user" => "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5",
         "edit" => "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4",
+        "variable" => "M8 4c-2 0-3 1-3 3v2.5c0 1-.7 2-2 2.5 1.3.5 2 1.5 2 2.5V17c0 2 1 3 3 3M16 4c2 0 3 1 3 3v2.5c0 1 .7 2 2 2.5-1.3.5-2 1.5-2 2.5V17c0 2-1 3-3 3M9.5 9l5 6M14.5 9l-5 6",
         _ => "",
     };
     format!(r#"<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="{d}"/></svg>"#)
@@ -153,16 +154,18 @@ pub enum Page {
     Overview,
     Ssh,
     Samba,
+    Env,
     Activity,
     Security,
 }
 
 impl Page {
-    fn all() -> [Page; 5] {
+    fn all() -> [Page; 6] {
         [
             Page::Overview,
             Page::Ssh,
             Page::Samba,
+            Page::Env,
             Page::Activity,
             Page::Security,
         ]
@@ -173,6 +176,7 @@ impl Page {
             Page::Overview => "/",
             Page::Ssh => "/ssh",
             Page::Samba => "/samba",
+            Page::Env => "/env",
             Page::Activity => "/activity",
             Page::Security => "/security",
         }
@@ -183,6 +187,7 @@ impl Page {
             Page::Overview => "Overview",
             Page::Ssh => "SSH",
             Page::Samba => "Sharing",
+            Page::Env => "Variables",
             Page::Activity => "Activity",
             Page::Security => "Security",
         }
@@ -193,6 +198,7 @@ impl Page {
             Page::Overview => "overview",
             Page::Ssh => "terminal",
             Page::Samba => "folder",
+            Page::Env => "variable",
             Page::Activity => "activity",
             Page::Security => "shield",
         }
@@ -529,6 +535,7 @@ fn describe(e: &Value) -> (&'static str, String, &'static str) {
         "change.confirm" => ("check", sentence(detail, "Change kept"), "ok"),
         "change.revert" => ("clock", sentence(detail, "Change undone"), "warn"),
         v if v.starts_with("samba.") => ("folder", sentence(detail, "Sharing changed"), "def"),
+        v if v.starts_with("env.") => ("variable", sentence(detail, "Variable changed"), "def"),
         v => ("activity", v.to_string(), "def"),
     }
 }
@@ -1415,6 +1422,198 @@ pub fn samba(f: &Frame, st: Result<&Value, &str>) -> String {
     app_page(f, Page::Samba, LEDE, "", &body)
 }
 
+/// The Variables page (plan 278): each scope's variables, when a change
+/// applies, and one form to set them.
+pub fn env(f: &Frame, st: Result<&Value, &str>) -> String {
+    const LEDE: &str = "Environment variables for this machine, by where they apply.";
+    let st = match st {
+        Ok(v) => v,
+        Err(why) => {
+            let body = format!(
+                r#"<div class="banner no">{}<div><strong>The variables cannot be read</strong><p>{}</p></div></div>"#,
+                icon("alert"),
+                escape(why)
+            );
+            return app_page(f, Page::Env, LEDE, "", &body);
+        }
+    };
+    let may_write = !f.read_only;
+    let rows = |scope: &str, unit: &str, block: &Value, empty: &str| -> String {
+        let mut out = String::new();
+        if let Some(e) = block["error"].as_str() {
+            out.push_str(&format!(
+                r#"<p class="form-error">{}. The console changes nothing here until the file is as it wrote it, or removed.</p>"#,
+                escape(e)
+            ));
+        }
+        let vars = block["vars"].as_array().cloned().unwrap_or_default();
+        if vars.is_empty() && block["error"].is_null() {
+            out.push_str(&format!(r#"<p class="empty">{}</p>"#, escape(empty)));
+        }
+        for v in &vars {
+            let key = v["key"].as_str().unwrap_or("?");
+            let secret = v["secret"] == true;
+            // Without a passkey (the Tailscale door's view), names only: a
+            // service's values are root's alone (env review, finding 2).
+            let shown = if !may_write {
+                r#"<span class="muted">Sign in with a passkey to see values</span>"#.to_string()
+            } else if secret {
+                format!(
+                    r#"<span class="pill">Secret</span> <span class="muted mono">sha256 {}…</span>"#,
+                    escape(v["fingerprint"].as_str().unwrap_or(""))
+                )
+            } else {
+                let value = v["value"].as_str().unwrap_or("");
+                if value.is_empty() {
+                    r#"<span class="muted">(empty)</span>"#.to_string()
+                } else {
+                    format!(r#"<span class="mono">{}</span>"#, escape(value))
+                }
+            };
+            let buttons = if may_write && block["error"].is_null() {
+                let edit_value = if secret {
+                    ""
+                } else {
+                    v["value"].as_str().unwrap_or("")
+                };
+                format!(
+                    r#"<div class="row-actions"><button class="btn small ghost" type="button" data-action="env-edit" data-scope="{s}" data-unit="{u}" data-key="{k}" data-value="{ev}" data-secret="{sec}" aria-label="Change {k}">{}</button><button class="btn small ghost" type="button" data-action="env-remove" data-scope="{s}" data-unit="{u}" data-key="{k}" aria-label="Remove {k}">{}</button></div>"#,
+                    icon("edit"),
+                    icon("trash"),
+                    s = escape(scope),
+                    u = escape(unit),
+                    k = escape(key),
+                    ev = escape(edit_value),
+                    sec = secret,
+                )
+            } else {
+                String::new()
+            };
+            out.push_str(&format!(
+                r#"<div class="row var-row"><div class="row-main"><strong class="mono">{}</strong><span class="row-sub">{shown}</span></div>{buttons}</div>"#,
+                escape(key)
+            ));
+        }
+        out
+    };
+    let card = |ic: &str, title: &str, file: &str, applies: &str, inner: String| {
+        format!(
+            r#"<section class="card"><header class="card-head"><h2>{}{}</h2></header>{inner}<p class="hint"><code>{}</code> · applies {}.</p></section>"#,
+            icon(ic),
+            escape(title),
+            escape(file),
+            escape(applies)
+        )
+    };
+    let session_inner = if st["session"]["available"] == false {
+        format!(
+            r#"<p class="empty">{} does not exist yet. On this machine, this makes it:</p>{}"#,
+            crate::env::SESSION_DIR,
+            command("haseen layer apply console")
+        )
+    } else {
+        rows(
+            "session",
+            "",
+            &st["session"],
+            "Nothing set for the graphical session.",
+        )
+    };
+    let services = st["services"].as_array().cloned().unwrap_or_default();
+    let services_inner = if services.is_empty() {
+        r#"<p class="empty">No service has variables from the console.</p>"#.to_string()
+    } else {
+        services
+            .iter()
+            .map(|s| {
+                let unit = s["unit"].as_str().unwrap_or("?");
+                format!(
+                    r#"<div class="unit-block"><strong class="mono">{}</strong>{}</div>"#,
+                    escape(unit),
+                    rows("service", unit, s, "Nothing set.")
+                )
+            })
+            .collect()
+    };
+    let units: String = st["units"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(Value::as_str)
+                .map(|u| format!(r#"<option value="{}"></option>"#, escape(u)))
+                .collect()
+        })
+        .unwrap_or_default();
+    let form = if may_write {
+        format!(
+            r#"<form class="settings" data-form="env" autocomplete="off" novalidate>
+<div class="field-row">
+<label class="field"><span>Where</span><select name="scope">
+<option value="login">Login shells</option>
+<option value="session">The graphical session</option>
+<option value="service">One service</option>
+<option value="environment">/etc/environment</option>
+</select></label>
+<label class="field" data-service-only hidden><span>Service</span><input name="unit" list="env-units" autocomplete="off" spellcheck="false" placeholder="caddy.service"></label>
+</div>
+<datalist id="env-units">{units}</datalist>
+<div class="field-row">
+<label class="field"><span>Name</span><input name="key" maxlength="64" autocomplete="off" spellcheck="false" placeholder="EDITOR" required></label>
+<label class="field"><span>Value</span><input name="value" maxlength="4096" autocomplete="off" spellcheck="false" placeholder="nvim"></label>
+</div>
+<label class="switch" data-service-only hidden><input type="checkbox" name="secret"><span class="switch-track"></span><span class="switch-text"><strong>Secret</strong><small>Never shown again here, only a fingerprint; changing it means typing it again. The service's file is root's alone.</small></span></label>
+<label class="switch" data-service-only hidden><input type="checkbox" name="restart"><span class="switch-track"></span><span class="switch-text"><strong>Restart the service now</strong><small>Only if it is running. Otherwise the value applies when it next starts.</small></span></label>
+<p class="hint" data-env-applies>Applies to each new login shell.</p>
+<div class="form-foot"><button class="btn primary" type="submit">{}<span>Set the variable</span></button></div>
+<p class="form-error" data-error role="alert" hidden></p>
+</form>"#,
+            icon("check")
+        )
+    } else {
+        r#"<p class="hint"><a href="/signin">Sign in with a passkey</a> to change variables.</p>"#
+            .to_string()
+    };
+    let body = format!(
+        r#"<div class="grid">
+{}
+{}
+{}
+<section class="card"><header class="card-head"><h2>{}Services</h2></header>{services_inner}<p class="hint">Each service's values are in <code>/etc/haseen/console/env</code> (0600), named by a drop-in · apply when it restarts.</p></section>
+<section class="card wide" id="env-form"><header class="card-head"><h2>{}Set a variable</h2></header>{form}</section>
+</div>
+<p class="hint">PATH, LD_* and *PRELOAD* are refused everywhere, and a service also refuses the variables that make interpreters load other code. Outside login shells a value has no $, \, quotes or backticks.</p>"#,
+        card(
+            "terminal",
+            "Login shells",
+            crate::env::PROFILE,
+            "to each new login shell",
+            rows("login", "", &st["login"], "Nothing set for login shells.")
+        ),
+        card(
+            "overview",
+            "The graphical session",
+            crate::env::SESSION,
+            "when you next log in",
+            session_inner
+        ),
+        card(
+            "server",
+            "/etc/environment",
+            crate::env::ETC_ENVIRONMENT,
+            "when you next log in; other lines are kept as they are",
+            rows(
+                "environment",
+                "",
+                &st["environment"],
+                "Nothing set in /etc/environment."
+            )
+        ),
+        icon("gauge"),
+        icon("plus"),
+    );
+    app_page(f, Page::Env, LEDE, "", &body)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1674,6 +1873,42 @@ mod tests {
         f.read_only = false;
         let page = samba(&f, Ok(&bad));
         assert!(page.contains("edited by hand") && !page.contains(r#"data-form="samba-share""#));
+    }
+
+    #[test]
+    fn the_variables_page_hides_secrets_and_offers_changes_only_when_it_may() {
+        let s = site();
+        let mut f = Frame {
+            host: "luna",
+            site: &s,
+            read_only: false,
+            doors: Doors::default(),
+            pending: None,
+        };
+        let st = json!({
+            "login": { "vars": [ { "key": "EDITOR", "value": "<v1>", "secret": false } ] },
+            "session": { "vars": [], "available": false },
+            "environment": { "vars": [], "error": "/etc/environment: denied" },
+            "services": [ { "unit": "caddy.service", "vars": [ { "key": "TOKEN", "secret": true, "fingerprint": "ab12cd34" } ] } ],
+            "units": ["caddy.service"],
+        });
+        let page = env(&f, Ok(&st));
+        assert!(!page.contains("<v1>"), "escaped");
+        assert!(page.contains("sha256 ab12cd34"));
+        assert!(
+            page.contains(r#"data-key="TOKEN" data-value="""#),
+            "a secret is never put back in the form"
+        );
+        assert!(page.contains("haseen layer apply console"));
+        assert!(page.contains(r#"data-form="env""#));
+        assert!(page.contains(r#"<option value="caddy.service">"#));
+        f.read_only = true;
+        let page = env(&f, Ok(&st));
+        assert!(!page.contains("data-form=") && !page.contains("env-remove"));
+        assert!(
+            !page.contains("ab12cd34"),
+            "no fingerprint without a passkey"
+        );
     }
 
     #[test]

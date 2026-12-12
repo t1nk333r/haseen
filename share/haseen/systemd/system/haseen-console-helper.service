@@ -24,6 +24,12 @@ ReadWritePaths=-/etc/ssh/sshd_config.d
 # each runs in a transient unit of its own (systemd-run), sandboxed to
 # Samba's directories.
 ReadWritePaths=-/etc/samba
+# Variables (plan 278): its own file in profile.d and environment.d, and one
+# line of /etc/environment at a time (written in place: /etc stays
+# read-only). A service's values stay in /etc/haseen/console/env, which every
+# service reads through the layer's service.d drop-in: no unit file is
+# writable here.
+ReadWritePaths=-/etc/profile.d -/etc/environment.d -/etc/environment
 UMask=0077
 # One capability: reading each user's ~/.ssh/authorized_keys, in homes
 # that are 0700, for the SSH page's fingerprints (plan 276 review, finding

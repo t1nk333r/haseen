@@ -325,6 +325,34 @@
         toast(explain(e), "no");
       }
     },
+    // --- Variables (plan 278) --------------------------------------------------
+    "env-edit"(btn) {
+      const form = document.querySelector('[data-form="env"]');
+      if (!form) return;
+      const el = form.elements;
+      el.scope.value = btn.dataset.scope;
+      el.unit.value = btn.dataset.unit || "";
+      el.key.value = btn.dataset.key;
+      el.value.value = btn.dataset.value || "";
+      el.secret.checked = btn.dataset.secret === "true";
+      envScope(form);
+      form.closest(".card")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      el.value.focus();
+    },
+    async "env-remove"(btn) {
+      const { scope, unit, key } = btn.dataset;
+      let restart = false;
+      if (scope === "service") {
+        if (!confirm(`Remove ${key} from ${unit}?`)) return;
+        restart = confirm(`Restart ${unit} now, so it runs without ${key}? (Cancel leaves it running as it is until it next starts.)`);
+      } else if (!confirm(`Remove ${key}?`)) return;
+      try {
+        await busy(btn, () => write("/api/env/remove", { scope, unit, key, restart }));
+        location.reload();
+      } catch (e) {
+        toast(explain(e), "no");
+      }
+    },
     async "remove-passkey"(btn) {
       const label = btn.dataset.label || "this passkey";
       if (!confirm(`Remove “${label}”? It will no longer sign in.`)) return;
@@ -415,7 +443,61 @@
     form.elements.path.value = r.path || form.elements.path.value;
   }
 
+  // What the variables form shows for its scope, and when a change applies.
+  const ENV_APPLIES = {
+    login: "Applies to each new login shell.",
+    session: "Applies when you next log in to the desktop.",
+    service: "Applies when the service next starts, or now with Restart.",
+    environment: "Applies when you next log in. Other lines of /etc/environment stay as they are.",
+  };
+  function envScope(form) {
+    const scope = form.elements.scope.value;
+    for (const el of form.querySelectorAll("[data-service-only]")) el.hidden = scope !== "service";
+    if (scope !== "service") form.elements.secret.checked = false;
+    form.elements.value.type = form.elements.secret.checked ? "password" : "text";
+    const applies = form.querySelector("[data-env-applies]");
+    if (applies) applies.textContent = ENV_APPLIES[scope] || "";
+  }
+  document.addEventListener("change", (ev) => {
+    const form = ev.target.closest('[data-form="env"]');
+    if (form && (ev.target.name === "scope" || ev.target.name === "secret")) envScope(form);
+  });
+
   const forms = {
+    async env(form) {
+      const el = form.elements;
+      const body = {
+        scope: el.scope.value,
+        unit: el.scope.value === "service" ? el.unit.value.trim() : "",
+        key: el.key.value.trim(),
+        value: el.value.value,
+        secret: el.scope.value === "service" && el.secret.checked,
+        restart: el.scope.value === "service" && el.restart.checked,
+      };
+      if (!/^[A-Za-z_][A-Za-z0-9_]{0,63}$/.test(body.key)) {
+        return showError(form, "A name is letters, digits and underscores, not starting with a digit.");
+      }
+      if (body.secret && !body.value) {
+        return showError(form, "Type the secret's value again: it is never shown.");
+      }
+      if (body.scope === "service" && !body.unit.endsWith(".service")) {
+        return showError(form, "Name the service in full, as caddy.service.");
+      }
+      if (body.scope === "environment" && body.value.includes("#")) {
+        return showError(form, "A value in /etc/environment has no #: pam reads the rest as a comment.");
+      }
+      if (body.scope !== "login" && (/[$\\"'`]/.test(body.value) || body.value.trim() !== body.value)) {
+        return showError(form, "Outside login shells a value has no $, \\, quotes or backticks, and no space at either end.");
+      }
+      showError(form, "");
+      try {
+        const r = await busy(form.querySelector("button[type=submit]"), () => write("/api/env/set", body));
+        if (r.changed === false) toast("Nothing to change.");
+        location.reload();
+      } catch (e) {
+        showError(form, explain(e));
+      }
+    },
     async "samba-service"(form) {
       const el = form.elements;
       const body = { running: el.running.checked, at_boot: el.at_boot.checked };
