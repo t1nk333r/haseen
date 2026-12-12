@@ -4,6 +4,7 @@
 //! |---|---|---|
 //! | login shells | `/etc/profile.d/haseen-console.sh` | a new login shell |
 //! | the graphical session | `/etc/environment.d/60-haseen-console.conf` | logging in again |
+//! | Hyprland | `/etc/xdg/uwsm/env-hyprland.d/60-haseen-console`, which uwsm sources for a Hyprland session before the user's own `~/.config/uwsm` files | logging in to Hyprland again |
 //! | one service | `/etc/haseen/console/env/<unit>.env` (0600), which every service reads through the layer's `service.d` drop-in | the service's restart |
 //! | `/etc/environment` | its lines, edited one at a time | logging in again |
 //!
@@ -12,7 +13,8 @@
 //! pam's: one variable changes at a time and every other line stays.
 //!
 //! Each format has its own writer. A login shell's value is single-quoted,
-//! so anything printable is safe there. The other three formats expand `$`
+//! so anything printable is safe there, and so is Hyprland's: uwsm sources
+//! its file with `sh` too. The other three formats expand `$`
 //! and treat backslashes and quotes their own ways (environment.d(5),
 //! systemd.exec(5), pam_env.conf(5)), so their values are plain: none of
 //! `$ \ " ' \``, and no space at either end.
@@ -28,6 +30,10 @@ pub const PROFILE: &str = "/etc/profile.d/haseen-console.sh";
 pub const SESSION_DIR: &str = "/etc/environment.d";
 pub const SESSION: &str = "/etc/environment.d/60-haseen-console.conf";
 pub const ETC_ENVIRONMENT: &str = "/etc/environment";
+/// uwsm sources `env-hyprland.d` in every XDG config directory, the system's
+/// first, so a user's own `~/.config/uwsm` files win over this one.
+pub const HYPRLAND_DIR: &str = "/etc/xdg/uwsm/env-hyprland.d";
+pub const HYPRLAND: &str = "/etc/xdg/uwsm/env-hyprland.d/60-haseen-console";
 pub const SERVICE_DIR: &str = "/etc/haseen/console/env";
 pub const MAX_VARS: usize = 64;
 pub const MAX_VALUE: usize = 4096;
@@ -41,6 +47,7 @@ const SECRET_MARK: &str = "# secret: ";
 pub enum Scope {
     Login,
     Session,
+    Hyprland,
     Service,
     Environment,
 }
@@ -50,6 +57,7 @@ impl Scope {
         match s {
             "login" => Some(Scope::Login),
             "session" => Some(Scope::Session),
+            "hyprland" => Some(Scope::Hyprland),
             "service" => Some(Scope::Service),
             "environment" => Some(Scope::Environment),
             _ => None,
@@ -60,6 +68,7 @@ impl Scope {
         match self {
             Scope::Login => "login shells",
             Scope::Session => "the graphical session",
+            Scope::Hyprland => "Hyprland",
             Scope::Service => "a service",
             Scope::Environment => "/etc/environment",
         }
@@ -181,7 +190,8 @@ fn check_value(scope: Scope, v: &str) -> Result<(), String> {
     if v.len() > MAX_VALUE || v.chars().any(char::is_control) {
         return Err(format!("a value is one line of at most {MAX_VALUE} bytes"));
     }
-    if scope != Scope::Login && (v.contains(['$', '\\', '"', '\'', '`']) || v.trim() != v) {
+    let quoted = matches!(scope, Scope::Login | Scope::Hyprland);
+    if !quoted && (v.contains(['$', '\\', '"', '\'', '`']) || v.trim() != v) {
         return Err(format!(
             "for {} a value has no $, \\, quotes or backticks, and no space at either end",
             scope.words()
@@ -461,6 +471,7 @@ fn scope_vars(sys: &Sys, scope: Scope, unit: &str) -> Result<Vec<Var>, String> {
     match scope {
         Scope::Login => read(sys, PROFILE)?.map_or(Ok(Vec::new()), |t| parse_profile(&t)),
         Scope::Session => read(sys, SESSION)?.map_or(Ok(Vec::new()), |t| parse_plain(&t, false)),
+        Scope::Hyprland => read(sys, HYPRLAND)?.map_or(Ok(Vec::new()), |t| parse_profile(&t)),
         Scope::Service => {
             read(sys, &service_file(unit))?.map_or(Ok(Vec::new()), |t| parse_plain(&t, true))
         }
@@ -568,9 +579,12 @@ pub fn status(sys: &Sys) -> Value {
     }
     let mut session = listed(sys, Scope::Session);
     session["available"] = sys.path(SESSION_DIR).is_dir().into();
+    let mut hyprland = listed(sys, Scope::Hyprland);
+    hyprland["available"] = sys.path(HYPRLAND_DIR).is_dir().into();
     json!({
         "login": listed(sys, Scope::Login),
         "session": session,
+        "hyprland": hyprland,
         "environment": listed(sys, Scope::Environment),
         "services": services,
         "units": candidates(sys),
@@ -662,6 +676,20 @@ pub fn apply(sys: &Sys, c: &Change) -> Result<Value, String> {
                 sys,
                 SESSION,
                 &render_plain(&vars, false),
+                0o644,
+                vars.is_empty(),
+            )?
+        }
+        Scope::Hyprland => {
+            if !sys.path(HYPRLAND_DIR).is_dir() {
+                return Err(format!(
+                    "{HYPRLAND_DIR} does not exist: haseen layer apply console makes it"
+                ));
+            }
+            write_file(
+                sys,
+                HYPRLAND,
+                &render_profile(&vars),
                 0o644,
                 vars.is_empty(),
             )?

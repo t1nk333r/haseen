@@ -28,8 +28,9 @@ ReadWritePaths=-/etc/samba
 # line of /etc/environment at a time (written in place: /etc stays
 # read-only). A service's values stay in /etc/haseen/console/env, which every
 # service reads through the layer's service.d drop-in: no unit file is
-# writable here.
-ReadWritePaths=-/etc/profile.d -/etc/environment.d -/etc/environment
+# writable here. Hyprland's (uwsm's env-hyprland.d) is its own file in a
+# folder the layer makes.
+ReadWritePaths=-/etc/profile.d -/etc/environment.d -/etc/environment -/etc/xdg/uwsm/env-hyprland.d
 # AI harnesses on CPA (plan 279): CPA's address and key, and Claude Code's
 # managed-settings drop-in.
 ReadWritePaths=-/etc/cpa -/etc/claude-code/managed-settings.d

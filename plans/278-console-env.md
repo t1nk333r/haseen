@@ -141,3 +141,35 @@ session, or a file the owner's account can write, into lasting root. The
 top-level drop-in's `%n` expansion is from systemd's documentation; the
 lab VM checks it live, since this machine's safety settings would not let
 the check run on a live user manager.
+
+## Hyprland, a fifth scope (2026-12-12)
+
+The owner asked for Hyprland's variables too (2026-12-12, "add hyprland env
+as well"). haseen starts Hyprland through uwsm and launches apps with
+`uwsm-app`, so `hl.env()` in the Hyprland config would reach Hyprland and
+its direct children but not the apps uwsm starts. uwsm instead sources
+`uwsm/env-hyprland.d/*` from every XDG config directory, the system's
+first and the user's last (`/usr/lib/uwsm/prepare-env.sh`,
+`process_config_dirs_reversed`, `source_dir`), and exports the result to the
+session. So the Hyprland scope is `/etc/xdg/uwsm/env-hyprland.d/60-haseen-console`:
+
+- The file is in the login shell's format (`export NAME='value'`), because uwsm
+  sources it with `sh` after `sh -n`. Any printable value is safe, and it
+  is read back strictly like the others.
+- The layer makes the folder (`CONSOLE_ETC_DIRS`), and the helper may write
+  only there (`ReadWritePaths=-/etc/xdg/uwsm/env-hyprland.d`). The page offers
+  the command when the folder is missing.
+- The change applies at the next Hyprland login, to Hyprland and every app.
+  The user's own `~/.config/uwsm/env*` files load later and win.
+
+Checked with uwsm 0.27.3's real `prepare-env.sh` and its Hyprland plugin on
+a scratch XDG tree. It sourced the console's file, then a user's
+`env-hyprland.d` file. `export GDK_SCALE='it'\''s $2'` came out as
+`it's $2`, and the user's value for the same name won. Tests:
+`variables_by_scope` (set, read back, remove, a refused name),
+`the_variables_page_hides_secrets_and_offers_changes_only_when_it_may`,
+`tests/test-console.sh` (the folder and the helper's paths).
+
+Rejected: `hl.env()` from a file haseen's `init.lua` reads, which misses
+apps started through uwsm; writing the user's `~/.config/uwsm/env`, which is
+the owner's file and is never edited after seeding.

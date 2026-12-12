@@ -41,6 +41,7 @@ fn icon(name: &str) -> String {
         "folder" => "M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z",
         "user" => "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5",
         "edit" => "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4",
+        "window" => "M3 5h18v14H3zM3 9h18M6 7h.01M8.5 7h.01",
         "variable" => "M8 4c-2 0-3 1-3 3v2.5c0 1-.7 2-2 2.5 1.3.5 2 1.5 2 2.5V17c0 2 1 3 3 3M16 4c2 0 3 1 3 3v2.5c0 1 .7 2 2 2.5-1.3.5-2 1.5-2 2.5V17c0 2-1 3-3 3M9.5 9l5 6M14.5 9l-5 6",
         _ => "",
     };
@@ -1549,6 +1550,15 @@ pub fn env(f: &Frame, st: Result<&Value, &str>) -> String {
             "Nothing set for the graphical session.",
         )
     };
+    let hyprland_inner = if st["hyprland"]["available"] == false {
+        format!(
+            r#"<p class="empty">{} does not exist yet. On this machine, this makes it:</p>{}"#,
+            crate::env::HYPRLAND_DIR,
+            command("haseen layer apply console")
+        )
+    } else {
+        rows("hyprland", "", &st["hyprland"], "Nothing set for Hyprland.")
+    };
     let services = st["services"].as_array().cloned().unwrap_or_default();
     let services_inner = if services.is_empty() {
         r#"<p class="empty">No service has variables from the console.</p>"#.to_string()
@@ -1581,6 +1591,7 @@ pub fn env(f: &Frame, st: Result<&Value, &str>) -> String {
 <label class="field"><span>Where</span><select name="scope">
 <option value="login">Login shells</option>
 <option value="session">The graphical session</option>
+<option value="hyprland">Hyprland</option>
 <option value="service">One service</option>
 <option value="environment">/etc/environment</option>
 </select></label>
@@ -1608,10 +1619,11 @@ pub fn env(f: &Frame, st: Result<&Value, &str>) -> String {
 {}
 {}
 {}
+{}
 <section class="card"><header class="card-head"><h2>{}Services</h2></header>{services_inner}<p class="hint">Each service's values are in <code>/etc/haseen/console/env</code> (0600), named by a drop-in · apply when it restarts.</p></section>
 <section class="card wide" id="env-form"><header class="card-head"><h2>{}Set a variable</h2></header>{form}</section>
 </div>
-<p class="hint">PATH, LD_* and *PRELOAD* are refused everywhere, and a service also refuses the variables that make interpreters load other code. Outside login shells a value has no $, \, quotes or backticks.</p>"#,
+<p class="hint">PATH, LD_* and *PRELOAD* are refused everywhere, and a service also refuses the variables that make interpreters load other code. Outside login shells and Hyprland a value has no $, \, quotes or backticks.</p>"#,
         card(
             "terminal",
             "Login shells",
@@ -1625,6 +1637,13 @@ pub fn env(f: &Frame, st: Result<&Value, &str>) -> String {
             crate::env::SESSION,
             "when you next log in",
             session_inner
+        ),
+        card(
+            "window",
+            "Hyprland",
+            crate::env::HYPRLAND,
+            "when you next log in to Hyprland, to it and every app; your own ~/.config/uwsm files win over it",
+            hyprland_inner
         ),
         card(
             "server",
@@ -2133,12 +2152,15 @@ mod tests {
         let st = json!({
             "login": { "vars": [ { "key": "EDITOR", "value": "<v1>", "secret": false } ] },
             "session": { "vars": [], "available": false },
+            "hyprland": { "vars": [ { "key": "GDK_SCALE", "value": "<v2>", "secret": false } ] },
             "environment": { "vars": [], "error": "/etc/environment: denied" },
             "services": [ { "unit": "caddy.service", "vars": [ { "key": "TOKEN", "secret": true, "fingerprint": "ab12cd34" } ] } ],
             "units": ["caddy.service"],
         });
         let page = env(&f, Ok(&st));
-        assert!(!page.contains("<v1>"), "escaped");
+        assert!(!page.contains("<v1>") && !page.contains("<v2>"), "escaped");
+        assert!(page.contains(r#"<option value="hyprland">Hyprland</option>"#));
+        assert!(page.contains("/etc/xdg/uwsm/env-hyprland.d/60-haseen-console"));
         assert!(page.contains("sha256 ab12cd34"));
         assert!(
             page.contains(r#"data-key="TOKEN" data-value="""#),

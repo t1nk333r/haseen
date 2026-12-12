@@ -50,7 +50,7 @@ assert_dry_pure "apply" "$OUTPUT"
 assert_contains "installs the system user" "$OUTPUT" \
     "DRYRUN: sudo install -Dm0644 $HASEEN_PATH/default/sysusers.d/haseen-console.conf /etc/sysusers.d/haseen-console.conf"
 assert_contains "and creates it" "$OUTPUT" "DRYRUN: sudo systemd-sysusers /etc/sysusers.d/haseen-console.conf"
-assert_contains "it makes the folders the helper writes into" "$OUTPUT" "DRYRUN: sudo install -d -m 0755 /etc/samba /etc/environment.d /etc/claude-code/managed-settings.d"
+assert_contains "it makes the folders the helper writes into" "$OUTPUT" "DRYRUN: sudo install -d -m 0755 /etc/samba /etc/environment.d /etc/xdg/uwsm/env-hyprland.d /etc/claude-code/managed-settings.d"
 assert_contains "and CPA's, the ai group's" "$OUTPUT" "DRYRUN: sudo install -d -m 2750 -o root -g ai /etc/cpa"
 assert_contains "every service reads its variables through one drop-in" "$OUTPUT" "/systemd/system/service.d/10-haseen-console-env.conf /etc/systemd/system/service.d/10-haseen-console-env.conf"
 assert_contains "named after the unit, optional" "$(cat "$REPO/share/haseen/systemd/system/service.d/10-haseen-console-env.conf")" "EnvironmentFile=-/etc/haseen/console/env/%n.env"
@@ -432,7 +432,7 @@ assert_eq "and no capability that would make it work" "CapabilityBoundingSet=CAP
     "$(grep '^CapabilityBoundingSet=' <<<"$helper_unit")"
 assert_not_contains "the helper has no User= (root)" "$helper_unit" "User="
 assert_eq "it writes its own directory, SSH's drop-ins, Samba's folder and the variables' files, nothing else" \
-    $'ReadWritePaths=/etc/haseen/console\nReadWritePaths=-/etc/ssh/sshd_config.d\nReadWritePaths=-/etc/samba\nReadWritePaths=-/etc/profile.d -/etc/environment.d -/etc/environment\nReadWritePaths=-/etc/cpa -/etc/claude-code/managed-settings.d' "$(grep '^ReadWritePaths=' <<<"$helper_unit")"
+    $'ReadWritePaths=/etc/haseen/console\nReadWritePaths=-/etc/ssh/sshd_config.d\nReadWritePaths=-/etc/samba\nReadWritePaths=-/etc/profile.d -/etc/environment.d -/etc/environment -/etc/xdg/uwsm/env-hyprland.d\nReadWritePaths=-/etc/cpa -/etc/claude-code/managed-settings.d' "$(grep '^ReadWritePaths=' <<<"$helper_unit")"
 assert_contains "it reads home only to show key fingerprints" "$helper_unit" $'\n'"ProtectHome=read-only"$'\n'
 assert_not_contains "and never writes it" "$helper_unit" "ProtectHome=no"
 for line in "User=haseen-console" "IPAddressAllow=localhost" "IPAddressDeny=any" "CapabilityBoundingSet=" \
