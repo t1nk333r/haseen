@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # haseen:summary Open or close haseen console's network doors: Tailscale (HTTPS on your tailnet) or Pangolin (a private resource)
-# haseen:args [tailscale [--port N] [--login LOGIN] | pangolin --name NAME --user-id ID [--overlay CIDR]] [--off] [--dry-run]
+# haseen:args [tailscale [--port N] [--login LOGIN] | pangolin --name NAME --user-id ID [--overlay CIDR] [--connector --endpoint URL --site-id ID --grant EMAIL]] [--off] [--dry-run]
 #
 # Plan 275, parts 3 and 4. Without a door, lists the doors. A door is a
 # socket unit and a drop-in for haseen-console.service that gives the web half
@@ -11,12 +11,16 @@ set -Eeuo pipefail
 source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
 # shellcheck source=../share/haseen/lib/console.sh
 source "$HASEEN_PATH/lib/console.sh"
+# shellcheck source=../share/haseen/lib/packages.sh
+source "$HASEEN_PATH/lib/packages.sh"
 
 usage() {
     cat <<USAGE
 Usage: haseen console door
        haseen console door tailscale [--port N] [--login LOGIN] [--off] [--dry-run]
-       haseen console door pangolin --name NAME --user-id ID [--overlay CIDR] [--off] [--dry-run]
+       haseen console door pangolin --name NAME --user-id ID [--overlay CIDR]
+                                    [--connector --endpoint URL --site-id ID --grant EMAIL]
+                                    [--off] [--dry-run]
 
 Without a door, lists the doors that are open.
 
@@ -30,6 +34,13 @@ pangolin   The console at https://NAME through a private Pangolin resource
            your Pangolin user id; CIDR, if given, your organization's overlay
            range. A passkey is always asked for.
 
+           --connector also installs newt, Pangolin's site connector, as
+           this machine's own system service (plan 280): URL is your Pangolin
+           server, ID and the secret (asked for, or one line on standard
+           input; never an argument) are a site made for this machine in
+           Pangolin, and EMAIL the Pangolin user the private resource is
+           granted to. newt keeps the resource in Pangolin from then on.
+
 Either way, add a passkey at the new address with a code from
 'sudo haseen console claim'. --off closes the door.
 USAGE
@@ -37,6 +48,7 @@ USAGE
 
 parse_common_flags "$@"
 door="" off=false port=8743 login="" name="" user_id="" overlay=""
+connector=false endpoint="" site_id="" grant=""
 set -- "${REST[@]}"
 while (($#)); do
     case "$1" in
@@ -48,7 +60,8 @@ while (($#)); do
         door="$1"
         ;;
     --off) off=true ;;
-    --port | --login | --name | --user-id | --overlay)
+    --connector) connector=true ;;
+    --port | --login | --name | --user-id | --overlay | --endpoint | --site-id | --grant)
         (($# >= 2)) || {
             usage >&2
             exit 2
@@ -59,6 +72,9 @@ while (($#)); do
         --name) name="$2" ;;
         --user-id) user_id="$2" ;;
         --overlay) overlay="$2" ;;
+        --endpoint) endpoint="$2" ;;
+        --site-id) site_id="$2" ;;
+        --grant) grant="$2" ;;
         esac
         shift
         ;;
@@ -157,14 +173,23 @@ fi
 
 # pangolin
 if $off; then
+    # haseen's own connector goes first, door open or not: with newt
+    # stopped, no tunnel reaches the port, so freeing it gives nobody the
+    # console's name (plan 280's review, finding 11).
+    if console_newt_installed; then
+        console_newt_remove
+        info "the Pangolin connector is removed; delete its site in Pangolin too"
+    elif console_door_open pangolin; then
+        # Someone else's connector: its resource first, or another local
+        # user could take the freed port and stand in for the console at
+        # its name (doors review).
+        warn "remove the Pangolin resource for this console first: closing frees $CONSOLE_PG_LISTEN"
+        confirm "Is the Pangolin resource removed?" || exit 1
+    fi
     console_door_open pangolin || {
         info "the Pangolin door is not open"
         exit 0
     }
-    # Its resource first: once the port is free, another local user could
-    # take it and stand in for the console at its name (doors review).
-    warn "remove the Pangolin resource for this console first: closing frees $CONSOLE_PG_LISTEN"
-    confirm "Is the Pangolin resource removed?" || exit 1
     console_door_remove pangolin
     info "the Pangolin door is closed"
     exit 0
@@ -175,10 +200,67 @@ valid_token "$user_id" || die "--user-id ${user_id@Q} is not a plain id (Pangoli
 if [[ -n $overlay ]]; then
     [[ $overlay =~ ^[0-9a-fA-F.:]+/[0-9]{1,3}$ ]] || die "--overlay ${overlay@Q} is not ADDRESS/BITS"
 fi
+if $connector; then
+    # Checked before anything changes: each goes into a file systemd or
+    # newt reads.
+    [[ $endpoint =~ ^https://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[1-9][0-9]{0,4})?/?$ ]] ||
+        die "--endpoint ${endpoint@Q}: give your Pangolin server's address, https://pangolin.example.org"
+    [[ $site_id =~ ^[A-Za-z0-9]{1,64}$ ]] ||
+        die "--site-id ${site_id@Q}: give the id Pangolin showed when the site was made"
+    [[ $grant =~ ^[A-Za-z0-9._+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$ && ${#grant} -le 254 ]] ||
+        die "--grant ${grant@Q}: give the email of your Pangolin user"
+    if [[ -t 0 ]]; then
+        read -rsp "Pangolin site secret for $site_id: " secret
+        echo
+    else
+        IFS= read -r secret || true
+    fi
+    [[ $secret =~ ^[A-Za-z0-9]{8,128}$ ]] ||
+        die "that is not a site secret: give the one Pangolin showed when the site was made"
+fi
 settings=("HASEEN_CONSOLE_PANGOLIN_HOST=$name" "HASEEN_CONSOLE_PANGOLIN_USER_ID=$user_id")
 [[ -z $overlay ]] || settings+=("HASEEN_CONSOLE_PANGOLIN_OVERLAY=$overlay")
 console_door_write pangolin "${settings[@]}"
 info "the Pangolin door is listening on $CONSOLE_PG_LISTEN for https://$name"
-info "In Pangolin, make a private HTTPS resource $name for your user only, with"
-info "the target http://$CONSOLE_PG_LISTEN on this machine's site. Then run"
-info "'sudo haseen console claim' and add a passkey at https://$name."
+if ! $connector; then
+    info "In Pangolin, make a private HTTPS resource $name for your user only, with"
+    info "the target http://$CONSOLE_PG_LISTEN on this machine's site, or run this"
+    info "again with --connector to have haseen install newt and keep the resource."
+    info "Then run 'sudo haseen console claim' and add a passkey at https://$name."
+    exit 0
+fi
+
+# The connector (plan 280): newt from the AUR, the last resort, since no
+# repository carries it; trusted as the console's own binaries are.
+have newt || pkg_install_aur "$CONSOLE_NEWT_PACKAGE"
+newt_bin="$(command -v newt || true)"
+if [[ -z $newt_bin ]]; then
+    $DRY_RUN || die "newt is not installed ($CONSOLE_NEWT_PACKAGE)"
+    newt_bin=/usr/bin/newt
+fi
+if ! in_sysroot && ! $DRY_RUN; then
+    console_trusted_binary "$newt_bin" || die "$newt_bin is not owned by root at every level"
+fi
+console_path_ok "$newt_bin" || die "$newt_bin cannot go into a systemd unit"
+host="$(uname -n)"
+host="${host%%.*}"
+host="${host,,}"
+[[ $host =~ ^[a-z0-9-]{1,63}$ ]] || host=machine
+# The secret file is made 0600 before anything is written to it.
+run_root install -D -m 0600 /dev/null "$CONSOLE_NEWT_ENV"
+if $DRY_RUN; then
+    printf 'NEWT_ID=%s\nNEWT_SECRET=(withheld)\nPANGOLIN_ENDPOINT=%s\n' "$site_id" "${endpoint%/}" |
+        write_root_file "$CONSOLE_NEWT_ENV" 0600
+else
+    printf 'NEWT_ID=%s\nNEWT_SECRET=%s\nPANGOLIN_ENDPOINT=%s\n' "$site_id" "$secret" "${endpoint%/}" |
+        write_root_file "$CONSOLE_NEWT_ENV" 0600
+fi
+console_newt_blueprint "$name" "$grant" "$host" | write_root_file "$CONSOLE_NEWT_BLUEPRINT" 0600
+console_render_newt "$newt_bin" | write_root_file "$CONSOLE_UNIT_DIR/$CONSOLE_NEWT_UNIT" 0644
+run_root systemctl daemon-reload
+run_root systemctl enable "$CONSOLE_NEWT_UNIT"
+# A connector already running reads its new credentials and blueprint.
+run_root systemctl restart "$CONSOLE_NEWT_UNIT"
+info "newt connects this machine to ${endpoint%/} as site $site_id and keeps the"
+info "private resource $name for $grant (journalctl -u $CONSOLE_NEWT_UNIT)."
+info "Then run 'sudo haseen console claim' and add a passkey at https://$name."

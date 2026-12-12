@@ -76,6 +76,12 @@ layer_apply() {
 layer_remove() {
     # Open doors close first: no tailscale serve pointing at a socket that
     # is gone, no drop-in naming a unit that is gone.
+    # The connector first: newt must not go on tunneling to a port that is
+    # about to be free (plan 280's review, finding 1).
+    if console_newt_installed; then
+        console_newt_remove
+        info "the Pangolin connector is removed; delete its site in Pangolin too"
+    fi
     local d
     for d in "${CONSOLE_DOORS[@]}"; do
         console_door_open "$d" || continue
