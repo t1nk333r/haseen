@@ -152,3 +152,9 @@ tools do (sshd needs nothing from outside the sandbox but this one call).
 
 The page's warning now also points at `journalctl -u haseen-console-helper`,
 since `sudo sshd -T` succeeds when the sandbox is what stopped it.
+
+The "If SSH goes off" card's last line, "Pangolin SSH resources reach port
+22 through sshd, so they go down with it", read as a riddle to the owner
+(2026-12-12, "??"). It now says "Not on this list: SSH through Pangolin.
+Pangolin only passes connections on to sshd, so it stops when SSH is off."
+(owner, 2026-12-12, "yes, reword it").
