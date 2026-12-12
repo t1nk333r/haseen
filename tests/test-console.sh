@@ -417,8 +417,8 @@ VERSION="$(cat "$HASEEN_PATH/VERSION")"
 capture env HASEEN_VERSION="$VERSION" cargo test --locked --quiet --manifest-path "$CRATE/Cargo.toml"
 assert_status "cargo test --locked passes" 0 "$STATUS"
 assert_not_contains "no failed Rust test" "$OUTPUT" "FAILED"
-assert_contains "the unit tests ran" "$OUTPUT" "test result: ok. 72 passed; 0 failed"
-assert_contains "the binaries' tests ran" "$OUTPUT" "test result: ok. 16 passed; 0 failed"
+assert_contains "the unit tests ran" "$OUTPUT" "test result: ok. 80 passed; 0 failed"
+assert_contains "the binaries' tests ran" "$OUTPUT" "test result: ok. 18 passed; 0 failed"
 if cargo clippy --version >/dev/null 2>&1; then
     capture cargo clippy --locked --quiet --all-targets --manifest-path "$CRATE/Cargo.toml" -- -D warnings
     assert_status "clippy finds nothing" 0 "$STATUS"
