@@ -74,6 +74,12 @@ b("SUPER + CTRL + M", "Context menu", "haseen menu trigger.context")
 -- Apps -----------------------------------------------------------------------
 b("SUPER + RETURN", "Terminal", launch('"${TERMINAL:-foot}"'))
 b("SUPER + B", "Browser", launch('"$(xdg-settings get default-web-browser)"'))
+-- Omarchy's file manager key (owner, 2026-12-12, plan 285): Strata, which the
+-- desktop layer installs from [omarchy]. Without it (no omarchy-repo layer)
+-- omarchy-launch-files opens the home folder in the folder handler, yazi by
+-- default. Strata is also the default folder handler; a user who picks
+-- another one with `haseen setup default files` still gets Strata here.
+b("SUPER + SHIFT + F", "File manager", "omarchy-launch-files")
 
 -- Clipboard --------------------------------------------------------------------
 -- Universal copy, paste and cut: SUPER + C/V/X send the app's own shortcut, so

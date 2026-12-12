@@ -18,11 +18,25 @@
 # picker and xdph's own one each time the portal asks, not here: a picker
 # chosen at seed time would outlive the package it named, in a file haseen
 # never edits again (plan 255).
+#
+# Strata is the file chooser where it is installed (owner, 2026-12-12, plan
+# 285): once the portal file is in place, Strata's own installer adds itself
+# to it (lib/strata.sh). It runs here, after the seed, never before it: on an
+# empty directory Strata copies the hyprland package's file, which lacks the
+# keyring, and the seed would then see a file and step aside.
+
+# shellcheck source=../lib/packages.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/packages.sh" # pkg_installed
+# shellcheck source=../lib/strata.sh
+source "$(dirname "${BASH_SOURCE[0]}")/../lib/strata.sh" # strata_portal_setup
+
 seed_main() {
     seed_user_file "$DEFAULTS/hypr/xdph.conf" "$CONFIG/hypr/xdph.conf"
 
     local dir="$CONFIG/xdg-desktop-portal"
     # -L too: a dangling link is the user's, never written through.
-    [[ -e $dir/portals.conf || -L $dir/portals.conf ]] && return 0
-    seed_user_file "$DEFAULTS/xdg-desktop-portal/hyprland-portals.conf" "$dir/hyprland-portals.conf"
+    if [[ ! -e $dir/portals.conf && ! -L $dir/portals.conf ]]; then
+        seed_user_file "$DEFAULTS/xdg-desktop-portal/hyprland-portals.conf" "$dir/hyprland-portals.conf"
+    fi
+    strata_portal_setup
 }

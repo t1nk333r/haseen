@@ -16,7 +16,8 @@
 # install where the user has chosen nothing yet.
 #
 # Every app named here is installed by a default layer (desktop, and shell for
-# Helium), except the editor: neovim is in the catalog, not a layer. The
+# Helium; Strata only where [omarchy] is enabled, with yazi after it), except
+# the editor: neovim is in the catalog, not a layer. The
 # package desktop ids were read from the packages themselves (pacman -Ql /
 # -Fl). The two terminal programs, yazi and nvim, are named through haseen's
 # own entries (haseen-yazi.desktop, haseen-nvim.desktop in this directory),
@@ -24,9 +25,11 @@
 # need xdg-terminal-exec, which a desktop without [omarchy] does not have.
 
 [Default Applications]
-# File manager: yazi. `haseen setup default files flea` switches to the GUI
-# one at user precedence.
-inode/directory=haseen-yazi.desktop
+# File manager: Strata, which the desktop layer installs from [omarchy]
+# (owner, 2026-12-12, plan 285), and yazi through haseen's entry where Strata
+# is missing (no omarchy-repo layer): the first installed entry wins.
+# `haseen setup default files yazi` (or flea) switches at user precedence.
+inode/directory=io.github.lgse.Strata.desktop;haseen-yazi.desktop;
 
 # Images: imv.
 image/png=imv.desktop

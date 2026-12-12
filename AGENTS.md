@@ -13,10 +13,16 @@ between parts. The engineering record is `plans/`, indexed by
 - **Read system state through `sysroot_path`.** Tests run against fixture trees
   in `tests/fixtures/`, never against the live machine.
 - **Never edit the user's files after seeding them.** Behavior that haseen owns
-  lives in `share/haseen/default/`, and user files include it. One exception
-  (owner, 2026-10-08; confirmed 2026-10-13, plan 038): `haseen seed user`
-  appends one include line for `share/haseen/default/shell/init.sh` to an
-  existing `~/.bashrc` (and `~/.zshrc`), once.
+  lives in `share/haseen/default/`, and user files include it. Two exceptions:
+  - (owner, 2026-10-08; confirmed 2026-10-13, plan 038) `haseen seed user`
+    appends one include line for `share/haseen/default/shell/init.sh` to an
+    existing `~/.bashrc` (and `~/.zshrc`), once.
+  - (owner, 2026-12-12, "Run it everywhere", plan 285) where the strata
+    package is installed, the portal seed and a migration run Strata's own
+    `strata --install-portal` once, which adds `strata;` to the FileChooser
+    line of the user's portal configuration and keeps a record for
+    `strata --uninstall-portal` (`share/haseen/lib/strata.sh`). It does not
+    run again over an answer Strata already has.
 - **Never remove the owner's plugins.** `~/.config/omarchy/plugins/` and
   `~/.config/DankMaterialShell/plugins/` are read-only sources. No command,
   layer, migration or cleanup may delete, move or rewrite anything in them.
@@ -89,8 +95,19 @@ between parts. The engineering record is `plans/`, indexed by
     installs laqta (no package source yet) and never removes Omasnap.
   - Installed with the desktop layer (owner, 2026-12-12, plan 283): the GUI
     file manager `nautilus` and its Quick Look previewer `sushi` (select a
-    file, press Space), with a migration for existing machines. yazi stays
-    the folder handler.
+    file, press Space), with a migration for existing machines. Nautilus is
+    not the folder handler; Strata is (plan 285).
+  - Installed with the desktop layer (owner, 2026-12-12, "Install + key",
+    plan 285): the GUI file manager Strata (`strata`, `[omarchy]` only, MIT;
+    it needs no omarchy package). SUPER + SHIFT + F opens it through
+    `omarchy-launch-files`, which opens the folder handler where Strata is
+    missing. A migration installs it on machines that already had the
+    desktop layer. Strata is also the default folder handler (owner,
+    2026-12-12, "make strata the default folder handler too"): the vendor
+    `mimeapps.list` names it first and `haseen-yazi.desktop` after it, for a
+    machine without Strata. Strata is also the system file chooser (owner,
+    2026-12-12, "make strata the system file picker too"), through Strata's
+    own installer (see the exception to the seeding rule above).
   - Screen sharing asks with a previewing picker (owner, 2026-12-09,
     plan 255): the desktop layer installs `hyprland-preview-share-picker`
     (`[omarchy]` only), and `haseen seed user` seeds `~/.config/hypr/xdph.conf`
@@ -121,7 +138,8 @@ between parts. The engineering record is `plans/`, indexed by
     haseen.capture's toolbar while that plugin is on, and is Omasnap's (or
     laqta's, plan 202) screenshot otherwise (owner, 2026-11-02, "bind the printscreen button",
     plan 154). SUPER + SHIFT + D opens the Your computer panel (owner,
-    2026-11-12, plan 162). SUPER + SHIFT + CTRL + A opens the default agent (owner, 2026-12-01, plan 205),
+    2026-11-12, plan 162). SUPER + SHIFT + F opens Strata, Omarchy's file manager key
+    (owner, 2026-12-12, plan 285). SUPER + SHIFT + CTRL + A opens the default agent (owner, 2026-12-01, plan 205),
     the one starred in the agents panel, as Omarchy 4.6 binds it. Omarchy 4.6's notification keys
     (owner, 2026-12-08, plan 244): SUPER + comma opens the newest notification, SUPER + SHIFT + comma
     dismisses the shown ones and keeps Recent, SUPER + ALT + comma dismisses the newest,

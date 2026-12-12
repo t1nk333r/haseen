@@ -564,6 +564,9 @@ assert_eq "the next background moved to SUPER + CTRL + ALT + SPACE" \
     $'Next background\thaseen theme bg next' "$(bound ALT+CTRL+SUPER+SPACE)"
 assert_eq "SUPER + CTRL + M opens the context menu (plan 062)" \
     $'Context menu\thaseen menu trigger.context' "$(bound CTRL+SUPER+M)"
+# SUPER + SHIFT + F is Omarchy's file manager key; omarchy-launch-files opens
+# Strata or the folder handler (plan 285, tests/test-omarchy-launch.sh).
+assert_eq "SUPER + SHIFT + F opens the file manager" $'File manager\tomarchy-launch-files' "$(bound SHIFT+SUPER+F)"
 # Every panel a key toggles is a shipped panel plugin.
 for id in $(grep -o "panel toggle '[^']*'" <<<"$shipped" | cut -d"'" -f2 | sort -u); do
     assert_eq "bound panel $id is a shipped panel plugin" "panel" \

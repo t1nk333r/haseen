@@ -6,6 +6,8 @@
 # haseen:covers share/haseen/default/catalog.json share/haseen/default/foot/**
 # haseen:covers share/haseen/default/hypr/** share/haseen/default/shell.json
 # haseen:covers share/haseen/layers/{base,chaotic,desktop,gaming,flatpak,shell}/**
+# haseen:covers share/haseen/migrations/1797028001-strata.sh share/haseen/migrations/1797031577-strata-file-chooser.sh
+# haseen:covers share/haseen/lib/strata.sh
 # haseen:covers share/haseen/lib/{branding,catalog,greeter,layers,packages,preflight,shellrc}.sh
 # haseen:covers share/haseen/lib/terminal.sh tests/fixtures/desk-cachyos-amd/**
 # Run through tests/run.sh: it sources tests/lib.sh, whose sandbox moves HOME
@@ -59,8 +61,13 @@ assert_eq "catalog: dev databases run in docker" "" "$(jq -r '.entries[] | selec
 # pullsOmarchy lets --yes accept omarchy as a dependency: flea alone (owner).
 assert_eq "catalog: only flea pulls omarchy" "flea" "$(jq -r '.entries[] | select(.pullsOmarchy == true) | .id' "$CATALOG")"
 assert_eq "catalog: an omarchy puller comes from a repo, not Flathub" "aur" "$(jq -r '.entries[] | select(.pullsOmarchy == true) | .source' "$CATALOG")"
+# Strata, the desktop layer's GUI file manager, comes from [omarchy] and needs
+# no omarchy package (plan 285).
+assert_eq "catalog: strata comes from [omarchy]" "omarchy strata" "$(jq -r '.entries[] | select(.id == "strata") | "\(.source) \(.ref)"' "$CATALOG")"
+assert_contains "the desktop layer installs strata from [omarchy]" \
+    "$(cat "$REPO/share/haseen/layers/desktop/packages.txt")" "omarchy:strata "
 # The vendor mimeapps.list names these, so the catalog has to carry them.
-assert_eq "catalog: every default handler app is listed" "" "$(for id in yazi flea imv mpv papers; do jq -e --arg i "$id" 'any(.entries[]; .id == $i)' "$CATALOG" >/dev/null || echo "$id"; done)"
+assert_eq "catalog: every default handler app is listed" "" "$(for id in strata yazi flea imv mpv papers; do jq -e --arg i "$id" 'any(.entries[]; .id == $i)' "$CATALOG" >/dev/null || echo "$id"; done)"
 assert_contains "catalog: Flathub verification date" "$(jq -r .flathubVerified "$CATALOG")" "2026-"
 assert_contains "catalog: browsers are Flatpaks" "$(jq -r '[.entries[] | select(.category == "browser") | .source] | unique | join(",")' "$CATALOG")" "flatpak"
 # Helium is not on Flathub (plan 070): helium-browser-bin from Chaotic-AUR.
@@ -592,3 +599,63 @@ capture haseen install app zathura --dry-run
 assert_contains "zathura: the PDF backend comes with it" "$OUTPUT" "DRYRUN: sudo pacman -S --needed zathura zathura-pdf-mupdf"
 capture haseen install app hyprmod --dry-run
 assert_contains "hyprmod: built from the AUR" "$OUTPUT" "DRYRUN: paru -S --needed hyprmod"
+
+# Plan 285: a migration installs Strata where the desktop layer was applied
+# before Strata joined it, from [omarchy] only, as the layer does.
+sandbox catalog-strata-migration
+strata_migration="$HASEEN_PATH/migrations/1797028001-strata.sh"
+# strata_root NAME — a CachyOS machine whose desktop layer haseen applied.
+strata_root() {
+    MROOT="$SANDBOX/$1"
+    cp -a "$FIXTURES/desk-cachyos-amd/." "$MROOT/"
+    mkdir -p "$MROOT/var/lib/haseen/layers" "$MROOT/var/lib/pacman/sync"
+    printf 'version=0.1\napplied=2026-10-14T00:00:00Z\n' >"$MROOT/var/lib/haseen/layers/desktop"
+}
+strata_migrate() {
+    capture env DRY_RUN=true HASEEN_SYSROOT="$MROOT" HASEEN_MIGRATION=1797028001-strata.sh \
+        bash -Eeuo pipefail "$strata_migration"
+}
+strata_root repo
+printf '[omarchy]\nSigLevel = Required DatabaseOptional\nServer = x\n' >>"$MROOT/etc/pacman.conf"
+printf 'omarchy-keyring\nherdr\nstrata\n' >"$MROOT/var/lib/pacman/sync/omarchy.pkgs"
+strata_migrate
+assert_status "strata migration: plans with [omarchy]" 0 "$STATUS"
+assert_dry_pure "strata migration" "$OUTPUT"
+assert_eq "strata migration: Strata from [omarchy], and nothing else" \
+    "DRYRUN: sudo pacman -S --needed omarchy/strata" "$OUTPUT"
+mkdir -p "$MROOT/var/lib/pacman/local/strata-1.3.1-1"
+strata_migrate
+assert_eq "strata migration: installed already, nothing to do" "0 " "$STATUS $OUTPUT"
+strata_root norepo
+strata_migrate
+assert_status "strata migration: without [omarchy] it still succeeds" 0 "$STATUS"
+assert_contains "strata migration: without [omarchy] it says how to add Strata" "$OUTPUT" \
+    "skipping strata: haseen installs them only from Omarchy's [omarchy] repo, which is not enabled. To add them: haseen layer apply omarchy-repo desktop"
+assert_not_contains "strata migration: without [omarchy] nothing is installed" "$OUTPUT" "DRYRUN"
+strata_root nodesktop
+rm "$MROOT/var/lib/haseen/layers/desktop"
+printf '[omarchy]\nServer = x\n' >>"$MROOT/etc/pacman.conf"
+printf 'strata\n' >"$MROOT/var/lib/pacman/sync/omarchy.pkgs"
+strata_migrate
+assert_eq "strata migration: without the desktop layer, nothing to do" "0 " "$STATUS $OUTPUT"
+
+# Plan 285: a second migration makes Strata the file chooser through Strata's
+# own installer, once the package is installed and Strata has no answer yet.
+chooser_migration="$HASEEN_PATH/migrations/1797031577-strata-file-chooser.sh"
+chooser_migrate() {
+    capture env DRY_RUN=true HASEEN_SYSROOT="$MROOT" HASEEN_MIGRATION=1797031577-strata-file-chooser.sh \
+        bash -Eeuo pipefail "$chooser_migration"
+}
+strata_root chooser
+chooser_migrate
+assert_eq "file chooser migration: without Strata, nothing to do" "0 " "$STATUS $OUTPUT"
+mkdir -p "$MROOT/var/lib/pacman/local/strata-1.3.1-1"
+chooser_migrate
+assert_status "file chooser migration: with Strata it plans" 0 "$STATUS"
+assert_dry_pure "file chooser migration" "$OUTPUT"
+assert_contains "file chooser migration: Strata's own installer" "$OUTPUT" "DRYRUN: strata --install-portal"
+mkdir -p "$HOME/.config/strata"
+: >"$HOME/.config/strata/portal-opt-in-v1"
+chooser_migrate
+assert_eq "file chooser migration: Strata's answer stays" "0 " "$STATUS $OUTPUT"
+rm -r "$HOME/.config/strata"

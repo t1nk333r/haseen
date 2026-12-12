@@ -4,7 +4,7 @@
 # from Omarchy bin/omarchy-launch-nautilus-cwd (MIT, Copyright (c) David
 # Heinemeier Hansson): the directory comes from omarchy-cmd-terminal-cwd, as
 # in Omarchy; haseen installs no Nautilus, so the folder opens in the
-# inode/directory handler (haseen setup default files: haseen-yazi.desktop or
+# inode/directory handler (haseen setup default files: Strata, haseen-yazi.desktop or
 # flea), started through its desktop entry with gtk-launch, and through
 # uwsm-app only in a uwsm session (plan 093). DRY_RUN=true prints the launch
 # instead.
