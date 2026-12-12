@@ -227,6 +227,104 @@
         toast(explain(e), "no");
       }
     },
+    // --- Sharing (plan 277) ---------------------------------------------------
+    "samba-edit"(btn) {
+      const form = document.querySelector('[data-form="samba-share"]');
+      if (!form) return;
+      let share;
+      try {
+        share = JSON.parse(btn.dataset.share);
+      } catch {
+        return;
+      }
+      const el = form.elements;
+      el.name.value = share.name;
+      el.name.readOnly = true;
+      el.comment.value = share.comment || "";
+      el.path.value = share.path;
+      el.read_only.checked = !!share.read_only;
+      el.guest.checked = !!share.guest;
+      el.valid_users.value = (share.valid_users || []).join(" ");
+      el.force_group.value = share.force_group || "";
+      el.create_mask.value = share.create_mask || "";
+      sambaFormMode(form, `Change ${share.name}`, "Save the share", true);
+      form.closest(".card")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      el.comment.focus();
+    },
+    "samba-new"() {
+      const form = document.querySelector('[data-form="samba-share"]');
+      if (!form) return;
+      form.reset();
+      form.elements.name.readOnly = false;
+      sambaFormMode(form, "Share a folder", "Share the folder", false);
+    },
+    async "samba-remove"(btn) {
+      const name = btn.dataset.name;
+      if (!confirm(`Stop sharing “${name}”? The folder and its files stay.`)) return;
+      try {
+        const r = await busy(btn, () => write("/api/samba/share/remove", { name }));
+        if (r.warning) alert(`Removed, but ${r.warning}.`);
+        location.reload();
+      } catch (e) {
+        toast(explain(e), "no");
+      }
+    },
+    async "samba-browse"(btn) {
+      const form = btn.closest("form");
+      const picker = form?.querySelector("[data-picker]");
+      if (!picker) return;
+      // Browse from the folder typed, or from the top.
+      const start = btn.dataset.path ?? "";
+      const typed = form.elements.path.value.trim();
+      const path = btn.closest("[data-picker]") ? start : typed.startsWith("/") ? typed : "";
+      try {
+        const r = await busy(btn, () => sambaBrowse(path));
+        sambaPicker(picker, r, form);
+      } catch (e) {
+        if (path && !btn.closest("[data-picker]")) {
+          // A typed folder that cannot be listed: start from the top.
+          try {
+            return sambaPicker(picker, await sambaBrowse(""), form);
+          } catch {}
+        }
+        toast(explain(e), "no");
+      }
+    },
+    "samba-pick"(btn) {
+      const form = btn.closest("form");
+      if (!form) return;
+      form.elements.path.value = btn.dataset.path;
+      const picker = form.querySelector("[data-picker]");
+      if (picker) picker.hidden = true;
+      if (!form.elements.name.value && !form.elements.name.readOnly) {
+        const last = btn.dataset.path.split("/").pop() || "";
+        form.elements.name.value = last.replace(/[^A-Za-z0-9_.-]/g, "-").replace(/^[^A-Za-z0-9]+/, "").slice(0, 32);
+      }
+      form.elements.name.focus();
+    },
+    "samba-close"(btn) {
+      const picker = btn.closest("[data-picker]");
+      if (picker) picker.hidden = true;
+    },
+    async "samba-user-set"(btn) {
+      const enabled = btn.dataset.enabled === "true";
+      try {
+        await busy(btn, () => write("/api/samba/user/set", { user: btn.dataset.user, enabled }));
+        location.reload();
+      } catch (e) {
+        toast(explain(e), "no");
+      }
+    },
+    async "samba-user-remove"(btn) {
+      const user = btn.dataset.user;
+      if (!confirm(`Remove ${user}'s Samba password? They can no longer connect to shares.`)) return;
+      try {
+        await busy(btn, () => write("/api/samba/user/remove", { user }));
+        location.reload();
+      } catch (e) {
+        toast(explain(e), "no");
+      }
+    },
     async "remove-passkey"(btn) {
       const label = btn.dataset.label || "this passkey";
       if (!confirm(`Remove “${label}”? It will no longer sign in.`)) return;
@@ -239,7 +337,144 @@
     },
   };
 
+  // The share form says whether it adds a share or changes one.
+  function sambaFormMode(form, title, submit, editing) {
+    const card = form.closest(".card");
+    const t = card?.querySelector("[data-form-title]");
+    if (t) t.textContent = title;
+    const label = form.querySelector("[data-submit-label]");
+    if (label) label.textContent = submit;
+    const cancel = form.querySelector('[data-action="samba-new"]');
+    if (cancel) cancel.hidden = !editing;
+    showError(form, "");
+  }
+
+  async function sambaBrowse(path) {
+    return post("/api/samba/browse", { path });
+  }
+
+  // The folder picker, built from the helper's answer with textContent
+  // only: a folder's name is never markup.
+  function sambaPicker(picker, r, form) {
+    picker.replaceChildren();
+    const head = document.createElement("div");
+    head.className = "picker-head";
+    const where = document.createElement("span");
+    where.className = "mono";
+    where.textContent = r.path || "Where folders may be shared";
+    head.append(where);
+    const close = document.createElement("button");
+    close.type = "button";
+    close.className = "btn small ghost";
+    close.dataset.action = "samba-close";
+    close.textContent = "Close";
+    head.append(close);
+    picker.append(head);
+    const list = document.createElement("ul");
+    list.className = "picker-list";
+    const item = (label, action, path, cls = "") => {
+      const li = document.createElement("li");
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = `picker-item ${cls}`;
+      b.dataset.action = action;
+      b.dataset.path = path;
+      b.textContent = label;
+      li.append(b);
+      list.append(li);
+    };
+    if (r.parent !== null && r.parent !== undefined) item("↑ Up", "samba-browse", r.parent, "muted");
+    for (const d of r.dirs || []) {
+      const full = r.path ? `${r.path}/${d}` : d;
+      item(r.path ? d : full, "samba-browse", full);
+    }
+    if (!(r.dirs || []).length) {
+      const li = document.createElement("li");
+      li.className = "empty";
+      li.textContent = "No folders here.";
+      list.append(li);
+    }
+    picker.append(list);
+    if (r.more) {
+      const more = document.createElement("p");
+      more.className = "hint";
+      more.textContent = "Only the first 200 folders are listed: type the rest of the path.";
+      picker.append(more);
+    }
+    // The top level lists the roots themselves, which cannot be shared.
+    if (r.path && !(r.roots || []).includes(r.path) && r.parent !== "") {
+      const use = document.createElement("button");
+      use.type = "button";
+      use.className = "btn primary small";
+      use.dataset.action = "samba-pick";
+      use.dataset.path = r.path;
+      use.textContent = `Share ${r.path}`;
+      picker.append(use);
+    }
+    picker.hidden = false;
+    form.elements.path.value = r.path || form.elements.path.value;
+  }
+
   const forms = {
+    async "samba-service"(form) {
+      const el = form.elements;
+      const body = { running: el.running.checked, at_boot: el.at_boot.checked };
+      if (!body.running && !confirm("Stop Samba? Every shared folder goes offline until it is on again.")) return;
+      showError(form, "");
+      try {
+        const r = await busy(form.querySelector("button[type=submit]"), () => write("/api/samba/service", body));
+        if (r.changed === false) toast("Nothing to change.");
+        location.reload();
+      } catch (e) {
+        showError(form, explain(e));
+      }
+    },
+    async "samba-share"(form) {
+      const el = form.elements;
+      const share = {
+        name: el.name.value.trim(),
+        path: el.path.value.trim().replace(/\/+$/, ""),
+        comment: el.comment.value.trim(),
+        read_only: el.read_only.checked,
+        guest: el.guest.checked,
+        valid_users: el.valid_users.value.split(/[\s,]+/).filter(Boolean),
+        force_group: el.force_group.value.trim(),
+        create_mask: el.create_mask.value.trim(),
+      };
+      if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,31}$/.test(share.name)) {
+        return showError(form, "A name is up to 32 letters, digits, dots, dashes or underscores.");
+      }
+      if (!share.path.startsWith("/")) return showError(form, "Pick a folder, or type its full path.");
+      if (share.create_mask && !/^[0-7]{3,4}$/.test(share.create_mask)) {
+        return showError(form, "New files' permissions are octal, as 0664.");
+      }
+      if (share.guest && share.valid_users.length) {
+        return showError(form, "A share open to guests cannot also name who may connect.");
+      }
+      if (share.guest && !share.read_only && !confirm("Let anyone on the network change files without a password?")) return;
+      showError(form, "");
+      try {
+        const r = await busy(form.querySelector("button[type=submit]"), () => write("/api/samba/share", share));
+        if (r.changed === false) toast("Nothing to change.");
+        if (r.warning) alert(`Saved, but ${r.warning}.`);
+        location.reload();
+      } catch (e) {
+        showError(form, explain(e));
+      }
+    },
+    async "samba-user"(form) {
+      const user = form.elements.user.value;
+      const password = form.elements.password.value;
+      if ([...password].length < 8) return showError(form, "The password is at least 8 characters.");
+      showError(form, "");
+      try {
+        await busy(form.querySelector("button[type=submit]"), () => write("/api/samba/user/add", { user, password }));
+        form.elements.password.value = "";
+        location.reload();
+      } catch (e) {
+        showError(form, explain(e));
+      }
+    },
     async ssh(form) {
       const el = form.elements;
       const settings = {

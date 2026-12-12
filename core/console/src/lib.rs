@@ -12,6 +12,7 @@ pub mod doors;
 pub mod helper;
 pub mod owner;
 pub mod proto;
+pub mod samba;
 pub mod session;
 pub mod ssh;
 pub mod sys;

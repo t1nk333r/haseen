@@ -7,6 +7,7 @@
 //! the table does not name is refused before it reaches any code that acts.
 
 use crate::owner::NewPasskey;
+use crate::samba;
 use crate::ssh;
 use serde::Deserialize;
 use serde_json::{Map, Value};
@@ -35,6 +36,14 @@ pub const VERBS: &[&str] = &[
     "ssh.set",
     "change.confirm",
     "change.revert",
+    "samba.status",
+    "samba.browse",
+    "samba.share.set",
+    "samba.share.remove",
+    "samba.user.add",
+    "samba.user.remove",
+    "samba.user.set",
+    "samba.service",
 ];
 
 /// Sign-in events the web half records. A fixed list: the audit log holds
@@ -129,6 +138,34 @@ pub enum Verb {
     ChangeRevert {
         id: String,
     },
+    /// Samba's state: the server, the console's shares and others, users
+    /// (plan 277).
+    SambaStatus,
+    /// The folders in one folder, for the share form's picker.
+    SambaBrowse {
+        path: String,
+    },
+    SambaShareSet(samba::Share),
+    SambaShareRemove {
+        name: String,
+    },
+    /// A Samba password for one of this machine's people. The password is
+    /// never written to the audit log.
+    SambaUserAdd {
+        user: String,
+        password: String,
+    },
+    SambaUserRemove {
+        user: String,
+    },
+    SambaUserSet {
+        user: String,
+        enabled: bool,
+    },
+    SambaService {
+        running: bool,
+        at_boot: bool,
+    },
 }
 
 impl Verb {
@@ -149,6 +186,14 @@ impl Verb {
             Verb::SshSet(_) => "ssh.set",
             Verb::ChangeConfirm { .. } => "change.confirm",
             Verb::ChangeRevert { .. } => "change.revert",
+            Verb::SambaStatus => "samba.status",
+            Verb::SambaBrowse { .. } => "samba.browse",
+            Verb::SambaShareSet(_) => "samba.share.set",
+            Verb::SambaShareRemove { .. } => "samba.share.remove",
+            Verb::SambaUserAdd { .. } => "samba.user.add",
+            Verb::SambaUserRemove { .. } => "samba.user.remove",
+            Verb::SambaUserSet { .. } => "samba.user.set",
+            Verb::SambaService { .. } => "samba.service",
             Verb::EventRecord { event, .. } => match event {
                 Event::Login => "session.login",
                 Event::LoginFailed => "session.login",
@@ -168,7 +213,9 @@ impl Verb {
             | Verb::ClaimCheck { .. }
             | Verb::OwnerRead
             | Verb::PasskeyUsed { .. }
-            | Verb::SshStatus => false,
+            | Verb::SshStatus
+            | Verb::SambaStatus
+            | Verb::SambaBrowse { .. } => false,
             Verb::ClaimBegin { .. }
             | Verb::OwnerEnroll { .. }
             | Verb::PasskeyAdd { .. }
@@ -176,7 +223,13 @@ impl Verb {
             | Verb::EventRecord { .. }
             | Verb::SshSet(_)
             | Verb::ChangeConfirm { .. }
-            | Verb::ChangeRevert { .. } => true,
+            | Verb::ChangeRevert { .. }
+            | Verb::SambaShareSet(_)
+            | Verb::SambaShareRemove { .. }
+            | Verb::SambaUserAdd { .. }
+            | Verb::SambaUserRemove { .. }
+            | Verb::SambaUserSet { .. }
+            | Verb::SambaService { .. } => true,
         }
     }
 
@@ -393,6 +446,100 @@ pub fn parse_request(line: &[u8]) -> Result<Verb, ProtoError> {
                 Verb::ChangeRevert { id }
             })
         }
+        "samba.status" => {
+            no_args("samba.status", &args)?;
+            Ok(Verb::SambaStatus)
+        }
+        "samba.browse" => {
+            #[derive(Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct A {
+                path: String,
+            }
+            let a: A = typed("samba.browse", args)?;
+            Ok(Verb::SambaBrowse {
+                path: short("samba.browse", a.path, 1024)?,
+            })
+        }
+        "samba.share.set" => {
+            const VERB: &str = "samba.share.set";
+            let sh: samba::Share = typed(VERB, args)?;
+            let long = sh.name.len() > 64
+                || sh.path.len() > 1024
+                || sh.comment.len() > 256
+                || sh.force_group.len() > 64
+                || sh.create_mask.len() > 8
+                || sh.valid_users.len() > 64
+                || sh.valid_users.iter().any(|u| u.len() > 64);
+            if long {
+                return Err(ProtoError::BadArgs {
+                    verb: VERB,
+                    why: "an argument is too long",
+                });
+            }
+            Ok(Verb::SambaShareSet(sh))
+        }
+        "samba.share.remove" => {
+            #[derive(Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct A {
+                name: String,
+            }
+            let a: A = typed("samba.share.remove", args)?;
+            Ok(Verb::SambaShareRemove {
+                name: short("samba.share.remove", a.name, 64)?,
+            })
+        }
+        "samba.user.add" => {
+            #[derive(Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct A {
+                user: String,
+                password: String,
+            }
+            let a: A = typed("samba.user.add", args)?;
+            Ok(Verb::SambaUserAdd {
+                user: short("samba.user.add", a.user, 64)?,
+                password: short("samba.user.add", a.password, 512)?,
+            })
+        }
+        "samba.user.remove" => {
+            #[derive(Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct A {
+                user: String,
+            }
+            let a: A = typed("samba.user.remove", args)?;
+            Ok(Verb::SambaUserRemove {
+                user: short("samba.user.remove", a.user, 64)?,
+            })
+        }
+        "samba.user.set" => {
+            #[derive(Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct A {
+                user: String,
+                enabled: bool,
+            }
+            let a: A = typed("samba.user.set", args)?;
+            Ok(Verb::SambaUserSet {
+                user: short("samba.user.set", a.user, 64)?,
+                enabled: a.enabled,
+            })
+        }
+        "samba.service" => {
+            #[derive(Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct A {
+                running: bool,
+                at_boot: bool,
+            }
+            let a: A = typed("samba.service", args)?;
+            Ok(Verb::SambaService {
+                running: a.running,
+                at_boot: a.at_boot,
+            })
+        }
         other => Err(ProtoError::UnknownVerb(other.to_string())),
     }
 }
@@ -563,8 +710,22 @@ mod tests {
             let line = format!(r#"{{"verb":"{verb}","args":{args}}}"#);
             assert!(parse_request(line.as_bytes()).is_ok(), "{verb}");
         }
-        assert_eq!(VERBS.len(), 14);
+        assert_eq!(VERBS.len(), 22);
         for (verb, args) in [
+            ("samba.status", "{}"),
+            ("samba.browse", r#"{"path":"/srv"}"#),
+            (
+                "samba.share.set",
+                r#"{"name":"media","path":"/srv/media","read_only":true,"guest":false}"#,
+            ),
+            ("samba.share.remove", r#"{"name":"media"}"#),
+            (
+                "samba.user.add",
+                r#"{"user":"alice","password":"correct horse"}"#,
+            ),
+            ("samba.user.remove", r#"{"user":"alice"}"#),
+            ("samba.user.set", r#"{"user":"alice","enabled":false}"#),
+            ("samba.service", r#"{"running":true,"at_boot":true}"#),
             ("ssh.status", "{}"),
             (
                 "ssh.set",

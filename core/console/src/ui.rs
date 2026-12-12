@@ -37,6 +37,9 @@ fn icon(name: &str) -> String {
         "disk" => "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3v12c0 1.7-3.6 3-8 3s-8-1.3-8-3zM4 6c0 1.7 3.6 3 8 3s8-1.3 8-3",
         "alert" => "M12 4l9 16H3zM12 10v4M12 17h.01",
         "door" => "M6 21V4h12v17M4 21h16M14.5 12.5h.01",
+        "folder" => "M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z",
+        "user" => "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5",
+        "edit" => "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4",
         _ => "",
     };
     format!(r#"<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="{d}"/></svg>"#)
@@ -149,19 +152,27 @@ const TOAST: &str =
 pub enum Page {
     Overview,
     Ssh,
+    Samba,
     Activity,
     Security,
 }
 
 impl Page {
-    fn all() -> [Page; 4] {
-        [Page::Overview, Page::Ssh, Page::Activity, Page::Security]
+    fn all() -> [Page; 5] {
+        [
+            Page::Overview,
+            Page::Ssh,
+            Page::Samba,
+            Page::Activity,
+            Page::Security,
+        ]
     }
 
     fn path(self) -> &'static str {
         match self {
             Page::Overview => "/",
             Page::Ssh => "/ssh",
+            Page::Samba => "/samba",
             Page::Activity => "/activity",
             Page::Security => "/security",
         }
@@ -171,6 +182,7 @@ impl Page {
         match self {
             Page::Overview => "Overview",
             Page::Ssh => "SSH",
+            Page::Samba => "Sharing",
             Page::Activity => "Activity",
             Page::Security => "Security",
         }
@@ -180,6 +192,7 @@ impl Page {
         match self {
             Page::Overview => "overview",
             Page::Ssh => "terminal",
+            Page::Samba => "folder",
             Page::Activity => "activity",
             Page::Security => "shield",
         }
@@ -457,6 +470,16 @@ pub fn unavailable(host: &str, why: &str) -> String {
 // --- signed in --------------------------------------------------------------------
 
 /// How an audit entry reads: an icon, a sentence and a tone.
+/// A recorded detail as a sentence: its first letter capitalized, or
+/// `fallback` when there is none.
+fn sentence(detail: &str, fallback: &str) -> String {
+    let mut c = detail.chars();
+    match c.next() {
+        Some(f) => f.to_uppercase().chain(c).collect(),
+        None => fallback.to_string(),
+    }
+}
+
 fn describe(e: &Value) -> (&'static str, String, &'static str) {
     let verb = e["verb"].as_str().unwrap_or("-");
     let ok = e["ok"] == true;
@@ -501,6 +524,11 @@ fn describe(e: &Value) -> (&'static str, String, &'static str) {
         ),
         "passkey.add" => ("plus", "Passkey added".into(), "ok"),
         "passkey.remove" => ("trash", "Passkey removed".into(), "warn"),
+        // Changes record what they did; the entry says it in words.
+        "ssh.set" => ("terminal", sentence(detail, "SSH changed"), "warn"),
+        "change.confirm" => ("check", sentence(detail, "Change kept"), "ok"),
+        "change.revert" => ("clock", sentence(detail, "Change undone"), "warn"),
+        v if v.starts_with("samba.") => ("folder", sentence(detail, "Sharing changed"), "def"),
         v => ("activity", v.to_string(), "def"),
     }
 }
@@ -1080,6 +1108,313 @@ pub fn ssh(f: &Frame, st: Result<&Value, &str>) -> String {
     )
 }
 
+/// A Unix mode as the page says it: who may read and write the folder.
+fn mode_words(mode: &str) -> String {
+    let Ok(m) = u32::from_str_radix(mode, 8) else {
+        return String::new();
+    };
+    let who = |bits: u32| match (bits & 4 != 0, bits & 2 != 0) {
+        (true, true) => "read and write",
+        (true, false) => "read",
+        (false, true) => "write only",
+        (false, false) => "no access",
+    };
+    format!(
+        "owner {}, group {}, others {}",
+        who(m >> 6),
+        who(m >> 3),
+        who(m)
+    )
+}
+
+/// The Sharing page (plan 277): Samba's server, the console's shares,
+/// shares defined elsewhere, and Samba's users.
+pub fn samba(f: &Frame, st: Result<&Value, &str>) -> String {
+    const LEDE: &str =
+        "Folders this machine shares over the network with Samba, and who may use them.";
+    let st = match st {
+        Ok(v) => v,
+        Err(why) => {
+            let body = format!(
+                r#"<div class="banner no">{}<div><strong>Samba's state cannot be read</strong><p>{}</p></div></div>"#,
+                icon("alert"),
+                escape(why)
+            );
+            return app_page(f, Page::Samba, LEDE, "", &body);
+        }
+    };
+    if st["installed"] != true {
+        let body = format!(
+            r#"<div class="banner info">{}<div><strong>Samba is not installed</strong><p>The console never installs packages. On this machine, this installs it; then come back here to share a folder:</p></div></div>{}"#,
+            icon("folder"),
+            command("sudo pacman -S samba")
+        );
+        return app_page(f, Page::Samba, LEDE, "", &body);
+    }
+    let may_write = !f.read_only;
+    let signin =
+        r#"<p class="hint"><a href="/signin">Sign in with a passkey</a> to change sharing.</p>"#;
+    let mut notes = String::new();
+    let banner = |tone: &str, title: &str, text: &str| {
+        format!(
+            r#"<div class="banner {tone}">{}<div><strong>{}</strong><p>{}</p></div></div>"#,
+            icon("alert"),
+            escape(title),
+            escape(text)
+        )
+    };
+    if let Some(e) = st["file_error"].as_str() {
+        notes.push_str(&banner(
+            "no",
+            "The console's shares file was edited by hand",
+            &format!(
+                "{e}. The console changes no share until the file is as it wrote it, or removed."
+            ),
+        ));
+    }
+    if let Some(e) = st["check_error"].as_str() {
+        notes.push_str(&banner("no", "Samba's configuration has a problem", e));
+    }
+    let shares = st["shares"].as_array().cloned().unwrap_or_default();
+    if shares.iter().any(|s| s["guest"] == true) && st["guests_mapped"] == false {
+        notes.push_str(&banner(
+            "warn",
+            "Guests cannot connect yet",
+            "A share lets guests in, but smb.conf's [global] does not map unknown users to the guest account. Add map to guest = Bad User there for guest shares to work.",
+        ));
+    }
+    let running = st["running"] == true;
+    let at_boot = st["at_boot"] == true;
+    let pill = |on: bool, yes: &str, no: &str| {
+        if on {
+            format!(r#"<span class="pill ok">{}</span>"#, escape(yes))
+        } else {
+            format!(r#"<span class="pill">{}</span>"#, escape(no))
+        }
+    };
+    let state = kv(&[
+        ("Server", pill(running, "Running", "Stopped")),
+        ("At boot", pill(at_boot, "Starts", "Does not start")),
+        (
+            "Network names",
+            pill(st["nmb"]["running"] == true, "Announced", "Not announced"),
+        ),
+        ("Shares", shares.len().to_string()),
+    ]);
+    let checked = |on: bool| if on { " checked" } else { "" };
+    let service = if may_write {
+        format!(
+            r#"<form class="settings" data-form="samba-service" novalidate>
+<label class="switch"><input type="checkbox" name="running"{}><span class="switch-track"></span><span class="switch-text"><strong>Running</strong><small>Off, no folder is shared until it is on again.</small></span></label>
+<label class="switch"><input type="checkbox" name="at_boot"{}><span class="switch-track"></span><span class="switch-text"><strong>Start at boot</strong><small>smbd and nmbd together.</small></span></label>
+<div class="form-foot"><button class="btn" type="submit">{}<span>Apply</span></button></div>
+<p class="form-error" data-error role="alert" hidden></p>
+</form>"#,
+            checked(running),
+            checked(at_boot),
+            icon("check")
+        )
+    } else {
+        signin.to_string()
+    };
+    let share_rows: String = if shares.is_empty() {
+        r#"<p class="empty">The console shares no folder yet.</p>"#.to_string()
+    } else {
+        shares
+            .iter()
+            .map(|s| {
+                let name = s["name"].as_str().unwrap_or("?");
+                let path = s["path"].as_str().unwrap_or("");
+                let mut pills = vec![if s["read_only"] == true {
+                    r#"<span class="pill">Read only</span>"#.to_string()
+                } else {
+                    r#"<span class="pill ok">Read and write</span>"#.to_string()
+                }];
+                if s["guest"] == true {
+                    pills.push(r#"<span class="pill warn-pill">Guests</span>"#.into());
+                }
+                let users: Vec<&str> = s["valid_users"]
+                    .as_array()
+                    .map(|a| a.iter().filter_map(Value::as_str).collect())
+                    .unwrap_or_default();
+                pills.push(format!(
+                    r#"<span class="pill">{}</span>"#,
+                    if users.is_empty() {
+                        "Anyone with a Samba password".to_string()
+                    } else {
+                        escape(&users.join(" "))
+                    }
+                ));
+                let p = &s["perms"];
+                let perms = if p["exists"] == true {
+                    format!(
+                        "{}:{} {} · {}",
+                        escape(p["owner"].as_str().unwrap_or("?")),
+                        escape(p["group"].as_str().unwrap_or("?")),
+                        escape(p["mode"].as_str().unwrap_or("")),
+                        escape(&mode_words(p["mode"].as_str().unwrap_or("")))
+                    )
+                } else {
+                    "the folder is gone".to_string()
+                };
+                let buttons = if may_write {
+                    let data = escape(&s.to_string());
+                    format!(
+                        r#"<div class="row-actions"><button class="btn small ghost" type="button" data-action="samba-edit" data-share="{data}" aria-label="Edit {n}">{}</button><button class="btn small ghost" type="button" data-action="samba-remove" data-name="{n}" aria-label="Stop sharing {n}">{}</button></div>"#,
+                        icon("edit"),
+                        icon("trash"),
+                        n = escape(name)
+                    )
+                } else {
+                    String::new()
+                };
+                format!(
+                    r#"<div class="row"><span class="row-icon">{}</span><div class="row-main"><strong>{}</strong><span class="row-sub mono">{}</span><span class="row-sub">Unix permissions: {perms}</span><div class="row-pills">{}</div></div>{buttons}</div>"#,
+                    icon("folder"),
+                    escape(name),
+                    escape(path),
+                    pills.join("")
+                )
+            })
+            .collect()
+    };
+    let others: Vec<&str> = st["others"]
+        .as_array()
+        .map(|a| a.iter().filter_map(Value::as_str).collect())
+        .unwrap_or_default();
+    let others = if others.is_empty() {
+        String::new()
+    } else {
+        let list: String = others
+            .iter()
+            .map(|o| format!(r#"<span class="pill">{}</span>"#, escape(o)))
+            .collect();
+        format!(
+            r#"<div class="others"><strong>Also shared, from smb.conf</strong><div class="row-pills">{list}</div><p class="hint">These are yours: the console lists them and leaves them alone.</p></div>"#
+        )
+    };
+    let roots = st["roots"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(Value::as_str)
+                .collect::<Vec<_>>()
+                .join(", ")
+        })
+        .unwrap_or_default();
+    let share_form = if !may_write {
+        signin.to_string()
+    } else if st["file_error"].is_string() {
+        r#"<p class="hint">Fix or remove the shares file first.</p>"#.to_string()
+    } else {
+        format!(
+            r#"<form class="settings" data-form="samba-share" autocomplete="off" novalidate>
+<div class="field-row">
+<label class="field"><span>Name</span><input name="name" maxlength="32" autocomplete="off" spellcheck="false" placeholder="media" required></label>
+<label class="field"><span>Comment</span><input name="comment" maxlength="80" autocomplete="off" placeholder="Films and music"></label>
+</div>
+<div class="field"><span>Folder</span><div class="input-row"><input name="path" autocomplete="off" spellcheck="false" placeholder="/srv/media" required aria-label="Folder"><button class="btn" type="button" data-action="samba-browse" data-path="">{}<span>Browse</span></button></div></div>
+<div class="picker" data-picker hidden></div>
+<label class="switch"><input type="checkbox" name="read_only" checked><span class="switch-track"></span><span class="switch-text"><strong>Read only</strong><small>Off, users may change and delete files, as far as the folder's permissions allow.</small></span></label>
+<label class="switch"><input type="checkbox" name="guest"><span class="switch-track"></span><span class="switch-text"><strong>Let guests in</strong><small>Anyone on the network, without a password.</small></span></label>
+<div class="field-row">
+<label class="field"><span>Who may connect</span><input name="valid_users" autocomplete="off" spellcheck="false" placeholder="alice @family"></label>
+<label class="field"><span>Files belong to group</span><input name="force_group" autocomplete="off" spellcheck="false" placeholder="(the user's own)"></label>
+</div>
+<div class="field-row">
+<label class="field"><span>New files' permissions</span><input name="create_mask" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="0664"></label>
+</div>
+<p class="hint">Who may connect: user names and @groups, separated by spaces; empty is anyone with a Samba password. Folders must be inside {}.</p>
+<div class="form-foot"><button class="btn primary" type="submit">{}<span data-submit-label>Share the folder</span></button><button class="btn ghost" type="button" data-action="samba-new" hidden>Cancel editing</button></div>
+<p class="form-error" data-error role="alert" hidden></p>
+</form>"#,
+            icon("folder"),
+            escape(&roots),
+            icon("check")
+        )
+    };
+    let users = st["users"].as_array().cloned().unwrap_or_default();
+    let user_rows: String = if let Some(e) = st["users_error"].as_str() {
+        format!(r#"<p class="form-error">{}</p>"#, escape(e))
+    } else if users.is_empty() {
+        r#"<p class="empty">Nobody has a Samba password yet, so only guest shares can be used.</p>"#
+            .to_string()
+    } else {
+        users
+            .iter()
+            .map(|u| {
+                let name = u["name"].as_str().unwrap_or("?");
+                let disabled = u["disabled"] == true;
+                let buttons = if may_write {
+                    format!(
+                        r#"<div class="row-actions"><button class="btn small" type="button" data-action="samba-user-set" data-user="{n}" data-enabled="{}">{}</button><button class="btn small ghost" type="button" data-action="samba-user-remove" data-user="{n}" aria-label="Remove {n}'s Samba password">{}</button></div>"#,
+                        if disabled { "true" } else { "false" },
+                        if disabled { "Enable" } else { "Disable" },
+                        icon("trash"),
+                        n = escape(name)
+                    )
+                } else {
+                    String::new()
+                };
+                format!(
+                    r#"<div class="row"><span class="row-icon">{}</span><div class="row-main"><strong>{}</strong><div class="row-pills">{}</div></div>{buttons}</div>"#,
+                    icon("user"),
+                    escape(name),
+                    pill(!disabled, "May connect", "Disabled")
+                )
+            })
+            .collect()
+    };
+    let people: Vec<String> = users
+        .iter()
+        .filter_map(|u| u["name"].as_str())
+        .chain(
+            st["candidates"]
+                .as_array()
+                .map(|a| a.iter().filter_map(Value::as_str).collect::<Vec<_>>())
+                .unwrap_or_default(),
+        )
+        .map(str::to_string)
+        .collect();
+    let user_form = if !may_write {
+        signin.to_string()
+    } else if people.is_empty() {
+        String::new()
+    } else {
+        let options: String = people
+            .iter()
+            .map(|p| format!(r#"<option value="{v}">{v}</option>"#, v = escape(p)))
+            .collect();
+        format!(
+            r#"<form class="settings user-form" data-form="samba-user" autocomplete="off" novalidate>
+<div class="field-row">
+<label class="field"><span>User</span><select name="user">{options}</select></label>
+<label class="field"><span>Samba password</span><input name="password" type="password" minlength="8" maxlength="128" autocomplete="new-password" required></label>
+</div>
+<div class="form-foot"><button class="btn" type="submit">{}<span>Set the password</span></button><span class="hint">Separate from the login password. A user who has one gets it replaced.</span></div>
+<p class="form-error" data-error role="alert" hidden></p>
+</form>"#,
+            icon("key")
+        )
+    };
+    let body = format!(
+        r#"{notes}<div class="grid">
+<section class="card"><header class="card-head"><h2>{}The server</h2></header>{state}</section>
+<section class="card"><header class="card-head"><h2>{}On and off</h2></header>{service}</section>
+<section class="card wide"><header class="card-head"><h2>{}Shared folders</h2></header>{share_rows}{others}</section>
+<section class="card wide" id="share-form"><header class="card-head"><h2>{}<span data-form-title>Share a folder</span></h2></header>{share_form}</section>
+<section class="card wide"><header class="card-head"><h2>{}Samba users</h2></header>{user_rows}{user_form}</section>
+</div>
+<p class="hint">The firewall opens Samba's port only when asked: <code>haseen setup firewall on samba</code>. Samba never grants more than a folder's Unix permissions allow.</p>"#,
+        icon("server"),
+        icon("gauge"),
+        icon("folder"),
+        icon("plus"),
+        icon("user"),
+    );
+    app_page(f, Page::Samba, LEDE, "", &body)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1291,6 +1626,62 @@ mod tests {
         assert!(!page.contains("change-confirm") && !page.contains(r#"data-form="ssh""#));
         let page = ssh(&f, Ok(&json!({ "installed": false })));
         assert!(page.contains("haseen setup sshd"));
+    }
+
+    #[test]
+    fn the_sharing_page_shows_shares_users_and_offers_changes_only_when_it_may() {
+        let s = site();
+        let mut f = Frame {
+            host: "luna",
+            site: &s,
+            read_only: false,
+            doors: Doors::default(),
+            pending: None,
+        };
+        let st = json!({
+            "installed": true, "running": true, "at_boot": false,
+            "nmb": { "running": false, "at_boot": false }, "included": true,
+            "roots": ["/home", "/srv"],
+            "shares": [ {
+                "name": "<m1>", "path": "/srv/<p1>", "comment": "", "read_only": false,
+                "guest": true, "valid_users": [], "force_group": "", "create_mask": "",
+                "perms": { "exists": true, "owner": "alice", "group": "family", "mode": "0750" },
+            } ],
+            "others": ["home"], "guests_mapped": false,
+            "users": [ { "name": "alice", "disabled": true } ], "candidates": ["bob"],
+        });
+        let page = samba(&f, Ok(&st));
+        assert!(!page.contains("<m1>") && !page.contains("<p1>"), "escaped");
+        assert!(page.contains("owner read and write, group read, others no access"));
+        assert!(page.contains("Guests cannot connect yet"));
+        assert!(page.contains("Also shared, from smb.conf") && page.contains(">home<"));
+        assert!(page.contains(r#"data-form="samba-share""#));
+        assert!(
+            page.contains(r#"data-action="samba-user-set" data-user="alice" data-enabled="true""#)
+        );
+        assert!(
+            page.contains(r#"<option value="bob">"#),
+            "people without a password are offered"
+        );
+        assert!(page.contains("haseen setup firewall on samba"));
+        f.read_only = true;
+        let page = samba(&f, Ok(&st));
+        assert!(!page.contains("data-form=") && !page.contains("samba-edit"));
+        let page = samba(&f, Ok(&json!({ "installed": false })));
+        assert!(page.contains("sudo pacman -S samba"));
+        let mut bad = st.clone();
+        bad["file_error"] = json!("line 3: `preexec` is not an option");
+        f.read_only = false;
+        let page = samba(&f, Ok(&bad));
+        assert!(page.contains("edited by hand") && !page.contains(r#"data-form="samba-share""#));
+    }
+
+    #[test]
+    fn describes_changes_by_what_they_did() {
+        let e = json!({ "verb": "samba.share.set", "ok": true, "detail": "share media added (/srv/media)" });
+        assert_eq!(describe(&e).1, "Share media added (/srv/media)");
+        let e = json!({ "verb": "ssh.set", "ok": true });
+        assert_eq!(describe(&e).1, "SSH changed");
     }
 
     #[test]

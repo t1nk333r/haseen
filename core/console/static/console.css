@@ -324,6 +324,24 @@ body.auth { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction
 .disclosure-body > p { margin-top: 10px; font-size: 13px; }
 
 /* --- narrower screens ----------------------------------------------------------------------- */
+/* --- Sharing (plan 277) ----------------------------------------------------------- */
+.row-actions { display: flex; gap: 4px; flex: none; align-self: center; }
+.input-row { display: flex; gap: 8px; }
+.input-row input { flex: 1; min-width: 0; }
+.field input[readonly] { color: var(--muted); }
+.picker { border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface-2); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.picker-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+.picker-list { list-style: none; margin: 0; padding: 0; max-height: 240px; overflow-y: auto; display: flex; flex-direction: column; }
+.picker-item {
+  width: 100%; text-align: left; background: transparent; border: none; color: var(--text); font: inherit; font-size: 14px;
+  padding: 7px 8px; border-radius: 6px; cursor: pointer; overflow-wrap: anywhere;
+}
+.picker-item:hover, .picker-item:focus-visible { background: var(--surface); outline: none; }
+.picker-item.muted { color: var(--muted); }
+.picker > .btn { align-self: flex-start; }
+.others { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+.user-form { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+
 @media (max-width: 1000px) {
   .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

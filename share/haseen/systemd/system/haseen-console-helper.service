@@ -18,6 +18,12 @@ ReadWritePaths=/etc/haseen/console
 # SSH (plan 276): its one drop-in, and nothing else of /etc/ssh. The dash
 # lets the helper start where openssh is not installed.
 ReadWritePaths=-/etc/ssh/sshd_config.d
+# Samba (plan 277): the console's shares file and smb.conf's one include
+# line. Samba's own tools (testparm, pdbedit, smbpasswd) do not run in this
+# sandbox: they change user and groups, which the filter below refuses, so
+# each runs in a transient unit of its own (systemd-run), sandboxed to
+# Samba's directories.
+ReadWritePaths=-/etc/samba
 UMask=0077
 # One capability: reading each user's ~/.ssh/authorized_keys, in homes
 # that are 0700, for the SSH page's fingerprints (plan 276 review, finding

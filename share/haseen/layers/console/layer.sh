@@ -47,6 +47,7 @@ layer_apply() {
     layer_precheck
     install_root_file "$CONSOLE_SYSUSERS_SRC" "$CONSOLE_SYSUSERS" 0644
     run_root systemd-sysusers "$CONSOLE_SYSUSERS"
+    run_root install -d -m 0755 "${CONSOLE_ETC_DIRS[@]}"
     local u
     for u in "${CONSOLE_UNITS[@]}"; do
         console_render_unit "$u" | write_root_file "$CONSOLE_UNIT_DIR/$u" 0644

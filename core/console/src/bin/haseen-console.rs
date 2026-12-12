@@ -499,6 +499,9 @@ async fn helper(state: &State, verb: &'static str, args: Value) -> Result<Value,
     // A change waits for its commands; everything else answers at once.
     let wait = if verb == "ssh.set" || verb.starts_with("change.") {
         Duration::from_secs(120)
+    } else if verb.starts_with("samba.") {
+        // Samba's tools run in units of their own (plan 277).
+        Duration::from_secs(60)
     } else {
         Duration::from_secs(5)
     };
@@ -692,7 +695,10 @@ fn open_doors(state: &State) -> ui::Doors {
 }
 
 async fn page(req: &Request<Incoming>, path: &str, cx: &Ctx<'_>) -> Res {
-    if !matches!(path, "/" | "/ssh" | "/activity" | "/security" | "/signin") {
+    if !matches!(
+        path,
+        "/" | "/ssh" | "/samba" | "/activity" | "/security" | "/signin"
+    ) {
         return respond(404, "text/plain; charset=utf-8", "not found\n");
     }
     let status = helper(cx.state, "status", json!({})).await;
@@ -753,6 +759,10 @@ async fn page(req: &Request<Incoming>, path: &str, cx: &Ctx<'_>) -> Res {
         "/ssh" => {
             let st = helper(cx.state, "ssh.status", json!({})).await;
             html(ui::ssh(&frame, st.as_ref().map_err(String::as_str)))
+        }
+        "/samba" => {
+            let st = helper(cx.state, "samba.status", json!({})).await;
+            html(ui::samba(&frame, st.as_ref().map_err(String::as_str)))
         }
         "/activity" => {
             let audit = helper(cx.state, "audit.tail", json!({ "n": 200 })).await;
@@ -858,6 +868,42 @@ async fn api_route(req: Request<Incoming>, path: &str, cx: &Ctx<'_>) -> Res {
         "/api/passkeys/finish" => passkey_finish(cx, call).await,
         "/api/passkeys/remove" => passkey_remove(cx, call).await,
         "/api/ssh/set" => ssh_set(cx, call).await,
+        "/api/samba/browse" => samba_browse(cx, call).await,
+        "/api/samba/share" => samba_share(cx, call).await,
+        "/api/samba/share/remove" => {
+            let args = json!({ "name": text(&call.body, "name") });
+            samba_write(cx, &call, "samba.share.remove", args).await
+        }
+        "/api/samba/user/add" => {
+            let args = json!({
+                "user": text(&call.body, "user"),
+                "password": text(&call.body, "password"),
+            });
+            samba_write(cx, &call, "samba.user.add", args).await
+        }
+        "/api/samba/user/remove" => {
+            let args = json!({ "user": text(&call.body, "user") });
+            samba_write(cx, &call, "samba.user.remove", args).await
+        }
+        "/api/samba/user/set" => match call.body["enabled"].as_bool() {
+            Some(enabled) => {
+                let args = json!({ "user": text(&call.body, "user"), "enabled": enabled });
+                samba_write(cx, &call, "samba.user.set", args).await
+            }
+            None => api_error(400, "enabled is true or false"),
+        },
+        "/api/samba/service" => {
+            match (
+                call.body["running"].as_bool(),
+                call.body["at_boot"].as_bool(),
+            ) {
+                (Some(running), Some(at_boot)) => {
+                    let args = json!({ "running": running, "at_boot": at_boot });
+                    samba_write(cx, &call, "samba.service", args).await
+                }
+                _ => api_error(400, "running and at_boot are true or false"),
+            }
+        }
         "/api/change/confirm" => change(cx, call, "change.confirm").await,
         "/api/change/revert" => change(cx, call, "change.revert").await,
         "/api/logout" => logout(cx, call).await,
@@ -1337,6 +1383,67 @@ async fn change(cx: &Ctx<'_>, call: Call, verb: &'static str) -> Res {
         return api_error(400, "no change named");
     }
     match helper(cx.state, verb, json!({ "id": id })).await {
+        Ok(v) => api(200, v),
+        Err(why) => api_error(400, &why),
+    }
+}
+
+/// A Samba change (plan 277): a session that may write, then the helper,
+/// which checks everything again.
+async fn samba_write(cx: &Ctx<'_>, call: &Call, verb: &'static str, args: Value) -> Res {
+    if let Err(res) = writer(call) {
+        return res;
+    }
+    match helper(cx.state, verb, args).await {
+        Ok(v) => api(200, v),
+        Err(why) => api_error(400, &why),
+    }
+}
+
+/// A share added or changed: the form's fields, nothing else.
+async fn samba_share(cx: &Ctx<'_>, call: Call) -> Res {
+    let b = &call.body;
+    let (Some(read_only), Some(guest)) = (b["read_only"].as_bool(), b["guest"].as_bool()) else {
+        return api_error(400, "read_only and guest are true or false");
+    };
+    let users: Vec<&str> = match &b["valid_users"] {
+        Value::Null => Vec::new(),
+        Value::Array(a) => match a.iter().map(Value::as_str).collect::<Option<Vec<_>>>() {
+            Some(v) => v,
+            None => return api_error(400, "valid_users is a list of names"),
+        },
+        _ => return api_error(400, "valid_users is a list of names"),
+    };
+    let args = json!({
+        "name": text(b, "name"),
+        "path": text(b, "path"),
+        "comment": text(b, "comment"),
+        "read_only": read_only,
+        "guest": guest,
+        "valid_users": users,
+        "force_group": text(b, "force_group"),
+        "create_mask": text(b, "create_mask"),
+    });
+    samba_write(cx, &call, "samba.share.set", args).await
+}
+
+/// The folder picker reads folders, so a signed-in session with its CSRF
+/// token is enough: no passkey check, and a Tailscale visit without a
+/// passkey has no token (plan 277).
+async fn samba_browse(cx: &Ctx<'_>, call: Call) -> Res {
+    if call.session.is_none() {
+        return signed_out();
+    }
+    if !call.csrf_ok {
+        return needs_step_up();
+    }
+    match helper(
+        cx.state,
+        "samba.browse",
+        json!({ "path": text(&call.body, "path") }),
+    )
+    .await
+    {
         Ok(v) => api(200, v),
         Err(why) => api_error(400, &why),
     }
