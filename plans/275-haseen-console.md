@@ -686,6 +686,15 @@ Ideas not yet planned:
 - one CPA client key per machine, so a lost machine can be revoked alone;
 - the console as a shell panel on the desktop itself.
 
+## The overview's cards (2026-12-12)
+
+The owner could not read the Load and Disk cards (a screenshot, "??").
+Load now shows its bar as the last minute's load over the online CPUs
+(`sysconf(_SC_NPROCESSORS_ONLN)`, read by the web half; 16 on luna) and says
+"of 16 cores · 1.30 over 15 min"; without a CPU count it keeps the three
+averages. Disk says what it measures: "227 GiB free of 1.8 TiB on /"
+(owner, 2026-12-12, "yes, change both"). `ui::tests::the_load_and_disk_cards_say_what_they_measure`.
+
 ## Review (2026-12-10)
 
 An independent review found the shape sound but turned up two identity holes
