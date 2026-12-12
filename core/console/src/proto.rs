@@ -45,9 +45,10 @@ pub enum Event {
 }
 
 /// The ways in: this machine, the tailnet, a Pangolin tunnel.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Door {
+    #[default]
     Loopback,
     Tailscale,
     Pangolin,
@@ -72,12 +73,15 @@ pub enum Verb {
     AuditTail {
         n: u64,
     },
-    /// A new one-time code (root only): `sudo haseen console claim`.
+    /// A new one-time code (root only): `sudo haseen console claim`, for
+    /// one door.
     ClaimBegin {
         reset: bool,
+        door: Door,
     },
-    /// Whether a typed code is the one waiting; a wrong one costs a try.
+    /// Whether a typed code is the one waiting, for this door.
     ClaimCheck {
+        door: Door,
         code: String,
     },
     /// The owner's public record: passkey ids and public keys.
@@ -88,6 +92,7 @@ pub enum Verb {
         passkey: NewPasskey,
         label: String,
         user_handle: Option<String>,
+        door: Door,
     },
     /// One more passkey for a signed-in owner.
     PasskeyAdd {
@@ -239,19 +244,26 @@ pub fn parse_request(line: &[u8]) -> Result<Verb, ProtoError> {
             struct A {
                 #[serde(default)]
                 reset: bool,
+                #[serde(default)]
+                door: Door,
             }
             let a: A = typed("claim.begin", args)?;
-            Ok(Verb::ClaimBegin { reset: a.reset })
+            Ok(Verb::ClaimBegin {
+                reset: a.reset,
+                door: a.door,
+            })
         }
         "claim.check" => {
             #[derive(Deserialize)]
             #[serde(deny_unknown_fields)]
             struct A {
                 code: String,
+                door: Door,
             }
             let a: A = typed("claim.check", args)?;
             Ok(Verb::ClaimCheck {
                 code: short("claim.check", a.code, 64)?,
+                door: a.door,
             })
         }
         "owner.read" => {
@@ -267,12 +279,14 @@ pub fn parse_request(line: &[u8]) -> Result<Verb, ProtoError> {
                 label: String,
                 #[serde(default)]
                 user_handle: Option<String>,
+                door: Door,
             }
             let a: A = typed("owner.enroll", args)?;
             Ok(Verb::OwnerEnroll {
                 code: short("owner.enroll", a.code, 64)?,
                 passkey: a.passkey,
                 label: short("owner.enroll", a.label, 160)?,
+                door: a.door,
                 user_handle: a
                     .user_handle
                     .map(|h| short("owner.enroll", h, 128))
@@ -479,11 +493,14 @@ mod tests {
             ("status", "{}".to_string()),
             ("audit.tail", "{}".to_string()),
             ("claim.begin", r#"{"reset":true}"#.to_string()),
-            ("claim.check", r#"{"code":"ABCD"}"#.to_string()),
+            (
+                "claim.check",
+                r#"{"code":"ABCD","door":"loopback"}"#.to_string(),
+            ),
             ("owner.read", "{}".to_string()),
             (
                 "owner.enroll",
-                format!(r#"{{"code":"X","passkey":{pk},"label":"Phone"}}"#),
+                format!(r#"{{"code":"X","passkey":{pk},"label":"Phone","door":"tailscale"}}"#),
             ),
             ("passkey.add", format!(r#"{{"passkey":{pk},"label":"P"}}"#)),
             ("passkey.remove", r#"{"id":"AAAA"}"#.to_string()),

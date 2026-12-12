@@ -330,8 +330,17 @@ fn command(cmd: &str) -> String {
     )
 }
 
+/// The command that makes a code for this door: a code works at the one
+/// door it was made for (doors review, finding 3).
+fn claim_command(site: &DoorSite) -> String {
+    match site.door {
+        crate::proto::Door::Loopback => "sudo haseen console claim".into(),
+        d => format!("sudo haseen console claim --door {}", d.as_str()),
+    }
+}
+
 /// Nobody owns the machine: the claim.
-pub fn claim(host: &str) -> String {
+pub fn claim(host: &str, site: &DoorSite) -> String {
     let body = format!(
         r#"<h1>Claim this machine</h1>
 <p class="lede">Nobody owns this console yet. Prove you can run commands as root on {h}, then make a passkey: it is how you will sign in from now on.</p>
@@ -340,7 +349,7 @@ pub fn claim(host: &str) -> String {
 <li><span class="step-n">2</span><div class="step-body"><strong>Make your passkey</strong>{form}</div></li>
 </ol>"#,
         h = escape(host),
-        cmd = command("sudo haseen console claim"),
+        cmd = command(&claim_command(site)),
         form = enroll_form("Create passkey", "This computer"),
     );
     auth_page("Claim", host, &body)
@@ -368,17 +377,24 @@ pub fn login(host: &str, site: &DoorSite, has_passkey_here: bool) -> String {
 <details class="disclosure"{open}>
 <summary>New device, or lost your passkey?</summary>
 <div class="disclosure-body">
-<p class="muted">On {h}, make a one-time code. It adds one passkey:</p>
+<p class="muted">On {h}, make a one-time code. It adds one passkey here:</p>
 {add}
-<p class="muted">Lost every passkey? This code replaces them all and signs everyone out:</p>
 {reset}
 {form}
 </div>
 </details>"#,
         h = escape(host),
         open = if has_passkey_here { "" } else { " open" },
-        add = command("sudo haseen console claim"),
-        reset = command("sudo haseen console claim --reset"),
+        add = command(&claim_command(site)),
+        // A reset works only on the machine itself, never through a door.
+        reset = if site.door == crate::proto::Door::Loopback {
+            format!(
+                r#"<p class="muted">Lost every passkey? This code replaces them all and signs everyone out:</p>{}"#,
+                command("sudo haseen console claim --reset")
+            )
+        } else {
+            r#"<p class="muted">Lost every passkey? A reset works only at the machine itself, at http://localhost:8743.</p>"#.to_string()
+        },
         form = enroll_form("Create passkey", "New passkey"),
     );
     auth_page("Sign in", host, &body)
@@ -864,7 +880,7 @@ mod tests {
             "the only passkey cannot be removed"
         );
         for page in [
-            claim("<h>"),
+            claim("<h>", &s),
             login("<h>", &s, true),
             unavailable("<h>", "<w>"),
         ] {
@@ -898,7 +914,7 @@ mod tests {
             },
         };
         let pages = [
-            claim("luna"),
+            claim("luna", &s),
             login("luna", &s, true),
             login("luna", &s, false),
             overview(&f, Err("down"), &json!({}), &json!({}), Err("down")),

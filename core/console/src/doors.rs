@@ -166,9 +166,10 @@ impl Tailscale {
         }
     }
 
-    /// What tailscaled vouched for, checked; the owner's login when it
-    /// passes.
-    pub fn admit(&self, h: &Headers) -> Result<(), Refusal> {
+    /// What tailscaled vouched for, checked. `local` is every address on
+    /// this machine's interfaces now (None when unknown: refused), checked
+    /// as well as the addresses recorded when the door opened.
+    pub fn admit(&self, h: &Headers, local: Option<&[IpAddr]>) -> Result<(), Refusal> {
         // tailscaled names a unix-socket backend `localhost`; anything else
         // did not come through `tailscale serve`.
         if h.host != ["localhost"] {
@@ -187,7 +188,10 @@ impl Tailscale {
             return Err(Refusal::NotOwner);
         };
         let from: IpAddr = from.trim().parse().map_err(|_| Refusal::NotOwner)?;
-        if !is_tailnet(from) || self.self_ips.contains(&from) {
+        let Some(local) = local else {
+            return Err(Refusal::NotOwner);
+        };
+        if !is_tailnet(from) || self.self_ips.contains(&from) || local.contains(&from) {
             return Err(Refusal::NotOwner);
         }
         match h.tailscale_login.as_slice() {
@@ -315,16 +319,20 @@ mod tests {
     fn the_tailscale_door_takes_the_owner_from_another_device() {
         let d = ts();
         let other = tip(2, 2);
-        assert_eq!(d.admit(&served(&other)), Ok(()));
+        assert_eq!(d.admit(&served(&other), Some(&[])), Ok(()));
         let site = d.site();
         assert_eq!(site.origin, "https://box.tail0.ts.net:8743");
         assert_eq!(site.rp_id, "box.tail0.ts.net");
         assert!(site.secure);
         let mut h = served(&other);
         h.forwarded_for = vec!["fd7a:115c:a1e0::2"];
-        assert_eq!(d.admit(&h), Ok(()));
+        assert_eq!(d.admit(&h, Some(&[])), Ok(()));
         h.tailscale_login = vec!["OWNER@github"];
-        assert_eq!(d.admit(&h), Ok(()), "logins compare without case");
+        assert_eq!(
+            d.admit(&h, Some(&[])),
+            Ok(()),
+            "logins compare without case"
+        );
     }
 
     #[test]
@@ -434,8 +442,21 @@ mod tests {
             ),
         ];
         for (why, h) in &cases {
-            assert!(d.admit(h).is_err(), "{why}");
+            assert!(d.admit(h, Some(&[])).is_err(), "{why}");
         }
+        // An address of this machine's own, whatever was recorded, and an
+        // unreadable list of them.
+        let now_mine: IpAddr = third.parse().unwrap();
+        let h = Headers {
+            forwarded_for: vec![third.as_str()],
+            ..b.clone()
+        };
+        assert!(d.admit(&h, Some(&[])).is_ok());
+        assert!(
+            d.admit(&h, Some(&[now_mine])).is_err(),
+            "this machine's address now"
+        );
+        assert!(d.admit(&h, None).is_err(), "fails closed");
     }
 
     #[test]

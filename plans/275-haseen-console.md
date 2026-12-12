@@ -17,8 +17,9 @@
 - **Planned at**: 2026-12-10 (research and design, the owner's private notes)
   and 2026-12-11 (imported here; decisions 3 and 6 answered)
 - **State**: IN PROGRESS 2026-12-12 (Phase 0, parts 3 and 4 of 5, the
-  Tailscale and Pangolin doors: the crate's 61 unit and 15 binary tests,
-  `tests/test-console.sh` 171/171; before them part 2: the claim,
+  Tailscale and Pangolin doors: the crate's 63 unit and 15 binary tests,
+  `tests/test-console.sh` 186/186, an independent review's findings fixed;
+  before them part 2: the claim,
   passkeys, sessions and the app's pages; the crate's 55 unit and 11 binary
   tests, `tests/test-console.sh` 117/117, and a whole claim, sign-in,
   step-up and sign-out in headless Helium with a virtual passkey)
@@ -319,6 +320,23 @@ request each, so each security piece is reviewed on its own:
 - **Settings in the drop-in's environment**, not a file the web half reads:
   `/etc/haseen/console` is the root helper's (0700), and the socket and its
   settings then come and go in one write.
+
+### Parts 3 and 4: independent review (2026-12-12)
+
+A fresh reviewer, given the code, checked tailscaled's claims in its source
+(confirmed, with one correction: dropping a client's `X-Forwarded-*` is Go's
+`httputil.ReverseProxy` with `Rewrite`, not serve.go) and found no high
+problem. Fixed here unless said otherwise:
+
+| # | Finding | Fix | Evidence |
+|---|---|---|---|
+| 1 | MEDIUM: the self-node check used the addresses recorded when the door opened; after the machine's tailnet address changed, a local process read the console (shown by running it) | every request also refuses each address on this machine's interfaces (`sys::local_addrs`, getifaddrs; unreadable: refused) | `doors::tests::the_tailscale_door_refuses_everything_else`, `sys::tests::this_machine_has_loopback` |
+| 2 | MEDIUM (design): the read-only view trusts every device Tailscale attributes to the owner, so another user or program on the owner's other machine reads it | **open, the owner's decision**: kept as decision 3 says; the choices are a passkey for reads too, a tailnet capability granted only to the owner's personal devices (`Tailscale-App-Capabilities`, which tailscaled also strips and sets), or an allow-list of devices | — |
+| 3 | LOW-MEDIUM: a claim code worked at every door, and a code typed at the Pangolin name passes the Pangolin server | a code works at the one door it was made for (`sudo haseen console claim --door tailscale`); a reset only on this machine; `door pangolin --off` asks that the resource go first | `owner::tests::a_code_works_at_its_own_door_and_a_reset_only_here`; the Tailscale door test refuses a loopback code |
+| 4 | LOW: "sign out everywhere" signed out one door | every door's sessions, and the count across doors | — |
+| 5 | LOW: bash took names and ports Rust refuses, and a door's bad settings stopped the loopback door too | bash checks what `doors::check_host` checks; bad settings close that door only, and an unknown socket name is closed unanswered | `tests/test-console.sh` "--name …:0, :99999, :00443" |
+| 6 | LOW: one connection budget for all doors | each door its own | — |
+| 7 | NITS | a tagged machine needs `--login`; `--off` touches `tailscale serve` only for an open door; opening on a new port clears the old one | `tests/test-console.sh` |
 
 ### Part 2: what is built
 

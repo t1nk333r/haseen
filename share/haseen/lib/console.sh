@@ -176,11 +176,12 @@ console_status_lines() {
     return 2
 }
 
-# console_claim_report JSON — prints the code from claim.begin's answer for
-# the owner to type (plan 275, part 2). Fails when the answer holds no code
-# of the expected shape, so nothing else is ever shown as one.
+# console_claim_report JSON [URL] — prints the code from claim.begin's answer
+# for the owner to type at URL (this machine's console by default; plan 275,
+# part 2). Fails when the answer holds no code of the expected shape, so
+# nothing else is ever shown as one.
 console_claim_report() {
-    local code mode expires what until
+    local code mode expires what until url="${2:-$CONSOLE_URL}"
     code="$(jq -r '.code // empty' <<<"$1" 2>/dev/null)" || return 1
     mode="$(jq -r '.mode // empty' <<<"$1")"
     expires="$(jq -r '.expires // 0' <<<"$1")"
@@ -195,7 +196,7 @@ console_claim_report() {
     until="$(date -d "@$expires" +%H:%M 2>/dev/null)" || until=""
     [[ $expires != 0 && -n $until ]] || until="ten minutes from now"
     printf '\n    %s\n\nThis code %s.\nOpen %s and enter it. It works once, until %s.\n' \
-        "$code" "$what" "$CONSOLE_URL" "$until"
+        "$code" "$what" "$url" "$until"
 }
 
 # --- the network doors (plan 275, parts 3 and 4) -------------------------------

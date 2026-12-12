@@ -1115,7 +1115,28 @@ fn the_tailscale_door_reads_for_the_owner_and_writes_with_a_passkey() {
         "{page}"
     );
     // The localhost passkey does not count here.
-    let code = console::client::call(&sock, "claim.begin", json!({})).unwrap();
+    // A code for the loopback door does nothing here.
+    let loop_code = console::client::call(&sock, "claim.begin", json!({})).unwrap()["code"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let (c, _, r) = ts_post(
+        &ts_sock,
+        "/api/enroll/begin",
+        &other,
+        None,
+        None,
+        &json!({ "code": loop_code, "label": "x" }),
+    );
+    assert_eq!(c, 400, "{r}");
+    let err = console::client::call(
+        &sock,
+        "claim.begin",
+        json!({ "reset": true, "door": "tailscale" }),
+    )
+    .unwrap_err();
+    assert!(err.contains("this machine only"), "{err}");
+    let code = console::client::call(&sock, "claim.begin", json!({ "door": "tailscale" })).unwrap();
     assert_eq!(code["mode"], "add");
     let code = code["code"].as_str().unwrap().to_string();
     let (c, _, begin) = ts_post(
@@ -1223,7 +1244,7 @@ fn the_pangolin_door_always_asks_for_a_passkey() {
     let dir = scratch("pgdoor");
     let (_h, sock) = helper_with(&dir, Some(uid()), true);
     let (_w, _addr, _ts, pg) = web_with_doors(&dir, &sock, uid());
-    let code = console::client::call(&sock, "claim.begin", json!({})).unwrap();
+    let code = console::client::call(&sock, "claim.begin", json!({ "door": "pangolin" })).unwrap();
     assert_eq!(code["mode"], "claim");
     let req = |extra: &str| {
         let s = TcpStream::connect(&pg).unwrap();

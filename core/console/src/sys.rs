@@ -150,6 +150,44 @@ pub fn systemd_unix_listener() -> Option<UnixListener> {
     systemd_fd().map(UnixListener::from)
 }
 
+/// Every address on this machine's interfaces (getifaddrs(3)), or None
+/// when they cannot be read. The Tailscale door refuses a request from any
+/// of them: tailscaled's WhoIs of this machine's own address names its
+/// owner, and recorded addresses go stale (doors review, finding 1).
+pub fn local_addrs() -> Option<Vec<std::net::IpAddr>> {
+    use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+    let mut head: *mut libc::ifaddrs = std::ptr::null_mut();
+    // SAFETY: head is valid for writes; on success it is freed below.
+    if unsafe { libc::getifaddrs(&mut head) } != 0 {
+        return None;
+    }
+    let mut out = Vec::new();
+    let mut p = head;
+    while !p.is_null() {
+        // SAFETY: p is a node of the list getifaddrs returned, not yet freed.
+        let ifa = unsafe { &*p };
+        if !ifa.ifa_addr.is_null() {
+            // SAFETY: ifa_addr points at a sockaddr of the family it names.
+            let family = i32::from(unsafe { (*ifa.ifa_addr).sa_family });
+            if family == libc::AF_INET {
+                // SAFETY: an AF_INET address is a sockaddr_in.
+                let sin = unsafe { &*(ifa.ifa_addr as *const libc::sockaddr_in) };
+                out.push(IpAddr::V4(Ipv4Addr::from(u32::from_be(
+                    sin.sin_addr.s_addr,
+                ))));
+            } else if family == libc::AF_INET6 {
+                // SAFETY: an AF_INET6 address is a sockaddr_in6.
+                let sin6 = unsafe { &*(ifa.ifa_addr as *const libc::sockaddr_in6) };
+                out.push(IpAddr::V6(Ipv6Addr::from(sin6.sin6_addr.s6_addr)));
+            }
+        }
+        p = ifa.ifa_next;
+    }
+    // SAFETY: head came from getifaddrs and is freed once.
+    unsafe { libc::freeifaddrs(head) };
+    Some(out)
+}
+
 /// Seconds since the epoch.
 pub fn unix_now() -> u64 {
     SystemTime::now()
@@ -267,6 +305,12 @@ mod tests {
         assert_eq!(peer.pid as u32, std::process::id());
         // SAFETY: getuid has no preconditions.
         assert_eq!(peer.uid, unsafe { libc::getuid() });
+    }
+
+    #[test]
+    fn this_machine_has_loopback() {
+        let addrs = local_addrs().unwrap();
+        assert!(addrs.contains(&"127.0.0.1".parse().unwrap()), "{addrs:?}");
     }
 
     #[test]

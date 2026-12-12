@@ -181,19 +181,38 @@ fn start(
 ) -> Result<(), (u8, String)> {
     let usage = |e: String| (2u8, e);
     let env = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
-    let tailscale = Tailscale::from_env(env).map_err(usage)?;
-    let pangolin = Pangolin::from_env(env).map_err(usage)?;
+    // A door whose settings are wrong stays closed; the others, loopback
+    // above all, still answer (doors review, finding 5).
+    let tailscale = Tailscale::from_env(env).unwrap_or_else(|e| {
+        eprintln!("haseen-console: the Tailscale door stays closed: {e}");
+        None
+    });
+    let pangolin = Pangolin::from_env(env).unwrap_or_else(|e| {
+        eprintln!("haseen-console: the Pangolin door stays closed: {e}");
+        None
+    });
     let mut listeners = Vec::new();
     if !passed.is_empty() {
         if listen.is_some() || ts_socket.is_some() || pg_listen.is_some() {
             return Err(usage("--listen and sockets from systemd; give one".into()));
         }
         for (fd, name) in passed {
-            listeners.push(match name.as_str() {
-                "tailscale" => Listener::Unix(std::os::unix::net::UnixListener::from(fd)),
-                "pangolin" => Listener::Tcp(std::net::TcpListener::from(fd), Door::Pangolin),
-                _ => Listener::Tcp(std::net::TcpListener::from(fd), Door::Loopback),
-            });
+            // A socket the console does not know, or a door's socket
+            // without its settings, is closed unanswered.
+            match name.as_str() {
+                "loopback" => listeners.push(Listener::Tcp(
+                    std::net::TcpListener::from(fd),
+                    Door::Loopback,
+                )),
+                "tailscale" if tailscale.is_some() => {
+                    listeners.push(Listener::Unix(std::os::unix::net::UnixListener::from(fd)))
+                }
+                "pangolin" if pangolin.is_some() => listeners.push(Listener::Tcp(
+                    std::net::TcpListener::from(fd),
+                    Door::Pangolin,
+                )),
+                other => eprintln!("haseen-console: ignoring the socket named {other:?}"),
+            }
         }
     } else {
         let Some(addr) = listen else {
@@ -332,10 +351,24 @@ async fn serve(
     bound: SocketAddr,
     state: Arc<State>,
 ) -> std::io::Result<()> {
-    let slots = Arc::new(Semaphore::new(MAX_CONNECTIONS));
+    // Each door its own slots: a door's visitors cannot hold another's
+    // (doors review, finding 6).
+    let slots_for = |door: Door| match door {
+        Door::Loopback => Arc::new(Semaphore::new(MAX_CONNECTIONS)),
+        Door::Tailscale | Door::Pangolin => Arc::new(Semaphore::new(MAX_CONNECTIONS / 2)),
+    };
     let mut tasks = Vec::new();
+    let mut loopback_slots: Option<Arc<Semaphore>> = None;
     for l in listeners {
-        let (state, slots) = (state.clone(), slots.clone());
+        let state = state.clone();
+        let slots = match &l {
+            // Both loopback sockets share the loopback door's slots.
+            Listener::Tcp(_, Door::Loopback) => loopback_slots
+                .get_or_insert_with(|| slots_for(Door::Loopback))
+                .clone(),
+            Listener::Tcp(_, door) => slots_for(*door),
+            Listener::Unix(_) => slots_for(Door::Tailscale),
+        };
         match l {
             Listener::Tcp(l, door) => {
                 l.set_nonblocking(true)?;
@@ -557,7 +590,9 @@ async fn answer(
                 remote_user_id: Vec::new(),
             };
             match &state.tailscale {
-                Some(t) => t.admit(&h).and_then(|()| method_ok(&method)),
+                Some(t) => t
+                    .admit(&h, console::sys::local_addrs().as_deref())
+                    .and_then(|()| method_ok(&method)),
                 None => Err(Refusal::NotOwner),
             }
         }
@@ -667,7 +702,7 @@ async fn page(req: &Request<Incoming>, path: &str, cx: &Ctx<'_>) -> Res {
     };
     if owner["claimed"] != true {
         return if path == "/" {
-            html(ui::claim(&host))
+            html(ui::claim(&host, &cx.site))
         } else {
             redirect("/")
         };
@@ -709,7 +744,10 @@ async fn page(req: &Request<Incoming>, path: &str, cx: &Ctx<'_>) -> Res {
                 write_for: session
                     .may_write(now)
                     .then(|| session.stepped_up_until - now),
-                sessions: cx.auth().session_count(),
+                sessions: [Door::Loopback, Door::Tailscale, Door::Pangolin]
+                    .iter()
+                    .map(|d| cx.state.auth(*d).session_count())
+                    .sum(),
             });
             html(ui::security(&frame, &owner, view.as_ref()))
         }
@@ -888,7 +926,14 @@ async fn enroll_begin(cx: &Ctx<'_>, call: Call) -> Res {
     if code.len() > 64 {
         return api_error(400, console::owner::CODE_REFUSED);
     }
-    if let Err(why) = helper(cx.state, "claim.check", json!({ "code": code })).await {
+    let door = cx.site.door.as_str();
+    if let Err(why) = helper(
+        cx.state,
+        "claim.check",
+        json!({ "code": code, "door": door }),
+    )
+    .await
+    {
         return api_error(400, &why);
     }
     let user_id = match call.owner["user_handle"].as_str() {
@@ -971,6 +1016,7 @@ async fn enroll_finish(cx: &Ctx<'_>, call: Call) -> Res {
         "passkey": passkey_args(cx, &cred),
         "label": label,
         "user_handle": user_handle,
+        "door": cx.site.door.as_str(),
     });
     if let Err(why) = helper(cx.state, "owner.enroll", args).await {
         return api_error(400, &why);
@@ -1215,7 +1261,11 @@ async fn logout_all(cx: &Ctx<'_>, call: Call) -> Res {
     if let Err(res) = writer(&call) {
         return res;
     }
-    cx.auth().end_all();
+    // Every door's sessions: a lost phone signed in over Tailscale goes
+    // too (doors review, finding 4).
+    for door in [Door::Loopback, Door::Tailscale, Door::Pangolin] {
+        cx.state.auth(door).end_all();
+    }
     record(cx, Event::Logout).await;
     with_cookie(
         api(200, json!({ "ok": true })),
