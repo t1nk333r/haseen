@@ -19,7 +19,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::audit::Audit;
-use crate::proto::{self, ProtoError, Verb, MAX_REQUEST};
+use crate::owner::Store;
+use crate::proto::{self, Event, ProtoError, Verb, MAX_REQUEST};
 use crate::sys::{self, Peer};
 
 /// How long a client may take, in all, to send its request; and to take
@@ -32,11 +33,16 @@ pub const MAX_PENDING: usize = 16;
 pub struct Helper {
     /// Users that may ask, besides root.
     pub allowed_uids: Vec<u32>,
+    /// Users that may make a claim code: root, and in tests the test's own
+    /// user (`--claimer-uid`, which only the unit's ExecStart could give).
+    pub claimer_uids: Vec<u32>,
     /// `/var/lib/haseen-console`: the audit log (and later backups).
     pub state_dir: PathBuf,
-    /// `/etc/haseen/console`: the claimed owner (`owner.toml`), read only.
+    /// `/etc/haseen/console`: the claimed owner and their passkeys
+    /// (`owner.json`), written only by the claim and passkey verbs.
     pub config_dir: PathBuf,
     audit: Audit,
+    store: Store,
     /// Held while a verb runs: verbs never interleave.
     running: Mutex<()>,
     pending: AtomicUsize,
@@ -53,11 +59,14 @@ impl Drop for Slot<'_> {
 impl Helper {
     pub fn new(allowed_uids: Vec<u32>, state_dir: PathBuf, config_dir: PathBuf) -> Helper {
         let audit = Audit::new(&state_dir);
+        let store = Store::new(config_dir.clone(), state_dir.clone());
         Helper {
             allowed_uids,
+            claimer_uids: vec![0],
             state_dir,
             config_dir,
             audit,
+            store,
             running: Mutex::new(()),
             pending: AtomicUsize::new(0),
         }
@@ -135,16 +144,47 @@ impl Helper {
                 self.note(self.audit.refusal(Some(peer), &err.audit_verb(), &why));
                 proto::error_line(&why)
             }
+            Ok(verb) if verb.root_only() && !self.claimer_uids.contains(&peer.uid) => {
+                let why = "only root may make a claim code: sudo haseen console claim";
+                self.note(self.audit.refusal(Some(peer), verb.name(), why));
+                proto::error_line(why)
+            }
             Ok(verb) => {
                 let result = {
                     let _one = self.running.lock().unwrap_or_else(|e| e.into_inner());
                     self.run(&verb)
                 };
-                if verb.changes_state() {
-                    let err = result.as_ref().err().map(String::as_str);
-                    self.note(self.audit.change(Some(peer), verb.name(), err));
-                } else if let Err(e) = &result {
-                    self.note(self.audit.refusal(Some(peer), verb.name(), e));
+                let err = result.as_ref().err().map(String::as_str);
+                match &verb {
+                    // A failed sign-in is an attempt, not a change: it is
+                    // capped like any refusal so it cannot bury the log.
+                    Verb::EventRecord {
+                        event: Event::LoginFailed,
+                        door,
+                    } => {
+                        let why = format!("passkey did not verify ({})", door.as_str());
+                        self.note(self.audit.refusal(Some(peer), verb.name(), &why));
+                    }
+                    Verb::EventRecord { door, .. } => {
+                        self.note(self.audit.change_with(
+                            Some(peer),
+                            verb.name(),
+                            err,
+                            Some(door.as_str()),
+                        ));
+                    }
+                    Verb::ClaimBegin { .. } | Verb::OwnerEnroll { .. } => {
+                        let detail = result.as_ref().ok().and_then(|v| v["mode"].as_str());
+                        self.note(self.audit.change_with(Some(peer), verb.name(), err, detail));
+                    }
+                    v if v.changes_state() => {
+                        self.note(self.audit.change(Some(peer), verb.name(), err));
+                    }
+                    _ => {
+                        if let Some(e) = err {
+                            self.note(self.audit.refusal(Some(peer), verb.name(), e));
+                        }
+                    }
                 }
                 match result {
                     Ok(v) => proto::ok_line(v),
@@ -166,11 +206,12 @@ impl Helper {
 
     /// Does what a checked verb asks.
     pub fn run(&self, verb: &Verb) -> Result<Value, String> {
+        let now = sys::unix_now();
         match verb {
             Verb::Status => Ok(json!({
                 "version": crate::VERSION,
                 "hostname": sys::hostname(),
-                "claimed": self.config_dir.join("owner.toml").is_file(),
+                "claimed": self.store.owner_path().is_file(),
                 // The doors arrive later in Phase 0; until then the console
                 // listens on loopback only (plan 275).
                 "doors": { "tailscale": false, "pangolin": false },
@@ -181,6 +222,33 @@ impl Helper {
                 .tail(*n as usize)
                 .map(|entries| json!({ "entries": entries }))
                 .map_err(|e| format!("cannot read the audit log: {e}")),
+            Verb::ClaimBegin { reset } => {
+                let (code, mode, expires) = self.store.begin(*reset, now)?;
+                Ok(json!({ "code": code, "mode": mode.as_str(), "expires": expires }))
+            }
+            Verb::ClaimCheck { code } => self
+                .store
+                .check(code, now)
+                .map(|mode| json!({ "mode": mode.as_str() })),
+            Verb::OwnerRead => self.store.view(),
+            Verb::OwnerEnroll {
+                code,
+                passkey,
+                label,
+                user_handle,
+            } => self
+                .store
+                .enroll(code, passkey, label, user_handle.as_deref(), now)
+                .map(|mode| json!({ "mode": mode.as_str() })),
+            Verb::PasskeyAdd { passkey, label } => {
+                self.store.add(passkey, label, now).map(|()| json!({}))
+            }
+            Verb::PasskeyRemove { id } => self.store.remove(id).map(|()| json!({})),
+            Verb::PasskeyUsed { id, counter } => {
+                self.store.used(id, *counter, now);
+                Ok(json!({}))
+            }
+            Verb::EventRecord { .. } => Ok(json!({})),
         }
     }
 }

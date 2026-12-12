@@ -98,27 +98,47 @@ pub fn hostname() -> String {
     String::from_utf8_lossy(&buf[..end]).into_owned()
 }
 
-/// The listening socket systemd passed (socket activation, sd_listen_fds(3)):
-/// fd 3 when LISTEN_PID is this process and LISTEN_FDS is 1. The variables
-/// are removed so nothing this process starts inherits them; call it before
-/// any other thread exists.
-pub fn systemd_fd() -> Option<OwnedFd> {
-    let pid = std::env::var("LISTEN_PID").ok()?;
-    let fds = std::env::var("LISTEN_FDS").ok()?;
+/// The listening sockets systemd passed (socket activation,
+/// sd_listen_fds(3)): fds 3 and up when LISTEN_PID is this process. The
+/// variables are removed so nothing this process starts inherits them; call
+/// it before any other thread exists.
+pub fn systemd_fds() -> Vec<OwnedFd> {
+    let pid = std::env::var("LISTEN_PID").ok();
+    let fds = std::env::var("LISTEN_FDS").ok();
     std::env::remove_var("LISTEN_PID");
     std::env::remove_var("LISTEN_FDS");
     std::env::remove_var("LISTEN_FDNAMES");
-    if pid.parse::<u32>().ok()? != std::process::id() || fds != "1" {
-        return None;
+    let (Some(pid), Some(fds)) = (pid, fds) else {
+        return Vec::new();
+    };
+    if pid.parse::<u32>().ok() != Some(std::process::id()) {
+        return Vec::new();
     }
+    // More than a handful is not a console's unit.
+    let n: RawFd = match fds.parse() {
+        Ok(n) if (1..=8).contains(&n) => n,
+        _ => return Vec::new(),
+    };
     const SD_LISTEN_FDS_START: RawFd = 3;
-    // SAFETY: plain fcntl on fd 3; it fails harmlessly if fd 3 is not open.
-    if unsafe { libc::fcntl(SD_LISTEN_FDS_START, libc::F_SETFD, libc::FD_CLOEXEC) } != 0 {
-        return None;
+    let mut out = Vec::new();
+    for fd in SD_LISTEN_FDS_START..SD_LISTEN_FDS_START + n {
+        // SAFETY: plain fcntl on an fd number; it fails harmlessly if the fd
+        // is not open.
+        if unsafe { libc::fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC) } != 0 {
+            return Vec::new();
+        }
+        // SAFETY: systemd hands this process these fds as its listening
+        // sockets, each is open (fcntl succeeded), and nothing else in the
+        // process owns them.
+        out.push(unsafe { OwnedFd::from_raw_fd(fd) });
     }
-    // SAFETY: systemd hands this process fd 3 as its listening socket, it is
-    // open (fcntl succeeded), and nothing else in the process owns it.
-    Some(unsafe { OwnedFd::from_raw_fd(SD_LISTEN_FDS_START) })
+    out
+}
+
+/// The one listening socket systemd passed: the helper's.
+pub fn systemd_fd() -> Option<OwnedFd> {
+    let mut fds = systemd_fds();
+    (fds.len() == 1).then(|| fds.remove(0))
 }
 
 /// The unix listening socket systemd passed (the helper's).
@@ -126,13 +146,76 @@ pub fn systemd_unix_listener() -> Option<UnixListener> {
     systemd_fd().map(UnixListener::from)
 }
 
-/// Now, as RFC 3339 UTC with seconds: 2026-12-12T09:30:00Z.
-pub fn now_rfc3339() -> String {
-    let secs = SystemTime::now()
+/// Seconds since the epoch.
+pub fn unix_now() -> u64 {
+    SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs())
-        .unwrap_or(0);
-    rfc3339(secs)
+        .unwrap_or(0)
+}
+
+/// Now, as RFC 3339 UTC with seconds: 2026-12-12T09:30:00Z.
+pub fn now_rfc3339() -> String {
+    rfc3339(unix_now())
+}
+
+/// MemAvailable from /proc/meminfo, in bytes.
+fn mem_available() -> Option<u64> {
+    let text = std::fs::read_to_string("/proc/meminfo").ok()?;
+    let line = text.lines().find(|l| l.starts_with("MemAvailable:"))?;
+    let kib: u64 = line.split_whitespace().nth(1)?.parse().ok()?;
+    Some(kib * 1024)
+}
+
+fn c_text(field: &[libc::c_char]) -> String {
+    let bytes: Vec<u8> = field
+        .iter()
+        .take_while(|&&c| c != 0)
+        .map(|&c| c as u8)
+        .collect();
+    String::from_utf8_lossy(&bytes).into_owned()
+}
+
+/// What the overview shows about the machine: three system calls and
+/// /proc/meminfo. The web half reads it, as the unprivileged user; the root
+/// helper's sandbox hides /proc's system files (ProcSubset=pid).
+pub fn system_info() -> serde_json::Value {
+    let mut out = serde_json::json!({});
+    // SAFETY: an all-zero utsname is a valid value for uname to overwrite.
+    let mut uts: libc::utsname = unsafe { std::mem::zeroed() };
+    // SAFETY: uts is valid for writes.
+    if unsafe { libc::uname(&mut uts) } == 0 {
+        out["kernel"] = c_text(&uts.release).into();
+        out["arch"] = c_text(&uts.machine).into();
+    }
+    // SAFETY: an all-zero sysinfo is a valid value for sysinfo to overwrite.
+    let mut si: libc::sysinfo = unsafe { std::mem::zeroed() };
+    // SAFETY: si is valid for writes.
+    if unsafe { libc::sysinfo(&mut si) } == 0 {
+        let unit = u64::from(si.mem_unit.max(1));
+        out["uptime"] = (si.uptime.max(0) as u64).into();
+        // The kernel's fixed point: 1 << SI_LOAD_SHIFT (16) is a load of 1.
+        out["load"] = serde_json::json!([
+            si.loads[0] as f64 / 65536.0,
+            si.loads[1] as f64 / 65536.0,
+            si.loads[2] as f64 / 65536.0,
+        ]);
+        out["memory_total"] = (si.totalram as u64 * unit).into();
+        // The kernel's own estimate of what a program could still get, page
+        // cache included; free and buffer memory where /proc is hidden.
+        out["memory_available"] = mem_available()
+            .unwrap_or((si.freeram as u64 + si.bufferram as u64) * unit)
+            .into();
+    }
+    // SAFETY: an all-zero statvfs is a valid value to overwrite; the path is
+    // a NUL-terminated literal.
+    let mut vfs: libc::statvfs = unsafe { std::mem::zeroed() };
+    if unsafe { libc::statvfs(c"/".as_ptr(), &mut vfs) } == 0 {
+        let frsize = vfs.f_frsize as u64;
+        out["disk_total"] = (vfs.f_blocks as u64 * frsize).into();
+        out["disk_free"] = (vfs.f_bavail as u64 * frsize).into();
+    }
+    out
 }
 
 pub fn rfc3339(unix_secs: u64) -> String {

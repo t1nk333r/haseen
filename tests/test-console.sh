@@ -60,7 +60,8 @@ assert_contains "and so does the web half" "$OUTPUT" \
     "ExecStart=\"$quoted/haseen-console\" --helper /run/haseen-console/helper.sock"
 assert_contains "enables both sockets; the services start from them" "$OUTPUT" \
     "DRYRUN: sudo systemctl enable --now haseen-console-helper.socket haseen-console.socket"$'\n'
-assert_contains "says where it answers" "$OUTPUT" "http://127.0.0.1:8743 (this machine only)"
+assert_contains "says where it answers" "$OUTPUT" "http://localhost:8743 (this machine only)"
+assert_contains "and how to claim it" "$OUTPUT" "sudo haseen console claim"
 
 # systemd refuses `"` and `\` in an executable path however they are escaped,
 # and a newline would end the line.
@@ -104,9 +105,40 @@ console_layer status
 assert_status "status: applied and healthy" 0 "$STATUS"
 assert_not_contains "nothing missing" "$OUTPUT" "missing:"
 assert_contains "not claimed yet" "$OUTPUT" "ok: not claimed yet"
-mkdir -p "$root/etc/haseen/console" && : >"$root/etc/haseen/console/owner.toml"
+mkdir -p "$root/etc/haseen/console" && : >"$root/etc/haseen/console/owner.json"
 console_layer status
 assert_contains "a claim is seen" "$OUTPUT" "ok: claimed"
+
+# --- haseen console claim (part 2) ----------------------------------------------
+capture env HASEEN_SYSROOT="$root" haseen console claim --dry-run
+assert_status "claim dry-run succeeds" 0 "$STATUS"
+assert_contains "asks the helper as root for a code" "$OUTPUT" \
+    "DRYRUN: sudo $bins/haseen-console call claim.begin {\"reset\":false}"
+capture env HASEEN_SYSROOT="$root" haseen console claim --reset --dry-run
+assert_contains "--reset asks for a reset code" "$OUTPUT" "call claim.begin {\"reset\":true}"
+capture env HASEEN_SYSROOT="$root" haseen console claim
+assert_status "a fixture tree only dry-runs" 1 "$STATUS"
+assert_contains "and says so" "$OUTPUT" "works on the live machine only"
+capture env HASEEN_SYSROOT="$root" haseen console claim --nope
+assert_status "an unknown flag is a usage error" 2 "$STATUS"
+assert_contains "with the usage" "$OUTPUT" "Usage: haseen console claim [--reset]"
+claim_root="$SANDBOX/claim-root"
+cp -a "$FIXTURES/cachyos-grub-plain" "$claim_root"
+capture env HASEEN_SYSROOT="$claim_root" haseen console claim --dry-run
+assert_status "no claim before the console is installed" 1 "$STATUS"
+assert_contains "and the way to install it" "$OUTPUT" "haseen layer apply console"
+report() { (source "$HASEEN_PATH/lib/common.sh" && source "$HASEEN_PATH/lib/console.sh" && console_claim_report "$1"); }
+capture report '{"code":"AB12-CD34-EF56","mode":"claim","expires":1796983245}'
+assert_status "a code is reported" 0 "$STATUS"
+assert_contains "the code itself" "$OUTPUT" "    AB12-CD34-EF56"
+assert_contains "what it does" "$OUTPUT" "This code claims this machine."
+assert_contains "where to type it" "$OUTPUT" "Open http://localhost:8743 and enter it."
+capture report '{"code":"AB12-CD34-EF56","mode":"reset","expires":1796983245}'
+assert_contains "a reset says so" "$OUTPUT" "replaces every passkey and signs everyone out"
+for bad in '{"mode":"claim"}' '{"code":"<b>x</b>","mode":"claim"}' 'not json' ''; do
+    capture report "$bad"
+    assert_status "no code is reported from ${bad@Q}" 1 "$STATUS"
+done
 
 capture env HASEEN_SYSROOT="$root" haseen console status
 assert_status "haseen console status agrees" 0 "$STATUS"
@@ -134,16 +166,20 @@ web_unit="$(cat "$UNITS/haseen-console.service")"
 socket_unit="$(cat "$UNITS/haseen-console-helper.socket")"
 web_socket="$(cat "$UNITS/haseen-console.socket")"
 assert_contains "systemd holds the loopback port" "$web_socket" $'\n'"ListenStream=127.0.0.1:8743"$'\n'
+assert_contains "on ::1 too, where localhost goes first" "$web_socket" $'\n'"ListenStream=[::1]:8743"$'\n'
+assert_contains "and only there" "$web_socket" $'\n'"BindIPv6Only=ipv6-only"$'\n'
 assert_contains "and only loopback reaches it" "$web_socket" $'\n'"IPAddressDeny=any"$'\n'
 assert_contains "the web half starts from it" "$web_unit" $'\n'"Requires=haseen-console.socket"$'\n'
 assert_not_contains "and binds nothing itself" "$web_unit" "--listen"
 assert_contains "the socket is root:haseen-console" "$socket_unit" "SocketGroup=haseen-console"
 assert_contains "mode 0660" "$socket_unit" "SocketMode=0660"
 for line in "CapabilityBoundingSet=" "NoNewPrivileges=yes" "ProtectSystem=strict" "PrivateNetwork=yes" \
-    "IPAddressDeny=any" "RestrictAddressFamilies=AF_UNIX" "SystemCallFilter=@system-service"; do
+    "IPAddressDeny=any" "RestrictAddressFamilies=AF_UNIX" "SystemCallFilter=@system-service" \
+    "ReadWritePaths=/etc/haseen/console" "ConfigurationDirectoryMode=0700"; do
     assert_contains "helper: $line" "$helper_unit" $'\n'"$line"$'\n'
 done
 assert_not_contains "the helper has no User= (root)" "$helper_unit" "User="
+assert_eq "it writes no other path in /etc" 1 "$(grep -c '^ReadWritePaths=' <<<"$helper_unit")"
 for line in "User=haseen-console" "IPAddressAllow=localhost" "IPAddressDeny=any" "CapabilityBoundingSet=" \
     "NoNewPrivileges=yes" "ProtectSystem=strict"; do
     assert_contains "web: $line" "$web_unit" $'\n'"$line"$'\n'
@@ -231,8 +267,8 @@ VERSION="$(cat "$HASEEN_PATH/VERSION")"
 capture env HASEEN_VERSION="$VERSION" cargo test --locked --quiet --manifest-path "$CRATE/Cargo.toml"
 assert_status "cargo test --locked passes" 0 "$STATUS"
 assert_not_contains "no failed Rust test" "$OUTPUT" "FAILED"
-assert_contains "the unit tests ran" "$OUTPUT" "test result: ok. 20 passed; 0 failed"
-assert_contains "the binaries' tests ran" "$OUTPUT" "test result: ok. 9 passed; 0 failed"
+assert_contains "the unit tests ran" "$OUTPUT" "test result: ok. 52 passed; 0 failed"
+assert_contains "the binaries' tests ran" "$OUTPUT" "test result: ok. 11 passed; 0 failed"
 if cargo clippy --version >/dev/null 2>&1; then
     capture cargo clippy --locked --quiet --all-targets --manifest-path "$CRATE/Cargo.toml" -- -D warnings
     assert_status "clippy finds nothing" 0 "$STATUS"
@@ -243,8 +279,8 @@ if cargo fmt --version >/dev/null 2>&1; then
 fi
 # A new dependency is a decision for the plan, not a side effect.
 assert_eq "the crate's dependencies" \
-    '["bytes","http-body-util","hyper","hyper-util","libc","serde","serde_json","tokio"]' \
-    "$(sed -n '/^\[dependencies\]/,/^\[/p' "$CRATE/Cargo.toml" | sed -n 's/^\([a-z_-]*\) = .*/"\1"/p' | jq -sc .)"
+    '["bytes","getrandom","http-body-util","hyper","hyper-util","libc","p256","serde","serde_json","sha2","tokio"]' \
+    "$(sed -n '/^\[dependencies\]/,/^\[/p' "$CRATE/Cargo.toml" | sed -n 's/^\([a-z0-9_-]*\) = .*/"\1"/p' | jq -sc .)"
 
 capture env HASEEN_BUILD_SIDECAR=0 HASEEN_BUILD_WOOTINGD=0 HASEEN_FETCH_SIDECAR=0 "$REPO/tools/build-sidecar.sh" "$SANDBOX/built/haseen-sidecar"
 assert_status "the console builds" 0 "$STATUS"

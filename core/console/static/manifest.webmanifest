@@ -1,0 +1,13 @@
+{
+  "name": "haseen console",
+  "short_name": "Console",
+  "description": "The owner's console for one haseen machine.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#111114",
+  "theme_color": "#111114",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

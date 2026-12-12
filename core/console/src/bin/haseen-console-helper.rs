@@ -12,10 +12,11 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 const USAGE: &str = "usage: haseen-console-helper [--allow-user NAME]... [--allow-uid UID]... \
-[--state-dir DIR] [--config-dir DIR] [--socket PATH] | --version";
+[--claimer-uid UID]... [--state-dir DIR] [--config-dir DIR] [--socket PATH] | --version";
 
 fn main() -> ExitCode {
     let mut allowed = Vec::new();
+    let mut claimers = vec![0];
     let mut state_dir = PathBuf::from("/var/lib/haseen-console");
     let mut config_dir = PathBuf::from("/etc/haseen/console");
     let mut socket: Option<PathBuf> = None;
@@ -36,6 +37,13 @@ fn main() -> ExitCode {
                 u.parse()
                     .map(|u| allowed.push(u))
                     .map_err(|_| format!("--allow-uid {u}: not a uid"))
+            }),
+            // Tests only: the unit never passes it, so root alone may make a
+            // claim code on a real machine.
+            "--claimer-uid" => value("--claimer-uid").and_then(|u| {
+                u.parse()
+                    .map(|u| claimers.push(u))
+                    .map_err(|_| format!("--claimer-uid {u}: not a uid"))
             }),
             "--state-dir" => value("--state-dir").map(|v| state_dir = v.into()),
             "--config-dir" => value("--config-dir").map(|v| config_dir = v.into()),
@@ -73,7 +81,9 @@ fn main() -> ExitCode {
         eprintln!("haseen-console-helper: {}: {e}", state_dir.display());
         return ExitCode::FAILURE;
     }
-    let helper = std::sync::Arc::new(Helper::new(allowed, state_dir, config_dir));
+    let mut helper = Helper::new(allowed, state_dir, config_dir);
+    helper.claimer_uids = claimers;
+    let helper = std::sync::Arc::new(helper);
     match helper.serve(&listener) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {

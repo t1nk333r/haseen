@@ -16,8 +16,10 @@
 - **Category**: distribution, security
 - **Planned at**: 2026-12-10 (research and design, the owner's private notes)
   and 2026-12-11 (imported here; decisions 3 and 6 answered)
-- **State**: IN PROGRESS 2026-12-12 (Phase 0, part 1 of 5: the skeleton;
-  `tests/test-console.sh` 85/85, the crate's 20 unit and 9 binary tests)
+- **State**: IN PROGRESS 2026-12-12 (Phase 0, part 2 of 5: the claim,
+  passkeys, sessions and the app's pages; the crate's 52 unit and 11 binary
+  tests, `tests/test-console.sh` 109/109, and a whole claim, sign-in,
+  step-up and sign-out in headless Helium with a virtual passkey)
 
 ## Decisions (owner)
 
@@ -38,6 +40,9 @@
 - 2026-12-11, decision 3: on the Tailscale door, a whois match (with the
   self-node check below) gives a **read-only** session with no passkey. Every
   write asks for the passkey.
+- 2026-12-12, "dilever a polished app": build the console through to a
+  finished, polished app, not more skeleton. Part 2 takes the narrow ES256
+  verifier recommended in part 1's notes (below).
 - 2026-12-11, decision 6: the Pangolin door uses **one newt site connector
   per machine**, installed as a system unit by `haseen console door
   pangolin`, with the upstream on loopback.
@@ -114,7 +119,9 @@ flowchart TD
   claim` prints a 10-minute one-time code, and the loopback page asks for it.
   Requiring root stops another local user or process from claiming first.
   The owner enrolls a passkey (webauthn-rs) and links a Tailscale login and/or
-  a Pangolin user id. All of it is saved in `/etc/haseen/console/owner.toml`.
+  a Pangolin user id. All of it is saved in `/etc/haseen/console/owner.json`
+  (part 2 chose JSON: the crate already parses it, and TOML would be one more
+  dependency).
   `sudo haseen console claim --reset` is the recovery path after a lost phone.
 - **A passkey per door.** WebAuthn binds a credential to its site name, so a
   passkey made on `127.0.0.1` doesn't work on the tailnet name or the Pangolin
@@ -236,11 +243,155 @@ request each, so each security piece is reviewed on its own:
 
 | Part | What | State |
 |---|---|---|
-| 1 | The skeleton: `core/console` with both binaries, the `console` layer, the three units, `haseen console status`, the build, release and CI wiring | this change |
-| 2 | The claim (`sudo haseen console claim`), passkeys and sessions on the loopback door | next |
+| 1 | The skeleton: `core/console` with both binaries, the `console` layer, the three units, `haseen console status`, the build, release and CI wiring | done (#235) |
+| 2 | The claim (`sudo haseen console claim`), passkeys and sessions on the loopback door, and the app's pages | this change |
 | 3 | The Tailscale door: whois, the self-node check, HTTPS | |
 | 4 | The Pangolin door: loopback peer, owner id, overlay check, passkey at login | |
 | 5 | The default layer (`DEFAULT_LAYERS`, `CLAUDE.md`, `AGENTS.md`), the migration and the lab acceptance in "Done when" | |
+
+### Part 2: what is built
+
+- **The claim.** `sudo haseen console claim` (`bin/haseen-console-claim`)
+  runs `haseen-console call claim.begin` as root after the same trust check
+  as the layer (`console_trusted_binary`). The helper's `claim.begin` answers
+  root only (`Verb::root_only`, `src/helper.rs`; a test-only
+  `--claimer-uid` that no unit passes). A code is 12 Crockford base32
+  characters (60 bits), printed `XXXX-XXXX-XXXX`, kept as its SHA-256 in
+  `/var/lib/haseen-console/claim.json` (0600), good for ten minutes, and used
+  up by the enrollment (`src/owner.rs`). Wrong tries do not burn it, and a
+  wrong, expired or absent code all read the same (review, finding 4). Unclaimed, it
+  claims; claimed, it adds one passkey (a new phone, a new door); `--reset`
+  replaces every passkey and raises the owner's generation, which ends every
+  older session.
+- **Passkeys** (`src/webauthn.rs`, `src/cbor.rs`, `src/b64.rs`): WebAuthn
+  §7.1 and §7.2 for ES256 only, user verification required, attestation not
+  checked (the console does not care which make of authenticator the owner
+  uses, and asks for `none`). Client data: type, challenge, the exact origin
+  with its port, no frame. Authenticator data: the relying party's SHA-256,
+  UP and UV, valid backup flags, nothing after the key unless the extension
+  flag says so. The signature is parsed as strict DER and normalized to low
+  S; a counter that moves must keep moving up. The CBOR reader takes only
+  definite lengths, integers, strings, arrays, maps, booleans and null, with
+  nesting and item caps, and checks every length against what is left.
+- **The owner record**, `/etc/haseen/console/owner.json` (0600): the
+  generation, a random user handle, and each passkey's id, public key,
+  relying party id, name and date. Counters and last use go to
+  `/var/lib/haseen-console/passkeys.json`, so a sign-in does not rewrite
+  /etc. Every write is a temporary file, fsync, rename and a directory fsync.
+  The last passkey cannot be removed.
+- **Sessions** (`src/session.rs`) live in the web half's memory: a random
+  256-bit token in an HttpOnly, SameSite=Strict cookie, 15 minutes idle and
+  12 hours at most, ended by a reset, by another door, or by removing the
+  passkey it signed in with. A passkey check lets a session change things for
+  five minutes; after that the page asks for the passkey again (`stepup`) and
+  retries. Failed passkeys are recorded (capped like any refusal) and never
+  lock anyone out. Signed-out visitors share a budget of 32 ceremonies under
+  way, and a full budget refuses new ones; each session has its own 4.
+- **Writes** are JSON POSTs to `/api/…` that pass `web::check_write`: Origin
+  exactly the door's, `Sec-Fetch-Site: same-origin` where sent, and a JSON
+  body (no form can send one). A signed-in write also sends the session's
+  CSRF token in `X-CSRF-Token`, compared in constant time. The token is in
+  no page: the sign-in and every step-up answer with it, and the script keeps
+  it in the origin's `localStorage`, which other ports cannot read. A cookie
+  alone reads pages, signs out and asks for a passkey check, nothing more.
+- **The address.** WebAuthn does not allow an IP address as a relying party
+  (§5.1.4.1), so the loopback door is `http://localhost:8743`, its relying
+  party `localhost`. `localhost` resolves to `::1` first, so systemd holds
+  `[::1]:8743` as well as `127.0.0.1:8743` (`BindIPv6Only=ipv6-only`), and
+  the web half serves both; `127.0.0.1` and `[::1]` redirect to `localhost`
+  (308) and refuse writes.
+- **New helper verbs**, each with its own strict argument struct
+  (`deny_unknown_fields`, length caps): `claim.begin`, `claim.check`,
+  `owner.read`, `owner.enroll`, `passkey.add`, `passkey.remove`,
+  `passkey.used`, `event.record`. The audit log records codes made, claims,
+  passkeys added and removed, sign-ins, sign-outs and the pause, with the
+  door; a failed passkey is a capped refusal, so it cannot bury the log.
+- **The app.** Server-rendered pages (`src/ui.rs`): the claim, sign-in,
+  Overview (uptime, load, memory, disk, the machine, the ways in, recent
+  activity), Activity (the last 200 entries in plain words) and Security
+  (passkeys, this session, sign out everywhere, recovery). A sidebar on wide
+  screens and a tab bar on phones, light and dark from the device, an icon
+  and a web manifest so a phone can keep it on its home screen. Every value
+  that is not from `ui.rs` is escaped. `static/app.js` is the only script:
+  the ceremonies, the writes with the CSRF token, the step-up and retry, copy
+  buttons and times in the reader's zone. The CSP now allows `script-src
+  'self'` and `connect-src 'self'`, still no inline script or style, no
+  forms (`form-action 'none'`) and no frames.
+- **Units.** The helper may write `/etc/haseen/console` and nothing else in
+  /etc (`ConfigurationDirectory=haseen/console`, mode 0700,
+  `ReadWritePaths=`). The web half drops `ProcSubset=pid` to read
+  `/proc/meminfo` for the overview (`ProtectProc=invisible` still hides
+  every other process).
+
+### Part 2: decisions and rejected options
+
+- **An ES256 verifier of our own on RustCrypto's `p256`**, not webauthn-rs:
+  webauthn-rs links OpenSSL, which the static musl release cannot carry
+  without vendoring it. The cost is this code; the gain is two pure-Rust
+  crates (`p256`, `sha2`) and `getrandom`, and a release that stays two
+  static binaries (1.0 MB and 650 KB, musl, checked 2026-12-12).
+- **ES256 only.** Chrome warns when RS256 is not offered ("can result in
+  registration failures on incompatible authenticators"). Phones, Apple and
+  Google password managers and security keys all make ES256 keys; offering
+  RS256 would mean verifying RSA as well, for TPM-bound Windows Hello keys,
+  and the console is for haseen's Linux machines and the owner's phone.
+- **A strict CBOR reader of our own**, not `ciborium`: WebAuthn sends two
+  small, fixed shapes, and the reader that faces unauthenticated input is
+  150 lines with its limits in plain sight.
+- **`owner.json`, not `owner.toml`**: the crate already reads JSON; TOML
+  would be one more dependency for one file only the helper writes.
+- **The relying party is `localhost`.** An IP address is not allowed, so
+  `127.0.0.1` redirects. The cookie on plain `http://localhost` is not
+  `__Host-`/Secure: not every browser keeps a Secure cookie from plain
+  `http://localhost`. The HTTPS doors (parts 3 and 4) use `__Host-` with
+  Secure (`web::cookie_name`).
+- **Sessions in memory.** A restart signs everyone out, which is the safe
+  way to lose them, and the web half keeps no file.
+- **Plain JavaScript**, not htmx: passkeys need a script anyway, and one
+  small file under `script-src 'self'` is less to trust than a library.
+- **A code that is wrong costs a try at `claim.check`**, before the passkey
+  dialog, so a typo is said at once; it is checked again and used up at
+  `owner.enroll`.
+- **No lock after failed passkeys**, though Phase 0's deliverables named one:
+  an ECDSA signature cannot be guessed, so a lock protected nothing and let
+  any visitor keep the owner out, writes included (review, finding 3).
+- **Known limit: other ports on localhost.** Cookies are not separated by
+  port. A program of another local user, listening on another localhost
+  port, can receive the session cookie when the owner's browser visits it.
+  With the CSRF token out of every page, such a cookie reads pages for at
+  most 15 idle minutes and changes nothing. The network doors have their own
+  host names and do not share it.
+- **Known limit: a local user can be a nuisance on the loopback door.** They
+  can keep the signed-out ceremony budget full or send failed passkeys, which
+  delays or clutters but takes nothing. The network doors check identity
+  before any ceremony (parts 3 and 4).
+- **The web half reads /proc's system files** (`ProcSubset=pid` dropped) for
+  MemAvailable: the same files every local user can read, read by an
+  unprivileged system user (review, finding 9, kept).
+
+### Part 2: independent review (2026-12-12)
+
+A fresh reviewer, given the code and not these notes, confirmed five
+findings with a proof of concept, fuzzed the CBOR, base64url and DER readers
+(300,000 and 200,000 inputs, no panic) and found the WebAuthn checks sound.
+Each finding is fixed in this change unless said otherwise:
+
+| # | Finding | Fix | Evidence |
+|---|---|---|---|
+| 1 | HIGH: `localhost` resolves to `::1` first and only `127.0.0.1:8743` was held, so any local user could bind `[::1]:8743`, be the console's exact origin, collect a typed code and own the console | systemd holds `[::1]:8743` too; the web half serves every socket it is passed (`sys::systemd_fds`) | `tests/test-console.sh` "on ::1 too"; `systemd-socket-activate -l 127.0.0.1:P -l [::1]:P`: both answer 200 |
+| 2 | HIGH: the CSRF token was in every page, so a cookie taken through another localhost port could add a passkey during the owner's five minutes | the token is in no page; sign-in and step-up hand it to the script, which keeps it in `localStorage`; without it a write asks for the passkey | `claim_sign_in_step_up_and_passkeys` "a stolen cookie without the token cannot write"; headless Helium with storage cleared |
+| 3 | MEDIUM: five bad passkeys paused sign-in, step-up included, for anyone, forever | no lock; failures recorded, capped | the same test: eight failures, then the owner signs in |
+| 4 | MEDIUM: a stranger could tell a code was waiting and burn it with five tries | no try budget (60 bits); one message for wrong, expired and absent | `a_code_expires_and_wrong_tries_do_not_burn_it`; the binary test's eight wrong codes |
+| 5 | MEDIUM/LOW: removing a passkey left its sessions signed in | a session keeps its passkey; removal ends those sessions | "removing a passkey ends its sessions" |
+| 6 | LOW: 64 sign-ins pushed the owner's ceremony out | signed-out budget refuses when full; each session has its own | `strangers_cannot_crowd_out_a_ceremony_under_way` |
+| 7 | LOW: a planted cookie of the same name made every write fail | every cookie of the name is tried against the sessions | `every_cookie_of_the_name_is_offered` |
+| 8 | LOW/NIT: root's temporary file had a predictable name and was opened without O_EXCL or O_NOFOLLOW | a random name, `create_new`, `O_NOFOLLOW` | `owner.rs` `write_atomic` |
+| 9 | NIT: the web half reads /proc's system files | kept, with the reason above | — |
+
+The reviewer's notes for the network doors: Pangolin needs a listener of
+its own, not the loopback one local users reach; the door must come from the
+listener, never from a header; and budgets must be per door.
+
 
 ### Part 1: what is built
 

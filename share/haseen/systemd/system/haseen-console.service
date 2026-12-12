@@ -31,8 +31,9 @@ ProtectKernelLogs=yes
 ProtectControlGroups=yes
 ProtectClock=yes
 ProtectHostname=yes
+# Other processes stay hidden; /proc/meminfo and /proc's other system files
+# stay readable, for the overview's memory figure (plan 275, part 2).
 ProtectProc=invisible
-ProcSubset=pid
 LockPersonality=yes
 MemoryDenyWriteExecute=yes
 RestrictRealtime=yes

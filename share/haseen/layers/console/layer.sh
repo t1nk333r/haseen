@@ -55,7 +55,7 @@ layer_apply() {
     run_root systemctl enable --now "${CONSOLE_ENABLED_UNITS[@]}"
     # A re-apply after an update runs the new binaries.
     run_root systemctl try-restart "${CONSOLE_SERVICES[@]}"
-    info "haseen console: http://$CONSOLE_LISTEN (this machine only)"
+    info "haseen console: $CONSOLE_URL (this machine only); claim it with: sudo haseen console claim"
 }
 
 # The audit log in $CONSOLE_STATE_DIR, the claim in $CONSOLE_CONFIG_DIR and
