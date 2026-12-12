@@ -426,6 +426,10 @@ for line in "NoNewPrivileges=yes" "ProtectSystem=strict" "PrivateNetwork=yes" \
     "ReadWritePaths=/etc/haseen/console" "ConfigurationDirectoryMode=0700"; do
     assert_contains "helper: $line" "$helper_unit" $'\n'"$line"$'\n'
 done
+assert_eq "the helper's filter: no privileged calls but setgroups, which sshd makes and which fails without CAP_SETGID" \
+    $'SystemCallFilter=@system-service\nSystemCallFilter=~@privileged @resources\nSystemCallFilter=setgroups' "$(grep '^SystemCallFilter=' <<<"$helper_unit")"
+assert_eq "and no capability that would make it work" "CapabilityBoundingSet=CAP_DAC_READ_SEARCH" \
+    "$(grep '^CapabilityBoundingSet=' <<<"$helper_unit")"
 assert_not_contains "the helper has no User= (root)" "$helper_unit" "User="
 assert_eq "it writes its own directory, SSH's drop-ins, Samba's folder and the variables' files, nothing else" \
     $'ReadWritePaths=/etc/haseen/console\nReadWritePaths=-/etc/ssh/sshd_config.d\nReadWritePaths=-/etc/samba\nReadWritePaths=-/etc/profile.d -/etc/environment.d -/etc/environment\nReadWritePaths=-/etc/cpa -/etc/claude-code/managed-settings.d' "$(grep '^ReadWritePaths=' <<<"$helper_unit")"

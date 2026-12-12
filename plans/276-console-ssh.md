@@ -126,3 +126,29 @@ here:
 | F | LOW-MEDIUM: the after-write check missed keyboard-interactive, ports in ListenAddress and Match blocks | `kbdinteractiveauthentication` compared (and shown as passwords), ListenAddress ports win over Port, Match blocks get a warning | `ssh::tests::reads_sshd_t_in_any_case`; real sshd with `ListenAddress 0.0.0.0:2222` reads 2222 |
 | G | LOW-MEDIUM: an owner on port 2222 could not turn SSH on or off | the port sshd is on now is always accepted; a new one must be below 1024 | `ssh::tests::settings_are_checked` |
 | H | LOW: a `.ssh` linked to another account's showed its keys | home, `.ssh` and the file opened without following a link, and the home's owner must own them | the binary test's `mallory` |
+
+## The first live run (2026-12-12)
+
+On luna, after a real install and claim, the SSH page said "sshd cannot
+say its settings". The journal showed sshd dumping core in `setgroups`
+each time the page loaded (`systemd-coredump`: `#0 setgroups (libc.so.6)`,
+`#1 sshd`). sshd drops its supplementary groups before anything else, even
+for `-T` and `-t` (openssh-portable `sshd.c:1339`, `if (geteuid() == 0 &&
+setgroups(0, NULL) == -1) debug(...)`), and the helper's
+`SystemCallFilter=~@privileged` kills a process that calls it. The fixture
+tests and headless Helium used a stand-in sshd, so they could not see it.
+
+Fix: the helper's unit allows `setgroups` back, and only it. The helper has
+no `CAP_SETGID`, so the call still fails, with EPERM, which sshd only logs;
+every other call in `@privileged` still kills. Checked in a user unit with
+the helper's filter: `os.setgroups([])` was killed before (exit 1, no
+output) and gets errno 1 after, `setresuid` is still killed, and a real
+`sshd -T` and `sshd -t` under the helper's filter, sandbox and private
+network print the settings. `tests/test-console.sh` pins the three filter
+lines and the absent `CAP_SETGID`. Rejected: `SystemCallErrorNumber=EPERM`
+for the whole unit (every refused call would fail quietly instead of
+stopping the helper), and running sshd through `systemd-run` as Samba's
+tools do (sshd needs nothing from outside the sandbox but this one call).
+
+The page's warning now also points at `journalctl -u haseen-console-helper`,
+since `sudo sshd -T` succeeds when the sandbox is what stopped it.

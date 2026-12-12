@@ -64,4 +64,11 @@ RestrictNamespaces=yes
 SystemCallArchitectures=native
 SystemCallFilter=@system-service
 SystemCallFilter=~@privileged @resources
+# sshd drops its supplementary groups first thing, even for -T and -t
+# (openssh's sshd.c: `setgroups(0, NULL)`, and a failure only logs at debug
+# level). Refused by the line above, the filter killed sshd with SIGSYS, so
+# the SSH page could never read its settings (plan 276, the first live run).
+# Allowed back alone, the call still fails with EPERM: the helper has no
+# CAP_SETGID.
+SystemCallFilter=setgroups
 MemoryMax=64M
