@@ -19,12 +19,15 @@ pub enum Refusal {
     BadHost,
     /// Anything but GET, HEAD or POST.
     Method,
+    /// A network door's check of who is asking failed: another tailnet
+    /// user, this machine itself, a Funnel request, another Pangolin user.
+    NotOwner,
 }
 
 impl Refusal {
     pub fn status(self) -> u16 {
         match self {
-            Refusal::NotLoopback | Refusal::BadHost => 403,
+            Refusal::NotLoopback | Refusal::BadHost | Refusal::NotOwner => 403,
             Refusal::Method => 405,
         }
     }
@@ -34,6 +37,7 @@ impl Refusal {
             Refusal::NotLoopback => "haseen console answers this machine only\n",
             Refusal::BadHost => "unknown host name\n",
             Refusal::Method => "GET, HEAD and POST only\n",
+            Refusal::NotOwner => "this console answers its owner only\n",
         }
     }
 }

@@ -7,6 +7,7 @@ pub mod audit;
 pub mod b64;
 pub mod cbor;
 pub mod client;
+pub mod doors;
 pub mod helper;
 pub mod owner;
 pub mod proto;

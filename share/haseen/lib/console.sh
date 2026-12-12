@@ -167,17 +167,21 @@ console_status_lines() {
     else
         echo "ok: not claimed yet (sudo haseen console claim)"
     fi
-    echo "ok: doors: none open; listening on $CONSOLE_LISTEN only"
+    local doors
+    doors="$(console_door_lines)"
+    printf '%s\n' "$doors"
+    [[ $doors != *missing:* ]] || missing=$((missing + 1))
     ((missing == 0)) && return 0
     ((ok == 0)) && return 1
     return 2
 }
 
-# console_claim_report JSON — prints the code from claim.begin's answer for
-# the owner to type (plan 275, part 2). Fails when the answer holds no code
-# of the expected shape, so nothing else is ever shown as one.
+# console_claim_report JSON [URL] — prints the code from claim.begin's answer
+# for the owner to type at URL (this machine's console by default; plan 275,
+# part 2). Fails when the answer holds no code of the expected shape, so
+# nothing else is ever shown as one.
 console_claim_report() {
-    local code mode expires what until
+    local code mode expires what until url="${2:-$CONSOLE_URL}"
     code="$(jq -r '.code // empty' <<<"$1" 2>/dev/null)" || return 1
     mode="$(jq -r '.mode // empty' <<<"$1")"
     expires="$(jq -r '.expires // 0' <<<"$1")"
@@ -192,5 +196,98 @@ console_claim_report() {
     until="$(date -d "@$expires" +%H:%M 2>/dev/null)" || until=""
     [[ $expires != 0 && -n $until ]] || until="ten minutes from now"
     printf '\n    %s\n\nThis code %s.\nOpen %s and enter it. It works once, until %s.\n' \
-        "$code" "$what" "$CONSOLE_URL" "$until"
+        "$code" "$what" "$url" "$until"
+}
+
+# --- the network doors (plan 275, parts 3 and 4) -------------------------------
+
+CONSOLE_DOORS=(tailscale pangolin)
+CONSOLE_DROPIN_DIR=/etc/systemd/system/haseen-console.service.d
+CONSOLE_TS_SOCKET=/run/haseen-console/tailscale.sock
+CONSOLE_PG_LISTEN=127.0.0.1:8744
+
+# console_door_socket DOOR — the door's socket unit.
+console_door_socket() { printf 'haseen-console-%s.socket\n' "$1"; }
+
+# console_door_dropin DOOR — the drop-in that gives the web half the door's
+# socket and settings.
+console_door_dropin() { printf '%s/door-%s.conf\n' "$CONSOLE_DROPIN_DIR" "$1"; }
+
+# console_door_open DOOR — the door's drop-in is written (a pure read).
+console_door_open() {
+    [[ -f $(sysroot_path "$(console_door_dropin "$1")") ]]
+}
+
+# console_door_setting DOOR NAME — a HASEEN_CONSOLE_* value from the door's
+# drop-in, as written.
+console_door_setting() {
+    local f
+    f="$(sysroot_path "$(console_door_dropin "$1")")"
+    [[ -f $f ]] || return 1
+    sed -n "s/^Environment=\"$2=\\(.*\\)\"\$/\\1/p" "$f" | head -1
+}
+
+# console_env_value VALUE — VALUE fits in a quoted Environment= line: no
+# quote, backslash, % (a specifier), space or control character.
+console_env_value() {
+    [[ -n $1 && $1 != *[[:cntrl:][:space:]\"\\%]* ]]
+}
+
+# console_door_write DOOR NAME=VALUE... — the door's socket unit and its
+# drop-in, then the web half restarted onto its new sockets.
+console_door_write() {
+    local door="$1" kv dropin sock
+    shift
+    sock="$(console_door_socket "$door")"
+    dropin="$(console_door_dropin "$door")"
+    local value
+    for kv in "$@"; do
+        value="${kv#*=}"
+        console_env_value "$value" || die "${kv%%=*}: ${value@Q} cannot go into a unit"
+    done
+    install_root_file "$HASEEN_PATH/systemd/system/$sock" "$CONSOLE_UNIT_DIR/$sock" 0644
+    {
+        printf '# Written by `haseen console door %s` (plan 275). `--off` removes it.\n' "$door"
+        printf '[Unit]\nWants=%s\nAfter=%s\n\n[Service]\n' "$sock" "$sock"
+        # Sockets= lists merge across drop-ins; the unit's own two stay.
+        printf 'Sockets=%s\n' "$sock"
+        for kv in "$@"; do
+            printf 'Environment="%s"\n' "$kv"
+        done
+    } | write_root_file "$dropin" 0644
+    run_root systemctl daemon-reload
+    run_root systemctl enable --now "$sock"
+    # A running web half has the old set of sockets: start it again.
+    run_root systemctl restart "$CONSOLE_UNIT"
+}
+
+# console_door_remove DOOR — the door's socket and drop-in gone, the web half
+# restarted without them.
+console_door_remove() {
+    local door="$1" sock
+    sock="$(console_door_socket "$door")"
+    run_root systemctl disable --now "$sock"
+    run_root rm -f "$(console_door_dropin "$door")" "$CONSOLE_UNIT_DIR/$sock"
+    run_root systemctl daemon-reload
+    run_root systemctl try-restart "$CONSOLE_UNIT"
+}
+
+# console_door_lines — one "ok: door …" line for each open door, or the one
+# line that says none is.
+console_door_lines() {
+    local d host any=false
+    for d in "${CONSOLE_DOORS[@]}"; do
+        console_door_open "$d" || continue
+        any=true
+        case "$d" in
+        tailscale) host="$(console_door_setting tailscale HASEEN_CONSOLE_TAILSCALE_HOST)" ;;
+        pangolin) host="$(console_door_setting pangolin HASEEN_CONSOLE_PANGOLIN_HOST)" ;;
+        esac
+        if console_unit_enabled "$(console_door_socket "$d")"; then
+            echo "ok: door $d open: https://$host"
+        else
+            echo "missing: door $d: $(console_door_socket "$d") not enabled (haseen console door $d)"
+        fi
+    done
+    $any || echo "ok: doors: none open; listening on $CONSOLE_LISTEN only"
 }

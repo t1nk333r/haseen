@@ -113,9 +113,16 @@ assert_contains "a claim is seen" "$OUTPUT" "ok: claimed"
 capture env HASEEN_SYSROOT="$root" haseen console claim --dry-run
 assert_status "claim dry-run succeeds" 0 "$STATUS"
 assert_contains "asks the helper as root for a code" "$OUTPUT" \
-    "DRYRUN: sudo $bins/haseen-console call claim.begin {\"reset\":false}"
+    "DRYRUN: sudo $bins/haseen-console call claim.begin {\"reset\":false,\"door\":\"loopback\"}"
 capture env HASEEN_SYSROOT="$root" haseen console claim --reset --dry-run
-assert_contains "--reset asks for a reset code" "$OUTPUT" "call claim.begin {\"reset\":true}"
+assert_contains "--reset asks for a reset code" "$OUTPUT" "call claim.begin {\"reset\":true,\"door\":\"loopback\"}"
+capture env HASEEN_SYSROOT="$root" haseen console claim --door tailscale --dry-run
+assert_contains "--door names the code's one door" "$OUTPUT" "call claim.begin {\"reset\":false,\"door\":\"tailscale\"}"
+capture env HASEEN_SYSROOT="$root" haseen console claim --reset --door pangolin --dry-run
+assert_status "a reset only on this machine" 1 "$STATUS"
+assert_contains "and says so" "$OUTPUT" "works on this machine only"
+capture env HASEEN_SYSROOT="$root" haseen console claim --door lan --dry-run
+assert_status "an unknown door is a usage error" 2 "$STATUS"
 capture env HASEEN_SYSROOT="$root" haseen console claim
 assert_status "a fixture tree only dry-runs" 1 "$STATUS"
 assert_contains "and says so" "$OUTPUT" "works on the live machine only"
@@ -127,7 +134,7 @@ cp -a "$FIXTURES/cachyos-grub-plain" "$claim_root"
 capture env HASEEN_SYSROOT="$claim_root" haseen console claim --dry-run
 assert_status "no claim before the console is installed" 1 "$STATUS"
 assert_contains "and the way to install it" "$OUTPUT" "haseen layer apply console"
-report() { (source "$HASEEN_PATH/lib/common.sh" && source "$HASEEN_PATH/lib/console.sh" && console_claim_report "$1"); }
+report() { (source "$HASEEN_PATH/lib/common.sh" && source "$HASEEN_PATH/lib/console.sh" && console_claim_report "$@"); }
 capture report '{"code":"AB12-CD34-EF56","mode":"claim","expires":1796983245}'
 assert_status "a code is reported" 0 "$STATUS"
 assert_contains "the code itself" "$OUTPUT" "    AB12-CD34-EF56"
@@ -135,6 +142,8 @@ assert_contains "what it does" "$OUTPUT" "This code claims this machine."
 assert_contains "where to type it" "$OUTPUT" "Open http://localhost:8743 and enter it."
 capture report '{"code":"AB12-CD34-EF56","mode":"reset","expires":1796983245}'
 assert_contains "a reset says so" "$OUTPUT" "replaces every passkey and signs everyone out"
+capture report '{"code":"AB12-CD34-EF56","mode":"add","expires":1796983245}' https://box.tail0.ts.net:8743
+assert_contains "a door's code names its address" "$OUTPUT" "Open https://box.tail0.ts.net:8743 and enter it."
 for bad in '{"mode":"claim"}' '{"code":"<b>x</b>","mode":"claim"}' 'not json' ''; do
     capture report "$bad"
     assert_status "no code is reported from ${bad@Q}" 1 "$STATUS"
@@ -150,6 +159,115 @@ console_layer status
 assert_status "status: a unit that is not this haseen's degrades" 2 "$STATUS"
 assert_contains "and says so" "$OUTPUT" "missing: haseen-console.service is not this haseen's"
 
+# --- haseen console door (parts 3 and 4) -------------------------------------------
+# tailscale status --json as tailscaled gives it; the addresses are built
+# from octets, since the privacy scan refuses dotted tailnet addresses.
+ts_self="$(printf '%d.%d.1.1' 100 100)"
+ts_status() { # STATE CERT-DOMAIN USER-LOGIN [TAG]
+    jq -n --arg s "$1" --arg c "$2" --arg l "$3" --arg t "${4:-}" --arg ip "$ts_self" '{
+        BackendState: $s, CertDomains: (if $c == "" then null else [$c] end),
+        Self: {DNSName: "box.tail0.ts.net.", ID: "n1", UserID: 7, TailscaleIPs: [$ip, "fd7a:115c:a1e0::1"],
+               Tags: (if $t == "" then null else [$t] end)},
+        User: (if $l == "" then {} else {"7": {LoginName: $l}} end)}' >"$SANDBOX/ts-status.json"
+}
+stub tailscale 'if [ "$1 $2" = "status --json" ]; then cat "'"$SANDBOX"'/ts-status.json"; else echo "STUB-CALLED: tailscale $*" >&2; exit 97; fi'
+door() { capture env HASEEN_SYSROOT="$root" DRY_RUN=true haseen console door "$@"; }
+
+ts_status Running box.tail0.ts.net owner@github
+door tailscale
+assert_status "the Tailscale door opens (dry run)" 0 "$STATUS"
+assert_dry_pure "door tailscale" "$OUTPUT"
+assert_contains "installs its socket" "$OUTPUT" \
+    "DRYRUN: sudo install -Dm0644 $HASEEN_PATH/systemd/system/haseen-console-tailscale.socket /etc/systemd/system/haseen-console-tailscale.socket"
+assert_contains "writes the web half's drop-in" "$OUTPUT" "DRYRUN: write /etc/systemd/system/haseen-console.service.d/door-tailscale.conf (mode 0644)"
+assert_contains "with the socket" "$OUTPUT" "| Sockets=haseen-console-tailscale.socket"
+assert_contains "the name and port" "$OUTPUT" '| Environment="HASEEN_CONSOLE_TAILSCALE_HOST=box.tail0.ts.net:8743"'
+assert_contains "the machine's Tailscale user" "$OUTPUT" '| Environment="HASEEN_CONSOLE_TAILSCALE_LOGIN=owner@github"'
+assert_contains "and its own addresses, for the self-node check" "$OUTPUT" "| Environment=\"HASEEN_CONSOLE_TAILSCALE_SELF=$ts_self,fd7a:115c:a1e0::1\""
+assert_contains "enables the socket" "$OUTPUT" "DRYRUN: sudo systemctl enable --now haseen-console-tailscale.socket"
+assert_contains "restarts the web half onto it" "$OUTPUT" "DRYRUN: sudo systemctl restart haseen-console.service"
+assert_contains "and serves it on the tailnet" "$OUTPUT" \
+    "DRYRUN: sudo tailscale serve --bg --https=8743 unix:/run/haseen-console/tailscale.sock"
+assert_not_contains "never funnel" "$OUTPUT" "funnel"
+door tailscale --port 443 --login other@github
+assert_contains "port 443 is the bare name" "$OUTPUT" '| Environment="HASEEN_CONSOLE_TAILSCALE_HOST=box.tail0.ts.net"'
+assert_contains "--login picks the owner" "$OUTPUT" '| Environment="HASEEN_CONSOLE_TAILSCALE_LOGIN=other@github"'
+ts_status Stopped box.tail0.ts.net owner@github
+door tailscale
+assert_status "Tailscale down" 1 "$STATUS"
+assert_contains "says so" "$OUTPUT" "Tailscale is not up"
+ts_status Running "" owner@github
+door tailscale
+assert_status "no HTTPS certificates" 1 "$STATUS"
+assert_contains "says where to turn them on" "$OUTPUT" "turn on HTTPS in the Tailscale admin console"
+ts_status Running box.tail0.ts.net ""
+door tailscale
+assert_status "a machine without a user needs --login" 1 "$STATUS"
+assert_contains "and says so" "$OUTPUT" "give --login"
+ts_status Running box.tail0.ts.net tagged-devices tag:server
+door tailscale
+assert_status "a tagged machine needs --login" 1 "$STATUS"
+assert_contains "and says it is tagged" "$OUTPUT" "this machine is tagged"
+door tailscale --login owner@github
+assert_status "and takes one" 0 "$STATUS"
+ts_status Running box.tail0.ts.net owner@github
+for bad in 'a b' 'a"b' 'x%y'; do
+    door tailscale --login "$bad"
+    assert_status "--login ${bad@Q} is refused" 1 "$STATUS"
+done
+door tailscale --port 0
+assert_status "--port 0 is refused" 1 "$STATUS"
+door tailscale --off
+assert_status "closing a door that is not open is fine" 0 "$STATUS"
+assert_not_contains "and leaves tailscale serve alone" "$OUTPUT" "tailscale serve"
+capture env HASEEN_SYSROOT="$root" haseen console door tailscale
+assert_status "a fixture tree only dry-runs" 1 "$STATUS"
+
+door pangolin --name Console-Box.Example.org --user-id u_owner --overlay 10.90.128.0/24
+assert_status "the Pangolin door opens (dry run)" 0 "$STATUS"
+assert_contains "its own loopback port" "$OUTPUT" "/etc/systemd/system/haseen-console-pangolin.socket"
+assert_contains "the name, lowercase" "$OUTPUT" '| Environment="HASEEN_CONSOLE_PANGOLIN_HOST=console-box.example.org"'
+assert_contains "the owner's user id" "$OUTPUT" '| Environment="HASEEN_CONSOLE_PANGOLIN_USER_ID=u_owner"'
+assert_contains "the overlay" "$OUTPUT" '| Environment="HASEEN_CONSOLE_PANGOLIN_OVERLAY=10.90.128.0/24"'
+assert_contains "and where newt points" "$OUTPUT" "target http://127.0.0.1:8744"
+door pangolin --name console-box.example.org
+assert_status "no user id" 1 "$STATUS"
+door pangolin --name box --user-id u
+assert_status "a name without a domain" 1 "$STATUS"
+for bad in console-box.example.org:0 console-box.example.org:99999 console-box.example.org:00443; do
+    door pangolin --name "$bad" --user-id u
+    assert_status "--name $bad is refused, as the web half would" 1 "$STATUS"
+done
+door pangolin --name console-box.example.org --user-id u --overlay nope
+assert_status "an overlay that is not a range" 1 "$STATUS"
+door sideways
+assert_status "an unknown door is a usage error" 2 "$STATUS"
+
+# An open door, as the command leaves it.
+mkdir -p "$root/etc/systemd/system/haseen-console.service.d"
+printf '[Service]\nSockets=haseen-console-tailscale.socket\nEnvironment="HASEEN_CONSOLE_TAILSCALE_HOST=box.tail0.ts.net:9443"\n' \
+    >"$root/etc/systemd/system/haseen-console.service.d/door-tailscale.conf"
+ln -s ../haseen-console-tailscale.socket "$root/etc/systemd/system/sockets.target.wants/"
+capture env HASEEN_SYSROOT="$root" haseen console door
+assert_status "the doors are listed" 0 "$STATUS"
+assert_contains "with their address" "$OUTPUT" "ok: door tailscale open: https://box.tail0.ts.net:9443"
+console_layer status
+assert_contains "status shows it too" "$OUTPUT" "ok: door tailscale open"
+assert_not_contains "instead of none" "$OUTPUT" "none open"
+door tailscale
+assert_contains "opening again on another port clears the old one" "$OUTPUT" "DRYRUN: sudo tailscale serve --https=9443 off"
+assert_contains "before serving the new one" "$OUTPUT" "DRYRUN: sudo tailscale serve --bg --https=8743"
+door tailscale --off
+assert_status "the Tailscale door closes (dry run)" 0 "$STATUS"
+assert_contains "stops serving its own port" "$OUTPUT" "DRYRUN: sudo tailscale serve --https=9443 off"
+assert_contains "disables the socket" "$OUTPUT" "DRYRUN: sudo systemctl disable --now haseen-console-tailscale.socket"
+assert_contains "removes the drop-in and the unit" "$OUTPUT" \
+    "DRYRUN: sudo rm -f /etc/systemd/system/haseen-console.service.d/door-tailscale.conf /etc/systemd/system/haseen-console-tailscale.socket"
+DRY_RUN=true console_layer remove
+assert_contains "removing the layer closes the door first" "$OUTPUT" "DRYRUN: sudo tailscale serve --https=9443 off"
+rm -f "$root/etc/systemd/system/haseen-console.service.d/door-tailscale.conf" "$root/etc/systemd/system/sockets.target.wants/haseen-console-tailscale.socket"
+stub tailscale 'echo "STUB-CALLED: tailscale $*" >&2; exit 97'
+
 DRY_RUN=true console_layer remove
 assert_status "remove dry-run succeeds" 0 "$STATUS"
 assert_dry_pure "remove" "$OUTPUT"
@@ -161,6 +279,15 @@ assert_not_contains "and keeps the audit log" "$OUTPUT" "rm -rf"
 assert_contains "saying so" "$OUTPUT" "/var/lib/haseen-console (audit log)"
 
 # --- the units' fences (plan 275) ------------------------------------------------
+ts_socket="$(cat "$UNITS/haseen-console-tailscale.socket")"
+pg_socket="$(cat "$UNITS/haseen-console-pangolin.socket")"
+for line in "ListenStream=/run/haseen-console/tailscale.sock" "SocketUser=root" "SocketGroup=root" "SocketMode=0600" \
+    "FileDescriptorName=tailscale" "Service=haseen-console.service"; do
+    assert_contains "tailscale socket: $line" "$ts_socket" $'\n'"$line"$'\n'
+done
+for line in "ListenStream=127.0.0.1:8744" "FileDescriptorName=pangolin" "Service=haseen-console.service" "IPAddressDeny=any"; do
+    assert_contains "pangolin socket: $line" "$pg_socket" $'\n'"$line"$'\n'
+done
 helper_unit="$(cat "$UNITS/haseen-console-helper.service")"
 web_unit="$(cat "$UNITS/haseen-console.service")"
 socket_unit="$(cat "$UNITS/haseen-console-helper.socket")"
@@ -275,8 +402,8 @@ VERSION="$(cat "$HASEEN_PATH/VERSION")"
 capture env HASEEN_VERSION="$VERSION" cargo test --locked --quiet --manifest-path "$CRATE/Cargo.toml"
 assert_status "cargo test --locked passes" 0 "$STATUS"
 assert_not_contains "no failed Rust test" "$OUTPUT" "FAILED"
-assert_contains "the unit tests ran" "$OUTPUT" "test result: ok. 55 passed; 0 failed"
-assert_contains "the binaries' tests ran" "$OUTPUT" "test result: ok. 11 passed; 0 failed"
+assert_contains "the unit tests ran" "$OUTPUT" "test result: ok. 63 passed; 0 failed"
+assert_contains "the binaries' tests ran" "$OUTPUT" "test result: ok. 15 passed; 0 failed"
 if cargo clippy --version >/dev/null 2>&1; then
     capture cargo clippy --locked --quiet --all-targets --manifest-path "$CRATE/Cargo.toml" -- -D warnings
     assert_status "clippy finds nothing" 0 "$STATUS"

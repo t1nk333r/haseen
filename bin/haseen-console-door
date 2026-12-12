@@ -1,0 +1,184 @@
+#!/usr/bin/env bash
+# haseen:summary Open or close haseen console's network doors: Tailscale (HTTPS on your tailnet) or Pangolin (a private resource)
+# haseen:args [tailscale [--port N] [--login LOGIN] | pangolin --name NAME --user-id ID [--overlay CIDR]] [--off] [--dry-run]
+#
+# Plan 275, parts 3 and 4. Without a door, lists the doors. A door is a
+# socket unit and a drop-in for haseen-console.service that gives the web half
+# the socket and the door's settings; the console listens on loopback only
+# until one is opened.
+set -Eeuo pipefail
+# shellcheck source=../share/haseen/lib/common.sh
+source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
+# shellcheck source=../share/haseen/lib/console.sh
+source "$HASEEN_PATH/lib/console.sh"
+
+usage() {
+    cat <<USAGE
+Usage: haseen console door
+       haseen console door tailscale [--port N] [--login LOGIN] [--off] [--dry-run]
+       haseen console door pangolin --name NAME --user-id ID [--overlay CIDR] [--off] [--dry-run]
+
+Without a door, lists the doors that are open.
+
+tailscale  The console at https://<this machine's tailnet name>:PORT (8743),
+           through 'tailscale serve'. Tailscale must be running, with HTTPS
+           certificates turned on for the tailnet. LOGIN (this machine's
+           Tailscale user by default) reads the console without a passkey;
+           changes need a passkey made at that address.
+pangolin   The console at https://NAME through a private Pangolin resource
+           whose target is http://$CONSOLE_PG_LISTEN on this machine. ID is
+           your Pangolin user id; CIDR, if given, your organization's overlay
+           range. A passkey is always asked for.
+
+Either way, add a passkey at the new address with a code from
+'sudo haseen console claim'. --off closes the door.
+USAGE
+}
+
+parse_common_flags "$@"
+door="" off=false port=8743 login="" name="" user_id="" overlay=""
+set -- "${REST[@]}"
+while (($#)); do
+    case "$1" in
+    tailscale | pangolin)
+        [[ -z $door ]] || {
+            usage >&2
+            exit 2
+        }
+        door="$1"
+        ;;
+    --off) off=true ;;
+    --port | --login | --name | --user-id | --overlay)
+        (($# >= 2)) || {
+            usage >&2
+            exit 2
+        }
+        case "$1" in
+        --port) port="$2" ;;
+        --login) login="$2" ;;
+        --name) name="$2" ;;
+        --user-id) user_id="$2" ;;
+        --overlay) overlay="$2" ;;
+        esac
+        shift
+        ;;
+    *)
+        usage >&2
+        exit 2
+        ;;
+    esac
+    shift
+done
+
+if [[ -z $door ]]; then
+    $off && {
+        usage >&2
+        exit 2
+    }
+    console_door_lines
+    exit 0
+fi
+
+in_sysroot && ! $DRY_RUN && die "haseen console door works on the live machine only (HASEEN_SYSROOT is set)"
+console_unit_current "$CONSOLE_SOCKET_UNIT" || die "the console is not installed: haseen layer apply console"
+
+# A host name with an optional port, as the web half checks it again
+# (core/console/src/doors.rs check_host): at most 253 characters, a dot, and
+# a port of 1 to 65535 without leading zeros.
+valid_host() {
+    local h="$1" n="${1%:*}" p
+    [[ $h =~ ^[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[1-9][0-9]{0,4})?$ && $n == *.* && ${#n} -le 253 ]] || return 1
+    if [[ $h == *:* ]]; then
+        p="${h##*:}"
+        ((p <= 65535)) || return 1
+    fi
+}
+# A login or user id: 1 to 128 printable ASCII characters without spaces,
+# quotes, commas, backslashes or % (a systemd specifier).
+valid_token() {
+    local LC_ALL=C
+    [[ -n $1 && ${#1} -le 128 && $1 != *[^[:graph:]]* && $1 != *[\"\'\,\\%]* ]]
+}
+
+if [[ $door == tailscale ]]; then
+    if $off; then
+        # Only a door that is open: never someone else's serve on a port.
+        console_door_open tailscale || {
+            info "the Tailscale door is not open"
+            exit 0
+        }
+        host="$(console_door_setting tailscale HASEEN_CONSOLE_TAILSCALE_HOST)"
+        [[ $host == *:* ]] && port="${host##*:}" || port=443
+        # Best effort: a serve config already gone is the state wanted.
+        run_root tailscale serve --https="$port" off || true
+        console_door_remove tailscale
+        info "the Tailscale door is closed"
+        exit 0
+    fi
+    [[ $port =~ ^[0-9]{1,5}$ ]] && ((port > 0 && port < 65536)) || die "--port $port is not a port"
+    have tailscale || die "tailscale is not installed"
+    status="$(tailscale status --json 2>/dev/null)" || die "tailscale does not answer: is tailscaled running?"
+    [[ $(jq -r '.BackendState // ""' <<<"$status") == Running ]] ||
+        die "Tailscale is not up: tailscale up, then try again"
+    dns="$(jq -r '.Self.DNSName // "" | rtrimstr(".") | ascii_downcase' <<<"$status")"
+    [[ -n $dns ]] || die "this machine has no tailnet name: turn on MagicDNS in the Tailscale admin console"
+    jq -e --arg d "$dns" '(.CertDomains // []) | index($d)' <<<"$status" >/dev/null ||
+        die "the tailnet has no HTTPS certificates for $dns: turn on HTTPS in the Tailscale admin console (DNS page)"
+    if [[ -z $login ]]; then
+        # A tagged machine belongs to its tags, not to a person.
+        jq -e '(.Self.Tags // []) | length == 0' <<<"$status" >/dev/null ||
+            die "this machine is tagged, so it has no Tailscale user: give --login"
+        login="$(jq -r '(.Self.UserID | tostring) as $u | .User[$u].LoginName // ""' <<<"$status")"
+        [[ -n $login ]] || die "this machine has no Tailscale user: give --login"
+    fi
+    valid_token "$login" || die "--login ${login@Q} is not a plain login"
+    self_ips="$(jq -r '(.Self.TailscaleIPs // []) | join(",")' <<<"$status")"
+    [[ $self_ips =~ ^[0-9a-fA-F.:,]+$ ]] || die "Tailscale gave no addresses for this machine"
+    host="$dns"
+    ((port == 443)) || host="$dns:$port"
+    valid_host "$host" || die "$host is not a host name the console can use"
+    # Opened before on another port: that serve goes, so nothing dangles.
+    if console_door_open tailscale; then
+        old="$(console_door_setting tailscale HASEEN_CONSOLE_TAILSCALE_HOST)"
+        [[ $old == *:* ]] && old="${old##*:}" || old=443
+        ((old == port)) || run_root tailscale serve --https="$old" off || true
+    fi
+    console_door_write tailscale \
+        "HASEEN_CONSOLE_TAILSCALE_HOST=$host" \
+        "HASEEN_CONSOLE_TAILSCALE_LOGIN=$login" \
+        "HASEEN_CONSOLE_TAILSCALE_SELF=$self_ips"
+    # tailscaled keeps this across restarts; --bg leaves it serving.
+    run_root tailscale serve --bg --https="$port" "unix:$CONSOLE_TS_SOCKET"
+    info "the Tailscale door is open: https://$host"
+    info "$login reads it without a passkey. To change anything there, run"
+    info "'sudo haseen console claim' and add a passkey at that address."
+    exit 0
+fi
+
+# pangolin
+if $off; then
+    console_door_open pangolin || {
+        info "the Pangolin door is not open"
+        exit 0
+    }
+    # Its resource first: once the port is free, another local user could
+    # take it and stand in for the console at its name (doors review).
+    warn "remove the Pangolin resource for this console first: closing frees $CONSOLE_PG_LISTEN"
+    confirm "Is the Pangolin resource removed?" || exit 1
+    console_door_remove pangolin
+    info "the Pangolin door is closed"
+    exit 0
+fi
+name="${name,,}"
+valid_host "$name" || die "--name ${name@Q}: give the resource's full name (console-host.example.org)"
+valid_token "$user_id" || die "--user-id ${user_id@Q} is not a plain id (Pangolin shows it on your user's page)"
+if [[ -n $overlay ]]; then
+    [[ $overlay =~ ^[0-9a-fA-F.:]+/[0-9]{1,3}$ ]] || die "--overlay ${overlay@Q} is not ADDRESS/BITS"
+fi
+settings=("HASEEN_CONSOLE_PANGOLIN_HOST=$name" "HASEEN_CONSOLE_PANGOLIN_USER_ID=$user_id")
+[[ -z $overlay ]] || settings+=("HASEEN_CONSOLE_PANGOLIN_OVERLAY=$overlay")
+console_door_write pangolin "${settings[@]}"
+info "the Pangolin door is listening on $CONSOLE_PG_LISTEN for https://$name"
+info "In Pangolin, make a private HTTPS resource $name for your user only, with"
+info "the target http://$CONSOLE_PG_LISTEN on this machine's site. Then run"
+info "'sudo haseen console claim' and add a passkey at https://$name."

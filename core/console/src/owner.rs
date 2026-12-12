@@ -21,6 +21,7 @@
 //! recovery after a lost phone).
 
 use crate::b64;
+use crate::proto::Door;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -94,6 +95,9 @@ struct PendingCode {
     hash: String,
     mode: CodeMode,
     expires: u64,
+    /// The one door it works at (doors review, finding 3).
+    #[serde(default)]
+    door: Door,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -280,11 +284,21 @@ impl Store {
             .unwrap_or_default()
     }
 
-    /// `claim.begin`: a new code, replacing any code waiting. Without
-    /// `reset` it claims an unowned machine or adds a passkey to an owned
-    /// one.
-    pub fn begin(&self, reset: bool, now: u64) -> Result<(String, CodeMode, u64), String> {
+    /// `claim.begin`: a new code for one door, replacing any code waiting.
+    /// Without `reset` it claims an unowned machine or adds a passkey to an
+    /// owned one. A reset works on this machine only: a reset code typed at
+    /// a network door could be seen on the way and used to lock the owner
+    /// out (doors review, finding 3).
+    pub fn begin(
+        &self,
+        reset: bool,
+        door: Door,
+        now: u64,
+    ) -> Result<(String, CodeMode, u64), String> {
         let owned = self.owner()?.is_some();
+        if reset && owned && door != Door::Loopback {
+            return Err("a reset works on this machine only: sudo haseen console claim --reset, then open http://localhost:8743 here".into());
+        }
         let mode = match (owned, reset) {
             (false, _) => CodeMode::Claim,
             (true, false) => CodeMode::Add,
@@ -299,6 +313,7 @@ impl Store {
             hash: code_hash(&code),
             mode,
             expires: now + CODE_LIFETIME,
+            door,
         };
         write_json(&self.claim_path(), &pending).map_err(io_text)?;
         Ok((format_code(&code), mode, pending.expires))
@@ -306,7 +321,8 @@ impl Store {
 
     /// Checks a typed code without using it up. Wrong, expired and absent
     /// are one answer, `CODE_REFUSED`.
-    pub fn check(&self, typed: &str, now: u64) -> Result<CodeMode, String> {
+    /// A code made for another door reads the same as a wrong one.
+    pub fn check(&self, typed: &str, door: Door, now: u64) -> Result<CodeMode, String> {
         let path = self.claim_path();
         let given = code_hash(&normalize_code(typed));
         let Some(p) = read_json::<PendingCode>(&path).map_err(io_text)? else {
@@ -316,7 +332,7 @@ impl Store {
             let _ = std::fs::remove_file(&path);
             return Err(CODE_REFUSED.into());
         }
-        if crate::webauthn::ct_eq(given.as_bytes(), p.hash.as_bytes()) {
+        if crate::webauthn::ct_eq(given.as_bytes(), p.hash.as_bytes()) && p.door == door {
             Ok(p.mode)
         } else {
             Err(CODE_REFUSED.into())
@@ -331,6 +347,7 @@ impl Store {
     pub fn enroll(
         &self,
         typed: &str,
+        door: Door,
         new: &NewPasskey,
         label: &str,
         user_handle: Option<&str>,
@@ -344,7 +361,7 @@ impl Store {
                 return Err("the user handle is not 16 to 64 base64url bytes".into());
             }
         }
-        let mode = self.check(typed, now)?;
+        let mode = self.check(typed, door, now)?;
         let current = self.owner()?;
         let owner = match (mode, current) {
             (CodeMode::Add, Some(mut o)) => {
@@ -519,14 +536,14 @@ mod tests {
     fn claims_once_then_adds_then_resets() {
         let (s, d) = store("flow");
         assert_eq!(s.view().unwrap()["claimed"], false);
-        let (code, mode, expires) = s.begin(false, 1000).unwrap();
+        let (code, mode, expires) = s.begin(false, Door::Loopback, 1000).unwrap();
         assert_eq!(mode, CodeMode::Claim);
         assert_eq!(expires, 1000 + CODE_LIFETIME);
         assert_eq!(code.len(), 14);
         // Typed in lowercase without dashes: still the code.
         let typed = code.to_lowercase().replace('-', "");
         assert_eq!(
-            s.enroll(&typed, &passkey(1), "Phone", None, 1001),
+            s.enroll(&typed, Door::Loopback, &passkey(1), "Phone", None, 1001),
             Ok(CodeMode::Claim)
         );
         let v = s.view().unwrap();
@@ -534,7 +551,9 @@ mod tests {
         assert_eq!(v["generation"], 1);
         assert_eq!(v["passkeys"][0]["label"], "Phone");
         // The code is used up.
-        assert!(s.enroll(&code, &passkey(2), "Again", None, 1002).is_err());
+        assert!(s
+            .enroll(&code, Door::Loopback, &passkey(2), "Again", None, 1002)
+            .is_err());
         let mode = std::fs::metadata(s.owner_path())
             .unwrap()
             .permissions()
@@ -542,19 +561,19 @@ mod tests {
             & 0o777;
         assert_eq!(mode, 0o600);
 
-        let (code, mode, _) = s.begin(false, 2000).unwrap();
+        let (code, mode, _) = s.begin(false, Door::Loopback, 2000).unwrap();
         assert_eq!(mode, CodeMode::Add);
         assert_eq!(
-            s.enroll(&code, &passkey(2), "Laptop", None, 2001),
+            s.enroll(&code, Door::Loopback, &passkey(2), "Laptop", None, 2001),
             Ok(CodeMode::Add)
         );
         assert_eq!(s.view().unwrap()["passkeys"].as_array().unwrap().len(), 2);
         let handle = s.view().unwrap()["user_handle"].clone();
 
-        let (code, mode, _) = s.begin(true, 3000).unwrap();
+        let (code, mode, _) = s.begin(true, Door::Loopback, 3000).unwrap();
         assert_eq!(mode, CodeMode::Reset);
         assert_eq!(
-            s.enroll(&code, &passkey(3), "New phone", None, 3001),
+            s.enroll(&code, Door::Loopback, &passkey(3), "New phone", None, 3001),
             Ok(CodeMode::Reset)
         );
         let v = s.view().unwrap();
@@ -570,14 +589,23 @@ mod tests {
     fn a_code_expires_and_wrong_tries_do_not_burn_it() {
         let (s, d) = store("tries");
         // Nothing waiting reads the same as a wrong code.
-        assert_eq!(s.check("0000-0000-0000", 0).unwrap_err(), CODE_REFUSED);
-        let (code, _, _) = s.begin(false, 0).unwrap();
-        assert_eq!(s.check(&code, CODE_LIFETIME).unwrap_err(), CODE_REFUSED);
-        let (code, _, _) = s.begin(false, 0).unwrap();
+        assert_eq!(
+            s.check("0000-0000-0000", Door::Loopback, 0).unwrap_err(),
+            CODE_REFUSED
+        );
+        let (code, _, _) = s.begin(false, Door::Loopback, 0).unwrap();
+        assert_eq!(
+            s.check(&code, Door::Loopback, CODE_LIFETIME).unwrap_err(),
+            CODE_REFUSED
+        );
+        let (code, _, _) = s.begin(false, Door::Loopback, 0).unwrap();
         for _ in 0..50 {
-            assert_eq!(s.check("0000-0000-0000", 1).unwrap_err(), CODE_REFUSED);
+            assert_eq!(
+                s.check("0000-0000-0000", Door::Loopback, 1).unwrap_err(),
+                CODE_REFUSED
+            );
         }
-        assert_eq!(s.check(&code, 1), Ok(CodeMode::Claim));
+        assert_eq!(s.check(&code, Door::Loopback, 1), Ok(CodeMode::Claim));
         // No temporary file is left behind.
         let left: Vec<_> = std::fs::read_dir(d.join("var"))
             .unwrap()
@@ -590,10 +618,33 @@ mod tests {
     }
 
     #[test]
+    fn a_code_works_at_its_own_door_and_a_reset_only_here() {
+        let (s, d) = store("door");
+        let (code, _, _) = s.begin(false, Door::Tailscale, 0).unwrap();
+        assert_eq!(s.check(&code, Door::Loopback, 1).unwrap_err(), CODE_REFUSED);
+        assert_eq!(s.check(&code, Door::Tailscale, 1), Ok(CodeMode::Claim));
+        s.enroll(&code, Door::Tailscale, &passkey(1), "One", None, 2)
+            .unwrap();
+        assert!(s
+            .begin(true, Door::Pangolin, 3)
+            .unwrap_err()
+            .contains("this machine only"));
+        assert!(s.begin(true, Door::Tailscale, 3).is_err());
+        let (code, mode, _) = s.begin(true, Door::Loopback, 3).unwrap();
+        assert_eq!(mode, CodeMode::Reset);
+        assert_eq!(
+            s.check(&code, Door::Tailscale, 4).unwrap_err(),
+            CODE_REFUSED
+        );
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
     fn keeps_the_last_passkey_and_refuses_bad_ones() {
         let (s, d) = store("keep");
-        let (code, _, _) = s.begin(false, 0).unwrap();
-        s.enroll(&code, &passkey(1), "One", None, 1).unwrap();
+        let (code, _, _) = s.begin(false, Door::Loopback, 0).unwrap();
+        s.enroll(&code, Door::Loopback, &passkey(1), "One", None, 1)
+            .unwrap();
         let id = s.view().unwrap()["passkeys"][0]["id"]
             .as_str()
             .unwrap()
@@ -620,9 +671,9 @@ mod tests {
     #[test]
     fn records_counters_outside_etc() {
         let (s, d) = store("usage");
-        let (code, _, _) = s.begin(false, 0).unwrap();
+        let (code, _, _) = s.begin(false, Door::Loopback, 0).unwrap();
         let p = passkey(1);
-        s.enroll(&code, &p, "One", None, 1).unwrap();
+        s.enroll(&code, Door::Loopback, &p, "One", None, 1).unwrap();
         s.used(&p.id, 7, 50);
         let v = s.view().unwrap();
         assert_eq!(v["passkeys"][0]["counter"], 7);

@@ -1,0 +1,20 @@
+[Unit]
+Description=haseen console: the Tailscale door's socket
+# Installed by `haseen console door tailscale` (plan 275, part 3).
+# `tailscale serve --https=PORT unix:/run/haseen-console/tailscale.sock`
+# forwards here: tailscaled ends TLS with this machine's certificate and sets
+# who is asking. Only root, which tailscaled runs as, may connect (0600
+# root:root), and the web half checks SO_PEERCRED for uid 0 too.
+
+[Socket]
+ListenStream=/run/haseen-console/tailscale.sock
+SocketUser=root
+SocketGroup=root
+SocketMode=0600
+DirectoryMode=0755
+FileDescriptorName=tailscale
+Service=haseen-console.service
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

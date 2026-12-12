@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # haseen:summary Make a one-time code that claims haseen console or adds a passkey (--reset replaces them all)
-# haseen:args [--reset] [--dry-run]
+# haseen:args [--reset] [--door loopback|tailscale|pangolin] [--dry-run]
 #
 # Plan 275, part 2. Asks the console's root helper for a code, as root: only
 # someone who can run commands as root on this machine may own its console.
@@ -15,27 +15,50 @@ source "$HASEEN_PATH/lib/console.sh"
 
 usage() {
     cat <<USAGE
-Usage: haseen console claim [--reset] [--dry-run]
+Usage: haseen console claim [--reset] [--door DOOR] [--dry-run]
 
-Prints a one-time code for http://localhost:${CONSOLE_LISTEN##*:}. It needs root
-(sudo asks for your password) and works once, for ten minutes.
+Prints a one-time code. It needs root (sudo asks for your password) and works
+once, for ten minutes, at one door: this machine (http://localhost:${CONSOLE_LISTEN##*:})
+unless --door names tailscale or pangolin.
 
   (no flag)  claims an unclaimed machine, or adds one passkey to a claimed one
-  --reset    replaces every passkey and signs everyone out (a lost phone)
+  --reset    replaces every passkey and signs everyone out (a lost phone);
+             on this machine only
+  --door     the door the code works at: loopback, tailscale or pangolin
 USAGE
 }
 
-reset=false
+reset=false door=loopback
 parse_common_flags "$@"
-for arg in "${REST[@]}"; do
-    case "$arg" in
+set -- "${REST[@]}"
+while (($#)); do
+    case "$1" in
     --reset) reset=true ;;
+    --door)
+        (($# >= 2)) || {
+            usage >&2
+            exit 2
+        }
+        door="$2"
+        shift
+        ;;
     *)
         usage >&2
         exit 2
         ;;
     esac
+    shift
 done
+case "$door" in
+loopback | tailscale | pangolin) ;;
+*)
+    usage >&2
+    exit 2
+    ;;
+esac
+# A reset typed at a network door could be seen on the way and lock the
+# owner out (plan 275, doors review): it works on this machine only.
+[[ $door == loopback ]] || ! $reset || die "--reset works on this machine only (no --door)"
 
 in_sysroot && ! $DRY_RUN && die "haseen console claim works on the live machine only (HASEEN_SYSROOT is set)"
 [[ -x $CONSOLE_BIN ]] || die "the console is not built: run tools/build-sidecar.sh, then install.sh"
@@ -45,12 +68,16 @@ console_unit_current "$CONSOLE_SOCKET_UNIT" ||
 in_sysroot || console_trusted_binary "$CONSOLE_BIN" ||
     die "$CONSOLE_BIN is not owned by root at every level; claim from haseen's installed tree"
 
-args='{"reset":false}'
-$reset && args='{"reset":true}'
+args="{\"reset\":$reset,\"door\":\"$door\"}"
 if $DRY_RUN; then
     run_root "$CONSOLE_BIN" call claim.begin "$args"
     exit 0
 fi
 out="$(run_root "$CONSOLE_BIN" call claim.begin "$args")" ||
     die "the console's helper did not make a code (haseen console status says what is missing)"
-console_claim_report "$out" || die "the helper's answer has no code"
+url="$CONSOLE_URL"
+case "$door" in
+tailscale) url="https://$(console_door_setting tailscale HASEEN_CONSOLE_TAILSCALE_HOST 2>/dev/null || echo "this machine's tailnet name")" ;;
+pangolin) url="https://$(console_door_setting pangolin HASEEN_CONSOLE_PANGOLIN_HOST 2>/dev/null || echo "its Pangolin name")" ;;
+esac
+console_claim_report "$out" "$url" || die "the helper's answer has no code"

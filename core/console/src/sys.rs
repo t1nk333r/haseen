@@ -99,12 +99,14 @@ pub fn hostname() -> String {
 }
 
 /// The listening sockets systemd passed (socket activation,
-/// sd_listen_fds(3)): fds 3 and up when LISTEN_PID is this process. The
-/// variables are removed so nothing this process starts inherits them; call
-/// it before any other thread exists.
-pub fn systemd_fds() -> Vec<OwnedFd> {
+/// sd_listen_fds_with_names(3)): fds 3 and up when LISTEN_PID is this
+/// process, each with its FileDescriptorName ("" when systemd gave none).
+/// The variables are removed so nothing this process starts inherits them;
+/// call it before any other thread exists.
+pub fn systemd_fds() -> Vec<(OwnedFd, String)> {
     let pid = std::env::var("LISTEN_PID").ok();
     let fds = std::env::var("LISTEN_FDS").ok();
+    let names = std::env::var("LISTEN_FDNAMES").unwrap_or_default();
     std::env::remove_var("LISTEN_PID");
     std::env::remove_var("LISTEN_FDS");
     std::env::remove_var("LISTEN_FDNAMES");
@@ -119,9 +121,10 @@ pub fn systemd_fds() -> Vec<OwnedFd> {
         Ok(n) if (1..=8).contains(&n) => n,
         _ => return Vec::new(),
     };
+    let names: Vec<&str> = names.split(':').collect();
     const SD_LISTEN_FDS_START: RawFd = 3;
     let mut out = Vec::new();
-    for fd in SD_LISTEN_FDS_START..SD_LISTEN_FDS_START + n {
+    for (i, fd) in (SD_LISTEN_FDS_START..SD_LISTEN_FDS_START + n).enumerate() {
         // SAFETY: plain fcntl on an fd number; it fails harmlessly if the fd
         // is not open.
         if unsafe { libc::fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC) } != 0 {
@@ -130,7 +133,8 @@ pub fn systemd_fds() -> Vec<OwnedFd> {
         // SAFETY: systemd hands this process these fds as its listening
         // sockets, each is open (fcntl succeeded), and nothing else in the
         // process owns them.
-        out.push(unsafe { OwnedFd::from_raw_fd(fd) });
+        let owned = unsafe { OwnedFd::from_raw_fd(fd) };
+        out.push((owned, names.get(i).copied().unwrap_or("").to_string()));
     }
     out
 }
@@ -138,12 +142,50 @@ pub fn systemd_fds() -> Vec<OwnedFd> {
 /// The one listening socket systemd passed: the helper's.
 pub fn systemd_fd() -> Option<OwnedFd> {
     let mut fds = systemd_fds();
-    (fds.len() == 1).then(|| fds.remove(0))
+    (fds.len() == 1).then(|| fds.remove(0).0)
 }
 
 /// The unix listening socket systemd passed (the helper's).
 pub fn systemd_unix_listener() -> Option<UnixListener> {
     systemd_fd().map(UnixListener::from)
+}
+
+/// Every address on this machine's interfaces (getifaddrs(3)), or None
+/// when they cannot be read. The Tailscale door refuses a request from any
+/// of them: tailscaled's WhoIs of this machine's own address names its
+/// owner, and recorded addresses go stale (doors review, finding 1).
+pub fn local_addrs() -> Option<Vec<std::net::IpAddr>> {
+    use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+    let mut head: *mut libc::ifaddrs = std::ptr::null_mut();
+    // SAFETY: head is valid for writes; on success it is freed below.
+    if unsafe { libc::getifaddrs(&mut head) } != 0 {
+        return None;
+    }
+    let mut out = Vec::new();
+    let mut p = head;
+    while !p.is_null() {
+        // SAFETY: p is a node of the list getifaddrs returned, not yet freed.
+        let ifa = unsafe { &*p };
+        if !ifa.ifa_addr.is_null() {
+            // SAFETY: ifa_addr points at a sockaddr of the family it names.
+            let family = i32::from(unsafe { (*ifa.ifa_addr).sa_family });
+            if family == libc::AF_INET {
+                // SAFETY: an AF_INET address is a sockaddr_in.
+                let sin = unsafe { &*(ifa.ifa_addr as *const libc::sockaddr_in) };
+                out.push(IpAddr::V4(Ipv4Addr::from(u32::from_be(
+                    sin.sin_addr.s_addr,
+                ))));
+            } else if family == libc::AF_INET6 {
+                // SAFETY: an AF_INET6 address is a sockaddr_in6.
+                let sin6 = unsafe { &*(ifa.ifa_addr as *const libc::sockaddr_in6) };
+                out.push(IpAddr::V6(Ipv6Addr::from(sin6.sin6_addr.s6_addr)));
+            }
+        }
+        p = ifa.ifa_next;
+    }
+    // SAFETY: head came from getifaddrs and is freed once.
+    unsafe { libc::freeifaddrs(head) };
+    Some(out)
 }
 
 /// Seconds since the epoch.
@@ -263,6 +305,12 @@ mod tests {
         assert_eq!(peer.pid as u32, std::process::id());
         // SAFETY: getuid has no preconditions.
         assert_eq!(peer.uid, unsafe { libc::getuid() });
+    }
+
+    #[test]
+    fn this_machine_has_loopback() {
+        let addrs = local_addrs().unwrap();
+        assert!(addrs.contains(&"127.0.0.1".parse().unwrap()), "{addrs:?}");
     }
 
     #[test]

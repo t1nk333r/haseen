@@ -1,25 +1,35 @@
 //! haseen-console — the console's web half (plan 275), run by
 //! haseen-console.service as the unprivileged user haseen-console.
 //!
-//! systemd binds 127.0.0.1:8743 itself (haseen-console.socket) at boot and
-//! keeps it across restarts, so no other local user can take the port while
-//! this process is not running (plan 275's review); `--listen` binds one
-//! instead (tests). Phase 0 answers on loopback only and refuses to start on
-//! anything else: the network doors (Tailscale, Pangolin) come with their
-//! identity checks or not at all. On start it prints `listening ADDRESS`
-//! (tests read the port when they ask for port 0).
+//! Its doors (one listener each; the listener decides the door, never a
+//! header):
+//! - **loopback**: 127.0.0.1:8743 and [::1]:8743, which systemd holds from
+//!   boot (haseen-console.socket), so no other local user can take either
+//!   while this process is not running. `--listen` binds one (tests).
+//! - **tailscale**: a unix socket only root may connect to, behind
+//!   `tailscale serve` (`src/doors.rs`). `--tailscale-socket` binds one
+//!   (tests).
+//! - **pangolin**: 127.0.0.1:8744, behind newt (`src/doors.rs`).
+//!   `--pangolin-listen` binds one (tests).
+//!
+//! systemd passes each with its FileDescriptorName (loopback, tailscale,
+//! pangolin); a network door's settings come from the same unit, as
+//! HASEEN_CONSOLE_TAILSCALE_* and HASEEN_CONSOLE_PANGOLIN_*. A door's socket
+//! without its settings stops the start. On start it prints `listening
+//! ADDRESS` (the loopback address; tests read the port).
 //!
 //! `haseen-console call VERB [JSON]` asks the helper one thing and prints
 //! the answer: `haseen console claim` runs it as root.
 //!
 //! Sign-in (part 2): the owner's passkeys are checked here, against the
-//! public keys the helper keeps; sessions live in this process's memory.
-//! Every write is a JSON POST from the console's own page with the
-//! session's CSRF token, and one that changes something needs a passkey
-//! check from the last five minutes.
+//! public keys the helper keeps; sessions live in this process's memory,
+//! apart for each door. Every write is a JSON POST from the console's own
+//! page with the session's CSRF token, and one that changes something needs
+//! a passkey check from the last five minutes.
 
 use bytes::Bytes;
-use console::proto::Event;
+use console::doors::{self, Pangolin, Tailscale};
+use console::proto::{Door, Event};
 use console::session::{Auth, Open, Purpose, Session};
 use console::ui::{self, Frame, SessionView};
 use console::web::{self, DoorSite, Refusal};
@@ -35,15 +45,16 @@ use serde_json::{json, Value};
 use std::convert::Infallible;
 use std::io::Write;
 use std::net::SocketAddr;
+use std::os::fd::OwnedFd;
 use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
-use tokio::net::TcpListener;
+use tokio::net::{TcpListener, UnixListener};
 use tokio::sync::Semaphore;
 
-const USAGE: &str = "usage: haseen-console [--listen 127.0.0.1:PORT] [--helper SOCKET] | call VERB [JSON] [--helper SOCKET] | --version";
-/// Open connections at once; more wait for a free slot.
+const USAGE: &str = "usage: haseen-console [--listen 127.0.0.1:PORT] [--tailscale-socket PATH] [--pangolin-listen 127.0.0.1:PORT] [--tailscale-peer-uid UID] [--helper SOCKET] | call VERB [JSON] [--helper SOCKET] | --version";
+/// Open connections at once, all doors together; more wait for a slot.
 const MAX_CONNECTIONS: usize = 64;
 /// The longest a connection stays open, keep-alive included, so idle ones
 /// free their slots.
@@ -56,22 +67,62 @@ const DIALOG_MS: u64 = 120_000;
 struct State {
     allowed_hosts: Vec<String>,
     helper: PathBuf,
-    site: DoorSite,
-    auth: Mutex<Auth>,
+    loopback: DoorSite,
+    tailscale: Option<Tailscale>,
+    pangolin: Option<Pangolin>,
+    /// Who may connect to the Tailscale socket: root (tailscaled). Tests
+    /// pass their own uid.
+    tailscale_peer_uid: u32,
+    /// Sign-in state for each door, apart, so one door's visitors cannot
+    /// crowd another's (part 2 review).
+    auth: [Mutex<Auth>; 3],
 }
 
 impl State {
+    fn auth(&self, door: Door) -> MutexGuard<'_, Auth> {
+        let i = match door {
+            Door::Loopback => 0,
+            Door::Tailscale => 1,
+            Door::Pangolin => 2,
+        };
+        self.auth[i].lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn site(&self, door: Door) -> Option<DoorSite> {
+        match door {
+            Door::Loopback => Some(self.loopback.clone()),
+            Door::Tailscale => self.tailscale.as_ref().map(Tailscale::site),
+            Door::Pangolin => self.pangolin.as_ref().map(Pangolin::site),
+        }
+    }
+}
+
+/// One request's door, as the handlers see it.
+struct Ctx<'a> {
+    state: &'a State,
+    site: DoorSite,
+}
+
+impl Ctx<'_> {
     fn auth(&self) -> MutexGuard<'_, Auth> {
-        self.auth.lock().unwrap_or_else(|e| e.into_inner())
+        self.state.auth(self.site.door)
     }
 }
 
 const DEFAULT_HELPER: &str = "/run/haseen-console/helper.sock";
 
+enum Listener {
+    Tcp(std::net::TcpListener, Door),
+    Unix(std::os::unix::net::UnixListener),
+}
+
 fn main() -> ExitCode {
     // Taken before anything else runs: it clears systemd's variables.
     let passed = console::sys::systemd_fds();
     let mut listen: Option<SocketAddr> = None;
+    let mut ts_socket: Option<PathBuf> = None;
+    let mut pg_listen: Option<SocketAddr> = None;
+    let mut peer_uid = 0u32;
     let mut helper = PathBuf::from(DEFAULT_HELPER);
     let mut args = std::env::args().skip(1).peekable();
     if args.peek().map(String::as_str) == Some("call") {
@@ -79,23 +130,31 @@ fn main() -> ExitCode {
         return call(args.collect());
     }
     while let Some(arg) = args.next() {
+        let mut value = |name: &str| args.next().ok_or(format!("{name} needs a value"));
         let step = match arg.as_str() {
             "--version" | "-version" => {
                 println!("{}", console::VERSION);
                 return ExitCode::SUCCESS;
             }
-            "--listen" => args
-                .next()
-                .ok_or("--listen needs an address".to_string())
-                .and_then(|v| {
-                    v.parse()
-                        .map(|a| listen = Some(a))
-                        .map_err(|_| format!("--listen {v}: not ADDRESS:PORT"))
-                }),
-            "--helper" => args
-                .next()
-                .ok_or("--helper needs a path".to_string())
-                .map(|v| helper = v.into()),
+            "--listen" => value("--listen").and_then(|v| {
+                v.parse()
+                    .map(|a| listen = Some(a))
+                    .map_err(|_| format!("--listen {v}: not ADDRESS:PORT"))
+            }),
+            "--tailscale-socket" => value("--tailscale-socket").map(|v| ts_socket = Some(v.into())),
+            "--pangolin-listen" => value("--pangolin-listen").and_then(|v| {
+                v.parse()
+                    .map(|a| pg_listen = Some(a))
+                    .map_err(|_| format!("--pangolin-listen {v}: not ADDRESS:PORT"))
+            }),
+            // Tests only: the unit never passes it, so only root
+            // (tailscaled) may connect to the Tailscale socket.
+            "--tailscale-peer-uid" => value("--tailscale-peer-uid").and_then(|v| {
+                v.parse()
+                    .map(|u| peer_uid = u)
+                    .map_err(|_| format!("--tailscale-peer-uid {v}: not a uid"))
+            }),
+            "--helper" => value("--helper").map(|v| helper = v.into()),
             _ => Err(USAGE.to_string()),
         };
         if let Err(e) = step {
@@ -103,68 +162,135 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     }
-    // systemd passes 127.0.0.1:8743 and [::1]:8743; a test binds one.
-    let listeners: Vec<std::net::TcpListener> = match (passed.is_empty(), listen) {
-        (false, None) => passed
-            .into_iter()
-            .map(std::net::TcpListener::from)
-            .collect(),
-        (true, Some(addr)) if !addr.ip().is_loopback() => {
-            eprintln!("haseen-console: {addr} is not a loopback address; the console has no network door yet");
-            return ExitCode::from(2);
+    match start(passed, listen, ts_socket, pg_listen, peer_uid, helper) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err((code, e)) => {
+            eprintln!("haseen-console: {e}");
+            ExitCode::from(code)
         }
-        (true, Some(addr)) => match std::net::TcpListener::bind(addr) {
-            Ok(l) => vec![l],
-            Err(e) => {
-                eprintln!("haseen-console: bind {addr}: {e}");
-                return ExitCode::FAILURE;
+    }
+}
+
+fn start(
+    passed: Vec<(OwnedFd, String)>,
+    listen: Option<SocketAddr>,
+    ts_socket: Option<PathBuf>,
+    pg_listen: Option<SocketAddr>,
+    peer_uid: u32,
+    helper: PathBuf,
+) -> Result<(), (u8, String)> {
+    let usage = |e: String| (2u8, e);
+    let env = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
+    // A door whose settings are wrong stays closed; the others, loopback
+    // above all, still answer (doors review, finding 5).
+    let tailscale = Tailscale::from_env(env).unwrap_or_else(|e| {
+        eprintln!("haseen-console: the Tailscale door stays closed: {e}");
+        None
+    });
+    let pangolin = Pangolin::from_env(env).unwrap_or_else(|e| {
+        eprintln!("haseen-console: the Pangolin door stays closed: {e}");
+        None
+    });
+    let mut listeners = Vec::new();
+    if !passed.is_empty() {
+        if listen.is_some() || ts_socket.is_some() || pg_listen.is_some() {
+            return Err(usage("--listen and sockets from systemd; give one".into()));
+        }
+        for (fd, name) in passed {
+            // A socket the console does not know, or a door's socket
+            // without its settings, is closed unanswered.
+            match name.as_str() {
+                "loopback" => listeners.push(Listener::Tcp(
+                    std::net::TcpListener::from(fd),
+                    Door::Loopback,
+                )),
+                "tailscale" if tailscale.is_some() => {
+                    listeners.push(Listener::Unix(std::os::unix::net::UnixListener::from(fd)))
+                }
+                "pangolin" if pangolin.is_some() => listeners.push(Listener::Tcp(
+                    std::net::TcpListener::from(fd),
+                    Door::Pangolin,
+                )),
+                other => eprintln!("haseen-console: ignoring the socket named {other:?}"),
             }
-        },
-        (false, Some(_)) => {
-            eprintln!("haseen-console: --listen and sockets from systemd; give one");
-            return ExitCode::from(2);
         }
-        (true, None) => {
-            eprintln!("haseen-console: no socket from systemd and no --listen");
-            return ExitCode::from(2);
+    } else {
+        let Some(addr) = listen else {
+            return Err(usage("no socket from systemd and no --listen".into()));
+        };
+        let bind = |a: SocketAddr| {
+            std::net::TcpListener::bind(a).map_err(|e| (1u8, format!("bind {a}: {e}")))
+        };
+        if !addr.ip().is_loopback() {
+            return Err(usage(format!(
+                "{addr} is not a loopback address; network doors are reached through tailscaled or newt"
+            )));
         }
-    };
-    let mut bound = Vec::new();
+        listeners.push(Listener::Tcp(bind(addr)?, Door::Loopback));
+        if let Some(path) = ts_socket {
+            let _ = std::fs::remove_file(&path);
+            let l = std::os::unix::net::UnixListener::bind(&path)
+                .map_err(|e| (1u8, format!("bind {}: {e}", path.display())))?;
+            listeners.push(Listener::Unix(l));
+        }
+        if let Some(a) = pg_listen {
+            listeners.push(Listener::Tcp(bind(a)?, Door::Pangolin));
+        }
+    }
+    // Every TCP listener is loopback, the loopback door's on one port; a
+    // door's socket comes with its settings.
+    let mut port = None;
     for l in &listeners {
-        match l.local_addr() {
-            Ok(a) if a.ip().is_loopback() => bound.push(a),
-            Ok(a) => {
-                eprintln!("haseen-console: {a} is not a loopback address; the console has no network door yet");
-                return ExitCode::from(2);
+        match l {
+            Listener::Tcp(t, door) => {
+                let a = t
+                    .local_addr()
+                    .map_err(|e| usage(format!("a listening socket is not TCP: {e}")))?;
+                if !a.ip().is_loopback() {
+                    return Err(usage(format!(
+                        "{a} is not a loopback address; network doors are reached through tailscaled or newt"
+                    )));
+                }
+                match door {
+                    Door::Loopback if port.is_some_and(|p| p != a.port()) => {
+                        return Err(usage("the loopback sockets are on different ports".into()))
+                    }
+                    Door::Loopback => port = Some(a.port()),
+                    Door::Pangolin if pangolin.is_none() => {
+                        return Err(usage(
+                            "a Pangolin socket without HASEEN_CONSOLE_PANGOLIN_* settings".into(),
+                        ))
+                    }
+                    _ => {}
+                }
             }
-            Err(e) => {
-                eprintln!("haseen-console: a listening socket is not TCP: {e}");
-                return ExitCode::from(2);
+            Listener::Unix(_) if tailscale.is_none() => {
+                return Err(usage(
+                    "a Tailscale socket without HASEEN_CONSOLE_TAILSCALE_* settings".into(),
+                ))
             }
+            Listener::Unix(_) => {}
         }
     }
-    // One port for both loopback addresses: one origin, `localhost:PORT`.
-    if bound.iter().any(|a| a.port() != bound[0].port()) {
-        eprintln!("haseen-console: the loopback sockets are on different ports");
-        return ExitCode::from(2);
-    }
-    let rt = match tokio::runtime::Builder::new_current_thread()
+    let Some(port) = port else {
+        return Err(usage("no loopback socket".into()));
+    };
+    let bound = SocketAddr::from(([127, 0, 0, 1], port));
+    let state = Arc::new(State {
+        allowed_hosts: web::allowed_hosts(bound),
+        helper,
+        loopback: web::loopback_site(bound),
+        tailscale,
+        pangolin,
+        tailscale_peer_uid: peer_uid,
+        auth: Default::default(),
+    });
+    let rt = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
-    {
-        Ok(rt) => rt,
-        Err(e) => {
-            eprintln!("haseen-console: {e}");
-            return ExitCode::FAILURE;
-        }
-    };
-    match rt.block_on(serve(listeners, bound[0], helper)) {
-        Ok(()) => ExitCode::SUCCESS,
-        Err(e) => {
-            eprintln!("haseen-console: {e}");
-            ExitCode::FAILURE
-        }
-    }
+        .map_err(|e| (1u8, e.to_string()))?;
+    rt.block_on(serve(listeners, bound, state))
+        .map_err(|e| (1u8, e.to_string()))
 }
 
 /// `call VERB [JSON] [--helper SOCKET]`: one request, the result printed as
@@ -212,74 +338,116 @@ fn call(args: Vec<String>) -> ExitCode {
     }
 }
 
+/// Where a connection came from.
+#[derive(Clone, Copy)]
+enum Peer {
+    Tcp(SocketAddr),
+    /// The Tailscale socket; the peer's uid was checked at accept.
+    Tailscaled,
+}
+
 async fn serve(
-    listeners: Vec<std::net::TcpListener>,
+    listeners: Vec<Listener>,
     bound: SocketAddr,
-    helper: PathBuf,
+    state: Arc<State>,
 ) -> std::io::Result<()> {
-    let mut accepting = Vec::new();
+    // Each door its own slots: a door's visitors cannot hold another's
+    // (doors review, finding 6).
+    let slots_for = |door: Door| match door {
+        Door::Loopback => Arc::new(Semaphore::new(MAX_CONNECTIONS)),
+        Door::Tailscale | Door::Pangolin => Arc::new(Semaphore::new(MAX_CONNECTIONS / 2)),
+    };
+    let mut tasks = Vec::new();
+    let mut loopback_slots: Option<Arc<Semaphore>> = None;
     for l in listeners {
-        l.set_nonblocking(true)?;
-        accepting.push(TcpListener::from_std(l)?);
+        let state = state.clone();
+        let slots = match &l {
+            // Both loopback sockets share the loopback door's slots.
+            Listener::Tcp(_, Door::Loopback) => loopback_slots
+                .get_or_insert_with(|| slots_for(Door::Loopback))
+                .clone(),
+            Listener::Tcp(_, door) => slots_for(*door),
+            Listener::Unix(_) => slots_for(Door::Tailscale),
+        };
+        match l {
+            Listener::Tcp(l, door) => {
+                l.set_nonblocking(true)?;
+                let l = TcpListener::from_std(l)?;
+                tasks.push(tokio::spawn(async move {
+                    loop {
+                        let permit = slots.clone().acquire_owned().await.expect("never closed");
+                        match l.accept().await {
+                            Ok((stream, peer)) => {
+                                connection(stream, door, Peer::Tcp(peer), state.clone(), permit)
+                            }
+                            Err(e) => {
+                                eprintln!("haseen-console: accept: {e}");
+                                tokio::time::sleep(Duration::from_millis(100)).await;
+                            }
+                        }
+                    }
+                }));
+            }
+            Listener::Unix(l) => {
+                l.set_nonblocking(true)?;
+                let l = UnixListener::from_std(l)?;
+                tasks.push(tokio::spawn(async move {
+                    loop {
+                        let permit = slots.clone().acquire_owned().await.expect("never closed");
+                        match l.accept().await {
+                            Ok((stream, _)) => {
+                                // Only tailscaled (root) may come in here; the
+                                // socket's mode says so too.
+                                let uid = stream.peer_cred().map(|c| c.uid()).ok();
+                                if uid != Some(state.tailscale_peer_uid) {
+                                    eprintln!("haseen-console: refused uid {uid:?} on the Tailscale socket");
+                                    continue;
+                                }
+                                connection(stream, Door::Tailscale, Peer::Tailscaled, state.clone(), permit)
+                            }
+                            Err(e) => {
+                                eprintln!("haseen-console: accept: {e}");
+                                tokio::time::sleep(Duration::from_millis(100)).await;
+                            }
+                        }
+                    }
+                }));
+            }
+        }
     }
     println!("listening {bound}");
     let _ = std::io::stdout().flush();
-    let state = Arc::new(State {
-        allowed_hosts: web::allowed_hosts(bound),
-        helper,
-        site: web::loopback_site(bound),
-        auth: Mutex::new(Auth::new()),
-    });
-    let slots = Arc::new(Semaphore::new(MAX_CONNECTIONS));
-    let stop = tokio::signal::ctrl_c();
-    tokio::pin!(stop);
     let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;
-    loop {
-        let permit = tokio::select! {
-            p = slots.clone().acquire_owned() => p.expect("semaphore is never closed"),
-            _ = &mut stop => return Ok(()),
-            _ = term.recv() => return Ok(()),
-        };
-        let (stream, peer) = tokio::select! {
-            r = accept_any(&accepting) => match r {
-                Ok(c) => c,
-                Err(e) => {
-                    eprintln!("haseen-console: accept: {e}");
-                    tokio::time::sleep(Duration::from_millis(100)).await;
-                    continue;
-                }
-            },
-            _ = &mut stop => return Ok(()),
-            _ = term.recv() => return Ok(()),
-        };
-        let state = state.clone();
-        tokio::spawn(async move {
-            let svc = service_fn(move |req| answer(req, peer, state.clone()));
-            let conn = http1::Builder::new()
-                .timer(TokioTimer::new())
-                .header_read_timeout(Duration::from_secs(10))
-                .serve_connection(TokioIo::new(stream), svc);
-            // A connection that stalls after its headers, or idles in
-            // keep-alive, is cut off too.
-            let _ = tokio::time::timeout(CONNECTION_LIMIT, conn).await;
-            drop(permit);
-        });
+    tokio::select! {
+        _ = tokio::signal::ctrl_c() => {},
+        _ = term.recv() => {},
     }
+    for t in tasks {
+        t.abort();
+    }
+    Ok(())
 }
 
-/// The next connection on any of the listeners.
-async fn accept_any(
-    listeners: &[TcpListener],
-) -> std::io::Result<(tokio::net::TcpStream, SocketAddr)> {
-    std::future::poll_fn(|cx| {
-        for l in listeners {
-            if let std::task::Poll::Ready(r) = l.poll_accept(cx) {
-                return std::task::Poll::Ready(r);
-            }
-        }
-        std::task::Poll::Pending
-    })
-    .await
+fn connection<S>(
+    stream: S,
+    door: Door,
+    peer: Peer,
+    state: Arc<State>,
+    permit: tokio::sync::OwnedSemaphorePermit,
+) where
+    S: tokio::io::AsyncRead + tokio::io::AsyncWrite + Unpin + Send + 'static,
+{
+    tokio::spawn(async move {
+        let svc = service_fn(move |req| answer(req, door, peer, state.clone()));
+        let conn = http1::Builder::new()
+            .timer(TokioTimer::new())
+            .header_read_timeout(Duration::from_secs(10))
+            .serve_connection(TokioIo::new(stream), svc);
+        // A connection that stalls after its headers, or idles in
+        // keep-alive, is cut off too.
+        let _ = tokio::time::timeout(CONNECTION_LIMIT, conn).await;
+        drop(permit);
+    });
 }
 
 type Res = Response<Full<Bytes>>;
@@ -333,16 +501,16 @@ async fn helper(state: &State, verb: &'static str, args: Value) -> Result<Value,
         .unwrap_or_else(|_| Err("helper call failed".into()))
 }
 
-/// Records a sign-in event; a log that cannot be written is said on stderr
-/// (the journal) and does not stop the sign-in.
-async fn record(state: &State, event: Event) {
+/// Records a sign-in event with its door; a log that cannot be written is
+/// said on stderr (the journal) and does not stop the sign-in.
+async fn record(cx: &Ctx<'_>, event: Event) {
     let name = match event {
         Event::Login => "login",
         Event::LoginFailed => "login.failed",
         Event::Logout => "logout",
     };
-    let args = json!({ "event": name, "door": state.site.door.as_str() });
-    if let Err(e) = helper(state, "event.record", args).await {
+    let args = json!({ "event": name, "door": cx.site.door.as_str() });
+    if let Err(e) = helper(cx.state, "event.record", args).await {
         eprintln!("haseen-console: audit: {e}");
     }
 }
@@ -351,10 +519,20 @@ fn header(req: &Request<Incoming>, name: impl hyper::header::AsHeaderName) -> Op
     req.headers().get(name).and_then(|v| v.to_str().ok())
 }
 
+/// Every value of a header; one that is not text counts as a value that
+/// matches nothing.
+fn all<'a>(req: &'a Request<Incoming>, name: &str) -> Vec<&'a str> {
+    req.headers()
+        .get_all(name)
+        .iter()
+        .map(|h| h.to_str().unwrap_or("\u{0}"))
+        .collect()
+}
+
 /// The signed-in session one of the request's cookies names, if one is
-/// live. Sessions signed in with a passkey the owner no longer has end
-/// here, however the passkey went (part 2 re-check, finding 4).
-fn session_of(state: &State, req: &Request<Incoming>, owner: &Value) -> Option<(String, Session)> {
+/// live on this door. Sessions signed in with a passkey the owner no longer
+/// has end here, however the passkey went (part 2 re-check, finding 4).
+fn session_of(cx: &Ctx<'_>, req: &Request<Incoming>, owner: &Value) -> Option<(String, Session)> {
     let generation = owner["generation"].as_u64().unwrap_or(0);
     let known: Vec<&str> = owner["passkeys"]
         .as_array()
@@ -367,46 +545,82 @@ fn session_of(state: &State, req: &Request<Incoming>, owner: &Value) -> Option<(
         .filter_map(|v| v.to_str().ok())
         .collect();
     let now = Instant::now();
-    let mut auth = state.auth();
+    let mut auth = cx.auth();
     auth.end_unless_known(&known);
-    web::cookie_values(&cookies, web::cookie_name(&state.site))
+    web::cookie_values(&cookies, web::cookie_name(&cx.site))
         .into_iter()
         .find_map(|token| {
-            auth.session(&token, generation, state.site.door, now)
+            auth.session(&token, generation, cx.site.door, now)
                 .map(|s| (token, s))
         })
 }
 
+fn refused(r: Refusal) -> Res {
+    let mut res = respond(r.status(), "text/plain; charset=utf-8", r.text());
+    if r == Refusal::Method {
+        res.headers_mut()
+            .insert("allow", HeaderValue::from_static("GET, HEAD, POST"));
+    }
+    res
+}
+
 async fn answer(
     req: Request<Incoming>,
-    peer: SocketAddr,
+    door: Door,
+    peer: Peer,
     state: Arc<State>,
 ) -> Result<Res, Infallible> {
-    // A Host that is not text cannot match; it still counts as one.
-    let hosts: Vec<&str> = req
-        .headers()
-        .get_all(HOST)
-        .iter()
-        .map(|h| h.to_str().unwrap_or("\u{0}"))
-        .collect();
-    let authority = req.uri().authority().map(|a| a.as_str());
-    if let Err(r) = web::admit(
-        peer,
-        &hosts,
-        authority,
-        req.method().as_str(),
-        &state.allowed_hosts,
-    ) {
-        let mut res = respond(r.status(), "text/plain; charset=utf-8", r.text());
-        if r == Refusal::Method {
-            res.headers_mut()
-                .insert("allow", HeaderValue::from_static("GET, HEAD, POST"));
+    let method = req.method().as_str().to_string();
+    let hosts = all(&req, HOST.as_str());
+    // Every door first checks who is asking; nothing, not even a static
+    // file, is answered before.
+    let checked = match (door, peer) {
+        (Door::Loopback, Peer::Tcp(addr)) => {
+            let authority = req.uri().authority().map(|a| a.as_str());
+            web::admit(addr, &hosts, authority, &method, &state.allowed_hosts)
         }
-        return Ok(res);
+        (Door::Tailscale, Peer::Tailscaled) => {
+            let h = doors::Headers {
+                host: hosts.clone(),
+                forwarded_host: all(&req, "x-forwarded-host"),
+                forwarded_proto: all(&req, "x-forwarded-proto"),
+                forwarded_for: all(&req, "x-forwarded-for"),
+                tailscale_login: all(&req, "tailscale-user-login"),
+                funnel: req.headers().contains_key("tailscale-funnel-request"),
+                remote_user_id: Vec::new(),
+            };
+            match &state.tailscale {
+                Some(t) => t
+                    .admit(&h, console::sys::local_addrs().as_deref())
+                    .and_then(|()| method_ok(&method)),
+                None => Err(Refusal::NotOwner),
+            }
+        }
+        (Door::Pangolin, Peer::Tcp(addr)) if addr.ip().is_loopback() => {
+            let h = doors::Headers {
+                host: hosts.clone(),
+                forwarded_host: all(&req, "x-forwarded-host"),
+                forwarded_proto: all(&req, "x-forwarded-proto"),
+                forwarded_for: all(&req, "x-forwarded-for"),
+                tailscale_login: Vec::new(),
+                funnel: false,
+                remote_user_id: all(&req, "remote-user-id"),
+            };
+            match &state.pangolin {
+                Some(p) => p.admit(&h).and_then(|()| method_ok(&method)),
+                None => Err(Refusal::NotOwner),
+            }
+        }
+        _ => Err(Refusal::NotLoopback),
+    };
+    if let Err(r) = checked {
+        return Ok(refused(r));
     }
+    let Some(site) = state.site(door) else {
+        return Ok(refused(Refusal::NotOwner));
+    };
     let path = req.uri().path().to_string();
-    // Static files and the health check need no sign-in, on any allowed
-    // host name.
+    // Static files and the health check need no sign-in.
     match path.as_str() {
         "/console.css" => return Ok(respond(200, "text/css; charset=utf-8", web::CSS)),
         "/app.js" => return Ok(respond(200, "text/javascript; charset=utf-8", web::JS)),
@@ -420,20 +634,22 @@ async fn answer(
         }
         _ => {}
     }
-    // Passkeys and the cookie belong to one name: 127.0.0.1 goes to
-    // localhost, and a write must arrive there.
-    let on_site = hosts
-        .first()
-        .is_some_and(|h| h.eq_ignore_ascii_case(&state.site.host));
-    let post = req.method() == hyper::Method::POST;
-    if !on_site {
+    let post = method == "POST";
+    // On loopback, passkeys and the cookie belong to `localhost`: the
+    // addresses redirect there, and a write must arrive there. The network
+    // doors checked their name above.
+    if door == Door::Loopback
+        && !hosts
+            .first()
+            .is_some_and(|h| h.eq_ignore_ascii_case(&site.host))
+    {
         if post {
             return Ok(api_error(403, "use the console at its own address"));
         }
         let mut res = respond(308, "text/plain; charset=utf-8", "");
         let to = format!(
             "{}{}",
-            state.site.origin,
+            site.origin,
             req.uri().path_and_query().map_or("/", |p| p.as_str())
         );
         if let Ok(v) = HeaderValue::from_str(&to) {
@@ -441,72 +657,102 @@ async fn answer(
         }
         return Ok(res);
     }
+    let cx = Ctx {
+        state: &state,
+        site,
+    };
     if post {
-        return Ok(api_route(req, &path, &state).await);
+        return Ok(api_route(req, &path, &cx).await);
     }
-    Ok(page(&req, &path, &state).await)
+    Ok(page(&req, &path, &cx).await)
+}
+
+fn method_ok(m: &str) -> Result<(), Refusal> {
+    if matches!(m, "GET" | "HEAD" | "POST") {
+        Ok(())
+    } else {
+        Err(Refusal::Method)
+    }
 }
 
 // --- pages -----------------------------------------------------------------------
 
-async fn page(req: &Request<Incoming>, path: &str, state: &State) -> Res {
-    if !matches!(path, "/" | "/activity" | "/security") {
+/// Which ways in are open, for the overview.
+fn open_doors(state: &State) -> ui::Doors {
+    ui::Doors {
+        tailscale: state.tailscale.as_ref().map(|t| t.host.clone()),
+        pangolin: state.pangolin.as_ref().map(|p| p.host.clone()),
+    }
+}
+
+async fn page(req: &Request<Incoming>, path: &str, cx: &Ctx<'_>) -> Res {
+    if !matches!(path, "/" | "/activity" | "/security" | "/signin") {
         return respond(404, "text/plain; charset=utf-8", "not found\n");
     }
-    let status = helper(state, "status", json!({})).await;
+    let status = helper(cx.state, "status", json!({})).await;
     let host = status
         .as_ref()
         .ok()
         .and_then(|s| s["hostname"].as_str())
         .unwrap_or("this machine")
         .to_string();
-    let owner = match helper(state, "owner.read", json!({})).await {
+    let owner = match helper(cx.state, "owner.read", json!({})).await {
         Ok(o) => o,
         Err(why) => return html(ui::unavailable(&host, &why)),
     };
     if owner["claimed"] != true {
         return if path == "/" {
-            html(ui::claim(&host))
+            html(ui::claim(&host, &cx.site))
         } else {
             redirect("/")
         };
     }
-    let Some((_, session)) = session_of(state, req, &owner) else {
-        if path != "/" {
-            return redirect("/");
-        }
-        let here = owner["passkeys"]
-            .as_array()
-            .is_some_and(|ps| ps.iter().any(|p| p["rp_id"] == state.site.rp_id.as_str()));
-        return html(ui::login(&host, &state.site, here));
+    let session = session_of(cx, req, &owner);
+    let here = owner["passkeys"]
+        .as_array()
+        .is_some_and(|ps| ps.iter().any(|p| p["rp_id"] == cx.site.rp_id.as_str()));
+    // Tailscale vouched for the owner: the console reads without a passkey
+    // there (owner's decision 3); every other door signs in first.
+    let read_only = session.is_none() && cx.site.door == Door::Tailscale;
+    if path == "/signin" {
+        return match session {
+            Some(_) => redirect("/"),
+            None => html(ui::login(&host, &cx.site, here)),
+        };
+    }
+    let session = match session {
+        Some((_, s)) => Some(s),
+        None if read_only => None,
+        None if path == "/" => return html(ui::login(&host, &cx.site, here)),
+        None => return redirect("/"),
     };
     let frame = Frame {
         host: &host,
-        site: &state.site,
+        site: &cx.site,
+        read_only,
+        doors: open_doors(cx.state),
     };
     match path {
         "/activity" => {
-            let audit = helper(state, "audit.tail", json!({ "n": 200 })).await;
+            let audit = helper(cx.state, "audit.tail", json!({ "n": 200 })).await;
             html(ui::activity(&frame, audit.as_ref().map_err(String::as_str)))
         }
         "/security" => {
             let now = Instant::now();
-            let view = SessionView {
+            let view = session.map(|session| SessionView {
                 since_unix: session.since_unix,
                 write_for: session
                     .may_write(now)
                     .then(|| session.stepped_up_until - now),
-                sessions: state.auth().session_count(),
-            };
-            html(ui::security(
-                &frame,
-                &owner,
-                console::sys::unix_now(),
-                &view,
-            ))
+                sessions: [Door::Loopback, Door::Tailscale, Door::Pangolin]
+                    .iter()
+                    .map(|d| cx.state.auth(*d).session_count())
+                    .sum(),
+            });
+            html(ui::security(&frame, &owner, view.as_ref()))
         }
         _ => {
-            let audit = helper(state, "audit.tail", json!({ "n": 20 })).await;
+            let audit = helper(cx.state, "audit.tail", json!({ "n": 20 })).await;
             let system = console::sys::system_info();
             html(ui::overview(
                 &frame,
@@ -534,21 +780,21 @@ struct Call {
     owner: Value,
 }
 
-async fn api_route(req: Request<Incoming>, path: &str, state: &State) -> Res {
+async fn api_route(req: Request<Incoming>, path: &str, cx: &Ctx<'_>) -> Res {
     if let Err(why) = web::check_write(
         header(&req, ORIGIN),
         header(&req, "sec-fetch-site"),
         header(&req, CONTENT_TYPE),
-        &state.site,
+        &cx.site,
     ) {
         return api_error(403, why);
     }
-    let owner = match helper(state, "owner.read", json!({})).await {
+    let owner = match helper(cx.state, "owner.read", json!({})).await {
         Ok(o) => o,
         Err(why) => return api_error(503, &why),
     };
     let csrf = header(&req, "x-csrf-token").unwrap_or("").to_string();
-    let session = session_of(state, &req, &owner);
+    let session = session_of(cx, &req, &owner);
     let csrf_ok = session.as_ref().is_some_and(|(_, s)| {
         !csrf.is_empty() && webauthn::ct_eq(s.csrf.as_bytes(), csrf.as_bytes())
     });
@@ -571,10 +817,10 @@ async fn api_route(req: Request<Incoming>, path: &str, state: &State) -> Res {
         owner,
     };
     match path {
-        "/api/enroll/begin" => enroll_begin(state, call).await,
-        "/api/enroll/finish" => enroll_finish(state, call).await,
-        "/api/login/begin" => login_begin(state, &call, None),
-        "/api/login/finish" => assertion_finish(state, call, false).await,
+        "/api/enroll/begin" => enroll_begin(cx, call).await,
+        "/api/enroll/finish" => enroll_finish(cx, call).await,
+        "/api/login/begin" => login_begin(cx, &call, None),
+        "/api/login/finish" => assertion_finish(cx, call, false).await,
         // A passkey check proves the owner by itself: the cookie is enough
         // to ask for one, and the answer carries the CSRF token.
         "/api/stepup/begin" => match &call.session {
@@ -582,16 +828,16 @@ async fn api_route(req: Request<Incoming>, path: &str, state: &State) -> Res {
                 let purpose = Purpose::StepUp {
                     session: token.clone(),
                 };
-                login_begin(state, &call, Some(purpose))
+                login_begin(cx, &call, Some(purpose))
             }
             None => signed_out(),
         },
-        "/api/stepup/finish" => assertion_finish(state, call, true).await,
-        "/api/passkeys/begin" => passkey_begin(state, call).await,
-        "/api/passkeys/finish" => passkey_finish(state, call).await,
-        "/api/passkeys/remove" => passkey_remove(state, call).await,
-        "/api/logout" => logout(state, call).await,
-        "/api/logout-all" => logout_all(state, call).await,
+        "/api/stepup/finish" => assertion_finish(cx, call, true).await,
+        "/api/passkeys/begin" => passkey_begin(cx, call).await,
+        "/api/passkeys/finish" => passkey_finish(cx, call).await,
+        "/api/passkeys/remove" => passkey_remove(cx, call).await,
+        "/api/logout" => logout(cx, call).await,
+        "/api/logout-all" => logout_all(cx, call).await,
         _ => api_error(404, "no such call"),
     }
 }
@@ -656,21 +902,21 @@ async fn host_name(state: &State) -> String {
 
 /// A new signed-in session: the cookie, and the CSRF token in the answer
 /// for the script to keep.
-fn signed_in(state: &State, generation: u64, credential: &str) -> Res {
-    let (token, csrf) = state.auth().start(
+fn signed_in(cx: &Ctx<'_>, generation: u64, credential: &str) -> Res {
+    let (token, csrf) = cx.auth().start(
         generation,
-        state.site.door,
+        cx.site.door,
         credential,
         Instant::now(),
         console::sys::unix_now(),
     );
     with_cookie(
         api(200, json!({ "ok": true, "csrf": csrf })),
-        &web::session_cookie(&state.site, &token),
+        &web::session_cookie(&cx.site, &token),
     )
 }
 
-async fn enroll_begin(state: &State, call: Call) -> Res {
+async fn enroll_begin(cx: &Ctx<'_>, call: Call) -> Res {
     let code = text(&call.body, "code").to_string();
     // The name and the code are checked now, so a typo is said before the
     // passkey dialog; both come again with the answer.
@@ -680,7 +926,14 @@ async fn enroll_begin(state: &State, call: Call) -> Res {
     if code.len() > 64 {
         return api_error(400, console::owner::CODE_REFUSED);
     }
-    if let Err(why) = helper(state, "claim.check", json!({ "code": code })).await {
+    let door = cx.site.door.as_str();
+    if let Err(why) = helper(
+        cx.state,
+        "claim.check",
+        json!({ "code": code, "door": door }),
+    )
+    .await
+    {
         return api_error(400, &why);
     }
     let user_id = match call.owner["user_handle"].as_str() {
@@ -690,21 +943,21 @@ async fn enroll_begin(state: &State, call: Call) -> Res {
             Err(e) => return api_error(500, &e.to_string()),
         },
     };
-    let (id, challenge) = state.auth().open(
+    let (id, challenge) = cx.auth().open(
         Open::Enroll { u: user_id.clone() },
-        state.site.door,
+        cx.site.door,
         console::sys::unix_now(),
     );
-    let host = host_name(state).await;
+    let host = host_name(cx.state).await;
     api(
         200,
-        json!({ "ceremony": id, "publicKey": creation_options(&state.site, &challenge, &user_id, &host, &call.owner) }),
+        json!({ "ceremony": id, "publicKey": creation_options(&cx.site, &challenge, &user_id, &host, &call.owner) }),
     )
 }
 
 /// Verifies a new passkey against its ceremony.
 fn verify_new(
-    state: &State,
+    cx: &Ctx<'_>,
     challenge: &[u8],
     cred: &Value,
 ) -> Result<webauthn::NewCredential, String> {
@@ -718,27 +971,27 @@ fn verify_new(
         &att,
         &webauthn::Expect {
             challenge,
-            origin: &state.site.origin,
-            rp_id: &state.site.rp_id,
+            origin: &cx.site.origin,
+            rp_id: &cx.site.rp_id,
         },
     )
     .map_err(|e| e.0)
 }
 
-fn passkey_args(state: &State, c: &webauthn::NewCredential) -> Value {
+fn passkey_args(cx: &Ctx<'_>, c: &webauthn::NewCredential) -> Value {
     json!({
         "id": b64::encode(&c.id),
         "public_key": b64::encode(&c.public_key),
-        "rp_id": state.site.rp_id,
+        "rp_id": cx.site.rp_id,
         "counter": c.counter,
         "backup_eligible": c.backup_eligible,
     })
 }
 
-async fn enroll_finish(state: &State, call: Call) -> Res {
-    let spent = state.auth().spend_open(
+async fn enroll_finish(cx: &Ctx<'_>, call: Call) -> Res {
+    let spent = cx.auth().spend_open(
         text(&call.body, "ceremony"),
-        state.site.door,
+        cx.site.door,
         console::sys::unix_now(),
     );
     let Some((Open::Enroll { u: user_handle }, challenge)) = spent else {
@@ -754,37 +1007,38 @@ async fn enroll_finish(state: &State, call: Call) -> Res {
         Ok(l) => l,
         Err(why) => return api_error(400, &why),
     };
-    let cred = match verify_new(state, &challenge, &call.body["credential"]) {
+    let cred = match verify_new(cx, &challenge, &call.body["credential"]) {
         Ok(c) => c,
         Err(why) => return api_error(400, &why),
     };
     let args = json!({
         "code": code,
-        "passkey": passkey_args(state, &cred),
+        "passkey": passkey_args(cx, &cred),
         "label": label,
         "user_handle": user_handle,
+        "door": cx.site.door.as_str(),
     });
-    if let Err(why) = helper(state, "owner.enroll", args).await {
+    if let Err(why) = helper(cx.state, "owner.enroll", args).await {
         return api_error(400, &why);
     }
-    let owner = match helper(state, "owner.read", json!({})).await {
+    let owner = match helper(cx.state, "owner.read", json!({})).await {
         Ok(o) => o,
         Err(why) => return api_error(503, &why),
     };
     // A reset (a new generation) ends every older session by itself;
     // signing in here starts a fresh one.
     let generation = owner["generation"].as_u64().unwrap_or(0);
-    record(state, Event::Login).await;
-    signed_in(state, generation, &b64::encode(&cred.id))
+    record(cx, Event::Login).await;
+    signed_in(cx, generation, &b64::encode(&cred.id))
 }
 
 /// A sign-in (`step_up` None) or a session's step-up.
-fn login_begin(state: &State, call: &Call, step_up: Option<Purpose>) -> Res {
+fn login_begin(cx: &Ctx<'_>, call: &Call, step_up: Option<Purpose>) -> Res {
     let allow: Vec<Value> = call.owner["passkeys"]
         .as_array()
         .map(|ps| {
             ps.iter()
-                .filter(|p| p["rp_id"] == state.site.rp_id.as_str())
+                .filter(|p| p["rp_id"] == cx.site.rp_id.as_str())
                 .map(|p| json!({ "type": "public-key", "id": p["id"] }))
                 .collect()
         })
@@ -796,10 +1050,10 @@ fn login_begin(state: &State, call: &Call, step_up: Option<Purpose>) -> Res {
         );
     }
     let (id, challenge) = match step_up {
-        Some(p) => state.auth().ceremony(p, state.site.door, Instant::now()),
-        None => state
+        Some(p) => cx.auth().ceremony(p, cx.site.door, Instant::now()),
+        None => cx
             .auth()
-            .open(Open::Login, state.site.door, console::sys::unix_now()),
+            .open(Open::Login, cx.site.door, console::sys::unix_now()),
     };
     api(
         200,
@@ -807,7 +1061,7 @@ fn login_begin(state: &State, call: &Call, step_up: Option<Purpose>) -> Res {
             "ceremony": id,
             "publicKey": {
                 "challenge": b64::encode(&challenge),
-                "rpId": state.site.rp_id,
+                "rpId": cx.site.rp_id,
                 "allowCredentials": allow,
                 "userVerification": "required",
                 "timeout": DIALOG_MS,
@@ -818,15 +1072,15 @@ fn login_begin(state: &State, call: &Call, step_up: Option<Purpose>) -> Res {
 
 /// The end of a sign-in (`step_up` false) or of a step-up. Both answer
 /// with the session's CSRF token.
-async fn assertion_finish(state: &State, call: Call, step_up: bool) -> Res {
+async fn assertion_finish(cx: &Ctx<'_>, call: Call, step_up: bool) -> Res {
     let ceremony = text(&call.body, "ceremony");
     let (challenge, token) = if step_up {
         let Some((t, s)) = &call.session else {
             return signed_out();
         };
-        let Some(c) = state
+        let Some(c) = cx
             .auth()
-            .take_ceremony(ceremony, state.site.door, Instant::now())
+            .take_ceremony(ceremony, cx.site.door, Instant::now())
         else {
             return api_error(400, "the passkey dialog took too long: try again");
         };
@@ -837,9 +1091,9 @@ async fn assertion_finish(state: &State, call: Call, step_up: bool) -> Res {
             _ => return api_error(400, "that passkey check was for something else"),
         }
     } else {
-        let spent = state
+        let spent = cx
             .auth()
-            .spend_open(ceremony, state.site.door, console::sys::unix_now());
+            .spend_open(ceremony, cx.site.door, console::sys::unix_now());
         match spent {
             Some((Open::Login, challenge)) => (challenge, None),
             Some(_) => return api_error(400, "that passkey check was for something else"),
@@ -850,7 +1104,7 @@ async fn assertion_finish(state: &State, call: Call, step_up: bool) -> Res {
     let id = text(cred, "id");
     let stored = call.owner["passkeys"].as_array().and_then(|ps| {
         ps.iter()
-            .find(|p| p["id"] == id && p["rp_id"] == state.site.rp_id.as_str())
+            .find(|p| p["id"] == id && p["rp_id"] == cx.site.rp_id.as_str())
             .cloned()
     });
     let verified = match stored {
@@ -872,8 +1126,8 @@ async fn assertion_finish(state: &State, call: Call, step_up: bool) -> Res {
                 counter,
                 &webauthn::Expect {
                     challenge: &challenge,
-                    origin: &state.site.origin,
-                    rp_id: &state.site.rp_id,
+                    origin: &cx.site.origin,
+                    rp_id: &cx.site.rp_id,
                 },
             )
             .map_err(|e| e.0)
@@ -883,27 +1137,27 @@ async fn assertion_finish(state: &State, call: Call, step_up: bool) -> Res {
         Ok(n) => n,
         Err(why) => {
             // Recorded, capped like any refusal; never a lock (finding 3).
-            record(state, Event::LoginFailed).await;
+            record(cx, Event::LoginFailed).await;
             return api_error(401, &why);
         }
     };
     let _ = helper(
-        state,
+        cx.state,
         "passkey.used",
         json!({ "id": id, "counter": counter }),
     )
     .await;
     match token {
         Some((t, csrf)) => {
-            if !state.auth().step_up(&t, Instant::now()) {
+            if !cx.auth().step_up(&t, Instant::now()) {
                 return signed_out();
             }
             api(200, json!({ "ok": true, "csrf": csrf }))
         }
         None => {
             let generation = call.owner["generation"].as_u64().unwrap_or(0);
-            record(state, Event::Login).await;
-            signed_in(state, generation, id)
+            record(cx, Event::Login).await;
+            signed_in(cx, generation, id)
         }
     }
 }
@@ -920,7 +1174,7 @@ fn writer(call: &Call) -> Result<(String, Session), Res> {
     Ok((t, s))
 }
 
-async fn passkey_begin(state: &State, call: Call) -> Res {
+async fn passkey_begin(cx: &Ctx<'_>, call: Call) -> Res {
     let (token, _) = match writer(&call) {
         Ok(w) => w,
         Err(res) => return res,
@@ -930,31 +1184,30 @@ async fn passkey_begin(state: &State, call: Call) -> Res {
         Err(why) => return api_error(400, &why),
     };
     let user_id = text(&call.owner, "user_handle").to_string();
-    let (id, challenge) = state.auth().ceremony(
+    let (id, challenge) = cx.auth().ceremony(
         Purpose::AddPasskey {
             session: token,
             label,
         },
-        state.site.door,
+        cx.site.door,
         Instant::now(),
     );
-    let host = host_name(state).await;
+    let host = host_name(cx.state).await;
     api(
         200,
-        json!({ "ceremony": id, "publicKey": creation_options(&state.site, &challenge, &user_id, &host, &call.owner) }),
+        json!({ "ceremony": id, "publicKey": creation_options(&cx.site, &challenge, &user_id, &host, &call.owner) }),
     )
 }
 
-async fn passkey_finish(state: &State, call: Call) -> Res {
+async fn passkey_finish(cx: &Ctx<'_>, call: Call) -> Res {
     let (token, _) = match writer(&call) {
         Ok(w) => w,
         Err(res) => return res,
     };
-    let Some(c) = state.auth().take_ceremony(
-        text(&call.body, "ceremony"),
-        state.site.door,
-        Instant::now(),
-    ) else {
+    let Some(c) =
+        cx.auth()
+            .take_ceremony(text(&call.body, "ceremony"), cx.site.door, Instant::now())
+    else {
         return api_error(400, "the passkey dialog took too long: try again");
     };
     let Purpose::AddPasskey { session, label } = c.purpose else {
@@ -963,18 +1216,18 @@ async fn passkey_finish(state: &State, call: Call) -> Res {
     if session != token {
         return api_error(400, "that passkey was started in another session");
     }
-    let cred = match verify_new(state, &c.challenge, &call.body["credential"]) {
+    let cred = match verify_new(cx, &c.challenge, &call.body["credential"]) {
         Ok(c) => c,
         Err(why) => return api_error(400, &why),
     };
-    let args = json!({ "passkey": passkey_args(state, &cred), "label": label });
-    match helper(state, "passkey.add", args).await {
+    let args = json!({ "passkey": passkey_args(cx, &cred), "label": label });
+    match helper(cx.state, "passkey.add", args).await {
         Ok(_) => api(200, json!({ "ok": true })),
         Err(why) => api_error(400, &why),
     }
 }
 
-async fn passkey_remove(state: &State, call: Call) -> Res {
+async fn passkey_remove(cx: &Ctx<'_>, call: Call) -> Res {
     if let Err(res) = writer(&call) {
         return res;
     }
@@ -982,10 +1235,10 @@ async fn passkey_remove(state: &State, call: Call) -> Res {
     if id.is_empty() || id.len() > 2048 {
         return api_error(400, "no passkey named");
     }
-    match helper(state, "passkey.remove", json!({ "id": id })).await {
+    match helper(cx.state, "passkey.remove", json!({ "id": id })).await {
         Ok(_) => {
             // Whoever signed in with it is signed out (review finding 5).
-            state.auth().end_for_credential(id);
+            cx.auth().end_for_credential(id);
             api(200, json!({ "ok": true }))
         }
         Err(why) => api_error(400, &why),
@@ -993,25 +1246,29 @@ async fn passkey_remove(state: &State, call: Call) -> Res {
 }
 
 /// Signing out needs only the cookie: it can do no harm.
-async fn logout(state: &State, call: Call) -> Res {
+async fn logout(cx: &Ctx<'_>, call: Call) -> Res {
     if let Some((t, _)) = &call.session {
-        state.auth().end(t);
-        record(state, Event::Logout).await;
+        cx.auth().end(t);
+        record(cx, Event::Logout).await;
     }
     with_cookie(
         api(200, json!({ "ok": true })),
-        &web::clear_cookie(&state.site),
+        &web::clear_cookie(&cx.site),
     )
 }
 
-async fn logout_all(state: &State, call: Call) -> Res {
+async fn logout_all(cx: &Ctx<'_>, call: Call) -> Res {
     if let Err(res) = writer(&call) {
         return res;
     }
-    state.auth().end_all();
-    record(state, Event::Logout).await;
+    // Every door's sessions: a lost phone signed in over Tailscale goes
+    // too (doors review, finding 4).
+    for door in [Door::Loopback, Door::Tailscale, Door::Pangolin] {
+        cx.state.auth(door).end_all();
+    }
+    record(cx, Event::Logout).await;
     with_cookie(
         api(200, json!({ "ok": true })),
-        &web::clear_cookie(&state.site),
+        &web::clear_cookie(&cx.site),
     )
 }

@@ -62,6 +62,19 @@ layer_apply() {
 # the system user stay: they are the record of what the console did, and a
 # re-apply picks them up again.
 layer_remove() {
+    # Open doors close first: no tailscale serve pointing at a socket that
+    # is gone, no drop-in naming a unit that is gone.
+    local d
+    for d in "${CONSOLE_DOORS[@]}"; do
+        console_door_open "$d" || continue
+        if [[ $d == tailscale ]]; then
+            local host port=443
+            host="$(console_door_setting tailscale HASEEN_CONSOLE_TAILSCALE_HOST)"
+            [[ $host != *:* ]] || port="${host##*:}"
+            run_root tailscale serve --https="$port" off || true
+        fi
+        console_door_remove "$d"
+    done
     run_root systemctl disable --now "${CONSOLE_ENABLED_UNITS[@]}" "${CONSOLE_SERVICES[@]}"
     local u files=()
     for u in "${CONSOLE_UNITS[@]}"; do

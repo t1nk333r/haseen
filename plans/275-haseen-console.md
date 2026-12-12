@@ -16,7 +16,10 @@
 - **Category**: distribution, security
 - **Planned at**: 2026-12-10 (research and design, the owner's private notes)
   and 2026-12-11 (imported here; decisions 3 and 6 answered)
-- **State**: IN PROGRESS 2026-12-12 (Phase 0, part 2 of 5: the claim,
+- **State**: IN PROGRESS 2026-12-12 (Phase 0, parts 3 and 4 of 5, the
+  Tailscale and Pangolin doors: the crate's 63 unit and 15 binary tests,
+  `tests/test-console.sh` 186/186, an independent review's findings fixed;
+  before them part 2: the claim,
   passkeys, sessions and the app's pages; the crate's 55 unit and 11 binary
   tests, `tests/test-console.sh` 117/117, and a whole claim, sign-in,
   step-up and sign-out in headless Helium with a virtual passkey)
@@ -244,10 +247,96 @@ request each, so each security piece is reviewed on its own:
 | Part | What | State |
 |---|---|---|
 | 1 | The skeleton: `core/console` with both binaries, the `console` layer, the three units, `haseen console status`, the build, release and CI wiring | done (#235) |
-| 2 | The claim (`sudo haseen console claim`), passkeys and sessions on the loopback door, and the app's pages | this change |
-| 3 | The Tailscale door: whois, the self-node check, HTTPS | |
-| 4 | The Pangolin door: loopback peer, owner id, overlay check, passkey at login | |
+| 2 | The claim (`sudo haseen console claim`), passkeys and sessions on the loopback door, and the app's pages | done (#239) |
+| 3 | The Tailscale door: identity, the self-node check, HTTPS | this change |
+| 4 | The Pangolin door: its own listener, owner id, overlay check, passkey at login | this change |
 | 5 | The default layer (`DEFAULT_LAYERS`, `CLAUDE.md`, `AGENTS.md`), the migration and the lab acceptance in "Done when" | |
+
+### Parts 3 and 4: what is built
+
+- **One listener per door, and the listener decides the door** (part 2
+  review). systemd passes every socket of `haseen-console.service` with its
+  `FileDescriptorName`: `loopback` (127.0.0.1 and ::1), `tailscale`,
+  `pangolin` (`sys::systemd_fds`). A door's settings arrive in the same
+  drop-in as its socket, as `HASEEN_CONSOLE_TAILSCALE_*` and
+  `HASEEN_CONSOLE_PANGOLIN_*`, checked again by the web half
+  (`src/doors.rs`); a door's socket without its settings stops the start.
+  Each door has its own sign-in state, ceremonies and cookies: a session or
+  a passkey of one door does nothing at another.
+- **The Tailscale door does not use LocalAPI whois of its own: `tailscale
+  serve` does it.** `haseen console door tailscale` runs `tailscale serve
+  --bg --https=8743 unix:/run/haseen-console/tailscale.sock`. tailscaled ends
+  TLS with the machine's own certificate (no certificate files, no renewal
+  timer, no TLS library in the console) and forwards to a socket only root
+  may open (0600 root:root; the web half checks SO_PEERCRED for uid 0
+  as well). tailscale 1.106.4's `ipn/ipnlocal/serve.go`, read 2026-12-12:
+  `addTailscaleIdentityHeaders` deletes every `Tailscale-User-*` header a
+  client sent (in any spelling, `delHeaderVariants`) and sets them from its
+  own `WhoIs` of the connection, and sends none for tagged nodes or Funnel;
+  `addProxyForwardedHeaders` sets `X-Forwarded-For` to the connection's
+  source (its `Rewrite` proxy drops what the client sent) and
+  `X-Forwarded-Host` to the name the browser used; a unix-socket backend gets
+  `Host: localhost`. The web half checks all of that: `Host: localhost`, the
+  door's name, HTTPS, no Funnel, one login equal to the owner's (this
+  machine's Tailscale user unless `--login` names another), and a source in
+  the tailnet's ranges that is **not** one of this machine's own addresses,
+  which the door records when it opens: `WhoIs` of this machine's own
+  address names its owner, so without the check any local process could
+  reach the console through its own tailnet name.
+- **Read-only without a passkey on Tailscale** (owner's decision 3): a
+  request that passes reads every page, with a banner and *Sign in to
+  change*; every change needs a passkey made for the tailnet name, added
+  with a code from `sudo haseen console claim` at that address. Cookies there
+  are `__Host-` and Secure.
+- **The Pangolin door** listens on its own loopback port, 127.0.0.1:8744,
+  for newt, apart from the loopback door's (part 2 review: the door must
+  never come from a header). Any local user can reach that port and send any
+  header, so this door always asks for a passkey; `Remote-User-Id` equal to
+  the owner's id and a last `X-Forwarded-For` hop inside the overlay range
+  (when one is given) only turn away what plainly is not the owner.
+  Installing newt and the private resource is plan 280; until then the
+  command says what to create in Pangolin.
+- **`haseen console door`** lists the doors; `tailscale` and `pangolin` open
+  one (checks first: Tailscale running, MagicDNS, HTTPS certificates on the
+  tailnet; a plain login or id; a full name), `--off` closes it, and removing
+  the layer closes every door first. Every step is a `common.sh` helper and
+  `--dry-run` prints it. `haseen console status` lists the open doors.
+
+### Parts 3 and 4: decisions and rejected options
+
+- **`tailscale serve` to a unix socket, not the console's own TLS listener
+  on the tailnet addresses** (the design above): no rustls and ring (ring
+  needs a C compiler for the musl release, `CC_x86_64_unknown_linux_musl=clang`
+  measured 2026-12-12), no certificate files for the unprivileged user, no
+  renewal, and no listener on an address that comes and goes with
+  tailscaled. The cost: trusting tailscaled's headers, which is safe only
+  because nothing but root can reach the socket.
+- **The machine's own addresses are recorded when the door opens**, not
+  asked of LocalAPI per request: the web half needs no LocalAPI access, and
+  a machine's tailnet addresses do not change; `haseen console door
+  tailscale` again updates them.
+- **The Pangolin door keeps a TCP port**, not a unix socket: newt's targets
+  are host and port. Its own port keeps the door told by the socket.
+- **Settings in the drop-in's environment**, not a file the web half reads:
+  `/etc/haseen/console` is the root helper's (0700), and the socket and its
+  settings then come and go in one write.
+
+### Parts 3 and 4: independent review (2026-12-12)
+
+A fresh reviewer, given the code, checked tailscaled's claims in its source
+(confirmed, with one correction: dropping a client's `X-Forwarded-*` is Go's
+`httputil.ReverseProxy` with `Rewrite`, not serve.go) and found no high
+problem. Fixed here unless said otherwise:
+
+| # | Finding | Fix | Evidence |
+|---|---|---|---|
+| 1 | MEDIUM: the self-node check used the addresses recorded when the door opened; after the machine's tailnet address changed, a local process read the console (shown by running it) | every request also refuses each address on this machine's interfaces (`sys::local_addrs`, getifaddrs; unreadable: refused) | `doors::tests::the_tailscale_door_refuses_everything_else`, `sys::tests::this_machine_has_loopback` |
+| 2 | MEDIUM (design): the read-only view trusts every device Tailscale attributes to the owner, so another user or program on the owner's other machine reads it | **open, the owner's decision**: kept as decision 3 says; the choices are a passkey for reads too, a tailnet capability granted only to the owner's personal devices (`Tailscale-App-Capabilities`, which tailscaled also strips and sets), or an allow-list of devices | — |
+| 3 | LOW-MEDIUM: a claim code worked at every door, and a code typed at the Pangolin name passes the Pangolin server | a code works at the one door it was made for (`sudo haseen console claim --door tailscale`); a reset only on this machine; `door pangolin --off` asks that the resource go first | `owner::tests::a_code_works_at_its_own_door_and_a_reset_only_here`; the Tailscale door test refuses a loopback code |
+| 4 | LOW: "sign out everywhere" signed out one door | every door's sessions, and the count across doors | — |
+| 5 | LOW: bash took names and ports Rust refuses, and a door's bad settings stopped the loopback door too | bash checks what `doors::check_host` checks; bad settings close that door only, and an unknown socket name is closed unanswered | `tests/test-console.sh` "--name …:0, :99999, :00443" |
+| 6 | LOW: one connection budget for all doors | each door its own | — |
+| 7 | NITS | a tagged machine needs `--login`; `--off` touches `tailscale serve` only for an open door; opening on a new port clears the old one | `tests/test-console.sh` |
 
 ### Part 2: what is built
 

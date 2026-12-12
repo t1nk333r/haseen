@@ -222,13 +222,15 @@ impl Helper {
                 .tail(*n as usize)
                 .map(|entries| json!({ "entries": entries }))
                 .map_err(|e| format!("cannot read the audit log: {e}")),
-            Verb::ClaimBegin { reset } => {
-                let (code, mode, expires) = self.store.begin(*reset, now)?;
-                Ok(json!({ "code": code, "mode": mode.as_str(), "expires": expires }))
+            Verb::ClaimBegin { reset, door } => {
+                let (code, mode, expires) = self.store.begin(*reset, *door, now)?;
+                Ok(
+                    json!({ "code": code, "mode": mode.as_str(), "expires": expires, "door": door.as_str() }),
+                )
             }
-            Verb::ClaimCheck { code } => self
+            Verb::ClaimCheck { code, door } => self
                 .store
-                .check(code, now)
+                .check(code, *door, now)
                 .map(|mode| json!({ "mode": mode.as_str() })),
             Verb::OwnerRead => self.store.view(),
             Verb::OwnerEnroll {
@@ -236,9 +238,10 @@ impl Helper {
                 passkey,
                 label,
                 user_handle,
+                door,
             } => self
                 .store
-                .enroll(code, passkey, label, user_handle.as_deref(), now)
+                .enroll(code, *door, passkey, label, user_handle.as_deref(), now)
                 .map(|mode| json!({ "mode": mode.as_str() })),
             Verb::PasskeyAdd { passkey, label } => {
                 self.store.add(passkey, label, now).map(|()| json!({}))
