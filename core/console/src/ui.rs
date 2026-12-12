@@ -943,7 +943,7 @@ pub fn ssh(f: &Frame, st: Result<&Value, &str>) -> String {
     let mut notes = String::new();
     if !known {
         notes.push_str(&format!(
-            r#"<div class="banner warn">{}<div><strong>sshd cannot say its settings</strong><p><code>sshd -T</code> failed, so nothing here is changed from the console. On this machine, <code>sudo sshd -T</code> says why.</p></div></div>"#,
+            r#"<div class="banner warn">{}<div><strong>sshd cannot say its settings</strong><p><code>sshd -T</code> failed, so nothing here is changed from the console. On this machine, <code>sudo sshd -T</code> says why; if it works there, <code>journalctl -u haseen-console-helper</code> shows what stopped it here.</p></div></div>"#,
             icon("alert")
         ));
     }
