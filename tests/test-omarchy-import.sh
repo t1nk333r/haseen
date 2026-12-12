@@ -324,6 +324,20 @@ assert_contains "a hook calling /usr/bin/omarchy-* is not imported" "$OUTPUT" "h
 assert_eq "and not copied" "absent" "$([[ -e $hd/theme-set.d/waybar ]] && echo present || echo absent)"
 assert_contains "nor one calling \$OMARCHY_PATH/bin/omarchy-*" "$OUTPUT" "hooks/post-update: runs Omarchy commands"
 assert_eq "a hook that only reads ~/.config/omarchy is copied" "yes" "$([[ -x $hd/post-boot ]] && echo yes || echo no)"
+# A hook that works on Omarchy's install tree patches files haseen's desktop
+# never reads, and fails where Omarchy is gone (plan 286).
+mkdir -p "$src/hooks/post-update.d" "$src/hooks/theme-set.d"
+printf '%s\n' '#!/bin/bash' 'STYLE=/usr/share/omarchy/shell/Commons/Style.qml' 'grep -q icon-font "$STYLE"' >"$src/hooks/post-update.d/style.hook"
+printf '%s\n' '#!/bin/bash' 'cp ~/.local/share/omarchy/themes/x.toml ~/x.toml' >"$src/hooks/post-update.d/v3.hook"
+printf '%s\n' '#!/bin/bash' 'ls "${OMARCHY_PATH}"/default' >"$src/hooks/theme-set.d/tree"
+printf '%s\n' '#!/bin/bash' 'echo /usr/share/omarchy-notes $OMARCHY_PATHS' >"$src/hooks/post-update.d/lookalike"
+capture "$REPO/bin/haseen-import-omarchy" --from "$src" --hypr "$hy" --state "$SANDBOX/none"
+assert_status "an import with install-tree hooks succeeds" 0 "$STATUS"
+assert_contains "a hook patching /usr/share/omarchy is reported" "$OUTPUT" "hooks/post-update.d/style.hook: uses Omarchy's install tree, not imported"
+assert_eq "and not copied" "absent" "$([[ -e $hd/post-update.d/style.hook ]] && echo present || echo absent)"
+assert_contains "nor one using Omarchy 3's ~/.local/share/omarchy" "$OUTPUT" "hooks/post-update.d/v3.hook: uses Omarchy's install tree"
+assert_contains "nor one using \${OMARCHY_PATH}" "$OUTPUT" "hooks/theme-set.d/tree: uses Omarchy's install tree"
+assert_eq "a look-alike path or variable is copied" "yes" "$([[ -x $hd/post-update.d/lookalike ]] && echo yes || echo no)"
 binds="$(cat "$XDG_CONFIG_HOME/hypr/bindings.lua" 2>/dev/null)"
 assert_contains "a bind running /usr/bin/omarchy-* is skipped and reported" "$OUTPUT" 'bindings.lua: runs an Omarchy command: o.bind("SUPER + M"'
 assert_not_contains "and not carried" "$(grep -v '^[[:space:]]*--' <<<"$binds")" "omarchy-menu"

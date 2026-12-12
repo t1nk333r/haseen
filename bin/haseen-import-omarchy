@@ -30,6 +30,12 @@ OMARCHY_SHARE="${OMARCHY_PATH:-/usr/share/omarchy}"
 # The events `haseen hook run` fires (bin/haseen-hook, architecture §7) that
 # Omarchy fires under the same name and arguments.
 HOOK_EVENTS=(theme-set post-update post-boot)
+# A hook that works on Omarchy's install tree (/usr/share/omarchy, Omarchy 3's
+# ~/.local/share/omarchy, or $OMARCHY_PATH) patches or reads files only
+# Omarchy's own desktop uses. Under haseen they are absent or unused, so such
+# a hook fails on every run or does nothing (plan 286). Omarchy's config,
+# ~/.config/omarchy, does not match: that stays a source haseen reads.
+OMARCHY_TREE_ERE='(/usr|\.local)/share/omarchy([^A-Za-z0-9_.-]|$)|\$\{?OMARCHY_PATH([^A-Za-z0-9_]|$)'
 STAMP="$(date +%Y%m%d-%H%M%S)"
 
 usage() {
@@ -50,8 +56,10 @@ Translates an Omarchy 4 setup into haseen's files:
                 -> $SHELL_USER_CONFIG
   branding      screensaver.txt and about.txt (not Omarchy's stock art)
                 -> $HASEEN_USER_CONFIG/branding/
-  hooks         theme-set, post-update and post-boot hooks that do not call
-                Omarchy commands -> $HASEEN_USER_CONFIG/hooks/
+  hooks         theme-set, post-update and post-boot hooks that neither call
+                Omarchy commands nor use Omarchy's install tree
+                (/usr/share/omarchy, \$OMARCHY_PATH)
+                -> $HASEEN_USER_CONFIG/hooks/
   themes        user themes with a colors.toml -> $THEME_USER_DIR/
   Neovim        in a LazyVim ~/.config/nvim: lua/plugins/theme.lua is
                 repointed from Omarchy's current theme to haseen's, and
@@ -312,6 +320,8 @@ import_hook() {
         if [[ $e == "$event" ]]; then
             if grep -Eq "$OMARCHY_CMD_ERE" "$src"; then
                 NOT_IMPORTED+=("$label: runs Omarchy commands, not imported")
+            elif grep -Eq "$OMARCHY_TREE_ERE" "$src"; then
+                NOT_IMPORTED+=("$label: uses Omarchy's install tree, not imported")
             else
                 copy_file "$src" "$dest" 0755 "$label"
             fi
