@@ -2,15 +2,14 @@
 # layers/console — haseen console (plan 275): an owner-only web console for
 # this machine. The web half runs as the system user haseen-console and
 # listens on 127.0.0.1 only; the root helper starts from its socket and does
-# only what its fixed verb table names. Off by default until Phase 0 is
-# complete; the owner approved it as a default layer (2026-12-10). Until then
-# the install picker does not offer it either: `haseen layer apply console`.
+# only what its fixed verb table names. A default layer (owner, 2026-12-10,
+# "if haseen is installed the panel would install with it"; plan 275 part 5),
+# offered ticked by the install picker.
 
 LAYER_SUMMARY="haseen console: an owner-only web console on 127.0.0.1, with a root helper that takes a fixed list of verbs"
 LAYER_REQUIRES=(base)
 LAYER_CONFLICTS=()
 LAYER_DISTROS=(cachyos arch omarchy)
-LAYER_PICKABLE=false
 
 # shellcheck source=/dev/null
 source "$HASEEN_PATH/lib/console.sh"
@@ -32,8 +31,16 @@ layer_precheck() {
     if in_sysroot && ! $DRY_RUN; then
         die "the console layer applies to a fixture tree (HASEEN_SYSROOT) only as a dry run"
     fi
+    # Not built (or half built) and no pinned release: as a default
+    # (install.sh, the migration) the console steps aside, unrecorded, so
+    # the rest of the install goes on and `haseen doctor` says how to get
+    # it; asked for by name it is an error (plan 275 part 5).
+    if [[ ! -x $CONSOLE_BIN || ! -x $CONSOLE_HELPER_BIN ]] && [[ ${HASEEN_CONSOLE_OPTIONAL:-0} == 1 ]]; then
+        warn "haseen console skipped: $CONSOLE_MISSING_HINT"
+        exit "$LAYER_SKIPPED"
+    fi
     for b in "$CONSOLE_BIN" "$CONSOLE_HELPER_BIN"; do
-        [[ -x $b ]] || die "$b is missing: run tools/build-sidecar.sh (it needs cargo, or the sidecar release for this version)"
+        [[ -x $b ]] || die "$b is missing: $CONSOLE_MISSING_HINT"
         console_path_ok "$b" || die "$b: the path holds a control character, \" or \\, which a systemd unit cannot run"
         in_sysroot && continue
         console_trusted_binary "$b" ||

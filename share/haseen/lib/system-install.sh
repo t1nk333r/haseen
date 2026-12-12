@@ -21,7 +21,7 @@ source "$HASEEN_PATH/lib/hardware.sh"
 # built from it, and a wrong value would format into a live tree.
 SI_ROOT=/mnt
 # The default layers install.sh applies (install.sh DEFAULT_LAYERS).
-SI_DEFAULT_LAYERS="base chaotic omarchy-repo desktop theme flatpak shell"
+SI_DEFAULT_LAYERS="base chaotic omarchy-repo desktop theme flatpak shell console"
 # The shortest disk passphrase accepted (owner, 2026-12-11, plan 265: was 8).
 # cryptsetup itself sets no minimum here.
 SI_LUKS_MIN=4

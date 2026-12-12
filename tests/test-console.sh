@@ -2,7 +2,7 @@
 # haseen:covers core/console/** share/haseen/layers/console/** share/haseen/lib/console.sh
 # haseen:covers bin/haseen-console-* share/haseen/systemd/system/haseen-console* share/haseen/systemd/system/service.d/10-haseen-console-env.conf
 # haseen:covers share/haseen/lib/sshd.sh bin/haseen-setup-sshd
-# haseen:covers share/haseen/default/sysusers.d/haseen-console.conf tools/build-sidecar.sh
+# haseen:covers share/haseen/default/sysusers.d/haseen-console.conf tools/build-sidecar.sh share/haseen/console-release.sha256 share/haseen/migrations/*-console.sh
 # haseen:covers tests/fixtures/cachyos-grub-plain/**
 # Run through tests/run.sh: it sources tests/lib.sh, whose sandbox moves HOME
 # off the live machine. Run directly, the fixtures land in the real ~/.config.
@@ -53,6 +53,62 @@ assert_contains "and creates it" "$OUTPUT" "DRYRUN: sudo systemd-sysusers /etc/s
 assert_contains "it makes the folders the helper writes into" "$OUTPUT" "DRYRUN: sudo install -d -m 0755 /etc/samba /etc/environment.d"
 assert_contains "every service reads its variables through one drop-in" "$OUTPUT" "/systemd/system/service.d/10-haseen-console-env.conf /etc/systemd/system/service.d/10-haseen-console-env.conf"
 assert_contains "named after the unit, optional" "$(cat "$REPO/share/haseen/systemd/system/service.d/10-haseen-console-env.conf")" "EnvironmentFile=-/etc/haseen/console/env/%n.env"
+
+# --- a default with nothing to install (plan 275 part 5) ---------------------------
+# Without binaries, as a default (install.sh, the migration), the layer steps
+# aside unrecorded and the install goes on; asked for by name, it is an error.
+none="$SANDBOX/none"
+HASEEN_CONSOLE_BIN="$none/haseen-console" HASEEN_CONSOLE_HELPER="$none/haseen-console-helper" \
+    HASEEN_CONSOLE_OPTIONAL=1 DRY_RUN=true console_layer apply
+assert_status "a default console without binaries steps aside (the runner's skip status)" 75 "$STATUS"
+assert_contains "and says how to get it" "$OUTPUT" "haseen console skipped: its binaries are not built"
+assert_not_contains "writing nothing" "$OUTPUT" "DRYRUN: write"
+assert_not_contains "and is not recorded" "$OUTPUT" "layer console applied"
+HASEEN_CONSOLE_BIN="$none/haseen-console" HASEEN_CONSOLE_HELPER="$none/haseen-console-helper" \
+    DRY_RUN=true console_layer apply
+assert_status "asked for by name, it is an error" 1 "$STATUS"
+assert_contains "naming the fix" "$OUTPUT" "sudo pacman -S rust"
+HASEEN_CONSOLE_HELPER="$none/haseen-console-helper" HASEEN_CONSOLE_OPTIONAL=1 DRY_RUN=true console_layer apply
+assert_status "a half-built pair steps aside too" 75 "$STATUS"
+capture env HASEEN_SYSROOT="$root" HASEEN_CONSOLE_BIN="$none/haseen-console" HASEEN_CONSOLE_HELPER="$none/haseen-console-helper" \
+    HASEEN_CONSOLE_OPTIONAL=1 haseen layer apply console --dry-run
+assert_status "haseen layer apply goes on past a layer that steps aside" 0 "$STATUS"
+assert_contains "and says it was skipped" "$OUTPUT" "layer console skipped"
+assert_not_contains "running no layer-applied hook for it" "$OUTPUT" "haseen-hook run layer-applied console"
+doctor_line() { capture env HASEEN_SYSROOT="$root" "$@" bash -c 'source "$HASEEN_PATH/lib/layers.sh"; source "$HASEEN_PATH/lib/console.sh"; console_doctor_line'; }
+doctor_line HASEEN_CONSOLE_BIN="$none/haseen-console" HASEEN_CONSOLE_HELPER="$none/haseen-console-helper"
+assert_contains "doctor: not installed, and how" "$OUTPUT" "console=not installed: its binaries are not built"
+doctor_line
+assert_eq "doctor: built, not applied" "console=not applied: haseen layer apply console" "$OUTPUT"
+mkdir -p "$root/var/lib/haseen/layers"
+: >"$root/var/lib/haseen/layers/console"
+doctor_line
+assert_contains "doctor: applied" "$OUTPUT" "console=http://localhost:8743"
+doctor_line HASEEN_CONSOLE_BIN="$none/haseen-console"
+assert_contains "doctor: applied, but an update took the binaries" "$OUTPUT" "console=broken: applied, but its binaries are not built"
+rm -f "$root/var/lib/haseen/layers/console"
+migration="$(ls "$HASEEN_PATH"/migrations/*-console.sh)"
+migrate_console() { capture env HASEEN_SYSROOT="$root" HASEEN_MIGRATION=console DRY_RUN=true "$@" bash -Eeuo pipefail -c 'source "$HASEEN_PATH/lib/common.sh"; source "$1"' _ "$migration"; }
+migrate_console
+assert_status "the migration leaves a machine without the desktop alone" 0 "$STATUS"
+assert_not_contains "doing nothing" "$OUTPUT" "DRYRUN"
+: >"$root/var/lib/haseen/layers/desktop"
+migrate_console
+assert_status "on a desktop machine it applies the console" 0 "$STATUS"
+assert_contains "the layer's units" "$OUTPUT" "DRYRUN: write /etc/systemd/system/haseen-console.service (mode 0644)"
+migrate_console HASEEN_CONSOLE_BIN="$none/haseen-console" HASEEN_CONSOLE_HELPER="$none/haseen-console-helper"
+assert_status "without binaries it still succeeds" 0 "$STATUS"
+assert_contains "and says why the console waits" "$OUTPUT" "haseen console skipped"
+mkdir -p "$root/var/lib/haseen-console"
+migrate_console
+assert_not_contains "a console the owner removed stays removed" "$OUTPUT" "DRYRUN"
+rmdir "$root/var/lib/haseen-console"
+: >"$root/var/lib/haseen/layers/console"
+migrate_console
+assert_not_contains "an applied console is left alone" "$OUTPUT" "DRYRUN"
+rm -f "$root/var/lib/haseen/layers/console" "$root/var/lib/haseen/layers/desktop"
+
+DRY_RUN=true console_layer apply
 UNIT_NAMES=(haseen-console-helper.socket haseen-console-helper.service haseen-console.socket haseen-console-v6.socket haseen-console.service haseen-console-recover.service)
 for u in "${UNIT_NAMES[@]}"; do
     assert_contains "writes $u" "$OUTPUT" "DRYRUN: write /etc/systemd/system/$u (mode 0644)"
@@ -97,7 +153,7 @@ assert_not_contains "never through the link" "$OUTPUT" "$SANDBOX/linked"
 capture env HASEEN_CONSOLE_BIN="$SANDBOX/absent" HASEEN_SYSROOT="$root" DRY_RUN=true \
     bash -c 'source "$HASEEN_PATH/lib/layers.sh"; layer_run_apply console'
 assert_status "apply refuses without the binaries" 1 "$STATUS"
-assert_contains "and names the build" "$OUTPUT" "$SANDBOX/absent is missing: run tools/build-sidecar.sh"
+assert_contains "and names the fix" "$OUTPUT" "$SANDBOX/absent is missing: its binaries are not built"
 
 # --- applied -------------------------------------------------------------------
 mkdir -p "$root/etc/systemd/system/sockets.target.wants"
@@ -392,14 +448,30 @@ if [[ $arch == amd64 ]]; then
     done
     chmod +x "$rel"/*
     (cd "$rel" && sha256sum haseen-*-linux-* >SHA256SUMS)
-    capture env HASEEN_SIDECAR_URL="file://$rel" HASEEN_BUILD_WOOTINGD=0 "$REPO/tools/build-sidecar.sh" "$SANDBOX/out2/haseen-sidecar"
+    version="$(cat "$REPO/share/haseen/VERSION")"
+    pins="$SANDBOX/pins"
+    printf '# none for this version\n0.0.1 %064d haseen-console-linux-amd64\n' 0 >"$pins"
+    capture env HASEEN_SIDECAR_URL="file://$rel" HASEEN_CONSOLE_PINS="$pins" HASEEN_BUILD_WOOTINGD=0 "$REPO/tools/build-sidecar.sh" "$SANDBOX/out1/haseen-sidecar"
+    assert_status "a release whose console the tree does not pin still installs the rest" 0 "$STATUS"
+    assert_contains "and says why the console is not" "$OUTPUT" "no pinned hash for haseen-console-linux-amd64 $version"
+    assert_eq "the console is not installed" no "$([[ -e $SANDBOX/out1/haseen-console ]] && echo yes || echo no)"
+    for n in haseen-console haseen-console-helper; do
+        printf '%s %s %s\n' "$version" "$(sha256sum "$rel/$n-linux-$arch" | cut -d' ' -f1)" "$n-linux-$arch" >>"$pins"
+    done
+    capture env HASEEN_SIDECAR_URL="file://$rel" HASEEN_CONSOLE_PINS="$pins" HASEEN_BUILD_WOOTINGD=0 "$REPO/tools/build-sidecar.sh" "$SANDBOX/out2/haseen-sidecar"
     assert_status "a release with the console installs it" 0 "$STATUS"
     assert_eq "the web half" "haseen-console" "$("$SANDBOX/out2/haseen-console")"
     assert_eq "the helper" "haseen-console-helper" "$("$SANDBOX/out2/haseen-console-helper")"
     printf '#!/bin/sh\necho tampered\n' >"$rel/haseen-console-helper-linux-$arch"
-    capture env HASEEN_SIDECAR_URL="file://$rel" HASEEN_BUILD_WOOTINGD=0 HASEEN_BUILD_SIDECAR=0 "$REPO/tools/build-sidecar.sh" "$SANDBOX/out3/haseen-sidecar"
+    capture env HASEEN_SIDECAR_URL="file://$rel" HASEEN_CONSOLE_PINS="$pins" HASEEN_BUILD_WOOTINGD=0 HASEEN_BUILD_SIDECAR=0 "$REPO/tools/build-sidecar.sh" "$SANDBOX/out3/haseen-sidecar"
     assert_contains "a tampered helper is refused" "$OUTPUT" "does not match its SHA256SUMS"
     assert_eq "and nothing is installed" no "$([[ -e $SANDBOX/out3/haseen-console-helper ]] && echo yes || echo no)"
+    # A release replaced whole, sums and all, still fails the tree's pin.
+    (cd "$rel" && sha256sum haseen-*-linux-* >SHA256SUMS)
+    capture env HASEEN_SIDECAR_URL="file://$rel" HASEEN_CONSOLE_PINS="$pins" HASEEN_BUILD_WOOTINGD=0 HASEEN_BUILD_SIDECAR=0 "$REPO/tools/build-sidecar.sh" "$SANDBOX/out4/haseen-sidecar"
+    assert_contains "a release replaced with its sums fails the pin" "$OUTPUT" "WARNING: haseen-console-helper-linux-amd64 does not match the hash pinned in this tree"
+    assert_status "loudly, without stopping the rest of an update" 0 "$STATUS"
+    assert_eq "and nothing is installed" no "$([[ -e $SANDBOX/out4/haseen-console-helper ]] && echo yes || echo no)"
 fi
 rm -f "$SANDBOX/stubs/cargo"
 stub curl 'echo "STUB-CALLED: curl $*" >&2; exit 97'

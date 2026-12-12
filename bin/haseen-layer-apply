@@ -48,11 +48,23 @@ for n in "${order[@]}"; do
         info "layer $n already applied; skipping (re-apply explicitly to refresh)"
         continue
     fi
+    # Not `|| rc=$?`: inside an `||` bash ignores errexit, and a failing
+    # step would no longer stop its layer.
+    set +e
     if [[ $n == "$last" ]]; then
         layer_run_apply "$n" "${layer_args[@]}"
     else
         layer_run_apply "$n"
     fi
+    rc=$?
+    set -e
+    # A layer that stepped aside (its precheck said so) is not applied: no
+    # hooks, and the rest goes on.
+    if ((rc == LAYER_SKIPPED)); then
+        info "layer $n skipped"
+        continue
+    fi
+    ((rc == 0)) || exit "$rc"
     # The layer-applied hooks (architecture 7), once for each layer this run
     # applied, with its name; a failing hook is reported, never fatal (plan 200).
     run "$BIN_DIR/haseen-hook" run layer-applied "$n"

@@ -21,10 +21,10 @@
 sandbox install-picker
 export HASEEN_SYSROOT="$FIXTURES/cachyos-grub-plain"
 TOML="$HOME/.config/haseen/install.toml"
-DEFAULT_ORDER="[*] apply order: base chaotic omarchy-repo desktop theme flatpak shell"
-# The plain picker's numbers: the seven default layers (flatpak among them
-# for Zen, plan 248), then the optional ones sorted (8 ai, 9 dms, 10 gaming,
-# 11 mobile, 12 secureboot), 13 continues.
+DEFAULT_ORDER="[*] apply order: base chaotic omarchy-repo desktop theme flatpak shell console"
+# The plain picker's numbers: the eight default layers (flatpak among them
+# for Zen, plan 248; console, plan 275 part 5), then the optional ones sorted
+# (9 ai, 10 dms, 11 gaming, 12 mobile, 13 secureboot), 14 continues.
 # Setup steps: 1 keyd, 2 fingerprint, 3 geoclue, 4 dotfiles, 5 continues.
 
 install_with() { # STDIN ARG... — run install.sh with STDIN as its input
@@ -80,10 +80,10 @@ assert_contains "and named" "$OUTPUT" "unknown layer: 'nosuch'"
 assert_not_contains "before the tree is copied (unknown)" "$OUTPUT" "cp -R"
 
 # A zero-padded number toggles the same entry as the plain one (not octal).
-install_with $'09\n13\n5' --pick --dry-run
+install_with $'010\n14\n5' --pick --dry-run
 assert_status "a zero-padded reply works" 0 "$STATUS"
 assert_not_contains "no arithmetic error" "$OUTPUT" "value too great for base"
-assert_contains "09 toggles dms, as 9 does" "$OUTPUT" "[*] apply order: base chaotic omarchy-repo desktop theme flatpak shell dms"$'\n'
+assert_contains "010 toggles dms, as 10 does" "$OUTPUT" "[*] apply order: base chaotic omarchy-repo desktop theme flatpak shell console dms"$'\n'
 
 # --- the picker's defaults: core layers on, every optional piece off -----------
 install_with "" --pick --dry-run
@@ -99,11 +99,11 @@ assert_not_contains "no setup step runs" "$OUTPUT" "setup step:"
 assert_eq "dry-run writes no install.toml" "absent" "$([[ -e $TOML ]] && echo present || echo absent)"
 
 # --- a scripted pick: drop omarchy-repo, add mobile, tick keyd and geoclue -----
-install_with $'3\n11\n13\n1\n3\n5' --pick --dry-run
+install_with $'3\n12\n14\n1\n3\n5' --pick --dry-run
 assert_status "scripted pick succeeds" 0 "$STATUS"
 assert_dry_pure "scripted pick" "$OUTPUT"
-assert_contains "the picked layers are applied" "$OUTPUT" "[*] apply order: base chaotic desktop theme flatpak shell mobile"$'\n'
-assert_contains "the pick is saved" "$OUTPUT" '| layers = ["base", "chaotic", "desktop", "theme", "flatpak", "shell", "mobile"]'
+assert_contains "the picked layers are applied" "$OUTPUT" "[*] apply order: base chaotic desktop theme flatpak shell console mobile"$'\n'
+assert_contains "the pick is saved" "$OUTPUT" '| layers = ["base", "chaotic", "desktop", "theme", "flatpak", "shell", "console", "mobile"]'
 assert_contains "the setup steps are saved" "$OUTPUT" '| setup = ["keyd", "geoclue"]'
 assert_contains "keyd runs after the layers" "$OUTPUT" "[*] setup step: haseen setup keyd on"
 assert_contains "keyd plans its config" "$OUTPUT" "DRYRUN: write /etc/keyd/default.conf"
@@ -130,7 +130,7 @@ assert_not_contains "a reused choice is not rewritten" "$OUTPUT" "DRYRUN: write 
 install_with "" --pick --dry-run
 assert_contains "end of input reuses" "$OUTPUT" "[*] apply order: base chaotic desktop theme flatpak shell"$'\n'
 
-install_with $'n\n13\n2\n5' --pick --dry-run
+install_with $'n\n14\n2\n5' --pick --dry-run
 assert_contains "declining opens the picker from the last choice" "$OUTPUT" "[x] flatpak"
 assert_contains "and keeps the last setup ticked" "$OUTPUT" "[x] geoclue"
 assert_contains "the new pick is saved" "$OUTPUT" '| setup = ["fingerprint", "geoclue"]'
@@ -145,25 +145,25 @@ assert_contains "the rest is reused" "$OUTPUT" "[*] apply order: base"$'\n'
 assert_contains "with its known step" "$OUTPUT" "[*] setup step: haseen setup keyd on"
 
 saved 'setup = ["keyd"]'
-install_with $'13\n5' --pick --dry-run
+install_with $'14\n5' --pick --dry-run
 assert_not_contains "a choice without layers is not offered" "$OUTPUT" "last install choices"
 assert_contains "the picker starts from the defaults" "$OUTPUT" "$DEFAULT_ORDER"$'\n'
 rm -f "$TOML"
 
 # --- dotfiles needs its URL ------------------------------------------------------
-install_with $'13\n4\n5\n' --pick --dry-run
+install_with $'14\n4\n5\n' --pick --dry-run
 assert_contains "an empty dotfiles URL skips the step" "$OUTPUT" "skipping the dotfiles step"
 assert_contains "and it is not saved" "$OUTPUT" '| setup = []'
 
 # git answers like an unreachable remote: the step fails, the install does not.
 stub git 'echo "fatal: unreachable in tests" >&2; exit 128'
-install_with $'13\n4\n5\nhttps://example.invalid/dots.git' --pick --dry-run
+install_with $'14\n4\n5\nhttps://example.invalid/dots.git' --pick --dry-run
 assert_status "a failing setup step does not fail the install" 0 "$STATUS"
 assert_contains "the URL is saved" "$OUTPUT" '| dotfiles_url = "https://example.invalid/dots.git"'
 assert_contains "dotfiles runs with it" "$OUTPUT" "[*] setup step: haseen setup dotfiles https://example.invalid/dots.git"
 assert_contains "its failure is reported" "$OUTPUT" "haseen setup dotfiles https://example.invalid/dots.git failed"
 
-install_with $'13\n4\n5\nhttps://example.invalid/my dots.git' --pick --dry-run
+install_with $'14\n4\n5\nhttps://example.invalid/my dots.git' --pick --dry-run
 assert_contains "a URL with a space is refused" "$OUTPUT" "skipping the dotfiles step"
 
 # The installer seeds before the setup steps; the dotfiles step is followed
@@ -215,18 +215,18 @@ assert_contains "an option as a branch is dropped" "$OUTPUT" "is not a branch na
 assert_contains "a bootstrap that is not true or false is dropped" "$OUTPUT" "dotfiles_bootstrap must be true or false, dropped"
 assert_contains "and neither reaches the step" "$OUTPUT" "RAN: setup dotfiles https://example.invalid/dots.git --dry-run"
 
-install_with $'13\n4\n5\nhttps://example.invalid/dots.git\nhaseen\ny' --pick --dry-run
+install_with $'14\n4\n5\nhttps://example.invalid/dots.git\nhaseen\ny' --pick --dry-run
 assert_contains "picker: the branch is saved" "$OUTPUT" '| dotfiles_branch = "haseen"'
 assert_contains "picker: the bootstrap is saved" "$OUTPUT" '| dotfiles_bootstrap = true'
 assert_contains "picker: the step gets both" "$OUTPUT" "setup step: haseen setup dotfiles https://example.invalid/dots.git --branch haseen --bootstrap"
-install_with $'13\n4\n5\nhttps://example.invalid/dots.git' --pick --dry-run
+install_with $'14\n4\n5\nhttps://example.invalid/dots.git' --pick --dry-run
 assert_not_contains "picker: end of input means no bootstrap" "$OUTPUT" "dotfiles_bootstrap"
 assert_not_contains "picker: and the default branch" "$OUTPUT" "dotfiles_branch"
 saved 'layers = ["base"]
 setup = ["dotfiles"]
 dotfiles_url = "https://example.invalid/dots.git"
 dotfiles_branch = "haseen"'
-install_with $'n\n13\n5\n\n-' --pick --dry-run
+install_with $'n\n14\n5\n\n-' --pick --dry-run
 assert_not_contains "picker: - clears a saved branch" "$OUTPUT" "--branch haseen"
 rm -f "$TOML"
 

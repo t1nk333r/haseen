@@ -65,6 +65,17 @@ install_asset() {
     esac
 }
 
+# pinned_ok ASSET FILE — 0 when FILE's hash is the one pinned for ASSET at
+# this version, 1 when it differs, 2 when the tree pins none.
+CONSOLE_PINS="${HASEEN_CONSOLE_PINS:-$REPO/share/haseen/console-release.sha256}"
+pinned_ok() {
+    local want got
+    want="$(awk -v v="$VERSION" -v a="$1" '$1 == v && $3 == a { print $2 }' "$CONSOLE_PINS" 2>/dev/null | head -n 1)"
+    [[ $want =~ ^[0-9a-f]{64}$ ]] || return 2
+    got="$(sha256sum -- "$2")" || return 1
+    [[ ${got%% *} == "$want" ]]
+}
+
 # fetch_assets WHY NAME... — the prebuilt helpers for the release of this
 # version. WHY says what could not build them. Nothing is installed unless
 # SHA256SUMS names every one and the hashes match. It is called
@@ -126,6 +137,25 @@ fetch_assets() {
         echo "build-sidecar: $SIDECAR_URL does not match its SHA256SUMS; nothing installed" >&2
         return 1
     fi
+    # The console's pair runs as root: it must also match the hashes pinned
+    # in this tree for this version (plan 275, part 5). No pin installs
+    # nothing and is not an error: the layer waits for a local build.
+    for name in "$@"; do
+        [[ $name == haseen-console* ]] || continue
+        local pin_status=0
+        pinned_ok "$name-linux-$arch" "$tmp/$name-linux-$arch" || pin_status=$?
+        if ((pin_status == 2)); then
+            rm -rf -- "$tmp"
+            echo "build-sidecar: no pinned hash for $name-linux-$arch $VERSION in this tree; $* not installed (pacman -S rust builds them)" >&2
+            return 0
+        elif ((pin_status != 0)); then
+            # Loud, but the console is optional: an update goes on without
+            # it (plan 275 part 5's review, finding 6).
+            rm -rf -- "$tmp"
+            echo "build-sidecar: WARNING: $name-linux-$arch does not match the hash pinned in this tree for $VERSION; $* not installed" >&2
+            return 0
+        fi
+    done
     for name in "$@"; do
         if ! install_asset "$name" "$tmp/$name-linux-$arch"; then
             rm -rf -- "$tmp"

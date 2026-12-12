@@ -33,7 +33,7 @@ source "$HASEEN_PATH/lib/omarchy-guard.sh"
 # shellcheck source=share/haseen/lib/install-stamp.sh
 source "$HASEEN_PATH/lib/install-stamp.sh"
 
-DEFAULT_LAYERS=(base chaotic omarchy-repo desktop theme flatpak shell)
+DEFAULT_LAYERS=(base chaotic omarchy-repo desktop theme flatpak shell console)
 PREFIX=/usr/local
 LAYERS=()
 TREE_ONLY=false
@@ -385,7 +385,12 @@ if [[ -d $HASEEN_USER_STATE/migrations || -e $HASEEN_USER_CONFIG/shell.json || -
     fresh_home=false
 fi
 if ((${#LAYERS[@]})); then
-    HASEEN_PATH="$installed_haseen_path" "$haseen_bin" layer apply "${LAYERS[@]}" "${flags[@]}"
+    # The default console steps aside where it has no binaries (no cargo,
+    # no pinned release) rather than stop the install; doctor says how to
+    # get it. Asked for with --layers, it is an error like any layer.
+    console_optional=1
+    ! $LAYERS_GIVEN || console_optional=0
+    HASEEN_CONSOLE_OPTIONAL=$console_optional HASEEN_PATH="$installed_haseen_path" "$haseen_bin" layer apply "${LAYERS[@]}" "${flags[@]}"
 fi
 installer_rc=0
 if [[ -n $VAPT_GROUPS ]]; then

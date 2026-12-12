@@ -121,6 +121,13 @@ fi
 install -m 0644 "$REPO/core/palette/LICENSE-GO" "$TMP/haseen-palette-LICENSE-GO"
 (cd "$TMP" && sha256sum haseen-*-linux-* >SHA256SUMS)
 ls -l "$TMP"
+# The console's pair is installed from a download only where the tree pins
+# its hashes (share/haseen/console-release.sha256, plan 275 part 5): these
+# lines go there, through a pull request, once the release is up.
+echo "release-sidecar: pin these in share/haseen/console-release.sha256:"
+for name in haseen-console haseen-console-helper; do
+    printf '%s %s %s\n' "$VERSION" "$(sha256sum "$TMP/$name-linux-amd64" | cut -d' ' -f1)" "$name-linux-amd64"
+done
 
 if $DRY_RUN; then
     assets="$(printf '%q ' "$TMP"/haseen-*-linux-* "$TMP/haseen-palette-LICENSE-GO" "$TMP/SHA256SUMS")"

@@ -1,0 +1,9 @@
+# The console's release binaries, pinned (plan 275, part 5). haseen-console
+# and haseen-console-helper run as root, so a downloaded pair must match both
+# the release's SHA256SUMS and the hash here for this version, or
+# tools/build-sidecar.sh installs nothing and the console layer waits for a
+# local build. A pin lands through a reviewed pull request on protected main,
+# which a stolen release upload cannot change.
+#
+# One line per asset: VERSION SHA256 ASSET. tools/release-sidecar.sh prints
+# the lines for the release it publishes.
