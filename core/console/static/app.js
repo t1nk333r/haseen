@@ -475,6 +475,7 @@
   const ENV_APPLIES = {
     login: "Applies to each new login shell.",
     session: "Applies when you next log in to the desktop.",
+    hyprland: "Applies when you next log in to Hyprland, to it and every app it starts. Your own ~/.config/uwsm files win over it.",
     service: "Applies when the service next starts, or now with Restart.",
     environment: "Applies when you next log in. Other lines of /etc/environment stay as they are.",
   };
@@ -530,8 +531,8 @@
       if (body.scope === "environment" && body.value.includes("#")) {
         return showError(form, "A value in /etc/environment has no #: pam reads the rest as a comment.");
       }
-      if (body.scope !== "login" && (/[$\\"'`]/.test(body.value) || body.value.trim() !== body.value)) {
-        return showError(form, "Outside login shells a value has no $, \\, quotes or backticks, and no space at either end.");
+      if (!["login", "hyprland"].includes(body.scope) && (/[$\\"'`]/.test(body.value) || body.value.trim() !== body.value)) {
+        return showError(form, "Outside login shells and Hyprland a value has no $, \\, quotes or backticks, and no space at either end.");
       }
       showError(form, "");
       try {

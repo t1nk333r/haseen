@@ -36,8 +36,9 @@ CONSOLE_MISSING_HINT="its binaries are not built and no release this tree pins c
 # read-only to it: made at apply, so a package installed later (samba)
 # finds its folder there, already writable to the running helper. Nothing
 # creates /etc/environment.d, which systemd reads for the graphical
-# session's variables (plan 278).
-CONSOLE_ETC_DIRS=(/etc/samba /etc/environment.d /etc/claude-code/managed-settings.d)
+# session's variables (plan 278), or /etc/xdg/uwsm/env-hyprland.d, which
+# uwsm sources for a Hyprland session.
+CONSOLE_ETC_DIRS=(/etc/samba /etc/environment.d /etc/xdg/uwsm/env-hyprland.d /etc/claude-code/managed-settings.d)
 # CPA's address and key (plan 279): setgid root:ai, so the key the helper
 # writes is the ai group's without the helper changing any owner.
 CONSOLE_CPA_DIR=/etc/cpa

@@ -2030,7 +2030,12 @@ fn variables_by_scope() {
     let dir = scratch("env");
     let root = dir.join("root");
     let bin = fake_tools(&root);
-    for d in ["etc/profile.d", "etc/environment.d", "etc/systemd/system"] {
+    for d in [
+        "etc/profile.d",
+        "etc/environment.d",
+        "etc/xdg/uwsm/env-hyprland.d",
+        "etc/systemd/system",
+    ] {
         std::fs::create_dir_all(root.join(d)).unwrap();
     }
     let etc_env = root.join("etc/environment");
@@ -2046,6 +2051,7 @@ fn variables_by_scope() {
         json!([{ "key": "LANG", "value": "en_US.UTF-8", "secret": false }])
     );
     assert_eq!(st["session"]["available"], true);
+    assert_eq!(st["hyprland"]["available"], true);
     assert_eq!(
         st["units"],
         json!(["caddy.service"]),
@@ -2079,7 +2085,37 @@ fn variables_by_scope() {
     )
     .unwrap_err();
     assert!(e.contains("no $"), "{e}");
+    // Hyprland's file is sourced by uwsm with sh: single-quoted like a login
+    // shell's, so a value may hold what the session's may not.
+    let r = call(
+        "env.set",
+        json!({ "scope": "hyprland", "key": "GDK_SCALE", "value": "it's $2" }),
+    )
+    .unwrap();
+    assert_eq!(r["summary"], "GDK_SCALE set for Hyprland");
+    let hypr = read("etc/xdg/uwsm/env-hyprland.d/60-haseen-console");
+    assert!(
+        hypr.ends_with("\nexport GDK_SCALE='it'\\''s $2'\n"),
+        "{hypr}"
+    );
+    let st = call("env.status", json!({})).unwrap();
+    assert_eq!(
+        st["hyprland"]["vars"],
+        json!([{ "key": "GDK_SCALE", "value": "it's $2", "secret": false }])
+    );
+    call(
+        "env.remove",
+        json!({ "scope": "hyprland", "key": "GDK_SCALE" }),
+    )
+    .unwrap();
+    assert!(
+        !root
+            .join("etc/xdg/uwsm/env-hyprland.d/60-haseen-console")
+            .exists(),
+        "an empty file goes"
+    );
     for (scope, key) in [
+        ("hyprland", "LD_LIBRARY_PATH"),
         ("login", "PATH"),
         ("session", "LD_PRELOAD"),
         ("environment", "MY_PRELOAD"),
