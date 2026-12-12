@@ -42,7 +42,8 @@ declare -A VARS=([browser]=BROWSER [terminal]=TERMINAL [editor]=EDITOR [agent]=H
 # never guessed. yazi and nvim come first as haseen's own entries
 # (default/applications/haseen-{yazi,nvim}.desktop), which open them in
 # $TERMINAL without xdg-terminal-exec (plan 037).
-declare -A FILE_MANAGERS=([yazi]="haseen-yazi.desktop yazi.desktop" [flea]=com.thisisgm.flea.desktop)
+declare -A FILE_MANAGERS=([yazi]="haseen-yazi.desktop yazi.desktop" [strata]=io.github.lgse.Strata.desktop
+    [flea]=com.thisisgm.flea.desktop)
 declare -A IMAGE_VIEWERS=([imv]=imv.desktop [loupe]=org.gnome.Loupe.desktop)
 declare -A VIDEO_PLAYERS=([mpv]=mpv.desktop [celluloid]=io.github.celluloid_player.Celluloid.desktop)
 declare -A PDF_VIEWERS=([papers]=org.gnome.Papers.desktop [zathura]=org.pwmt.zathura.desktop

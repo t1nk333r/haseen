@@ -550,8 +550,14 @@ assert_eq "device rows are shims" "haseen-hardware-touchpad [off]
 haseen-hardware-hybrid-gpu [toggle]" "$(calls)"
 : >"$LOG"
 stub xdg-mime 'echo haseen-yazi.desktop'
-capture "$OMA/omarchy-launch-files" --dry-run
-assert_eq "Files opens home in the folder handler" "DRYRUN: setsid gtk-launch haseen-yazi.desktop $HOME" "$OUTPUT"
+# Strata where it is installed, the folder handler otherwise (plan 285); a
+# Strata on the host running the tests would be found on PATH.
+if ! command -v strata >/dev/null; then
+    capture "$OMA/omarchy-launch-files" --dry-run
+    assert_eq "Files opens home in the folder handler" "DRYRUN: setsid gtk-launch haseen-yazi.desktop $HOME" "$OUTPUT"
+else
+    echo "  skip: strata is installed on this host; Files without it is not checked"
+fi
 capture "$OMA/omarchy-icons-extras"
 assert_status "no git icon sets: the predicate fails, as Omarchy's does with none" 1 "$STATUS"
 assert_eq "quietly" "" "$OUTPUT"

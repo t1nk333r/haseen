@@ -5,8 +5,8 @@
 # repos (pkg_install, as the layer's plain packages.txt entries do).
 #
 # Safe to re-run: installed packages are skipped, and a machine without the
-# desktop layer is left alone. Nothing else changes: yazi stays the folder
-# handler.
+# desktop layer is left alone. Nothing else changes: the folder handler is
+# not touched (Strata's, then yazi's, in the vendor mimeapps.list; plan 285).
 
 # shellcheck source=../lib/layers.sh
 source "$HASEEN_PATH/lib/layers.sh"

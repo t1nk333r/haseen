@@ -510,6 +510,25 @@ assert_eq "launch-nautilus: home in the folder handler" "setsid [gtk-launch] [ha
 : >"$LOG"
 capture fake omarchy-launch-nautilus-cwd
 assert_eq "launch-nautilus-cwd: without a terminal, home" "setsid [gtk-launch] [haseen-yazi.desktop] [$HOME]" "$(calls)"
+# omarchy-launch-files is SUPER + SHIFT + F: Strata where it is installed,
+# the folder handler otherwise (plan 285). A Strata on the host running the
+# tests would be found on PATH, so the fallback is checked only without one.
+if ! command -v strata >/dev/null; then
+    : >"$LOG"
+    capture fake omarchy-launch-files
+    assert_eq "launch-files: without Strata, home in the folder handler" "setsid [gtk-launch] [haseen-yazi.desktop] [$HOME]" "$(calls)"
+else
+    echo "  skip: strata is installed on this host; launch-files without it is not checked"
+fi
+recstub strata
+: >"$LOG"
+capture fake omarchy-launch-files
+assert_eq "launch-files: home in Strata" "setsid [strata] [$HOME]" "$(calls)"
+: >"$LOG"
+capture fake omarchy-launch-files-cwd
+assert_eq "launch-files-cwd: without a terminal, home in Strata" "setsid [strata] [$HOME]" "$(calls)"
+capture fake omarchy-launch-files --dry-run
+assert_eq "launch-files --dry-run: prints the launch" "DRYRUN: setsid strata $HOME" "$OUTPUT"
 
 setup omarchy-launch-terminals
 recstub foot

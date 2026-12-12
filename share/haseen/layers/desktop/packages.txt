@@ -26,18 +26,20 @@ xdg-utils                    # xdg-open / xdg-settings: the browser bind opens t
 # through haseen-terminal-run and work without it.
 # omarchy: entries come only from [omarchy] (the omarchy-repo layer); without
 # it they are skipped with a warning, never built from the AUR (owner, 2026-10-08).
-omarchy:xdg-terminal-exec    # prebuilt in [omarchy]; flea depends on it too
+omarchy:xdg-terminal-exec    # prebuilt in [omarchy]; Strata and flea depend on it too
 yazi                         # default inode/directory handler (haseen-yazi.desktop)
 imv                          # default image/* handler (pulls libheif for HEIC/AVIF)
 mpv                          # default video/* and application/ogg handler
 papers                       # default application/pdf handler
 # The GUI file manager and its Space-bar preview (owner, 2026-12-12, plan
-# 283). yazi stays the inode/directory handler; windowrules.lua floats the
+# 283). Strata, not Nautilus, is the inode/directory handler (plan 285,
+# default/applications/mimeapps.list); windowrules.lua floats the
 # previewer (org.gnome.NautilusPreviewer). nautilus pulls localsearch, whose
 # autostart entry is OnlyShowIn=GNOME;KDE;XFCE, so its indexer starts under
 # Hyprland only when a search in Nautilus asks for it over D-Bus.
 nautilus                     # GNOME Files, the GUI file manager
 sushi                        # Quick Look for Nautilus: select a file, press Space
+omarchy:strata               # GUI file manager on SUPER + SHIFT + F; MIT, only in [omarchy], needs no omarchy (owner, 2026-12-12, plan 285)
 omarchy:herdr                # default terminal multiplexer; Apache-2.0 in [omarchy], AGPL-3.0 in the AUR build
 # The default coding agent and its desktop client (owner, 2026-12-08, plan
 # 239). claude-code is skipped where a claude of the user's own is on PATH.

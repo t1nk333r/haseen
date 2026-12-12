@@ -31,6 +31,9 @@ setup_mimes() { array_body "$SETUP" "MIME_$1=(" | tr ' ' '\n' | sed '/^$/d' | so
 
 # vendor_mimes DESKTOP — the MIME types the vendor list points at DESKTOP.
 vendor_mimes() { grep -E "^[^#=]+=$1\$" "$MIMEAPPS" | cut -d= -f1 | sort; }
+# vendor_mimes_naming ID — the MIME types whose vendor list names the desktop
+# id ID anywhere in it, first or as a fallback (yazi after Strata, plan 285).
+vendor_mimes_naming() { awk -F= -v id="$1" '!/^#/ && NF == 2 { n = split($2, a, ";"); for (i = 1; i <= n; i++) if (a[i] == id) print $1 }' "$MIMEAPPS" | sort; }
 
 # map_rows FILE NAME — "[key]=value" rows of a declare -A block.
 map_rows() { array_body "$1" "declare -A $2=(" | grep -oE '\[[a-z]+\]=[^] )]+' | sort; }
@@ -38,14 +41,17 @@ map_rows() { array_body "$1" "declare -A $2=(" | grep -oE '\[[a-z]+\]=[^] )]+' |
 # --- the vendor files ---------------------------------------------------------
 assert_contains "vendor list: default section" "$(cat "$MIMEAPPS")" "[Default Applications]"
 assert_contains "vendor list: credits Omarchy's coverage" "$(cat "$MIMEAPPS")" "Omarchy default/applications/mimeapps.list"
-assert_eq "vendor list: directories open in yazi through haseen's entry" "inode/directory" "$(vendor_mimes haseen-yazi.desktop)"
+# Directories open in Strata, and in yazi through haseen's entry where Strata
+# is missing (plan 285).
+assert_eq "vendor list: directories open in Strata, then yazi" "inode/directory" \
+    "$(vendor_mimes 'io\.github\.lgse\.Strata\.desktop;haseen-yazi\.desktop;')"
 assert_eq "vendor list: PDFs open in papers" "application/pdf" "$(vendor_mimes org.gnome.Papers.desktop)"
 assert_eq "vendor list: links open in Zen, then Helium (plan 248)" "x-scheme-handler/http"$'\n'"x-scheme-handler/https" \
     "$(vendor_mimes 'app\.zen_browser\.zen\.desktop;zen\.desktop;helium\.desktop;')"
 # Every desktop id the vendor list names comes from a package a default layer
 # installs, except haseen-nvim.desktop: neovim is catalog-only, said in the
 # header.
-declare -A VENDOR_PKG=([haseen-yazi.desktop]=yazi [imv.desktop]=imv [mpv.desktop]=mpv
+declare -A VENDOR_PKG=([haseen-yazi.desktop]=yazi [io.github.lgse.Strata.desktop]=omarchy:strata [imv.desktop]=imv [mpv.desktop]=mpv
     [org.gnome.Papers.desktop]=papers [helium.desktop]=aur:helium-browser-bin
     [app.zen_browser.zen.desktop]=flatpak:app.zen_browser.zen)
 default_pkgs="$(for l in base chaotic omarchy-repo desktop theme flatpak shell; do
@@ -73,7 +79,8 @@ fi
 assert_eq "vendor terminal list: foot" "foot.desktop" "$(grep -v '^#' "$TERMLIST" | sed '/^$/d')"
 
 # Each handler kind owns exactly the block the vendor file assigns to its app.
-assert_eq "kind files matches the vendor block" "$(vendor_mimes haseen-yazi.desktop)" "$(setup_mimes files)"
+assert_eq "kind files matches the vendor block" \
+    "$(vendor_mimes 'io\.github\.lgse\.Strata\.desktop;haseen-yazi\.desktop;')" "$(setup_mimes files)"
 assert_eq "kind image matches the vendor block" "$(vendor_mimes imv.desktop)" "$(setup_mimes image)"
 assert_eq "kind video matches the vendor block" "$(vendor_mimes mpv.desktop)" "$(setup_mimes video)"
 assert_eq "kind pdf matches the vendor block" "$(vendor_mimes org.gnome.Papers.desktop)" "$(setup_mimes pdf)"
@@ -93,7 +100,7 @@ for prog in yazi nvim; do
     assert_contains "haseen-$prog.desktop: runs in \$TERMINAL" "$(cat "$entry")" "Exec=haseen-terminal-run $prog "
     assert_contains "haseen-$prog.desktop: hidden without $prog" "$(cat "$entry")" "TryExec=$prog"
     assert_eq "haseen-$prog.desktop: declares what the vendor list gives it" \
-        "$(vendor_mimes "haseen-$prog.desktop")" \
+        "$(vendor_mimes_naming "haseen-$prog.desktop")" \
         "$(sed -n 's/^MimeType=//p' "$entry" | tr ';' '\n' | sed '/^$/d' | sort)"
 done
 
@@ -187,6 +194,9 @@ assert_contains "image: the widened set" "$OUTPUT" "image/jxl"
 capture haseen setup default files flea --dry-run
 all+="$OUTPUT"
 assert_contains "files: flea by desktop id" "$OUTPUT" "DRYRUN: xdg-mime default com.thisisgm.flea.desktop inode/directory"
+capture haseen setup default files strata --dry-run
+all+="$OUTPUT"
+assert_contains "files: strata by desktop id (plan 285)" "$OUTPUT" "DRYRUN: xdg-mime default io.github.lgse.Strata.desktop inode/directory"
 # haseen's yazi entry wins over yazi's own once installed.
 mkdir -p "$HASEEN_SYSROOT/usr/local/share/applications"
 : >"$HASEEN_SYSROOT/usr/share/applications/yazi.desktop"

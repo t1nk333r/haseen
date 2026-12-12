@@ -145,6 +145,43 @@ rm "$CONFIG/xdg-desktop-portal/portals.conf"
 capture haseen seed user
 assert_eq "without one, the seed lands again" "yes" "$([[ -f $CONFIG/xdg-desktop-portal/hyprland-portals.conf ]] && echo yes)"
 
+# --- Strata as the file chooser (plan 285) -----------------------------------
+# Where the strata package is installed, the portal seed runs Strata's own
+# installer after seeding the portal file, never before it: on an empty
+# directory Strata would copy the hyprland package's file, without the
+# keyring. An answer Strata already has stays. pacman is stubbed, so only the
+# fixture's package database says whether Strata is installed.
+capture haseen seed user --dry-run
+assert_not_contains "no strata package: Strata's installer never runs" "$OUTPUT" "strata --install-portal"
+strata_sys="$SANDBOX/sys-strata"
+mkdir -p "$strata_sys"
+cp -a "$HASEEN_SYSROOT/." "$strata_sys/"
+mkdir -p "$strata_sys/var/lib/pacman/local/strata-1.3.1-1"
+stub strata 'if [ -f "$XDG_CONFIG_HOME/xdg-desktop-portal/hyprland-portals.conf" ]; then s=after; else s=before; fi; echo "strata $* $s" >>"$HOME/strata.log"'
+capture env HASEEN_SYSROOT="$strata_sys" haseen seed user --dry-run
+assert_contains "with Strata: the dry run names its installer" "$OUTPUT" "DRYRUN: strata --install-portal"
+assert_eq "and runs nothing" "no" "$([[ -e $HOME/strata.log ]] && echo yes || echo no)"
+rm "$CONFIG/xdg-desktop-portal/hyprland-portals.conf"
+capture env HASEEN_SYSROOT="$strata_sys" haseen seed user
+assert_status "with Strata: the seeds succeed" 0 "$STATUS"
+assert_eq "Strata's installer runs once, after the portal file is seeded" "strata --install-portal after" "$(cat "$HOME/strata.log")"
+assert_eq "the seeded portal file is still the shipped default" "" "$(diff "$REPO/share/haseen/default/xdg-desktop-portal/hyprland-portals.conf" "$CONFIG/xdg-desktop-portal/hyprland-portals.conf")"
+rm "$HOME/strata.log"
+mkdir -p "$CONFIG/strata"
+echo 0 >"$CONFIG/strata/portal-opt-in-v1"
+capture env HASEEN_SYSROOT="$strata_sys" haseen seed user --dry-run
+assert_not_contains "an answer to Strata's own offer stays" "$OUTPUT" "strata --install-portal"
+rm "$CONFIG/strata/portal-opt-in-v1"
+mkdir -p "$HOME/.local/share/strata/portal-install"
+: >"$HOME/.local/share/strata/portal-install/state.toml"
+capture env HASEEN_SYSROOT="$strata_sys" haseen seed user --dry-run
+assert_not_contains "a Strata portal already set up is left alone" "$OUTPUT" "strata --install-portal"
+rm -r "$HOME/.local/share/strata"
+stub strata 'exit 1'
+capture env HASEEN_SYSROOT="$strata_sys" haseen seed user
+assert_status "a failing Strata installer does not fail the seeds" 0 "$STATUS"
+assert_contains "it names the command to run" "$OUTPUT" "Strata was not made the file chooser; run: strata --install-portal"
+
 # --- screen sharing: xdph.conf and the picker wrapper (plan 255) -------------
 # xdph.conf names haseen-share-picker, never the preview picker itself: the
 # seeded file is the user's for good, and must not name a binary that a

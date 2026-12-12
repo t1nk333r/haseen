@@ -3,7 +3,7 @@
 # (Omarchy binds SUPER + SHIFT + F to it). Adapted from Omarchy
 # bin/omarchy-launch-nautilus (MIT, Copyright (c) David Heinemeier Hansson):
 # haseen installs no Nautilus; its file manager is the inode/directory
-# handler (haseen setup default files: haseen-yazi.desktop or flea), started
+# handler (haseen setup default files: Strata, haseen-yazi.desktop or flea), started
 # through its desktop entry with gtk-launch, and through uwsm-app only in a
 # uwsm session; a Nautilus set as that handler works the same way (plan 093).
 # DRY_RUN=true prints the launch instead.

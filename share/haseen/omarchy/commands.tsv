@@ -354,8 +354,8 @@ omarchy-launch-config-editor	shim	haseen-config-edit	opens a config file in your
 omarchy-launch-discord-community	port	-	opens the Omarchy Discord invite in Discord or as a web app
 omarchy-launch-docker-tui	port	-	runs lazydocker, through polkit when the Docker socket needs root
 omarchy-launch-editor	port	-	opens a file in $EDITOR, in a terminal window for terminal editors
-omarchy-launch-files	translate	-	opens your home folder in the folder handler, as omarchy-launch-nautilus
-omarchy-launch-files-cwd	translate	-	opens the focused terminal's folder in the folder handler, as omarchy-launch-nautilus-cwd
+omarchy-launch-files	translate	-	opens your home folder in Strata, or in the folder handler without it, as omarchy-launch-nautilus
+omarchy-launch-files-cwd	translate	-	opens the focused terminal's folder in Strata, or in the folder handler without it, as omarchy-launch-nautilus-cwd
 omarchy-launch-floating-terminal-with-presentation	translate	haseen-config-terminal	runs a command in haseen's floating terminal
 omarchy-launch-manual	refuse	haseen keybinds (SUPER + F1) and haseen --help	It opens Omarchy's online manual, which describes Omarchy rather than haseen.
 omarchy-launch-nautilus	port	-	opens your home folder in the folder handler
