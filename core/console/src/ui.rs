@@ -99,6 +99,14 @@ fn percent(used: u64, total: u64) -> u64 {
         .unwrap_or(0)
 }
 
+/// A load average as a share of the CPUs, rounded; more than full is 100.
+fn load_percent(load: f64, cpus: u64) -> u64 {
+    if cpus == 0 || !load.is_finite() || load <= 0.0 {
+        return 0;
+    }
+    ((load / cpus as f64) * 100.0).round().min(100.0) as u64
+}
+
 /// A thin usage bar: an SVG, because the policy allows no inline style.
 fn bar(pct: u64) -> String {
     let pct = pct.min(100);
@@ -630,21 +638,36 @@ pub fn overview(
                     "Disk",
                     &format!("{p}%"),
                     &bar(p),
-                    &format!("{} free", bytes(fr)),
+                    &format!("{} free of {} on /", bytes(fr), bytes(t)),
                 )
             }
             _ => String::new(),
         };
-        format!(
-            r#"<section class="stats" aria-label="This machine now">{}{}{mem}{disk}</section>"#,
-            stat("clock", "Up", &up, "", "since the last boot"),
-            stat(
+        // The bar is the last minute's load as a share of the CPUs: 16
+        // programs wanting a 16-CPU machine fill it.
+        let load = match u("cpus") {
+            Some(cpus) => stat(
+                "gauge",
+                "Load",
+                &format!("{:.2}", l(0)),
+                &bar(load_percent(l(0), cpus)),
+                &format!(
+                    "of {cpus} {} · {:.2} over 15 min",
+                    if cpus == 1 { "core" } else { "cores" },
+                    l(2)
+                ),
+            ),
+            None => stat(
                 "gauge",
                 "Load",
                 &format!("{:.2}", l(0)),
                 "",
-                &format!("{:.2} · {:.2} (5, 15 min)", l(1), l(2))
+                &format!("{:.2} · {:.2} (5, 15 min)", l(1), l(2)),
             ),
+        };
+        format!(
+            r#"<section class="stats" aria-label="This machine now">{}{load}{mem}{disk}</section>"#,
+            stat("clock", "Up", &up, "", "since the last boot"),
         )
     };
     let machine = {
@@ -1823,6 +1846,41 @@ mod tests {
         assert_eq!(percent(1, 3), 33);
         assert_eq!(percent(0, 0), 0);
         assert!(bar(150).contains(r#"width="100""#));
+        assert_eq!(load_percent(1.38, 16), 9);
+        assert_eq!(load_percent(40.0, 16), 100);
+        assert_eq!(load_percent(0.5, 0), 0);
+        assert_eq!(load_percent(f64::NAN, 4), 0);
+    }
+
+    #[test]
+    fn the_load_and_disk_cards_say_what_they_measure() {
+        let s = site();
+        let f = Frame {
+            host: "luna",
+            site: &s,
+            read_only: false,
+            doors: Doors::default(),
+            pending: None,
+        };
+        let system = json!({
+            "load": [1.38, 1.08, 1.30],
+            "cpus": 16,
+            "disk_total": 2_000_000_000_000_u64,
+            "disk_free": 243_000_000_000_u64,
+        });
+        let page = overview(&f, Err("x"), &system, &json!({}), Err("x"));
+        assert!(page.contains("of 16 cores · 1.30 over 15 min"));
+        assert!(page.contains(r#"aria-label="9%""#), "the load's bar");
+        assert!(page.contains("226 GiB free of 1.8 TiB on /"));
+        // Without a CPU count the card still shows the three averages.
+        let page = overview(
+            &f,
+            Err("x"),
+            &json!({ "load": [1.0, 2.0, 3.0] }),
+            &json!({}),
+            Err("x"),
+        );
+        assert!(page.contains("2.00 · 3.00 (5, 15 min)"));
     }
 
     #[test]

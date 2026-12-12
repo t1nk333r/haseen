@@ -249,6 +249,13 @@ pub fn system_info() -> serde_json::Value {
             .unwrap_or((si.freeram as u64 + si.bufferram as u64) * unit)
             .into();
     }
+    // The load average counts the programs running or waiting to run, so it
+    // only means something beside the number of CPUs that run them.
+    // SAFETY: sysconf takes no pointers.
+    let cpus = unsafe { libc::sysconf(libc::_SC_NPROCESSORS_ONLN) };
+    if cpus > 0 {
+        out["cpus"] = (cpus as u64).into();
+    }
     // SAFETY: an all-zero statvfs is a valid value to overwrite; the path is
     // a NUL-terminated literal.
     let mut vfs: libc::statvfs = unsafe { std::mem::zeroed() };
