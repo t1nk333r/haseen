@@ -80,7 +80,7 @@ fn helper_answers_known_verbs_and_refuses_the_rest() {
 
     let status = console::client::call(&sock, "status", json!({})).unwrap();
     assert_eq!(status["claimed"], false);
-    assert_eq!(status["verbs"].as_array().unwrap().len(), 25);
+    assert_eq!(status["verbs"].as_array().unwrap().len(), 29);
     assert_eq!(status["verbs"][0], "status");
     assert_eq!(
         status["doors"],
@@ -1398,6 +1398,20 @@ exit 0
         ),
     );
     script("smbd", String::from("exit 0\n"));
+    // pacman -Qo: the package that owns a path.
+    script(
+        "pacman",
+        String::from("[ \"$1\" = -Qo ] && echo \"$2 is owned by claude-code 2.1.341-1\"\n"),
+    );
+    // curl --config -: the key must come on its input, never in an argument.
+    script(
+        "curl",
+        format!(
+            r#"cfg=$(cat); printf '%s\n' "$cfg" >'{r}/curl-config'
+case "$cfg" in *'Bearer sk-good-key'*) printf '{{"data":[{{"id":"claude-opus"}},{{"id":"gpt-5"}}]}}' ;; *) echo 'curl: (22) The requested URL returned error: 401' >&2; exit 22 ;; esac
+"#
+        ),
+    );
     // testparm loads smb.conf and the file it includes; a share on
     // /srv/refused is a configuration it refuses.
     script(
@@ -2228,4 +2242,159 @@ fn variables_by_scope() {
     let log = call("audit.tail", json!({ "n": 200 })).unwrap().to_string();
     assert!(log.contains("TOKEN set for caddy.service"));
     assert!(!log.contains("s3cret"), "a value is never logged");
+}
+
+#[test]
+fn ai_tools_on_cpa() {
+    let dir = scratch("cpa");
+    let root = dir.join("root");
+    let bin = fake_tools(&root);
+    for d in ["etc/cpa", "usr/bin"] {
+        std::fs::create_dir_all(root.join(d)).unwrap();
+    }
+    std::fs::write(root.join("usr/bin/claude"), "").unwrap();
+    std::fs::write(root.join("etc/group"), "ai:x:977:alice,bob\n").unwrap();
+    let (_h, sock) = helper_on_tree(&dir, &root, &bin);
+    let call = |verb: &str, args: Value| console::client::call(&sock, verb, args);
+    let calls = || std::fs::read_to_string(root.join("calls.log")).unwrap_or_default();
+
+    let st = call("cpa.status", json!({})).unwrap();
+    assert_eq!(st["ready"], true);
+    assert_eq!(st["key_set"], false);
+    assert_eq!(st["members"], json!(["alice", "bob"]));
+    let claude = st["harnesses"][0].clone();
+    assert_eq!(claude["installed"], true);
+    assert_eq!(
+        claude["package"], "claude-code 2.1.341-1",
+        "from pacman, never by running it"
+    );
+    assert_eq!(claude["on_cpa"], false);
+    assert_eq!(st["harnesses"][1]["installed"], false, "no codex here");
+
+    assert!(call("cpa.set", json!({ "base_url": "cpa.lan" })).is_err());
+    assert!(
+        call(
+            "cpa.repair",
+            json!({ "harness": "claude-code", "on": true })
+        )
+        .is_err(),
+        "no address yet"
+    );
+    let r = call(
+        "cpa.set",
+        json!({ "base_url": "http://cpa.lan:8317", "key": "sk-good-key" }),
+    )
+    .unwrap();
+    assert_eq!(r["summary"], "CPA base URL and key set");
+    use std::os::unix::fs::PermissionsExt;
+    assert_eq!(
+        std::fs::metadata(root.join("etc/cpa/key"))
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777,
+        0o640
+    );
+    let r = call("cpa.set", json!({ "base_url": "http://cpa.lan:8317" })).unwrap();
+    assert_eq!(r["changed"], false, "no key keeps the key");
+
+    // Test: the key on curl's input, as a dynamic user.
+    let t = call("cpa.test", json!({})).unwrap();
+    assert_eq!(t["count"], 2);
+    assert_eq!(t["models"], json!(["claude-opus", "gpt-5"]));
+    assert!(
+        calls().contains("--property=DynamicUser=yes"),
+        "{}",
+        calls()
+    );
+    assert!(
+        !calls().contains("sk-good-key"),
+        "the key is never an argument"
+    );
+    assert!(std::fs::read_to_string(root.join("curl-config"))
+        .unwrap()
+        .contains("url = \"http://cpa.lan:8317/v1/models\""));
+    call(
+        "cpa.set",
+        json!({ "base_url": "http://cpa.lan:8317", "key": "sk-wrong-key" }),
+    )
+    .unwrap();
+    let e = call("cpa.test", json!({})).unwrap_err();
+    assert!(e.contains("401"), "{e}");
+    call(
+        "cpa.set",
+        json!({ "base_url": "http://cpa.lan:8317", "key": "sk-good-key" }),
+    )
+    .unwrap();
+
+    // Nobody in ai: putting Claude on CPA would break every claude.
+    std::fs::write(root.join("etc/group"), "ai:x:977:\n").unwrap();
+    let e = call(
+        "cpa.repair",
+        json!({ "harness": "claude-code", "on": true }),
+    )
+    .unwrap_err();
+    assert!(e.contains("nobody can read"), "{e}");
+    std::fs::write(root.join("etc/group"), "ai:x:977:alice,bob\n").unwrap();
+    // Claude Code: a managed drop-in naming the address, the key by command.
+    let r = call(
+        "cpa.repair",
+        json!({ "harness": "claude-code", "on": true, "telemetry_off": true }),
+    )
+    .unwrap();
+    assert_eq!(
+        r["summary"],
+        "Claude Code on CPA system-wide (http://cpa.lan:8317)"
+    );
+    let dropin =
+        std::fs::read_to_string(root.join("etc/claude-code/managed-settings.d/50-haseen-cpa.json"))
+            .unwrap();
+    assert_eq!(
+        std::fs::metadata(root.join("etc/claude-code/managed-settings.d/50-haseen-cpa.json"))
+            .unwrap()
+            .permissions()
+            .mode()
+            & 0o777,
+        0o644,
+        "readable by everyone's claude"
+    );
+    let v: Value = serde_json::from_str(&dropin).unwrap();
+    assert_eq!(v["env"]["ANTHROPIC_BASE_URL"], "http://cpa.lan:8317");
+    assert_eq!(v["apiKeyHelper"], "/usr/bin/cat /etc/cpa/key");
+    assert!(!dropin.contains("sk-good-key"), "never the key itself");
+    let st = call("cpa.status", json!({})).unwrap();
+    assert_eq!(st["harnesses"][0]["on_cpa"], true);
+    assert_eq!(st["harnesses"][0]["telemetry_off"], true);
+    assert_eq!(st["key_fingerprint"].as_str().unwrap().len(), 8);
+    assert!(
+        !st.to_string().contains("sk-good-key"),
+        "the key never leaves the helper"
+    );
+    // A new address leaves it pointing elsewhere until repaired.
+    call("cpa.set", json!({ "base_url": "https://cpa.example.org" })).unwrap();
+    assert_eq!(
+        call("cpa.status", json!({})).unwrap()["harnesses"][0]["on_cpa"],
+        false
+    );
+    assert!(
+        call("cpa.repair", json!({ "harness": "codex", "on": true })).is_err(),
+        "no adapter for codex"
+    );
+    call(
+        "cpa.repair",
+        json!({ "harness": "claude-code", "on": false }),
+    )
+    .unwrap();
+    assert!(!root
+        .join("etc/claude-code/managed-settings.d/50-haseen-cpa.json")
+        .exists());
+
+    let log = call("audit.tail", json!({ "n": 200 })).unwrap().to_string();
+    assert!(log.contains("CPA base URL and key set"));
+    assert!(
+        !log.contains("sk-good-key") && !log.contains("sk-wrong-key"),
+        "a key is never logged"
+    );
+    drop(_h);
+    let _ = std::fs::remove_dir_all(&dir);
 }

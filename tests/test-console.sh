@@ -50,7 +50,8 @@ assert_dry_pure "apply" "$OUTPUT"
 assert_contains "installs the system user" "$OUTPUT" \
     "DRYRUN: sudo install -Dm0644 $HASEEN_PATH/default/sysusers.d/haseen-console.conf /etc/sysusers.d/haseen-console.conf"
 assert_contains "and creates it" "$OUTPUT" "DRYRUN: sudo systemd-sysusers /etc/sysusers.d/haseen-console.conf"
-assert_contains "it makes the folders the helper writes into" "$OUTPUT" "DRYRUN: sudo install -d -m 0755 /etc/samba /etc/environment.d"
+assert_contains "it makes the folders the helper writes into" "$OUTPUT" "DRYRUN: sudo install -d -m 0755 /etc/samba /etc/environment.d /etc/claude-code/managed-settings.d"
+assert_contains "and CPA's, the ai group's" "$OUTPUT" "DRYRUN: sudo install -d -m 2750 -o root -g ai /etc/cpa"
 assert_contains "every service reads its variables through one drop-in" "$OUTPUT" "/systemd/system/service.d/10-haseen-console-env.conf /etc/systemd/system/service.d/10-haseen-console-env.conf"
 assert_contains "named after the unit, optional" "$(cat "$REPO/share/haseen/systemd/system/service.d/10-haseen-console-env.conf")" "EnvironmentFile=-/etc/haseen/console/env/%n.env"
 
@@ -341,6 +342,7 @@ assert_contains "its credentials removed" "$OUTPUT" "/etc/haseen/console/newt.en
 assert_not_contains "no prompt about the resource" "$OUTPUT" "Is the Pangolin resource removed?"
 DRY_RUN=true console_layer remove
 assert_contains "removing the layer removes the connector too" "$OUTPUT" "DRYRUN: sudo systemctl disable --now haseen-console-newt.service"
+assert_contains "and Claude Code's CPA drop-in" "$OUTPUT" "DRYRUN: sudo rm -f /etc/claude-code/managed-settings.d/50-haseen-cpa.json"
 rm -f "$root/etc/systemd/system/haseen-console-newt.service"
 unit="$(cat "$REPO/share/haseen/systemd/system/haseen-console-newt.service")"
 assert_contains "newt holds no capability" "$unit" $'\nCapabilityBoundingSet=\n'
@@ -426,7 +428,7 @@ for line in "NoNewPrivileges=yes" "ProtectSystem=strict" "PrivateNetwork=yes" \
 done
 assert_not_contains "the helper has no User= (root)" "$helper_unit" "User="
 assert_eq "it writes its own directory, SSH's drop-ins, Samba's folder and the variables' files, nothing else" \
-    $'ReadWritePaths=/etc/haseen/console\nReadWritePaths=-/etc/ssh/sshd_config.d\nReadWritePaths=-/etc/samba\nReadWritePaths=-/etc/profile.d -/etc/environment.d -/etc/environment' "$(grep '^ReadWritePaths=' <<<"$helper_unit")"
+    $'ReadWritePaths=/etc/haseen/console\nReadWritePaths=-/etc/ssh/sshd_config.d\nReadWritePaths=-/etc/samba\nReadWritePaths=-/etc/profile.d -/etc/environment.d -/etc/environment\nReadWritePaths=-/etc/cpa -/etc/claude-code/managed-settings.d' "$(grep '^ReadWritePaths=' <<<"$helper_unit")"
 assert_contains "it reads home only to show key fingerprints" "$helper_unit" $'\n'"ProtectHome=read-only"$'\n'
 assert_not_contains "and never writes it" "$helper_unit" "ProtectHome=no"
 for line in "User=haseen-console" "IPAddressAllow=localhost" "IPAddressDeny=any" "CapabilityBoundingSet=" \
@@ -532,8 +534,8 @@ VERSION="$(cat "$HASEEN_PATH/VERSION")"
 capture env HASEEN_VERSION="$VERSION" cargo test --locked --quiet --manifest-path "$CRATE/Cargo.toml"
 assert_status "cargo test --locked passes" 0 "$STATUS"
 assert_not_contains "no failed Rust test" "$OUTPUT" "FAILED"
-assert_contains "the unit tests ran" "$OUTPUT" "test result: ok. 86 passed; 0 failed"
-assert_contains "the binaries' tests ran" "$OUTPUT" "test result: ok. 19 passed; 0 failed"
+assert_contains "the unit tests ran" "$OUTPUT" "test result: ok. 89 passed; 0 failed"
+assert_contains "the binaries' tests ran" "$OUTPUT" "test result: ok. 20 passed; 0 failed"
 if cargo clippy --version >/dev/null 2>&1; then
     capture cargo clippy --locked --quiet --all-targets --manifest-path "$CRATE/Cargo.toml" -- -D warnings
     assert_status "clippy finds nothing" 0 "$STATUS"

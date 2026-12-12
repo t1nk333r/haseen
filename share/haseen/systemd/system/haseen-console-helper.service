@@ -30,6 +30,9 @@ ReadWritePaths=-/etc/samba
 # service reads through the layer's service.d drop-in: no unit file is
 # writable here.
 ReadWritePaths=-/etc/profile.d -/etc/environment.d -/etc/environment
+# AI harnesses on CPA (plan 279): CPA's address and key, and Claude Code's
+# managed-settings drop-in.
+ReadWritePaths=-/etc/cpa -/etc/claude-code/managed-settings.d
 UMask=0077
 # One capability: reading each user's ~/.ssh/authorized_keys, in homes
 # that are 0700, for the SSH page's fingerprints (plan 276 review, finding

@@ -481,6 +481,12 @@ fn fingerprint(sys: &Sys, v: &str) -> String {
         .collect()
 }
 
+/// The same keyed fingerprint, for another secret the page must not show
+/// (the CPA key, plan 279).
+pub fn keyed_fingerprint(sys: &Sys, v: &str) -> String {
+    fingerprint(sys, v)
+}
+
 fn fingerprint_key(sys: &Sys) -> [u8; 32] {
     let p = sys.state_dir.join("env-fingerprint.key");
     if let Ok(b) = std::fs::read(&p) {

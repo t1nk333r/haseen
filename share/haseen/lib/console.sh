@@ -37,7 +37,11 @@ CONSOLE_MISSING_HINT="its binaries are not built and no release this tree pins c
 # finds its folder there, already writable to the running helper. Nothing
 # creates /etc/environment.d, which systemd reads for the graphical
 # session's variables (plan 278).
-CONSOLE_ETC_DIRS=(/etc/samba /etc/environment.d)
+CONSOLE_ETC_DIRS=(/etc/samba /etc/environment.d /etc/claude-code/managed-settings.d)
+# CPA's address and key (plan 279): setgid root:ai, so the key the helper
+# writes is the ai group's without the helper changing any owner.
+CONSOLE_CPA_DIR=/etc/cpa
+CONSOLE_CLAUDE_DROPIN=/etc/claude-code/managed-settings.d/50-haseen-cpa.json
 # Every service reads its variables from the console, when it has any,
 # through one top-level drop-in (plan 278): the helper writes only
 # /etc/haseen/console/env/<unit>.env, never a unit file.

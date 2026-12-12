@@ -499,7 +499,7 @@ async fn helper(state: &State, verb: &'static str, args: Value) -> Result<Value,
     // A change waits for its commands; everything else answers at once.
     let wait = if verb == "ssh.set" || verb.starts_with("change.") {
         Duration::from_secs(120)
-    } else if verb.starts_with("samba.") || verb.starts_with("env.") {
+    } else if verb.starts_with("samba.") || verb.starts_with("env.") || verb.starts_with("cpa.") {
         // Samba's tools run in units of their own (plan 277); a variable
         // may restart a service (plan 278).
         Duration::from_secs(60)
@@ -698,7 +698,7 @@ fn open_doors(state: &State) -> ui::Doors {
 async fn page(req: &Request<Incoming>, path: &str, cx: &Ctx<'_>) -> Res {
     if !matches!(
         path,
-        "/" | "/ssh" | "/samba" | "/env" | "/activity" | "/security" | "/signin"
+        "/" | "/ssh" | "/samba" | "/env" | "/cpa" | "/activity" | "/security" | "/signin"
     ) {
         return respond(404, "text/plain; charset=utf-8", "not found\n");
     }
@@ -768,6 +768,10 @@ async fn page(req: &Request<Incoming>, path: &str, cx: &Ctx<'_>) -> Res {
         "/env" => {
             let st = helper(cx.state, "env.status", json!({})).await;
             html(ui::env(&frame, st.as_ref().map_err(String::as_str)))
+        }
+        "/cpa" => {
+            let st = helper(cx.state, "cpa.status", json!({})).await;
+            html(ui::cpa(&frame, st.as_ref().map_err(String::as_str)))
         }
         "/activity" => {
             let audit = helper(cx.state, "audit.tail", json!({ "n": 200 })).await;
@@ -909,6 +913,26 @@ async fn api_route(req: Request<Incoming>, path: &str, cx: &Ctx<'_>) -> Res {
                 _ => api_error(400, "running and at_boot are true or false"),
             }
         }
+        "/api/cpa/set" => {
+            let key = text(&call.body, "key");
+            let mut args = json!({ "base_url": text(&call.body, "base_url") });
+            if !key.is_empty() {
+                args["key"] = key.into();
+            }
+            cpa_write(cx, &call, "cpa.set", args).await
+        }
+        "/api/cpa/repair" => match call.body["on"].as_bool() {
+            Some(on) => {
+                let args = json!({
+                    "harness": text(&call.body, "harness"),
+                    "on": on,
+                    "telemetry_off": call.body["telemetry_off"].as_bool().unwrap_or(false),
+                });
+                cpa_write(cx, &call, "cpa.repair", args).await
+            }
+            None => api_error(400, "on is true or false"),
+        },
+        "/api/cpa/test" => cpa_write(cx, &call, "cpa.test", json!({})).await,
         "/api/env/set" => env_change(cx, call, true).await,
         "/api/env/remove" => env_change(cx, call, false).await,
         "/api/change/confirm" => change(cx, call, "change.confirm").await,
@@ -1477,6 +1501,18 @@ async fn env_change(cx: &Ctx<'_>, call: Call, set: bool) -> Res {
         args["secret"] = b["secret"].as_bool().unwrap_or(false).into();
     }
     let verb = if set { "env.set" } else { "env.remove" };
+    match helper(cx.state, verb, args).await {
+        Ok(v) => api(200, v),
+        Err(why) => api_error(400, &why),
+    }
+}
+
+/// CPA (plan 279): a session that may write, for every call, the test too,
+/// since it uses the key.
+async fn cpa_write(cx: &Ctx<'_>, call: &Call, verb: &'static str, args: Value) -> Res {
+    if let Err(res) = writer(call) {
+        return res;
+    }
     match helper(cx.state, verb, args).await {
         Ok(v) => api(200, v),
         Err(why) => api_error(400, &why),

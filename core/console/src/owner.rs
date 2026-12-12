@@ -198,6 +198,12 @@ fn check_new(p: &NewPasskey) -> Result<(), String> {
 /// Writes `data` to `path` whole or not at all: a temporary file beside it,
 /// synced, renamed over it, and the directory synced. 0600.
 pub fn write_atomic(path: &Path, data: &[u8]) -> io::Result<()> {
+    write_atomic_mode(path, data, 0o600)
+}
+
+/// The same, the file's final mode set before it takes the name: no reader
+/// ever finds it at another mode (plan 279's review, finding 9).
+pub fn write_atomic_mode(path: &Path, data: &[u8], mode: u32) -> io::Result<()> {
     let dir = path
         .parent()
         .ok_or_else(|| io::Error::other("no directory"))?;
@@ -217,7 +223,7 @@ pub fn write_atomic(path: &Path, data: &[u8]) -> io::Result<()> {
             .custom_flags(libc::O_NOFOLLOW)
             .mode(0o600)
             .open(&tmp)?;
-        f.set_permissions(std::fs::Permissions::from_mode(0o600))?;
+        f.set_permissions(std::fs::Permissions::from_mode(mode))?;
         f.write_all(data)?;
         f.sync_all()?;
         std::fs::rename(&tmp, path)?;
