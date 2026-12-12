@@ -304,6 +304,47 @@ for bad in console-box.example.org:0 console-box.example.org:99999 console-box.e
 done
 door pangolin --name console-box.example.org --user-id u --overlay nope
 assert_status "an overlay that is not a range" 1 "$STATUS"
+# The connector (plan 280): newt as this machine's service, its secret on
+# standard input, its private resource a blueprint.
+connector=(pangolin --name console-box.example.org --user-id u_owner --connector
+    --endpoint https://pangolin.example.org --site-id abc123 --grant owner@example.org)
+door "${connector[@]}" <<<"s3cretSiteKey9"
+assert_status "the connector installs (dry run)" 0 "$STATUS"
+assert_contains "newt comes from the AUR, the last resort" "$OUTPUT" "newt-bin"
+assert_contains "its credentials file is made 0600 before it is written" "$OUTPUT" "DRYRUN: sudo install -D -m 0600 /dev/null /etc/haseen/console/newt.env"
+assert_contains "the site and server" "$OUTPUT" "| NEWT_ID=abc123"
+assert_contains "the server, without a trailing slash" "$OUTPUT" "| PANGOLIN_ENDPOINT=https://pangolin.example.org"
+assert_not_contains "the secret is never printed" "$OUTPUT" "s3cretSiteKey9"
+assert_contains "the resource's name" "$OUTPUT" '|     full-domain: "console-box.example.org"'
+assert_contains "granted to the owner" "$OUTPUT" '|       - "owner@example.org"'
+assert_contains "its target the door's listener" "$OUTPUT" "|     destination-port: 8744"
+assert_contains "the unit runs the resolved newt" "$OUTPUT" '| ExecStart="/usr/bin/newt"'
+assert_contains "as a dynamic user" "$OUTPUT" "| DynamicUser=yes"
+assert_contains "and starts it" "$OUTPUT" "DRYRUN: sudo systemctl restart haseen-console-newt.service"
+assert_not_contains "nothing to make by hand" "$OUTPUT" "make a private HTTPS resource"
+door "${connector[@]}" <<<"short"
+assert_status "a secret that is not one is refused" 1 "$STATUS"
+assert_not_contains "before anything is written" "$OUTPUT" "DRYRUN: write"
+for bad in "--endpoint http://pangolin.example.org" "--endpoint https://x/../y" "--site-id a-b" "--grant owner" '--grant a"b@example.org'; do
+    read -r flag value <<<"$bad"
+    door "${connector[@]}" "$flag" "$value" <<<"s3cretSiteKey9"
+    assert_status "$bad is refused" 1 "$STATUS"
+done
+# --off with haseen's connector: newt stops first, so no prompt is needed,
+# even when the door itself was closed already.
+mkdir -p "$root/etc/systemd/system"
+: >"$root/etc/systemd/system/haseen-console-newt.service"
+door pangolin --off </dev/null
+assert_status "the connector goes with --off" 0 "$STATUS"
+assert_contains "stopped first" "$OUTPUT" "DRYRUN: sudo systemctl disable --now haseen-console-newt.service"
+assert_contains "its credentials removed" "$OUTPUT" "/etc/haseen/console/newt.env"
+assert_not_contains "no prompt about the resource" "$OUTPUT" "Is the Pangolin resource removed?"
+DRY_RUN=true console_layer remove
+assert_contains "removing the layer removes the connector too" "$OUTPUT" "DRYRUN: sudo systemctl disable --now haseen-console-newt.service"
+rm -f "$root/etc/systemd/system/haseen-console-newt.service"
+unit="$(cat "$REPO/share/haseen/systemd/system/haseen-console-newt.service")"
+assert_contains "newt holds no capability" "$unit" $'\nCapabilityBoundingSet=\n'
+assert_contains "and reads its blueprint as a credential" "$unit" "LoadCredential=blueprint.yaml:/etc/haseen/console/pangolin-blueprint.yaml"
 door sideways
 assert_status "an unknown door is a usage error" 2 "$STATUS"
 
