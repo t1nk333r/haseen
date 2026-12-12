@@ -12,7 +12,8 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 const USAGE: &str = "usage: haseen-console-helper [--allow-user NAME]... [--allow-uid UID]... \
-[--claimer-uid UID]... [--state-dir DIR] [--config-dir DIR] [--socket PATH] | --version";
+[--claimer-uid UID]... [--state-dir DIR] [--config-dir DIR] [--socket PATH] [--root DIR --bin-dir DIR] \
+| --undo ID [--state-dir DIR] | --version";
 
 fn main() -> ExitCode {
     let mut allowed = Vec::new();
@@ -20,12 +21,24 @@ fn main() -> ExitCode {
     let mut state_dir = PathBuf::from("/var/lib/haseen-console");
     let mut config_dir = PathBuf::from("/etc/haseen/console");
     let mut socket: Option<PathBuf> = None;
+    let mut undo: Option<String> = None;
+    let mut root = PathBuf::new();
+    let mut bin = PathBuf::from("/usr/bin");
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         let mut value = |name: &str| args.next().ok_or_else(|| format!("{name} needs a value"));
         let step = match arg.as_str() {
             "--version" | "-version" => {
                 println!("{}", console::VERSION);
+                return ExitCode::SUCCESS;
+            }
+            // The SSH drop-in for the default settings, for the test that it
+            // is `haseen setup sshd`'s bytes (lib/sshd.sh).
+            "--sshd-dropin" => {
+                print!(
+                    "{}",
+                    console::ssh::render(&console::ssh::Want::default_settings())
+                );
                 return ExitCode::SUCCESS;
             }
             "--allow-user" => value("--allow-user").and_then(|n| {
@@ -48,12 +61,30 @@ fn main() -> ExitCode {
             "--state-dir" => value("--state-dir").map(|v| state_dir = v.into()),
             "--config-dir" => value("--config-dir").map(|v| config_dir = v.into()),
             "--socket" => value("--socket").map(|v| socket = Some(v.into())),
+            // The rollback timer's run: undo one change, then exit.
+            "--undo" => value("--undo").map(|v| undo = Some(v)),
+            // Tests only: the unit never passes them, so a real helper
+            // changes the real system with the real tools.
+            "--root" => value("--root").map(|v| root = v.into()),
+            "--bin-dir" => value("--bin-dir").map(|v| bin = v.into()),
             _ => Err(USAGE.to_string()),
         };
         if let Err(e) = step {
             eprintln!("haseen-console-helper: {e}");
             return ExitCode::from(2);
         }
+    }
+    if let Some(id) = undo {
+        let mut helper = Helper::new(allowed, state_dir, config_dir);
+        helper.sys.root = root;
+        helper.sys.bin = bin;
+        return match helper.undo(&id) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("haseen-console-helper: undo {id}: {e}");
+                ExitCode::FAILURE
+            }
+        };
     }
     let listener = match socket {
         Some(path) => {
@@ -83,6 +114,8 @@ fn main() -> ExitCode {
     }
     let mut helper = Helper::new(allowed, state_dir, config_dir);
     helper.claimer_uids = claimers;
+    helper.sys.root = root;
+    helper.sys.bin = bin;
     let helper = std::sync::Arc::new(helper);
     match helper.serve(&listener) {
         Ok(()) => ExitCode::SUCCESS,

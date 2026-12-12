@@ -686,7 +686,7 @@ fn open_doors(state: &State) -> ui::Doors {
 }
 
 async fn page(req: &Request<Incoming>, path: &str, cx: &Ctx<'_>) -> Res {
-    if !matches!(path, "/" | "/activity" | "/security" | "/signin") {
+    if !matches!(path, "/" | "/ssh" | "/activity" | "/security" | "/signin") {
         return respond(404, "text/plain; charset=utf-8", "not found\n");
     }
     let status = helper(cx.state, "status", json!({})).await;
@@ -726,13 +726,28 @@ async fn page(req: &Request<Incoming>, path: &str, cx: &Ctx<'_>) -> Res {
         None if path == "/" => return html(ui::login(&host, &cx.site, here)),
         None => return redirect("/"),
     };
+    let pending = status.as_ref().ok().and_then(|s| {
+        let p = &s["pending"];
+        Some(ui::PendingView {
+            id: p["id"].as_str()?.to_string(),
+            summary: p["summary"].as_str()?.to_string(),
+            left: p["expires"]
+                .as_u64()?
+                .saturating_sub(console::sys::unix_now()),
+        })
+    });
     let frame = Frame {
         host: &host,
         site: &cx.site,
         read_only,
         doors: open_doors(cx.state),
+        pending,
     };
     match path {
+        "/ssh" => {
+            let st = helper(cx.state, "ssh.status", json!({})).await;
+            html(ui::ssh(&frame, st.as_ref().map_err(String::as_str)))
+        }
         "/activity" => {
             let audit = helper(cx.state, "audit.tail", json!({ "n": 200 })).await;
             html(ui::activity(&frame, audit.as_ref().map_err(String::as_str)))
@@ -836,6 +851,9 @@ async fn api_route(req: Request<Incoming>, path: &str, cx: &Ctx<'_>) -> Res {
         "/api/passkeys/begin" => passkey_begin(cx, call).await,
         "/api/passkeys/finish" => passkey_finish(cx, call).await,
         "/api/passkeys/remove" => passkey_remove(cx, call).await,
+        "/api/ssh/set" => ssh_set(cx, call).await,
+        "/api/change/confirm" => change(cx, call, "change.confirm").await,
+        "/api/change/revert" => change(cx, call, "change.revert").await,
         "/api/logout" => logout(cx, call).await,
         "/api/logout-all" => logout_all(cx, call).await,
         _ => api_error(404, "no such call"),
@@ -1271,4 +1289,49 @@ async fn logout_all(cx: &Ctx<'_>, call: Call) -> Res {
         api(200, json!({ "ok": true })),
         &web::clear_cookie(&cx.site),
     )
+}
+
+/// SSH brought to the page's settings (plan 276). The helper checks them
+/// again, writes, asks sshd, applies and arms the rollback.
+async fn ssh_set(cx: &Ctx<'_>, call: Call) -> Res {
+    if let Err(res) = writer(&call) {
+        return res;
+    }
+    let b = &call.body;
+    let (Some(running), Some(at_boot), Some(passwords)) = (
+        b["running"].as_bool(),
+        b["at_boot"].as_bool(),
+        b["passwords"].as_bool(),
+    ) else {
+        return api_error(400, "running, at_boot and passwords are true or false");
+    };
+    let Some(port) = b["port"].as_u64().filter(|p| (1..=65535).contains(p)) else {
+        return api_error(400, "the port must be 1 to 65535");
+    };
+    let args = json!({
+        "running": running,
+        "at_boot": at_boot,
+        "port": port,
+        "passwords": passwords,
+        "root_login": text(b, "root_login"),
+    });
+    match helper(cx.state, "ssh.set", args).await {
+        Ok(v) => api(200, v),
+        Err(why) => api_error(400, &why),
+    }
+}
+
+/// Keeps or undoes the change waiting for its confirmation.
+async fn change(cx: &Ctx<'_>, call: Call, verb: &'static str) -> Res {
+    if let Err(res) = writer(&call) {
+        return res;
+    }
+    let id = text(&call.body, "id");
+    if id.is_empty() || id.len() > 32 {
+        return api_error(400, "no change named");
+    }
+    match helper(cx.state, verb, json!({ "id": id })).await {
+        Ok(v) => api(200, v),
+        Err(why) => api_error(400, &why),
+    }
 }

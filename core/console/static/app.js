@@ -211,6 +211,22 @@
       const form = document.querySelector('[data-form="add-passkey"]');
       if (form) form.hidden = true;
     },
+    async "change-confirm"(btn) {
+      try {
+        await busy(btn, () => write("/api/change/confirm", { id: btn.dataset.id }));
+        location.reload();
+      } catch (e) {
+        toast(explain(e), "no");
+      }
+    },
+    async "change-revert"(btn) {
+      try {
+        await busy(btn, () => write("/api/change/revert", { id: btn.dataset.id }));
+        location.reload();
+      } catch (e) {
+        toast(explain(e), "no");
+      }
+    },
     async "remove-passkey"(btn) {
       const label = btn.dataset.label || "this passkey";
       if (!confirm(`Remove “${label}”? It will no longer sign in.`)) return;
@@ -224,6 +240,28 @@
   };
 
   const forms = {
+    async ssh(form) {
+      const el = form.elements;
+      const settings = {
+        running: el.running.checked,
+        at_boot: el.at_boot.checked,
+        passwords: el.passwords.checked,
+        port: Number(el.port.value),
+        root_login: el.root_login.value,
+      };
+      if (!Number.isInteger(settings.port) || settings.port < 1 || settings.port > 65535) {
+        return showError(form, "The port is a number from 1 to 65535.");
+      }
+      if (!settings.running && !confirm("Turn SSH off? Nobody logs in over SSH until it is on again.")) return;
+      showError(form, "");
+      try {
+        const r = await busy(form.querySelector("button[type=submit]"), () => write("/api/ssh/set", settings));
+        if (r.changed === false) toast("Nothing to change.");
+        location.reload();
+      } catch (e) {
+        showError(form, explain(e));
+      }
+    },
     async enroll(form) {
       const code = form.elements.code.value.trim();
       const label = form.elements.label.value.trim();
@@ -318,6 +356,22 @@
   }
   paintTimes();
   setInterval(paintTimes, 30000);
+
+  // A change waiting for its confirmation counts down; at zero it has been
+  // undone, and the page shows how things are now.
+  for (const el of document.querySelectorAll("[data-countdown]")) {
+    const end = Date.now() + Number(el.dataset.countdown) * 1000;
+    const tick = () => {
+      const left = Math.max(0, Math.round((end - Date.now()) / 1000));
+      el.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+      if (left === 0) {
+        clearInterval(timer);
+        setTimeout(() => location.reload(), 1500);
+      }
+    };
+    const timer = setInterval(tick, 1000);
+    tick();
+  }
 
   if (!window.PublicKeyCredential) {
     for (const el of document.querySelectorAll('[data-action="login"], [data-form] button[type=submit]')) {

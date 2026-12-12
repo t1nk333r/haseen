@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# haseen:covers bin/haseen-setup-firewall bin/haseen-setup-sshd share/haseen/lib/firewall.sh
+# haseen:covers bin/haseen-setup-firewall bin/haseen-setup-sshd share/haseen/lib/firewall.sh share/haseen/lib/sshd.sh
 # haseen:covers share/haseen/default/firewall/** share/haseen/layers/base/lib.sh
 # haseen:covers share/haseen/lib/{packages,terminal}.sh share/haseen/layers/mobile/**
 # haseen:covers tests/fixtures/firewall-ufw/** tests/fixtures/firewall-firewalld/**
@@ -308,6 +308,8 @@ capture env HASEEN_SYSROOT="$EMPTY" haseen setup sshd --dry-run
 assert_status "sshd exit" 0 "$STATUS"
 assert_dry_pure "sshd" "$OUTPUT"
 assert_contains "sshd: the ssh profile" "$OUTPUT" "DRYRUN: sudo ufw allow 22/tcp comment haseen:ssh"
+assert_contains "sshd: the drop-in from lib/sshd.sh, keys only" "$OUTPUT" "| PasswordAuthentication no"
+assert_contains "sshd: and no root" "$OUTPUT" "| PermitRootLogin no"
 printf 'lan = ["192.0.2.0/24"]\ninterfaces = ["tailscale0"]\n' >"$XDG_CONFIG_HOME/haseen/firewall.toml"
 capture env HASEEN_SYSROOT="$EMPTY" haseen setup sshd --dry-run
 assert_contains "sshd scoped: tailscale0" "$OUTPUT" "DRYRUN: sudo ufw allow in on tailscale0 to any port 22 proto tcp comment haseen:ssh"

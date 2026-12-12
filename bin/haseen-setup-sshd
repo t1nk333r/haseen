@@ -8,12 +8,12 @@ source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/pac
 source "$HASEEN_PATH/lib/terminal.sh"
 # shellcheck source=../share/haseen/lib/firewall.sh
 source "$HASEEN_PATH/lib/firewall.sh"
+# shellcheck source=../share/haseen/lib/sshd.sh
+source "$HASEEN_PATH/lib/sshd.sh"
 
-# sshd keeps the first value it reads for a keyword, and sshd_config includes
-# sshd_config.d/*.conf in name order at its top: the drop-in sorts first, so
-# no other drop-in can turn passwords or root login back on (plan 185). Its
-# old name, 90-haseen.conf, lost to every drop-in before it.
-DROPIN=/etc/ssh/sshd_config.d/01-haseen.conf
+# The drop-in and its bytes are lib/sshd.sh's (plans 185 and 276). Its old
+# name, 90-haseen.conf, lost to every drop-in before it.
+DROPIN=$SSHD_DROPIN
 OLD_DROPIN=/etc/ssh/sshd_config.d/90-haseen.conf
 
 usage() {
@@ -42,12 +42,7 @@ fi
 firewall_load_scope
 confirm "Enable the SSH server on this machine?" || exit 1
 [[ -x $(sysroot_path /usr/bin/sshd) ]] || pkg_install openssh
-write_root_file "$DROPIN" 0644 <<'EOF'
-# Written by `haseen setup sshd`.
-PermitRootLogin no
-PasswordAuthentication no
-KbdInteractiveAuthentication no
-EOF
+sshd_dropin_text | write_root_file "$DROPIN" 0644
 [[ ! -e $(sysroot_path "$OLD_DROPIN") ]] || run_root rm -f "$OLD_DROPIN"
 run_root systemctl enable --now sshd.service
 # enable --now leaves an sshd that already runs on its old settings.

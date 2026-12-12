@@ -1,6 +1,7 @@
 # shellcheck shell=bash
 # haseen:covers core/console/** share/haseen/layers/console/** share/haseen/lib/console.sh
 # haseen:covers bin/haseen-console-* share/haseen/systemd/system/haseen-console*
+# haseen:covers share/haseen/lib/sshd.sh bin/haseen-setup-sshd
 # haseen:covers share/haseen/default/sysusers.d/haseen-console.conf tools/build-sidecar.sh
 # haseen:covers tests/fixtures/cachyos-grub-plain/**
 # Run through tests/run.sh: it sources tests/lib.sh, whose sandbox moves HOME
@@ -314,7 +315,10 @@ for line in "CapabilityBoundingSet=" "NoNewPrivileges=yes" "ProtectSystem=strict
     assert_contains "helper: $line" "$helper_unit" $'\n'"$line"$'\n'
 done
 assert_not_contains "the helper has no User= (root)" "$helper_unit" "User="
-assert_eq "it writes no other path in /etc" 1 "$(grep -c '^ReadWritePaths=' <<<"$helper_unit")"
+assert_eq "it writes its own directory and SSH's drop-ins, nothing else" \
+    $'ReadWritePaths=/etc/haseen/console\nReadWritePaths=-/etc/ssh/sshd_config.d' "$(grep '^ReadWritePaths=' <<<"$helper_unit")"
+assert_contains "it reads home only to show key fingerprints" "$helper_unit" $'\n'"ProtectHome=read-only"$'\n'
+assert_not_contains "and never writes it" "$helper_unit" "ProtectHome=no"
 for line in "User=haseen-console" "IPAddressAllow=localhost" "IPAddressDeny=any" "CapabilityBoundingSet=" \
     "NoNewPrivileges=yes" "ProtectSystem=strict"; do
     assert_contains "web: $line" "$web_unit" $'\n'"$line"$'\n'
@@ -402,8 +406,8 @@ VERSION="$(cat "$HASEEN_PATH/VERSION")"
 capture env HASEEN_VERSION="$VERSION" cargo test --locked --quiet --manifest-path "$CRATE/Cargo.toml"
 assert_status "cargo test --locked passes" 0 "$STATUS"
 assert_not_contains "no failed Rust test" "$OUTPUT" "FAILED"
-assert_contains "the unit tests ran" "$OUTPUT" "test result: ok. 63 passed; 0 failed"
-assert_contains "the binaries' tests ran" "$OUTPUT" "test result: ok. 15 passed; 0 failed"
+assert_contains "the unit tests ran" "$OUTPUT" "test result: ok. 68 passed; 0 failed"
+assert_contains "the binaries' tests ran" "$OUTPUT" "test result: ok. 16 passed; 0 failed"
 if cargo clippy --version >/dev/null 2>&1; then
     capture cargo clippy --locked --quiet --all-targets --manifest-path "$CRATE/Cargo.toml" -- -D warnings
     assert_status "clippy finds nothing" 0 "$STATUS"
@@ -421,5 +425,8 @@ capture env HASEEN_BUILD_SIDECAR=0 HASEEN_BUILD_WOOTINGD=0 HASEEN_FETCH_SIDECAR=
 assert_status "the console builds" 0 "$STATUS"
 assert_eq "the web half knows the tree's version" "$VERSION" "$("$SANDBOX/built/haseen-console" --version)"
 assert_eq "and so does the helper" "$VERSION" "$("$SANDBOX/built/haseen-console-helper" --version)"
+# The helper writes haseen setup sshd's drop-in byte for byte (plan 276).
+assert_eq "the helper's SSH drop-in is haseen setup sshd's" \
+    "$(source "$HASEEN_PATH/lib/sshd.sh" && sshd_dropin_text)" "$("$SANDBOX/built/haseen-console-helper" --sshd-dropin)"
 crate_files() { (cd "$CRATE" && find . -maxdepth 1 -not -name . -not -name target | LC_ALL=C sort | paste -sd" "); }
 assert_eq "no build output in the tracked crate" "./Cargo.lock ./Cargo.toml ./src ./static ./tests" "$(crate_files)"
