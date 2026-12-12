@@ -2,11 +2,13 @@
 Description=haseen console: its loopback port
 # Installed by the console layer (plan 275). systemd holds 127.0.0.1:8743
 # from boot and across restarts of haseen-console.service, so no other local
-# user can take the port and collect what is typed into it.
+# user can take the port and collect what is typed into it. [::1]:8743 is
+# haseen-console-v6.socket's: apart, so a machine without IPv6 still holds
+# this one (part 2 re-check, finding 1).
 
 [Socket]
 ListenStream=127.0.0.1:8743
-BindIPv6Only=default
+FileDescriptorName=loopback
 IPAddressAllow=localhost
 IPAddressDeny=any
 

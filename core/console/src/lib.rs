@@ -4,11 +4,17 @@
 //! verb table names.
 
 pub mod audit;
+pub mod b64;
+pub mod cbor;
 pub mod client;
 pub mod helper;
+pub mod owner;
 pub mod proto;
+pub mod session;
 pub mod sys;
+pub mod ui;
 pub mod web;
+pub mod webauthn;
 
 /// haseen's version when built by tools/build-sidecar.sh, else the crate's.
 pub const VERSION: &str = match option_env!("HASEEN_VERSION") {

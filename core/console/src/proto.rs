@@ -6,6 +6,7 @@
 //! is no generic "run" verb, nothing is ever passed to a shell, and anything
 //! the table does not name is refused before it reaches any code that acts.
 
+use crate::owner::NewPasskey;
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
@@ -18,7 +19,49 @@ pub const MAX_REQUEST: usize = 64 * 1024;
 pub const MAX_TAIL: u64 = 200;
 
 /// Every verb the helper knows, in the order `status` lists them.
-pub const VERBS: &[&str] = &["status", "audit.tail"];
+pub const VERBS: &[&str] = &[
+    "status",
+    "audit.tail",
+    "claim.begin",
+    "claim.check",
+    "owner.read",
+    "owner.enroll",
+    "passkey.add",
+    "passkey.remove",
+    "passkey.used",
+    "event.record",
+];
+
+/// Sign-in events the web half records. A fixed list: the audit log holds
+/// only names the helper knows.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+pub enum Event {
+    #[serde(rename = "login")]
+    Login,
+    #[serde(rename = "login.failed")]
+    LoginFailed,
+    #[serde(rename = "logout")]
+    Logout,
+}
+
+/// The ways in: this machine, the tailnet, a Pangolin tunnel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Door {
+    Loopback,
+    Tailscale,
+    Pangolin,
+}
+
+impl Door {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Door::Loopback => "loopback",
+            Door::Tailscale => "tailscale",
+            Door::Pangolin => "pangolin",
+        }
+    }
+}
 
 /// A request the helper accepted: the verb and its checked arguments.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,26 +69,92 @@ pub enum Verb {
     /// What the dashboard shows: versions, host name, claimed, doors.
     Status,
     /// The newest `n` audit entries, oldest first.
-    AuditTail { n: u64 },
+    AuditTail {
+        n: u64,
+    },
+    /// A new one-time code (root only): `sudo haseen console claim`.
+    ClaimBegin {
+        reset: bool,
+    },
+    /// Whether a typed code is the one waiting; a wrong one costs a try.
+    ClaimCheck {
+        code: String,
+    },
+    /// The owner's public record: passkey ids and public keys.
+    OwnerRead,
+    /// A passkey enrolled with a code: claims, adds or resets.
+    OwnerEnroll {
+        code: String,
+        passkey: NewPasskey,
+        label: String,
+        user_handle: Option<String>,
+    },
+    /// One more passkey for a signed-in owner.
+    PasskeyAdd {
+        passkey: NewPasskey,
+        label: String,
+    },
+    PasskeyRemove {
+        id: String,
+    },
+    /// A passkey's counter after a sign-in.
+    PasskeyUsed {
+        id: String,
+        counter: u32,
+    },
+    /// A sign-in event for the audit log.
+    EventRecord {
+        event: Event,
+        door: Door,
+    },
 }
 
 impl Verb {
-    /// The verb's wire name, as it is written to the audit log.
+    /// The verb's wire name, or for an event the event's own name, as it is
+    /// written to the audit log.
     pub fn name(&self) -> &'static str {
         match self {
             Verb::Status => "status",
             Verb::AuditTail { .. } => "audit.tail",
+            Verb::ClaimBegin { .. } => "claim.begin",
+            Verb::ClaimCheck { .. } => "claim.check",
+            Verb::OwnerRead => "owner.read",
+            Verb::OwnerEnroll { .. } => "owner.enroll",
+            Verb::PasskeyAdd { .. } => "passkey.add",
+            Verb::PasskeyRemove { .. } => "passkey.remove",
+            Verb::PasskeyUsed { .. } => "passkey.used",
+            Verb::EventRecord { event, .. } => match event {
+                Event::Login => "session.login",
+                Event::LoginFailed => "session.login",
+                Event::Logout => "session.logout",
+            },
         }
     }
 
-    /// A verb that changes the machine. Every one is written to the audit
-    /// log; reads are not, or the dashboard's own page loads would bury the
-    /// entries that matter. Phase 0 has none yet: SSH (plan 276) adds the
-    /// first.
+    /// A verb that changes the machine or records who came in. Every one is
+    /// written to the audit log; reads are not, or the dashboard's own page
+    /// loads would bury the entries that matter. A counter update is a
+    /// write but not news: it happens at every sign-in, which is recorded.
     pub fn changes_state(&self) -> bool {
         match self {
-            Verb::Status | Verb::AuditTail { .. } => false,
+            Verb::Status
+            | Verb::AuditTail { .. }
+            | Verb::ClaimCheck { .. }
+            | Verb::OwnerRead
+            | Verb::PasskeyUsed { .. } => false,
+            Verb::ClaimBegin { .. }
+            | Verb::OwnerEnroll { .. }
+            | Verb::PasskeyAdd { .. }
+            | Verb::PasskeyRemove { .. }
+            | Verb::EventRecord { .. } => true,
         }
+    }
+
+    /// Only root may ask: the code is how a person at the machine proves
+    /// they may own it, so no other user (the web half included) can make
+    /// one.
+    pub fn root_only(&self) -> bool {
+        matches!(self, Verb::ClaimBegin { .. })
     }
 }
 
@@ -124,8 +233,127 @@ pub fn parse_request(line: &[u8]) -> Result<Verb, ProtoError> {
             }
             Ok(Verb::AuditTail { n })
         }
+        "claim.begin" => {
+            #[derive(Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct A {
+                #[serde(default)]
+                reset: bool,
+            }
+            let a: A = typed("claim.begin", args)?;
+            Ok(Verb::ClaimBegin { reset: a.reset })
+        }
+        "claim.check" => {
+            #[derive(Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct A {
+                code: String,
+            }
+            let a: A = typed("claim.check", args)?;
+            Ok(Verb::ClaimCheck {
+                code: short("claim.check", a.code, 64)?,
+            })
+        }
+        "owner.read" => {
+            no_args("owner.read", &args)?;
+            Ok(Verb::OwnerRead)
+        }
+        "owner.enroll" => {
+            #[derive(Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct A {
+                code: String,
+                passkey: NewPasskey,
+                label: String,
+                #[serde(default)]
+                user_handle: Option<String>,
+            }
+            let a: A = typed("owner.enroll", args)?;
+            Ok(Verb::OwnerEnroll {
+                code: short("owner.enroll", a.code, 64)?,
+                passkey: a.passkey,
+                label: short("owner.enroll", a.label, 160)?,
+                user_handle: a
+                    .user_handle
+                    .map(|h| short("owner.enroll", h, 128))
+                    .transpose()?,
+            })
+        }
+        "passkey.add" => {
+            #[derive(Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct A {
+                passkey: NewPasskey,
+                label: String,
+            }
+            let a: A = typed("passkey.add", args)?;
+            Ok(Verb::PasskeyAdd {
+                passkey: a.passkey,
+                label: short("passkey.add", a.label, 160)?,
+            })
+        }
+        "passkey.remove" => {
+            #[derive(Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct A {
+                id: String,
+            }
+            let a: A = typed("passkey.remove", args)?;
+            Ok(Verb::PasskeyRemove {
+                id: short("passkey.remove", a.id, 2048)?,
+            })
+        }
+        "passkey.used" => {
+            #[derive(Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct A {
+                id: String,
+                counter: u32,
+            }
+            let a: A = typed("passkey.used", args)?;
+            Ok(Verb::PasskeyUsed {
+                id: short("passkey.used", a.id, 2048)?,
+                counter: a.counter,
+            })
+        }
+        "event.record" => {
+            #[derive(Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct A {
+                event: Event,
+                door: Door,
+            }
+            let a: A = typed("event.record", args)?;
+            Ok(Verb::EventRecord {
+                event: a.event,
+                door: a.door,
+            })
+        }
         other => Err(ProtoError::UnknownVerb(other.to_string())),
     }
+}
+
+/// The arguments as a verb's own struct: unknown keys, missing ones and
+/// wrong types are all refused.
+fn typed<T: for<'de> Deserialize<'de>>(
+    verb: &'static str,
+    args: Map<String, Value>,
+) -> Result<T, ProtoError> {
+    serde_json::from_value(Value::Object(args)).map_err(|_| ProtoError::BadArgs {
+        verb,
+        why: "arguments are not what the verb takes",
+    })
+}
+
+/// A string argument no longer than `max` bytes.
+fn short(verb: &'static str, s: String, max: usize) -> Result<String, ProtoError> {
+    if s.len() > max {
+        return Err(ProtoError::BadArgs {
+            verb,
+            why: "an argument is too long",
+        });
+    }
+    Ok(s)
 }
 
 fn no_args(verb: &'static str, args: &Map<String, Value>) -> Result<(), ProtoError> {
@@ -245,11 +473,64 @@ mod tests {
     }
 
     #[test]
-    fn only_reads_so_far() {
-        assert!(VERBS.iter().all(|v| {
-            let line = format!(r#"{{"verb":"{v}"}}"#);
-            !parse_request(line.as_bytes()).unwrap().changes_state()
-        }));
+    fn every_listed_verb_parses() {
+        let pk = r#"{"id":"AAAA","public_key":"BBBB","rp_id":"localhost"}"#;
+        for (verb, args) in [
+            ("status", "{}".to_string()),
+            ("audit.tail", "{}".to_string()),
+            ("claim.begin", r#"{"reset":true}"#.to_string()),
+            ("claim.check", r#"{"code":"ABCD"}"#.to_string()),
+            ("owner.read", "{}".to_string()),
+            (
+                "owner.enroll",
+                format!(r#"{{"code":"X","passkey":{pk},"label":"Phone"}}"#),
+            ),
+            ("passkey.add", format!(r#"{{"passkey":{pk},"label":"P"}}"#)),
+            ("passkey.remove", r#"{"id":"AAAA"}"#.to_string()),
+            ("passkey.used", r#"{"id":"AAAA","counter":3}"#.to_string()),
+            (
+                "event.record",
+                r#"{"event":"login.failed","door":"loopback"}"#.to_string(),
+            ),
+        ] {
+            let line = format!(r#"{{"verb":"{verb}","args":{args}}}"#);
+            assert!(parse_request(line.as_bytes()).is_ok(), "{verb}");
+        }
+        assert_eq!(VERBS.len(), 10);
+    }
+
+    #[test]
+    fn only_claim_begin_is_root_only_and_reads_change_nothing() {
+        let begin = parse_request(br#"{"verb":"claim.begin"}"#).unwrap();
+        assert!(begin.root_only() && begin.changes_state());
+        let read = parse_request(br#"{"verb":"owner.read"}"#).unwrap();
+        assert!(!read.root_only() && !read.changes_state());
+    }
+
+    #[test]
+    fn typed_arguments_are_strict() {
+        for bad in [
+            r#"{"verb":"claim.begin","args":{"reset":"yes"}}"#,
+            r#"{"verb":"claim.check","args":{}}"#,
+            r#"{"verb":"passkey.used","args":{"id":"A","counter":-1}}"#,
+            r#"{"verb":"passkey.used","args":{"id":"A","counter":1,"x":1}}"#,
+            r#"{"verb":"event.record","args":{"event":"rm -rf","door":"loopback"}}"#,
+            r#"{"verb":"event.record","args":{"event":"login","door":"lan"}}"#,
+            r#"{"verb":"passkey.add","args":{"passkey":{"id":"A","public_key":"B","rp_id":"c","extra":1},"label":"x"}}"#,
+        ] {
+            assert!(
+                matches!(
+                    parse_request(bad.as_bytes()),
+                    Err(ProtoError::BadArgs { .. })
+                ),
+                "{bad}"
+            );
+        }
+        let long = format!(
+            r#"{{"verb":"claim.check","args":{{"code":"{}"}}}}"#,
+            "A".repeat(65)
+        );
+        assert!(parse_request(long.as_bytes()).is_err());
     }
 
     #[test]

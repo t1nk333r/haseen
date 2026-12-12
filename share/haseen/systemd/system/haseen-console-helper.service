@@ -10,9 +10,13 @@ After=haseen-console-helper.socket
 ExecStart=@HELPER@ --allow-user haseen-console --state-dir /var/lib/haseen-console --config-dir /etc/haseen/console
 StateDirectory=haseen-console
 StateDirectoryMode=0700
+# The owner and their passkeys (owner.json), written by the claim verbs and
+# nothing else: the one directory in /etc it may change (plan 275, part 2).
+ConfigurationDirectory=haseen/console
+ConfigurationDirectoryMode=0700
+ReadWritePaths=/etc/haseen/console
 UMask=0077
-# No capabilities at all yet: Phase 0 reads its config and writes its own
-# state directory, which root owns.
+# No capabilities at all yet: root owns every file it reads and writes.
 CapabilityBoundingSet=
 AmbientCapabilities=
 NoNewPrivileges=yes

@@ -17,11 +17,12 @@ fi
 
 CONSOLE_UNIT=haseen-console.service
 CONSOLE_WEB_SOCKET_UNIT=haseen-console.socket
+CONSOLE_WEB_V6_SOCKET_UNIT=haseen-console-v6.socket
 CONSOLE_HELPER_UNIT=haseen-console-helper.service
 CONSOLE_SOCKET_UNIT=haseen-console-helper.socket
-CONSOLE_UNITS=("$CONSOLE_SOCKET_UNIT" "$CONSOLE_HELPER_UNIT" "$CONSOLE_WEB_SOCKET_UNIT" "$CONSOLE_UNIT")
+CONSOLE_UNITS=("$CONSOLE_SOCKET_UNIT" "$CONSOLE_HELPER_UNIT" "$CONSOLE_WEB_SOCKET_UNIT" "$CONSOLE_WEB_V6_SOCKET_UNIT" "$CONSOLE_UNIT")
 # The units that are enabled: both services start from their sockets.
-CONSOLE_ENABLED_UNITS=("$CONSOLE_SOCKET_UNIT" "$CONSOLE_WEB_SOCKET_UNIT")
+CONSOLE_ENABLED_UNITS=("$CONSOLE_SOCKET_UNIT" "$CONSOLE_WEB_SOCKET_UNIT" "$CONSOLE_WEB_V6_SOCKET_UNIT")
 CONSOLE_SERVICES=("$CONSOLE_HELPER_UNIT" "$CONSOLE_UNIT")
 CONSOLE_UNIT_DIR=/etc/systemd/system
 CONSOLE_SYSUSERS=/etc/sysusers.d/haseen-console.conf
@@ -30,6 +31,9 @@ CONSOLE_USER=haseen-console
 # Loopback only until a door opens (plan 275). haseen-console.socket names it
 # too. Not 8443: that one is often taken (tailscale serve, other consoles).
 CONSOLE_LISTEN=127.0.0.1:8743
+# What the owner opens: passkeys cannot belong to an IP address, so the
+# console sends 127.0.0.1 here (plan 275, part 2).
+CONSOLE_URL=http://localhost:8743
 CONSOLE_STATE_DIR=/var/lib/haseen-console
 CONSOLE_CONFIG_DIR=/etc/haseen/console
 
@@ -158,13 +162,35 @@ console_status_lines() {
             missing=$((missing + 1))
         fi
     done
-    if [[ -f $(sysroot_path "$CONSOLE_CONFIG_DIR/owner.toml") ]]; then
+    if [[ -f $(sysroot_path "$CONSOLE_CONFIG_DIR/owner.json") ]]; then
         echo "ok: claimed"
     else
-        echo "ok: not claimed yet"
+        echo "ok: not claimed yet (sudo haseen console claim)"
     fi
     echo "ok: doors: none open; listening on $CONSOLE_LISTEN only"
     ((missing == 0)) && return 0
     ((ok == 0)) && return 1
     return 2
+}
+
+# console_claim_report JSON — prints the code from claim.begin's answer for
+# the owner to type (plan 275, part 2). Fails when the answer holds no code
+# of the expected shape, so nothing else is ever shown as one.
+console_claim_report() {
+    local code mode expires what until
+    code="$(jq -r '.code // empty' <<<"$1" 2>/dev/null)" || return 1
+    mode="$(jq -r '.mode // empty' <<<"$1")"
+    expires="$(jq -r '.expires // 0' <<<"$1")"
+    [[ $code =~ ^[0-9A-Z]{4}-[0-9A-Z]{4}-[0-9A-Z]{4}$ ]] || return 1
+    case "$mode" in
+    claim) what="claims this machine" ;;
+    add) what="adds one passkey" ;;
+    reset) what="replaces every passkey and signs everyone out" ;;
+    *) what="enrolls a passkey" ;;
+    esac
+    [[ $expires =~ ^[0-9]+$ ]] || expires=0
+    until="$(date -d "@$expires" +%H:%M 2>/dev/null)" || until=""
+    [[ $expires != 0 && -n $until ]] || until="ten minutes from now"
+    printf '\n    %s\n\nThis code %s.\nOpen %s and enter it. It works once, until %s.\n' \
+        "$code" "$what" "$CONSOLE_URL" "$until"
 }

@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# haseen:summary Make a one-time code that claims haseen console or adds a passkey (--reset replaces them all)
+# haseen:args [--reset] [--dry-run]
+#
+# Plan 275, part 2. Asks the console's root helper for a code, as root: only
+# someone who can run commands as root on this machine may own its console.
+# The code works once, for ten minutes, with five wrong tries. Unclaimed, it
+# claims the machine; claimed, it adds one passkey (a new phone, a new door);
+# with --reset it replaces every passkey and signs everyone out.
+set -Eeuo pipefail
+# shellcheck source=../share/haseen/lib/common.sh
+source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
+# shellcheck source=../share/haseen/lib/console.sh
+source "$HASEEN_PATH/lib/console.sh"
+
+usage() {
+    cat <<USAGE
+Usage: haseen console claim [--reset] [--dry-run]
+
+Prints a one-time code for http://localhost:${CONSOLE_LISTEN##*:}. It needs root
+(sudo asks for your password) and works once, for ten minutes.
+
+  (no flag)  claims an unclaimed machine, or adds one passkey to a claimed one
+  --reset    replaces every passkey and signs everyone out (a lost phone)
+USAGE
+}
+
+reset=false
+parse_common_flags "$@"
+for arg in "${REST[@]}"; do
+    case "$arg" in
+    --reset) reset=true ;;
+    *)
+        usage >&2
+        exit 2
+        ;;
+    esac
+done
+
+in_sysroot && ! $DRY_RUN && die "haseen console claim works on the live machine only (HASEEN_SYSROOT is set)"
+[[ -x $CONSOLE_BIN ]] || die "the console is not built: run tools/build-sidecar.sh, then install.sh"
+console_unit_current "$CONSOLE_SOCKET_UNIT" ||
+    die "the console is not installed: haseen layer apply console"
+# The binary runs as root next: it must be one only root can replace.
+in_sysroot || console_trusted_binary "$CONSOLE_BIN" ||
+    die "$CONSOLE_BIN is not owned by root at every level; claim from haseen's installed tree"
+
+args='{"reset":false}'
+$reset && args='{"reset":true}'
+if $DRY_RUN; then
+    run_root "$CONSOLE_BIN" call claim.begin "$args"
+    exit 0
+fi
+out="$(run_root "$CONSOLE_BIN" call claim.begin "$args")" ||
+    die "the console's helper did not make a code (haseen console status says what is missing)"
+console_claim_report "$out" || die "the helper's answer has no code"

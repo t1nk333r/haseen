@@ -76,9 +76,25 @@ impl Audit {
     /// Records a verb that changed the machine, or tried to and failed.
     /// Never rate-limited; any pending counts are written first.
     pub fn change(&self, peer: Option<Peer>, verb: &str, error: Option<&str>) -> io::Result<()> {
+        self.change_with(peer, verb, error, None)
+    }
+
+    /// A change with a short detail the dashboard shows beside it: the door
+    /// a sign-in came through, the kind of code made.
+    pub fn change_with(
+        &self,
+        peer: Option<Peer>,
+        verb: &str,
+        error: Option<&str>,
+        detail: Option<&str>,
+    ) -> io::Result<()> {
         let mut w = self.lock();
         self.flush(&mut w, None)?;
-        self.append(&entry(peer, verb, error))
+        let mut e = entry(peer, verb, error);
+        if let Some(d) = detail {
+            e["detail"] = json!(d);
+        }
+        self.append(&e)
     }
 
     /// Records a refusal, unless this user's minute already holds

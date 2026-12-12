@@ -1,8 +1,9 @@
 //! The web half's decisions, kept apart from the server so tests can reach
-//! them: who may be answered, which headers every answer carries, and the
-//! page itself (plan 275).
+//! them: who may be answered, which headers every answer carries, what a
+//! write must prove, and the session cookie (plan 275). The pages are in
+//! `ui`.
 
-use serde_json::Value;
+use crate::proto::Door;
 use std::net::{IpAddr, SocketAddr};
 
 /// Why a request is not answered.
@@ -16,7 +17,7 @@ pub enum Refusal {
     /// Also no Host, two of them, or an absolute-form request whose own
     /// host differs (RFC 9112 3.2.2: that one wins over the header).
     BadHost,
-    /// Anything but GET or HEAD: Phase 0 changes nothing.
+    /// Anything but GET, HEAD or POST.
     Method,
 }
 
@@ -32,19 +33,31 @@ impl Refusal {
         match self {
             Refusal::NotLoopback => "haseen console answers this machine only\n",
             Refusal::BadHost => "unknown host name\n",
-            Refusal::Method => "read-only\n",
+            Refusal::Method => "GET, HEAD and POST only\n",
         }
     }
 }
 
-/// The Host values the console answers to for a listener: the address
-/// itself and `localhost`, both with the port, as browsers send them.
+/// The Host values the console answers to on its loopback port: both
+/// loopback addresses and `localhost`, with the port, as browsers send them.
+/// `localhost` is served on 127.0.0.1 and ::1 alike, so that no other local
+/// user can take either address of the console's own name (review finding
+/// 1: `localhost` tries ::1 first).
 pub fn allowed_hosts(listen: SocketAddr) -> Vec<String> {
     let port = listen.port();
-    match listen.ip() {
-        IpAddr::V4(ip) => vec![format!("{ip}:{port}"), format!("localhost:{port}")],
-        IpAddr::V6(ip) => vec![format!("[{ip}]:{port}"), format!("localhost:{port}")],
+    let mut hosts = vec![
+        format!("localhost:{port}"),
+        format!("127.0.0.1:{port}"),
+        format!("[::1]:{port}"),
+    ];
+    let own = match listen.ip() {
+        IpAddr::V4(ip) => format!("{ip}:{port}"),
+        IpAddr::V6(ip) => format!("[{ip}]:{port}"),
+    };
+    if !hosts.contains(&own) {
+        hosts.push(own);
     }
+    hosts
 }
 
 /// The checks every request passes before any route sees it.
@@ -67,18 +80,127 @@ pub fn admit(
     if !known(host) || authority.is_some_and(|a| !known(a)) {
         return Err(Refusal::BadHost);
     }
-    if method != "GET" && method != "HEAD" {
+    if !matches!(method, "GET" | "HEAD" | "POST") {
         return Err(Refusal::Method);
     }
     Ok(())
 }
 
-/// Headers on every answer, refusals included. No script runs yet, so the
-/// policy allows none; frames, plugins and other origins are all refused.
+/// A way in, as the browser sees it: the one origin passkeys and cookies
+/// are made for.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DoorSite {
+    pub door: Door,
+    /// The Host the console answers to there: `localhost:8743`.
+    pub host: String,
+    /// `http://localhost:8743`.
+    pub origin: String,
+    /// The WebAuthn relying party id: `localhost`.
+    pub rp_id: String,
+    /// HTTPS, so the cookie can be `__Host-` and Secure.
+    pub secure: bool,
+}
+
+/// The loopback door. Passkeys cannot belong to an IP address (WebAuthn
+/// §5.1.4.1: the relying party id is a domain), so it is `localhost`, and
+/// 127.0.0.1 redirects there.
+pub fn loopback_site(listen: SocketAddr) -> DoorSite {
+    let host = format!("localhost:{}", listen.port());
+    DoorSite {
+        door: Door::Loopback,
+        origin: format!("http://{host}"),
+        host,
+        rp_id: "localhost".into(),
+        secure: false,
+    }
+}
+
+/// What a write must show before it is read: it came from a page of this
+/// origin, not another site's form or script. `Origin` must be exactly the
+/// door's, port included (cookies and passkeys are not separated by port,
+/// plan 275's review); `Sec-Fetch-Site`, where the browser sends it, must be
+/// `same-origin`; and the body is JSON, which no plain form can send.
+pub fn check_write(
+    origin: Option<&str>,
+    fetch_site: Option<&str>,
+    content_type: Option<&str>,
+    site: &DoorSite,
+) -> Result<(), &'static str> {
+    if origin != Some(site.origin.as_str()) {
+        return Err("the request did not come from this console's page");
+    }
+    if fetch_site.is_some_and(|f| f != "same-origin") {
+        return Err("the request did not come from this console's page");
+    }
+    let json = content_type.is_some_and(|c| {
+        c.split(';')
+            .next()
+            .is_some_and(|m| m.trim().eq_ignore_ascii_case("application/json"))
+    });
+    if !json {
+        return Err("writes are JSON");
+    }
+    Ok(())
+}
+
+/// The session cookie's name: `__Host-` where the door is HTTPS, so no
+/// other host or path can set it. Plain `http://localhost` cannot carry a
+/// Secure cookie in every browser, so the loopback door uses a plain name
+/// with the same flags otherwise.
+pub fn cookie_name(site: &DoorSite) -> &'static str {
+    if site.secure {
+        "__Host-haseen-console"
+    } else {
+        "haseen-console"
+    }
+}
+
+/// `Set-Cookie` for a session: HttpOnly, SameSite=Strict, the whole site,
+/// no Max-Age (the session ends in memory; the cookie with the browser).
+pub fn session_cookie(site: &DoorSite, token: &str) -> String {
+    format!(
+        "{}={token}; Path=/; HttpOnly; SameSite=Strict{}",
+        cookie_name(site),
+        if site.secure { "; Secure" } else { "" }
+    )
+}
+
+pub fn clear_cookie(site: &DoorSite) -> String {
+    format!(
+        "{}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0{}",
+        cookie_name(site),
+        if site.secure { "; Secure" } else { "" }
+    )
+}
+
+/// Every value of the session cookie in `Cookie` headers. A page on another
+/// port of localhost can plant one of the same name with a narrower path;
+/// the caller tries each against its sessions, so a planted cookie neither
+/// passes nor shuts the owner out (review finding 7). Browsers send longer
+/// paths first, so every value is tried, up to 32 (re-check, finding 3).
+pub fn cookie_values(headers: &[&str], name: &str) -> Vec<String> {
+    headers
+        .iter()
+        .flat_map(|h| h.split(';'))
+        .filter_map(|pair| pair.trim().split_once('='))
+        .filter(|(k, _)| *k == name)
+        .map(|(_, v)| v.to_string())
+        .filter(|v| !v.is_empty() && v.len() <= 64)
+        .take(32)
+        .collect()
+}
+
+/// Headers on every answer, refusals included. Script comes only from the
+/// console's own `/app.js` (passkeys need it), never inline; frames,
+/// plugins, forms and other origins are all refused.
 pub const SECURITY_HEADERS: &[(&str, &str)] = &[
     (
         "content-security-policy",
-        "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'",
+        "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; manifest-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'",
+    ),
+    (
+        "permissions-policy",
+        "publickey-credentials-get=(self), publickey-credentials-create=(self), camera=(), microphone=(), geolocation=(), payment=(), usb=()",
     ),
     ("x-content-type-options", "nosniff"),
     ("x-frame-options", "DENY"),
@@ -89,6 +211,9 @@ pub const SECURITY_HEADERS: &[(&str, &str)] = &[
 ];
 
 pub const CSS: &str = include_str!("../static/console.css");
+pub const JS: &str = include_str!("../static/app.js");
+pub const ICON: &str = include_str!("../static/icon.svg");
+pub const MANIFEST: &str = include_str!("../static/manifest.webmanifest");
 
 /// Text made safe inside HTML elements and attribute values.
 pub fn escape(s: &str) -> String {
@@ -106,148 +231,9 @@ pub fn escape(s: &str) -> String {
     out
 }
 
-/// What the dashboard shows: the helper's `status` and `audit.tail` answers,
-/// or why the helper could not give them.
-pub struct View<'a> {
-    pub listen: SocketAddr,
-    pub status: Result<&'a Value, &'a str>,
-    pub audit: Result<&'a Value, &'a str>,
-}
-
-fn row(label: &str, value: &str) -> String {
-    format!(
-        "<div class=\"row\"><span class=\"muted\">{}</span><span>{}</span></div>",
-        escape(label),
-        value
-    )
-}
-
-fn tag(text: &str, kind: &str) -> String {
-    format!("<span class=\"tag {kind}\">{}</span>", escape(text))
-}
-
-/// The read-only dashboard. Every value from the helper is escaped.
-pub fn dashboard(v: &View) -> String {
-    let (host, helper_card, owner) = match v.status {
-        Ok(s) => {
-            let host = s["hostname"].as_str().unwrap_or("this machine").to_string();
-            let verbs: Vec<&str> = s["verbs"]
-                .as_array()
-                .map(|a| a.iter().filter_map(Value::as_str).collect())
-                .unwrap_or_default();
-            let card = [
-                row("Reachable", &tag("yes", "ok")),
-                row("Version", &escape(s["version"].as_str().unwrap_or("?"))),
-                row(
-                    "Verbs",
-                    &format!("<span class=\"mono\">{}</span>", escape(&verbs.join(" "))),
-                ),
-            ]
-            .concat();
-            let owner = if s["claimed"] == true {
-                row("Owner", &tag("claimed", "ok"))
-            } else {
-                row("Owner", &tag("not claimed", "warn"))
-            };
-            (host, card, owner)
-        }
-        Err(e) => (
-            "this machine".into(),
-            [row("Reachable", &tag("no", "no")), row("Why", &escape(e))].concat(),
-            row("Owner", &tag("unknown", "warn")),
-        ),
-    };
-    let doors = match v.status {
-        Ok(s) => ["tailscale", "pangolin"]
-            .iter()
-            .map(|d| {
-                let label = if *d == "tailscale" {
-                    "Tailscale"
-                } else {
-                    "Pangolin"
-                };
-                let on = s["doors"][*d] == true;
-                row(
-                    label,
-                    &if on {
-                        tag("open", "ok")
-                    } else {
-                        tag("closed", "def")
-                    },
-                )
-            })
-            .collect::<String>(),
-        Err(_) => String::new(),
-    };
-    let audit = match v.audit {
-        Ok(a) => {
-            let entries = a["entries"].as_array().cloned().unwrap_or_default();
-            if entries.is_empty() {
-                "<p class=\"muted\">Nothing recorded yet.</p>".to_string()
-            } else {
-                let items: String = entries
-                    .iter()
-                    .rev()
-                    .map(|e| {
-                        let outcome = if e["ok"] == true {
-                            tag("done", "ok")
-                        } else {
-                            tag("refused", "no")
-                        };
-                        format!(
-                            "<li><span class=\"mono muted\">{}</span><span class=\"mono\">{}</span>{}<span class=\"muted\">{}</span></li>",
-                            escape(e["time"].as_str().unwrap_or("")),
-                            escape(e["verb"].as_str().unwrap_or("-")),
-                            outcome,
-                            escape(e["error"].as_str().unwrap_or("")),
-                        )
-                    })
-                    .collect();
-                format!("<ul class=\"timeline\">{items}</ul>")
-            }
-        }
-        Err(e) => format!("<p class=\"muted\">{}</p>", escape(e)),
-    };
-    let host = escape(&host);
-    format!(
-        r#"<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<title>{host} · haseen console</title>
-<link rel="stylesheet" href="/console.css">
-</head>
-<body>
-<main class="app">
-<header class="top"><div class="brand">haseen console <small>{host}</small></div><span class="chip ok"><span class="dot"></span>loopback only</span></header>
-<div class="grid">
-<section class="card"><h2>This machine</h2>{owner}{listen}</section>
-<section class="card"><h2>Helper</h2>{helper_card}</section>
-<section class="card"><h2>Doors</h2>{doors}<p class="hint">No network door is open. The console answers this machine only.</p></section>
-<section class="card wide"><h2>Recent</h2>{audit}</section>
-</div>
-<p class="hint">Read-only. Console {version}.</p>
-</main>
-</body>
-</html>
-"#,
-        listen = row(
-            "Listening",
-            &format!(
-                "<span class=\"mono\">{}</span>",
-                escape(&v.listen.to_string())
-            )
-        ),
-        version = escape(crate::VERSION),
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
 
     fn listen() -> SocketAddr {
         "127.0.0.1:8743".parse().unwrap()
@@ -312,7 +298,7 @@ mod tests {
             ),
             Ok(())
         );
-        for m in ["POST", "PUT", "DELETE", "OPTIONS"] {
+        for m in ["PUT", "DELETE", "OPTIONS", "PATCH"] {
             assert_eq!(
                 admit(lo, &["localhost:8743"], None, m, &allowed),
                 Err(Refusal::Method)
@@ -321,46 +307,89 @@ mod tests {
     }
 
     #[test]
-    fn escapes_everything_from_the_helper() {
-        let status = json!({
-            "hostname": "<script>alert(1)</script>",
-            "version": "\"x\"",
-            "claimed": false,
-            "doors": {},
-            "verbs": ["status"],
-        });
-        let audit =
-            json!({ "entries": [ { "time": "t", "verb": "<b>", "ok": false, "error": "a&b" } ] });
-        let page = dashboard(&View {
-            listen: listen(),
-            status: Ok(&status),
-            audit: Ok(&audit),
-        });
-        assert!(!page.contains("<script>"));
-        assert!(page.contains("&lt;script&gt;"));
-        assert!(page.contains("&lt;b&gt;"));
-        assert!(page.contains("a&amp;b"));
-        assert!(page.contains("not claimed"));
-    }
-
-    #[test]
-    fn says_why_the_helper_is_missing() {
-        let page = dashboard(&View {
-            listen: listen(),
-            status: Err("helper not reachable: <gone>"),
-            audit: Err("x"),
-        });
-        assert!(page.contains("helper not reachable: &lt;gone&gt;"));
-    }
-
-    #[test]
-    fn the_policy_allows_no_script() {
+    fn the_policy_allows_only_our_own_script() {
         let csp = SECURITY_HEADERS
             .iter()
             .find(|(k, _)| *k == "content-security-policy")
             .unwrap()
             .1;
         assert!(csp.starts_with("default-src 'none'"));
-        assert!(!csp.contains("script-src"));
+        assert!(csp.contains("script-src 'self';"));
+        assert!(!csp.contains("unsafe"));
+        assert!(csp.contains("form-action 'none'"));
+        assert!(csp.contains("frame-ancestors 'none'"));
+    }
+
+    #[test]
+    fn a_write_must_come_from_our_page_as_json() {
+        let site = loopback_site(listen());
+        let ok = Some("http://localhost:8743");
+        let json = Some("application/json; charset=utf-8");
+        assert_eq!(check_write(ok, Some("same-origin"), json, &site), Ok(()));
+        assert_eq!(check_write(ok, None, json, &site), Ok(()));
+        for (origin, fetch, ct) in [
+            (None, Some("same-origin"), json),
+            (Some("http://localhost:8744"), Some("same-origin"), json),
+            (Some("http://127.0.0.1:8743"), Some("same-origin"), json),
+            (Some("null"), None, json),
+            (ok, Some("same-site"), json),
+            (ok, Some("cross-site"), json),
+            (ok, Some("same-origin"), Some("text/plain")),
+            (
+                ok,
+                Some("same-origin"),
+                Some("application/x-www-form-urlencoded"),
+            ),
+            (ok, Some("same-origin"), None),
+        ] {
+            assert!(
+                check_write(origin, fetch, ct, &site).is_err(),
+                "{origin:?} {fetch:?} {ct:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_loopback_site_is_localhost() {
+        let site = loopback_site(listen());
+        assert_eq!(site.origin, "http://localhost:8743");
+        assert_eq!(site.rp_id, "localhost");
+        assert_eq!(cookie_name(&site), "haseen-console");
+        let c = session_cookie(&site, "abc");
+        assert!(c.contains("HttpOnly") && c.contains("SameSite=Strict") && c.contains("Path=/"));
+        assert!(!c.contains("Secure"));
+        let secure = DoorSite {
+            secure: true,
+            ..site
+        };
+        assert!(session_cookie(&secure, "abc").starts_with("__Host-haseen-console=abc;"));
+        assert!(session_cookie(&secure, "abc").ends_with("; Secure"));
+    }
+
+    #[test]
+    fn every_cookie_of_the_name_is_offered() {
+        let name = "haseen-console";
+        assert_eq!(cookie_values(&["a=1; haseen-console=xyz"], name), ["xyz"]);
+        assert_eq!(
+            cookie_values(&["haseen-console=x", "haseen-console=y"], name),
+            ["x", "y"]
+        );
+        assert!(cookie_values(&["haseen-console-other=x"], name).is_empty());
+        assert!(cookie_values(&["haseen-console="], name).is_empty());
+        let many = "haseen-console=a; haseen-console=b; haseen-console=c; haseen-console=d; haseen-console=e";
+        assert_eq!(
+            cookie_values(&[many], name).len(),
+            5,
+            "the fifth is tried too"
+        );
+    }
+
+    #[test]
+    fn localhost_is_served_on_both_loopback_addresses() {
+        let hosts = allowed_hosts(listen());
+        for h in ["localhost:8743", "127.0.0.1:8743", "[::1]:8743"] {
+            assert!(hosts.iter().any(|x| x == h), "{h}");
+        }
+        assert_eq!(hosts.len(), 3);
     }
 }

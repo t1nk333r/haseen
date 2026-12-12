@@ -1,0 +1,868 @@
+//! The console's pages (plan 275, part 2), rendered on the server. Every
+//! value that did not come from this file is escaped. The page asks for no
+//! script but `/app.js`, which does the passkey ceremonies, the writes and
+//! the local times; without it the pages still read.
+//!
+//! The look: a sidebar on wide screens and a tab bar on phones, cards on a
+//! quiet background, colors only from the variables in `console.css`.
+
+use crate::sys;
+use crate::web::{escape, DoorSite};
+use serde_json::Value;
+use std::time::Duration;
+
+// --- icons: 24×24 strokes, drawn for the console -----------------------------
+
+const LOGO: &str = r#"<svg class="logo" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M0 0H8V3H3V20H5V5H8V20H10V5H13V20H15V5H20V3H10V0H23V23H0ZM18 8V20H20V8Z"/></svg>"#;
+
+fn icon(name: &str) -> String {
+    let d = match name {
+        "overview" => "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+        "activity" => "M3 12h4l3-8 4 16 3-8h4",
+        "shield" => "M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z",
+        "key" => "M14 15a5 5 0 1 1-10 0 5 5 0 0 1 10 0zM12.5 11.5L20 4M17 7l3 3M15 9l2 2",
+        "logout" => "M9 20H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h3M16 16l4-4-4-4M20 12H10",
+        "server" => "M4 4h16v7H4zM4 13h16v7H4zM8 7.5h.01M8 16.5h.01",
+        "clock" => "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2",
+        "globe" => "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM3 12h18M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z",
+        "check" => "M5 12.5l4.5 4.5L19 7.5",
+        "x" => "M6 6l12 12M18 6L6 18",
+        "plus" => "M12 5v14M5 12h14",
+        "trash" => "M4 7h16M10 11v6M14 11v6M9 7V4h6v3M6 7l1 13h10l1-13",
+        "copy" => "M9 9h11v11H9zM5 15H4V4h11v1",
+        "lock" => "M6 11h12v10H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3",
+        "terminal" => "M3 5h18v14H3zM7 9l3 3-3 3M12.5 15H17",
+        "gauge" => "M4 16a8 8 0 1 1 16 0M12 16l4-5",
+        "memory" => "M5 7h14v10H5zM8 7V4M12 7V4M16 7V4M8 20v-3M12 20v-3M16 20v-3",
+        "disk" => "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3v12c0 1.7-3.6 3-8 3s-8-1.3-8-3zM4 6c0 1.7 3.6 3 8 3s8-1.3 8-3",
+        "alert" => "M12 4l9 16H3zM12 10v4M12 17h.01",
+        "door" => "M6 21V4h12v17M4 21h16M14.5 12.5h.01",
+        _ => "",
+    };
+    format!(r#"<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="{d}"/></svg>"#)
+}
+
+// --- formatting ---------------------------------------------------------------
+
+/// 1.5 GiB, 734 MiB.
+pub fn bytes(n: u64) -> String {
+    const UNITS: [&str; 5] = ["B", "KiB", "MiB", "GiB", "TiB"];
+    let mut v = n as f64;
+    let mut u = 0;
+    while v >= 1024.0 && u < UNITS.len() - 1 {
+        v /= 1024.0;
+        u += 1;
+    }
+    if u == 0 {
+        format!("{n} B")
+    } else if v >= 100.0 {
+        format!("{v:.0} {}", UNITS[u])
+    } else {
+        format!("{v:.1} {}", UNITS[u])
+    }
+}
+
+/// 3 days 4 h, 5 h 12 min, 7 min.
+pub fn span(secs: u64) -> String {
+    let (d, h, m) = (secs / 86_400, secs / 3600 % 24, secs / 60 % 60);
+    match (d, h) {
+        (0, 0) => format!("{} min", m.max(1)),
+        (0, _) => format!("{h} h {m} min"),
+        (1, _) => format!("1 day {h} h"),
+        _ => format!("{d} days {h} h"),
+    }
+}
+
+/// A time the browser shows in the reader's zone ("3 min ago", the full
+/// time on hover); without the script, the UTC time.
+fn time_rfc3339(rfc: &str) -> String {
+    let shown = rfc.replace('T', " ").replace('Z', " UTC");
+    format!(
+        r#"<time datetime="{}" data-rel>{}</time>"#,
+        escape(rfc),
+        escape(&shown)
+    )
+}
+
+fn time_unix(secs: u64) -> String {
+    time_rfc3339(&sys::rfc3339(secs))
+}
+
+fn percent(used: u64, total: u64) -> u64 {
+    (used.saturating_mul(100).saturating_add(total / 2))
+        .checked_div(total)
+        .unwrap_or(0)
+}
+
+/// A thin usage bar: an SVG, because the policy allows no inline style.
+fn bar(pct: u64) -> String {
+    let pct = pct.min(100);
+    let tone = match pct {
+        0..=74 => "ok",
+        75..=89 => "warn",
+        _ => "no",
+    };
+    format!(
+        r#"<svg class="bar {tone}" viewBox="0 0 100 6" preserveAspectRatio="none" role="img" aria-label="{pct}%"><rect class="track" width="100" height="6" rx="3"/><rect class="fill" width="{pct}" height="6" rx="3"/></svg>"#
+    )
+}
+
+fn door_label(site: &DoorSite) -> &'static str {
+    match site.door {
+        crate::proto::Door::Loopback => "This machine",
+        crate::proto::Door::Tailscale => "Tailscale",
+        crate::proto::Door::Pangolin => "Pangolin",
+    }
+}
+
+// --- page frames --------------------------------------------------------------
+
+/// The CSRF token is never in a page: the sign-in's answer gives it to the
+/// script (plan 275, part 2 review, finding 2).
+fn head(title: &str, host: &str) -> String {
+    format!(
+        r##"<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f6f6f8" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111114" media="(prefers-color-scheme: dark)">
+<meta name="referrer" content="no-referrer">
+<title>{} · {}</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/console.css">
+<script src="/app.js" defer></script>
+</head>
+"##,
+        escape(title),
+        escape(host)
+    )
+}
+
+const TOAST: &str =
+    r#"<div class="toast" role="status" aria-live="polite" data-toast hidden></div>"#;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Page {
+    Overview,
+    Activity,
+    Security,
+}
+
+impl Page {
+    fn all() -> [Page; 3] {
+        [Page::Overview, Page::Activity, Page::Security]
+    }
+
+    fn path(self) -> &'static str {
+        match self {
+            Page::Overview => "/",
+            Page::Activity => "/activity",
+            Page::Security => "/security",
+        }
+    }
+
+    fn title(self) -> &'static str {
+        match self {
+            Page::Overview => "Overview",
+            Page::Activity => "Activity",
+            Page::Security => "Security",
+        }
+    }
+
+    fn icon(self) -> &'static str {
+        match self {
+            Page::Overview => "overview",
+            Page::Activity => "activity",
+            Page::Security => "shield",
+        }
+    }
+}
+
+/// What every signed-in page shares.
+pub struct Frame<'a> {
+    pub host: &'a str,
+    pub site: &'a DoorSite,
+}
+
+fn nav(active: Page, class: &str) -> String {
+    let items: String = Page::all()
+        .iter()
+        .map(|p| {
+            let current = if *p == active {
+                r#" aria-current="page""#
+            } else {
+                ""
+            };
+            format!(
+                r#"<a class="nav-item" href="{}"{current}>{}<span>{}</span></a>"#,
+                p.path(),
+                icon(p.icon()),
+                p.title()
+            )
+        })
+        .collect();
+    format!(r#"<nav class="{class}" aria-label="Sections">{items}</nav>"#)
+}
+
+fn app_page(f: &Frame, page: Page, lede: &str, actions: &str, body: &str) -> String {
+    let host = escape(f.host);
+    format!(
+        r##"{head}<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="shell">
+<aside class="sidebar">
+<a class="brand" href="/">{LOGO}<span class="brand-text"><strong>haseen</strong><span>console</span></span></a>
+{nav}
+<div class="sidebar-foot">
+<div class="machine"><span class="dot ok"></span><div><strong>{host}</strong><span>{door}</span></div></div>
+<button class="btn ghost small" type="button" data-action="logout">{logout}<span>Sign out</span></button>
+</div>
+</aside>
+<div class="main">
+<header class="topbar">
+<a class="brand" href="/">{LOGO}<span class="brand-text"><strong>{host}</strong><span>haseen console</span></span></a>
+<button class="icon-btn" type="button" data-action="logout" aria-label="Sign out">{logout}</button>
+</header>
+<main class="content" id="main">
+<div class="page-head"><div><p class="eyebrow">{host}</p><h1>{title}</h1><p class="lede">{lede}</p></div>{actions}</div>
+{body}
+</main>
+<footer class="foot">haseen console {version} · {door} · <span class="mono">{origin}</span></footer>
+</div>
+</div>
+{tabbar}
+{TOAST}
+</body>
+</html>
+"##,
+        head = head(page.title(), f.host),
+        nav = nav(page, "nav"),
+        tabbar = nav(page, "tabbar"),
+        door = door_label(f.site),
+        logout = icon("logout"),
+        title = page.title(),
+        version = escape(crate::VERSION),
+        origin = escape(&f.site.origin),
+    )
+}
+
+fn auth_page(title: &str, host: &str, body: &str) -> String {
+    let h = escape(host);
+    format!(
+        r##"{head}<body class="auth">
+<main class="auth-card" id="main">
+<div class="auth-brand">{LOGO}<div><strong>haseen console</strong><span>{h}</span></div></div>
+{body}
+</main>
+<p class="auth-foot">Owner-only. Every change and every refusal is recorded.</p>
+{TOAST}
+</body>
+</html>
+"##,
+        head = head(title, host),
+    )
+}
+
+// --- signed out -----------------------------------------------------------------
+
+fn enroll_form(button: &str, label: &str) -> String {
+    format!(
+        r#"<form class="stack" data-form="enroll" novalidate>
+<label class="field"><span>Code</span><input name="code" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX" maxlength="20" required></label>
+<label class="field"><span>Name this passkey</span><input name="label" value="{}" maxlength="40" required></label>
+<button class="btn primary block" type="submit">{}<span>{}</span></button>
+<p class="form-error" data-error role="alert" hidden></p>
+</form>"#,
+        escape(label),
+        icon("key"),
+        escape(button)
+    )
+}
+
+fn command(cmd: &str) -> String {
+    format!(
+        r#"<div class="command"><code>{c}</code><button class="icon-btn" type="button" data-copy="{c}" aria-label="Copy the command">{}</button></div>"#,
+        icon("copy"),
+        c = escape(cmd)
+    )
+}
+
+/// Nobody owns the machine: the claim.
+pub fn claim(host: &str) -> String {
+    let body = format!(
+        r#"<h1>Claim this machine</h1>
+<p class="lede">Nobody owns this console yet. Prove you can run commands as root on {h}, then make a passkey: it is how you will sign in from now on.</p>
+<ol class="steps">
+<li><span class="step-n">1</span><div class="step-body"><strong>Get a one-time code</strong><p class="muted">In a terminal on {h}:</p>{cmd}<p class="hint">The code works once, for ten minutes.</p></div></li>
+<li><span class="step-n">2</span><div class="step-body"><strong>Make your passkey</strong>{form}</div></li>
+</ol>"#,
+        h = escape(host),
+        cmd = command("sudo haseen console claim"),
+        form = enroll_form("Create passkey", "This computer"),
+    );
+    auth_page("Claim", host, &body)
+}
+
+/// Owned, signed out: sign in, or enroll another passkey with a code.
+pub fn login(host: &str, site: &DoorSite, has_passkey_here: bool) -> String {
+    let main = if has_passkey_here {
+        format!(
+            r#"<button class="btn primary block" type="button" data-action="login">{}<span>Sign in with a passkey</span></button>
+<p class="form-error" data-error role="alert" hidden></p>"#,
+            icon("key")
+        )
+    } else {
+        format!(
+            r#"<div class="banner info">{}<div><strong>No passkey for {} yet</strong><p>Passkeys belong to one address. Make one for this address with a code below.</p></div></div>"#,
+            icon("key"),
+            escape(&site.rp_id)
+        )
+    };
+    let body = format!(
+        r#"<h1>Sign in</h1>
+<p class="lede">Use the passkey you made for this console.</p>
+{main}
+<details class="disclosure"{open}>
+<summary>New device, or lost your passkey?</summary>
+<div class="disclosure-body">
+<p class="muted">On {h}, make a one-time code. It adds one passkey:</p>
+{add}
+<p class="muted">Lost every passkey? This code replaces them all and signs everyone out:</p>
+{reset}
+{form}
+</div>
+</details>"#,
+        h = escape(host),
+        open = if has_passkey_here { "" } else { " open" },
+        add = command("sudo haseen console claim"),
+        reset = command("sudo haseen console claim --reset"),
+        form = enroll_form("Create passkey", "New passkey"),
+    );
+    auth_page("Sign in", host, &body)
+}
+
+/// The helper does not answer: nothing can be checked, so nothing is shown
+/// but why.
+pub fn unavailable(host: &str, why: &str) -> String {
+    let body = format!(
+        r#"<div class="banner no">{}<div><strong>The console cannot reach its helper</strong><p>{}</p></div></div>
+<p class="muted">On {}, <code>haseen console status</code> says what is missing.</p>"#,
+        icon("alert"),
+        escape(why),
+        escape(host)
+    );
+    auth_page("Unavailable", host, &body)
+}
+
+// --- signed in --------------------------------------------------------------------
+
+/// How an audit entry reads: an icon, a sentence and a tone.
+fn describe(e: &Value) -> (&'static str, String, &'static str) {
+    let verb = e["verb"].as_str().unwrap_or("-");
+    let ok = e["ok"] == true;
+    let detail = e["detail"].as_str().unwrap_or("");
+    let door = match detail {
+        "loopback" => " on this machine",
+        "tailscale" => " over Tailscale",
+        "pangolin" => " over Pangolin",
+        _ => "",
+    };
+    if !ok {
+        let what = match verb {
+            "session.login" => "Sign-in refused".to_string(),
+            "claim.check" => "Wrong claim code".to_string(),
+            "claim.begin" => "Claim code refused".to_string(),
+            "-" => "Request refused".to_string(),
+            v => format!("Refused: {v}"),
+        };
+        return ("x", what, "no");
+    }
+    match verb {
+        "session.login" => ("key", format!("Signed in{door}"), "ok"),
+        "session.logout" => ("logout", format!("Signed out{door}"), "def"),
+        "claim.begin" => (
+            "terminal",
+            match detail {
+                "claim" => "Claim code made".into(),
+                "add" => "Code made to add a passkey".into(),
+                "reset" => "Reset code made".into(),
+                _ => "Code made".into(),
+            },
+            "def",
+        ),
+        "owner.enroll" => (
+            "shield",
+            match detail {
+                "claim" => "Machine claimed".into(),
+                "reset" => "Passkeys reset".into(),
+                _ => "Passkey added with a code".into(),
+            },
+            "ok",
+        ),
+        "passkey.add" => ("plus", "Passkey added".into(), "ok"),
+        "passkey.remove" => ("trash", "Passkey removed".into(), "warn"),
+        v => ("activity", v.to_string(), "def"),
+    }
+}
+
+fn timeline(entries: &[Value], empty: &str) -> String {
+    if entries.is_empty() {
+        return format!(r#"<p class="empty">{}</p>"#, escape(empty));
+    }
+    let items: String = entries
+        .iter()
+        .rev()
+        .map(|e| {
+            let (ic, what, tone) = describe(e);
+            let error = e["error"]
+                .as_str()
+                .map(|x| format!(r#"<span class="event-why">{}</span>"#, escape(x)))
+                .unwrap_or_default();
+            format!(
+                r#"<li class="event"><span class="event-icon {tone}">{}</span><div class="event-main"><span class="event-what">{}</span>{error}</div>{}</li>"#,
+                icon(ic),
+                escape(&what),
+                time_rfc3339(e["time"].as_str().unwrap_or("")),
+            )
+        })
+        .collect();
+    format!(r#"<ul class="timeline">{items}</ul>"#)
+}
+
+fn entries(audit: Result<&Value, &str>) -> Result<Vec<Value>, String> {
+    audit
+        .map(|a| a["entries"].as_array().cloned().unwrap_or_default())
+        .map_err(str::to_string)
+}
+
+fn stat(ic: &str, label: &str, value: &str, extra: &str, sub: &str) -> String {
+    format!(
+        r#"<div class="stat"><span class="stat-label">{}{}</span><strong class="stat-value">{}</strong>{extra}<span class="stat-sub">{}</span></div>"#,
+        icon(ic),
+        escape(label),
+        escape(value),
+        escape(sub)
+    )
+}
+
+fn kv(rows: &[(&str, String)]) -> String {
+    let inner: String = rows
+        .iter()
+        .map(|(k, v)| format!("<div><dt>{}</dt><dd>{v}</dd></div>", escape(k)))
+        .collect();
+    format!(r#"<dl class="kv">{inner}</dl>"#)
+}
+
+pub fn overview(
+    f: &Frame,
+    status: Result<&Value, &str>,
+    system: &Value,
+    owner: &Value,
+    audit: Result<&Value, &str>,
+) -> String {
+    let u = |k: &str| system[k].as_u64();
+    let stats = {
+        let up = u("uptime").map(span).unwrap_or_else(|| "?".into());
+        let load = system["load"].as_array().cloned().unwrap_or_default();
+        let l = |i: usize| load.get(i).and_then(Value::as_f64).unwrap_or(0.0);
+        let mem = match (u("memory_total"), u("memory_available")) {
+            (Some(t), Some(a)) => {
+                let used = t.saturating_sub(a);
+                let p = percent(used, t);
+                stat(
+                    "memory",
+                    "Memory",
+                    &format!("{p}%"),
+                    &bar(p),
+                    &format!("{} of {}", bytes(used), bytes(t)),
+                )
+            }
+            _ => String::new(),
+        };
+        let disk = match (u("disk_total"), u("disk_free")) {
+            (Some(t), Some(fr)) => {
+                let used = t.saturating_sub(fr);
+                let p = percent(used, t);
+                stat(
+                    "disk",
+                    "Disk",
+                    &format!("{p}%"),
+                    &bar(p),
+                    &format!("{} free", bytes(fr)),
+                )
+            }
+            _ => String::new(),
+        };
+        format!(
+            r#"<section class="stats" aria-label="This machine now">{}{}{mem}{disk}</section>"#,
+            stat("clock", "Up", &up, "", "since the last boot"),
+            stat(
+                "gauge",
+                "Load",
+                &format!("{:.2}", l(0)),
+                "",
+                &format!("{:.2} · {:.2} (5, 15 min)", l(1), l(2))
+            ),
+        )
+    };
+    let machine = {
+        let mut rows = vec![
+            ("Host name", escape(f.host)),
+            ("Kernel", escape(system["kernel"].as_str().unwrap_or("?"))),
+            (
+                "Architecture",
+                escape(system["arch"].as_str().unwrap_or("?")),
+            ),
+        ];
+        let version = status
+            .ok()
+            .and_then(|s| s["version"].as_str())
+            .unwrap_or("?");
+        rows.push((
+            "haseen",
+            format!(r#"<span class="mono">{}</span>"#, escape(version)),
+        ));
+        if let Some(c) = owner["created"].as_u64() {
+            rows.push(("Claimed", time_unix(c)));
+        }
+        kv(&rows)
+    };
+    let doors = {
+        let open = |d: &str| status.ok().is_some_and(|s| s["doors"][d] == true);
+        let row = |ic: &str, name: &str, note: &str, on: bool, here: bool| {
+            let pill = match (on, here) {
+                (_, true) => r#"<span class="pill ok">You are here</span>"#,
+                (true, false) => r#"<span class="pill ok">Open</span>"#,
+                (false, false) => r#"<span class="pill">Closed</span>"#,
+            };
+            format!(
+                r#"<li class="door">{}<div><strong>{}</strong><span>{}</span></div>{pill}</li>"#,
+                icon(ic),
+                escape(name),
+                escape(note)
+            )
+        };
+        let here = |d| f.site.door == d;
+        use crate::proto::Door;
+        format!(
+            r#"<ul class="doors">{}{}{}</ul><p class="hint">Network doors stay closed until the owner opens one on this machine.</p>"#,
+            row(
+                "server",
+                "This machine",
+                "localhost, never the network",
+                true,
+                here(Door::Loopback)
+            ),
+            row(
+                "globe",
+                "Tailscale",
+                "your tailnet, HTTPS",
+                open("tailscale"),
+                here(Door::Tailscale)
+            ),
+            row(
+                "door",
+                "Pangolin",
+                "a private resource, passkey always",
+                open("pangolin"),
+                here(Door::Pangolin)
+            ),
+        )
+    };
+    let recent = match entries(audit) {
+        Ok(mut e) => {
+            let n = e.len();
+            e.drain(..n.saturating_sub(6));
+            timeline(&e, "Nothing recorded yet.")
+        }
+        Err(why) => format!(r#"<p class="empty">{}</p>"#, escape(&why)),
+    };
+    let body = format!(
+        r#"{stats}
+<div class="grid">
+<section class="card"><header class="card-head"><h2>{}This machine</h2></header>{machine}</section>
+<section class="card"><header class="card-head"><h2>{}Ways in</h2></header>{doors}</section>
+<section class="card wide"><header class="card-head"><h2>{}Recent activity</h2><a class="link" href="/activity">All activity</a></header>{recent}</section>
+</div>"#,
+        icon("server"),
+        icon("globe"),
+        icon("activity"),
+    );
+    app_page(
+        f,
+        Page::Overview,
+        "How this machine is doing, and who came in.",
+        "",
+        &body,
+    )
+}
+
+pub fn activity(f: &Frame, audit: Result<&Value, &str>) -> String {
+    let body = match entries(audit) {
+        Ok(e) => format!(
+            r#"<section class="card">{}</section>"#,
+            timeline(&e, "Nothing recorded yet.")
+        ),
+        Err(why) => format!(
+            r#"<div class="banner no">{}<div><strong>The log cannot be read</strong><p>{}</p></div></div>"#,
+            icon("alert"),
+            escape(&why)
+        ),
+    };
+    app_page(
+        f,
+        Page::Activity,
+        "Every change and every refusal, newest first. The helper writes it as root; the journal keeps a copy.",
+        "",
+        &body,
+    )
+}
+
+pub struct SessionView {
+    pub since_unix: u64,
+    pub write_for: Option<Duration>,
+    pub sessions: usize,
+}
+
+pub fn security(f: &Frame, owner: &Value, now_unix: u64, s: &SessionView) -> String {
+    let passkeys = owner["passkeys"].as_array().cloned().unwrap_or_default();
+    let only = passkeys.len() <= 1;
+    let rows: String = passkeys
+        .iter()
+        .map(|p| {
+            let label = p["label"].as_str().unwrap_or("Passkey");
+            let rp = p["rp_id"].as_str().unwrap_or("?");
+            let here = rp == f.site.rp_id;
+            let last = match p["last_used"].as_u64() {
+                Some(t) if t > 0 => format!(" · used {}", time_unix(t)),
+                _ => String::new(),
+            };
+            let synced = if p["backup_eligible"] == true {
+                r#"<span class="pill">Synced</span>"#
+            } else {
+                r#"<span class="pill">This device only</span>"#
+            };
+            let this_site = if here {
+                r#"<span class="pill ok">This address</span>"#
+            } else {
+                ""
+            };
+            format!(
+                r#"<li class="row"><span class="row-icon">{}</span><div class="row-main"><strong>{}</strong><span class="row-sub"><span class="mono">{}</span> · added {}{last}</span><span class="row-pills">{this_site}{synced}</span></div><button class="icon-btn danger" type="button" data-action="remove-passkey" data-id="{}" data-label="{}" aria-label="Remove {}"{}>{}</button></li>"#,
+                icon("key"),
+                escape(label),
+                escape(rp),
+                time_unix(p["created"].as_u64().unwrap_or(0)),
+                escape(p["id"].as_str().unwrap_or("")),
+                escape(label),
+                escape(label),
+                if only { r#" disabled title="The only passkey stays""# } else { "" },
+                icon("trash"),
+            )
+        })
+        .collect();
+    let write = match s.write_for {
+        Some(d) => format!("for {}", span(d.as_secs().max(60))),
+        None => "after a passkey check".into(),
+    };
+    let body = format!(
+        r#"<div class="grid">
+<section class="card wide">
+<header class="card-head"><h2>{key}Passkeys</h2><button class="btn small" type="button" data-action="show-add">{plus}<span>Add a passkey</span></button></header>
+<form class="inline-form" data-form="add-passkey" hidden novalidate>
+<label class="field"><span>Name it</span><input name="label" value="New passkey" maxlength="40" required></label>
+<button class="btn primary" type="submit">{key}<span>Create</span></button>
+<button class="btn ghost" type="button" data-action="hide-add">Cancel</button>
+<p class="form-error" data-error role="alert" hidden></p>
+</form>
+<ul class="rows">{rows}</ul>
+<p class="hint">A passkey works only at the address it was made for. Add one at each address you use.</p>
+</section>
+<section class="card">
+<header class="card-head"><h2>{shield}This session</h2></header>
+{kv}
+<button class="btn danger-outline" type="button" data-action="logout-all">{logout}<span>Sign out everywhere</span></button>
+</section>
+<section class="card">
+<header class="card-head"><h2>{lock}Recovery</h2></header>
+<p class="muted">Lost every passkey? On {host}, this makes a code that replaces them all and signs everyone out:</p>
+{cmd}
+</section>
+</div>"#,
+        key = icon("key"),
+        plus = icon("plus"),
+        shield = icon("shield"),
+        lock = icon("lock"),
+        logout = icon("logout"),
+        host = escape(f.host),
+        cmd = command("sudo haseen console claim --reset"),
+        kv = kv(&[
+            (
+                "Way in",
+                format!(
+                    "{} <span class=\"mono\">{}</span>",
+                    door_label(f.site),
+                    escape(&f.site.rp_id)
+                )
+            ),
+            ("Signed in", time_unix(s.since_unix)),
+            ("Changes", escape(&write)),
+            ("Signed-in sessions", s.sessions.to_string()),
+        ]),
+    );
+    let _ = now_unix;
+    app_page(
+        f,
+        Page::Security,
+        "Your passkeys and sessions. Changes ask for a passkey again after five minutes.",
+        "",
+        &body,
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    fn site() -> DoorSite {
+        crate::web::loopback_site("127.0.0.1:8743".parse().unwrap())
+    }
+
+    #[test]
+    fn formats_sizes_and_spans() {
+        assert_eq!(bytes(512), "512 B");
+        assert_eq!(bytes(1536), "1.5 KiB");
+        assert_eq!(bytes(33_285_996_544), "31.0 GiB");
+        assert_eq!(bytes(2_000_000_000_000), "1.8 TiB");
+        assert_eq!(span(30), "1 min");
+        assert_eq!(span(3 * 3600 + 120), "3 h 2 min");
+        assert_eq!(span(86_400 + 3600), "1 day 1 h");
+        assert_eq!(span(3 * 86_400), "3 days 0 h");
+        assert_eq!(percent(1, 3), 33);
+        assert_eq!(percent(0, 0), 0);
+        assert!(bar(150).contains(r#"width="100""#));
+    }
+
+    #[test]
+    fn every_value_from_outside_is_escaped() {
+        let s = site();
+        let f = Frame {
+            host: "<b>h</b>",
+            site: &s,
+        };
+        let status = json!({ "version": "<v>", "doors": {} });
+        let system = json!({ "kernel": "<k>", "arch": "&" });
+        let owner = json!({ "created": 1 });
+        let audit = json!({ "entries": [
+            { "time": "<t>", "verb": "<script>", "ok": false, "error": "<e>" },
+            { "time": "2026-12-12T00:00:00Z", "verb": "session.login", "ok": true, "detail": "<d>" },
+        ]});
+        let page = overview(&f, Ok(&status), &system, &owner, Ok(&audit));
+        for raw in ["<b>h</b>", "<v>", "<k>", "<script>", "<e>", "<t>", "\"x\""] {
+            assert!(!page.contains(raw), "{raw} unescaped");
+        }
+        assert!(page.contains("&lt;b&gt;h&lt;/b&gt;"));
+        assert!(page.contains("Refused: &lt;script&gt;"));
+        let owner = json!({ "passkeys": [ { "id": "\"><x", "label": "<l>", "rp_id": "<r>", "created": 0 } ] });
+        let page = security(
+            &f,
+            &owner,
+            0,
+            &SessionView {
+                since_unix: 0,
+                write_for: None,
+                sessions: 1,
+            },
+        );
+        for raw in ["<l>", "<r>", "\"><x"] {
+            assert!(!page.contains(raw), "{raw} unescaped");
+        }
+        assert!(
+            page.contains("disabled"),
+            "the only passkey cannot be removed"
+        );
+        for page in [
+            claim("<h>"),
+            login("<h>", &s, true),
+            unavailable("<h>", "<w>"),
+        ] {
+            assert!(!page.contains("<h>") && !page.contains("<w>"));
+        }
+    }
+
+    #[test]
+    fn no_inline_script_or_style() {
+        let s = site();
+        let f = Frame {
+            host: "luna",
+            site: &s,
+        };
+        let pages = [
+            claim("luna"),
+            login("luna", &s, true),
+            login("luna", &s, false),
+            overview(&f, Err("down"), &json!({}), &json!({}), Err("down")),
+            activity(&f, Ok(&json!({ "entries": [] }))),
+            security(
+                &f,
+                &json!({ "passkeys": [] }),
+                0,
+                &SessionView {
+                    since_unix: 0,
+                    write_for: Some(Duration::from_secs(200)),
+                    sessions: 2,
+                },
+            ),
+        ];
+        for p in pages {
+            assert!(!p.contains("style="), "inline style");
+            // No inline handler: ` on<letters>="` anywhere.
+            let inline_handler = p.match_indices(" on").any(|(i, _)| {
+                let rest = &p[i + 3..];
+                let name: String = rest.chars().take_while(char::is_ascii_lowercase).collect();
+                !name.is_empty() && rest[name.len()..].starts_with("=\"")
+            });
+            assert!(!inline_handler, "inline handler");
+            assert_eq!(p.matches("<script").count(), 1);
+            assert!(!p.contains("csrf"), "the CSRF token is never in a page");
+            assert!(p.contains(r#"<script src="/app.js" defer></script>"#));
+        }
+    }
+
+    #[test]
+    fn says_when_this_address_has_no_passkey() {
+        let s = site();
+        let page = login("luna", &s, true);
+        assert!(page.contains(r#"data-action="login">"#));
+        assert!(!page.contains("<details class=\"disclosure\" open>"));
+        let page = login("luna", &s, false);
+        assert!(page.contains("No passkey for localhost yet"));
+        assert!(page.contains("<details class=\"disclosure\" open>"));
+    }
+
+    #[test]
+    fn describes_audit_entries_plainly() {
+        let d = |v: Value| describe(&v).1;
+        assert_eq!(
+            d(json!({"verb":"session.login","ok":true,"detail":"tailscale"})),
+            "Signed in over Tailscale"
+        );
+        assert_eq!(
+            d(json!({"verb":"owner.enroll","ok":true,"detail":"claim"})),
+            "Machine claimed"
+        );
+        assert_eq!(
+            d(json!({"verb":"claim.check","ok":false})),
+            "Wrong claim code"
+        );
+        assert_eq!(
+            d(json!({"verb":"session.login","ok":false})),
+            "Sign-in refused"
+        );
+    }
+}
