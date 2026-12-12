@@ -1068,7 +1068,7 @@ pub fn ssh(f: &Frame, st: Result<&Value, &str>) -> String {
             })
             .collect();
         format!(
-            r#"<ul class="doors">{rows}</ul><p class="hint">Pangolin SSH resources reach port {port} through sshd, so they go down with it.</p>"#
+            r#"<ul class="doors">{rows}</ul><p class="hint">Not on this list: SSH through Pangolin. Pangolin only passes connections on to sshd, so it stops when SSH is off.</p>"#
         )
     };
     let keys = {
