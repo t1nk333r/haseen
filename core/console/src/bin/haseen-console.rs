@@ -20,7 +20,7 @@
 
 use bytes::Bytes;
 use console::proto::Event;
-use console::session::{Auth, Purpose, Session};
+use console::session::{Auth, Open, Purpose, Session};
 use console::ui::{self, Frame, SessionView};
 use console::web::{self, DoorSite, Refusal};
 use console::{b64, webauthn};
@@ -352,12 +352,14 @@ fn header(req: &Request<Incoming>, name: impl hyper::header::AsHeaderName) -> Op
 }
 
 /// The signed-in session one of the request's cookies names, if one is
-/// live.
-fn session_of(
-    state: &State,
-    req: &Request<Incoming>,
-    generation: u64,
-) -> Option<(String, Session)> {
+/// live. Sessions signed in with a passkey the owner no longer has end
+/// here, however the passkey went (part 2 re-check, finding 4).
+fn session_of(state: &State, req: &Request<Incoming>, owner: &Value) -> Option<(String, Session)> {
+    let generation = owner["generation"].as_u64().unwrap_or(0);
+    let known: Vec<&str> = owner["passkeys"]
+        .as_array()
+        .map(|ps| ps.iter().filter_map(|p| p["id"].as_str()).collect())
+        .unwrap_or_default();
     let cookies: Vec<&str> = req
         .headers()
         .get_all(COOKIE)
@@ -366,6 +368,7 @@ fn session_of(
         .collect();
     let now = Instant::now();
     let mut auth = state.auth();
+    auth.end_unless_known(&known);
     web::cookie_values(&cookies, web::cookie_name(&state.site))
         .into_iter()
         .find_map(|token| {
@@ -468,8 +471,7 @@ async fn page(req: &Request<Incoming>, path: &str, state: &State) -> Res {
             redirect("/")
         };
     }
-    let generation = owner["generation"].as_u64().unwrap_or(0);
-    let Some((_, session)) = session_of(state, req, generation) else {
+    let Some((_, session)) = session_of(state, req, &owner) else {
         if path != "/" {
             return redirect("/");
         }
@@ -545,9 +547,8 @@ async fn api_route(req: Request<Incoming>, path: &str, state: &State) -> Res {
         Ok(o) => o,
         Err(why) => return api_error(503, &why),
     };
-    let generation = owner["generation"].as_u64().unwrap_or(0);
     let csrf = header(&req, "x-csrf-token").unwrap_or("").to_string();
-    let session = session_of(state, &req, generation);
+    let session = session_of(state, &req, &owner);
     let csrf_ok = session.as_ref().is_some_and(|(_, s)| {
         !csrf.is_empty() && webauthn::ct_eq(s.csrf.as_bytes(), csrf.as_bytes())
     });
@@ -572,7 +573,7 @@ async fn api_route(req: Request<Incoming>, path: &str, state: &State) -> Res {
     match path {
         "/api/enroll/begin" => enroll_begin(state, call).await,
         "/api/enroll/finish" => enroll_finish(state, call).await,
-        "/api/login/begin" => login_begin(state, &call, Purpose::Login),
+        "/api/login/begin" => login_begin(state, &call, None),
         "/api/login/finish" => assertion_finish(state, call, false).await,
         // A passkey check proves the owner by itself: the cookie is enough
         // to ask for one, and the answer carries the CSRF token.
@@ -581,7 +582,7 @@ async fn api_route(req: Request<Incoming>, path: &str, state: &State) -> Res {
                 let purpose = Purpose::StepUp {
                     session: token.clone(),
                 };
-                login_begin(state, &call, purpose)
+                login_begin(state, &call, Some(purpose))
             }
             None => signed_out(),
         },
@@ -606,13 +607,6 @@ fn needs_step_up() -> Res {
     api(
         403,
         json!({ "error": "confirm it's you with your passkey", "stepup": true }),
-    )
-}
-
-fn busy() -> Res {
-    api_error(
-        503,
-        "too many sign-ins are under way: try again in a few minutes",
     )
 }
 
@@ -678,14 +672,14 @@ fn signed_in(state: &State, generation: u64, credential: &str) -> Res {
 
 async fn enroll_begin(state: &State, call: Call) -> Res {
     let code = text(&call.body, "code").to_string();
-    let label = match console::owner::check_label(text(&call.body, "label")) {
-        Ok(l) => l,
-        Err(why) => return api_error(400, &why),
-    };
+    // The name and the code are checked now, so a typo is said before the
+    // passkey dialog; both come again with the answer.
+    if let Err(why) = console::owner::check_label(text(&call.body, "label")) {
+        return api_error(400, &why);
+    }
     if code.len() > 64 {
         return api_error(400, console::owner::CODE_REFUSED);
     }
-    // The code is checked now, so a typo is said before the passkey dialog.
     if let Err(why) = helper(state, "claim.check", json!({ "code": code })).await {
         return api_error(400, &why);
     }
@@ -696,17 +690,11 @@ async fn enroll_begin(state: &State, call: Call) -> Res {
             Err(e) => return api_error(500, &e.to_string()),
         },
     };
-    let Some((id, challenge)) = state.auth().ceremony(
-        Purpose::Enroll {
-            code,
-            label,
-            user_handle: user_id.clone(),
-        },
+    let (id, challenge) = state.auth().open(
+        Open::Enroll { u: user_id.clone() },
         state.site.door,
-        Instant::now(),
-    ) else {
-        return busy();
-    };
+        console::sys::unix_now(),
+    );
     let host = host_name(state).await;
     api(
         200,
@@ -748,22 +736,25 @@ fn passkey_args(state: &State, c: &webauthn::NewCredential) -> Value {
 }
 
 async fn enroll_finish(state: &State, call: Call) -> Res {
-    let now = Instant::now();
-    let Some(c) = state
-        .auth()
-        .take_ceremony(text(&call.body, "ceremony"), state.site.door, now)
-    else {
+    let spent = state.auth().spend_open(
+        text(&call.body, "ceremony"),
+        state.site.door,
+        console::sys::unix_now(),
+    );
+    let Some((Open::Enroll { u: user_handle }, challenge)) = spent else {
         return api_error(400, "the passkey dialog took too long: try again");
     };
-    let Purpose::Enroll {
-        code,
-        label,
-        user_handle,
-    } = c.purpose
-    else {
-        return api_error(400, "that is not an enrollment");
+    // The code and the name come again with the answer; the helper checks
+    // the code when it enrolls.
+    let code = text(&call.body, "code");
+    if code.len() > 64 {
+        return api_error(400, console::owner::CODE_REFUSED);
+    }
+    let label = match console::owner::check_label(text(&call.body, "label")) {
+        Ok(l) => l,
+        Err(why) => return api_error(400, &why),
     };
-    let cred = match verify_new(state, &c.challenge, &call.body["credential"]) {
+    let cred = match verify_new(state, &challenge, &call.body["credential"]) {
         Ok(c) => c,
         Err(why) => return api_error(400, &why),
     };
@@ -787,7 +778,8 @@ async fn enroll_finish(state: &State, call: Call) -> Res {
     signed_in(state, generation, &b64::encode(&cred.id))
 }
 
-fn login_begin(state: &State, call: &Call, purpose: Purpose) -> Res {
+/// A sign-in (`step_up` None) or a session's step-up.
+fn login_begin(state: &State, call: &Call, step_up: Option<Purpose>) -> Res {
     let allow: Vec<Value> = call.owner["passkeys"]
         .as_array()
         .map(|ps| {
@@ -803,11 +795,11 @@ fn login_begin(state: &State, call: &Call, purpose: Purpose) -> Res {
             "no passkey belongs to this address: add one with a code from sudo haseen console claim",
         );
     }
-    let Some((id, challenge)) = state
-        .auth()
-        .ceremony(purpose, state.site.door, Instant::now())
-    else {
-        return busy();
+    let (id, challenge) = match step_up {
+        Some(p) => state.auth().ceremony(p, state.site.door, Instant::now()),
+        None => state
+            .auth()
+            .open(Open::Login, state.site.door, console::sys::unix_now()),
     };
     api(
         200,
@@ -827,20 +819,32 @@ fn login_begin(state: &State, call: &Call, purpose: Purpose) -> Res {
 /// The end of a sign-in (`step_up` false) or of a step-up. Both answer
 /// with the session's CSRF token.
 async fn assertion_finish(state: &State, call: Call, step_up: bool) -> Res {
-    let now = Instant::now();
-    let Some(c) = state
-        .auth()
-        .take_ceremony(text(&call.body, "ceremony"), state.site.door, now)
-    else {
-        return api_error(400, "the passkey dialog took too long: try again");
-    };
-    let token = match (&c.purpose, step_up, &call.session) {
-        (Purpose::Login, false, _) => None,
-        (Purpose::StepUp { session }, true, Some((t, s))) if session == t => {
-            Some((t.clone(), s.csrf.clone()))
+    let ceremony = text(&call.body, "ceremony");
+    let (challenge, token) = if step_up {
+        let Some((t, s)) = &call.session else {
+            return signed_out();
+        };
+        let Some(c) = state
+            .auth()
+            .take_ceremony(ceremony, state.site.door, Instant::now())
+        else {
+            return api_error(400, "the passkey dialog took too long: try again");
+        };
+        match c.purpose {
+            Purpose::StepUp { session } if &session == t => {
+                (c.challenge, Some((t.clone(), s.csrf.clone())))
+            }
+            _ => return api_error(400, "that passkey check was for something else"),
         }
-        (Purpose::StepUp { .. }, true, None) => return signed_out(),
-        _ => return api_error(400, "that passkey check was for something else"),
+    } else {
+        let spent = state
+            .auth()
+            .spend_open(ceremony, state.site.door, console::sys::unix_now());
+        match spent {
+            Some((Open::Login, challenge)) => (challenge, None),
+            Some(_) => return api_error(400, "that passkey check was for something else"),
+            None => return api_error(400, "the passkey dialog took too long: try again"),
+        }
     };
     let cred = &call.body["credential"];
     let id = text(cred, "id");
@@ -867,7 +871,7 @@ async fn assertion_finish(state: &State, call: Call, step_up: bool) -> Res {
                 &key,
                 counter,
                 &webauthn::Expect {
-                    challenge: &c.challenge,
+                    challenge: &challenge,
                     origin: &state.site.origin,
                     rp_id: &state.site.rp_id,
                 },
@@ -926,16 +930,14 @@ async fn passkey_begin(state: &State, call: Call) -> Res {
         Err(why) => return api_error(400, &why),
     };
     let user_id = text(&call.owner, "user_handle").to_string();
-    let Some((id, challenge)) = state.auth().ceremony(
+    let (id, challenge) = state.auth().ceremony(
         Purpose::AddPasskey {
             session: token,
             label,
         },
         state.site.door,
         Instant::now(),
-    ) else {
-        return busy();
-    };
+    );
     let host = host_name(state).await;
     api(
         200,

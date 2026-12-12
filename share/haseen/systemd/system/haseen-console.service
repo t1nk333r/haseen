@@ -5,10 +5,15 @@ Description=haseen console
 # address, and IPAddressDeny below refuses it again.
 Requires=haseen-console.socket
 After=haseen-console.socket
+# ::1 is wanted, not required: where it cannot be bound the console still
+# answers on 127.0.0.1 (part 2 re-check, finding 1).
+Wants=haseen-console-v6.socket
+After=haseen-console-v6.socket
 Wants=haseen-console-helper.socket
 After=haseen-console-helper.socket
 
 [Service]
+Sockets=haseen-console.socket haseen-console-v6.socket
 User=haseen-console
 Group=haseen-console
 ExecStart=@CONSOLE@ --helper /run/haseen-console/helper.sock

@@ -597,7 +597,12 @@ fn claim_sign_in_step_up_and_passkeys() {
     assert_eq!(pk["rp"]["id"], "localhost");
     assert_eq!(pk["pubKeyCredParams"][0]["alg"], -7);
     assert_eq!(pk["authenticatorSelection"]["userVerification"], "required");
-    let enroll = json!({ "ceremony": begin["ceremony"], "credential": phone.create(pk["challenge"].as_str().unwrap()) });
+    let enroll = json!({
+        "ceremony": begin["ceremony"],
+        "credential": phone.create(pk["challenge"].as_str().unwrap()),
+        "code": code,
+        "label": "Phone",
+    });
     let (c, head, done) = post(&addr, &host, "/api/enroll/finish", None, None, &enroll);
     assert_eq!(c, 200, "{done}");
     let cookie = cookie_of(&head);
@@ -728,6 +733,55 @@ fn claim_sign_in_step_up_and_passkeys() {
         200,
         "the others stay"
     );
+
+    // --- a removal outside the web half ends its sessions too ---------------
+    let key3 = passkey::Key::new(12, &origin);
+    let (c, _, begin) = post(
+        &addr,
+        &host,
+        "/api/passkeys/begin",
+        Some(&cookie),
+        Some(&csrf),
+        &json!({ "label": "Tablet" }),
+    );
+    assert_eq!(c, 200, "{begin}");
+    let ch = begin["publicKey"]["challenge"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let (c, _, _) = post(
+        &addr,
+        &host,
+        "/api/passkeys/finish",
+        Some(&cookie),
+        Some(&csrf),
+        &json!({ "ceremony": begin["ceremony"], "credential": key3.create(&ch) }),
+    );
+    assert_eq!(c, 200);
+    let (_, head, _) = sign_in(&addr, &host, &key3, None, false);
+    let tablet_cookie = cookie_of(&head);
+    console::client::call(&sock, "passkey.remove", json!({ "id": b64(&key3.id) })).unwrap();
+    assert_eq!(
+        get_with_cookie(&addr, &host, "/security", &tablet_cookie).0,
+        303,
+        "re-check finding 4"
+    );
+
+    // --- strangers cannot crowd out a sign-in (re-check finding 2) ----------
+    for _ in 0..100 {
+        assert_eq!(
+            post(&addr, &host, "/api/login/begin", None, None, &json!({})).0,
+            200
+        );
+    }
+
+    // --- planted cookies do not hide the real one (re-check finding 3) ------
+    let planted = format!("haseen-console=a; haseen-console=b; haseen-console=c; haseen-console=d; haseen-console={cookie}");
+    let mut s = TcpStream::connect(&addr).unwrap();
+    s.write_all(format!("GET /security HTTP/1.1\r\nHost: {host}\r\nCookie: {planted}\r\nConnection: close\r\n\r\n").as_bytes()).unwrap();
+    let mut out = String::new();
+    s.read_to_string(&mut out).unwrap();
+    assert!(out.starts_with("HTTP/1.1 200"), "{out}");
 
     // --- failures are recorded, never a lock (review finding 3) -------------
     let stranger = passkey::Key::new(9, &origin);

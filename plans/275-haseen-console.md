@@ -17,8 +17,8 @@
 - **Planned at**: 2026-12-10 (research and design, the owner's private notes)
   and 2026-12-11 (imported here; decisions 3 and 6 answered)
 - **State**: IN PROGRESS 2026-12-12 (Phase 0, part 2 of 5: the claim,
-  passkeys, sessions and the app's pages; the crate's 52 unit and 11 binary
-  tests, `tests/test-console.sh` 109/109, and a whole claim, sign-in,
+  passkeys, sessions and the app's pages; the crate's 55 unit and 11 binary
+  tests, `tests/test-console.sh` 117/117, and a whole claim, sign-in,
   step-up and sign-out in headless Helium with a virtual passkey)
 
 ## Decisions (owner)
@@ -285,8 +285,11 @@ request each, so each security piece is reviewed on its own:
   passkey it signed in with. A passkey check lets a session change things for
   five minutes; after that the page asks for the passkey again (`stepup`) and
   retries. Failed passkeys are recorded (capped like any refusal) and never
-  lock anyone out. Signed-out visitors share a budget of 32 ceremonies under
-  way, and a full budget refuses new ones; each session has its own 4.
+  lock anyone out. A signed-out visitor's ceremony is kept by nobody: its id
+  is a token signed with a key the process makes at start (HMAC-SHA256), its
+  challenge derived from it, and only answered tokens are remembered, until
+  they would expire; so no budget can be filled. A session's own ceremonies
+  (a step-up, a new passkey) are kept, four per session.
 - **Writes** are JSON POSTs to `/api/…` that pass `web::check_write`: Origin
   exactly the door's, `Sec-Fetch-Site: same-origin` where sent, and a JSON
   body (no form can send one). A signed-in write also sends the session's
@@ -297,9 +300,10 @@ request each, so each security piece is reviewed on its own:
 - **The address.** WebAuthn does not allow an IP address as a relying party
   (§5.1.4.1), so the loopback door is `http://localhost:8743`, its relying
   party `localhost`. `localhost` resolves to `::1` first, so systemd holds
-  `[::1]:8743` as well as `127.0.0.1:8743` (`BindIPv6Only=ipv6-only`), and
-  the web half serves both; `127.0.0.1` and `[::1]` redirect to `localhost`
-  (308) and refuse writes.
+  `[::1]:8743` (`haseen-console-v6.socket`, `FreeBind=yes`, wanted) as well
+  as `127.0.0.1:8743` (`haseen-console.socket`, required), and the web half
+  serves both; `127.0.0.1` and `[::1]` redirect to `localhost` (308) and
+  refuse writes.
 - **New helper verbs**, each with its own strict argument struct
   (`deny_unknown_fields`, length caps): `claim.begin`, `claim.check`,
   `owner.read`, `owner.enroll`, `passkey.add`, `passkey.remove`,
@@ -361,10 +365,12 @@ request each, so each security piece is reviewed on its own:
   With the CSRF token out of every page, such a cookie reads pages for at
   most 15 idle minutes and changes nothing. The network doors have their own
   host names and do not share it.
-- **Known limit: a local user can be a nuisance on the loopback door.** They
-  can keep the signed-out ceremony budget full or send failed passkeys, which
-  delays or clutters but takes nothing. The network doors check identity
-  before any ceremony (parts 3 and 4).
+- **Known limit: a forced sign-out on the loopback door.** A program of
+  another local user, serving another localhost port the owner's browser
+  visits, can set a cookie of the same name: cookies are not separated by
+  port, and plain `http://localhost` cannot have a `__Host-` cookie. That
+  signs the owner out; it gives the program nothing. Failed passkeys it sends
+  are recorded, capped. The network doors are HTTPS with `__Host-` cookies.
 - **The web half reads /proc's system files** (`ProcSubset=pid` dropped) for
   MemAvailable: the same files every local user can read, read by an
   unprivileged system user (review, finding 9, kept).
@@ -391,6 +397,17 @@ Each finding is fixed in this change unless said otherwise:
 The reviewer's notes for the network doors: Pangolin needs a listener of
 its own, not the loopback one local users reach; the door must come from the
 listener, never from a header; and budgets must be per door.
+
+The same reviewer re-checked the fixes: findings 2, 3, 4 and 8 held; no way
+in was found. Four problems remained, each shown by running it, and each is
+fixed here:
+
+| | Problem | Fix | Evidence |
+|---|---|---|---|
+| A | MEDIUM: with IPv6 off, one socket unit holding both addresses failed whole, freeing 127.0.0.1:8743 (finding 1's fix) | `[::1]` in its own unit, wanted not required, with `FreeBind=yes` | user units: a failed second socket left the service answering on the first; in a namespace with IPv6 off on lo, `::1` binds with IP_FREEBIND and not without; `tests/test-console.sh` "::1 only wanted" |
+| B | MEDIUM-LOW: 32 `login/begin` every 3 minutes kept the owner's sign-in refused (finding 6's fix) | signed-out ceremonies are signed tokens; nothing to fill | `a_signed_out_token_works_once_briefly_and_on_its_door`, `…cannot_be_forged_or_altered`; the binary test's 100 begins |
+| C | LOW: four planted cookies with longer paths hid the real one (finding 7's fix capped at four) | every value is tried, up to 32 | the binary test's five cookies |
+| D | LOW: a passkey removed through the helper directly left its sessions signed in (finding 5's fix) | every request ends sessions whose passkey the owner no longer has | `sessions_whose_passkey_is_gone_end`; the binary test removes one through the helper |
 
 
 ### Part 1: what is built

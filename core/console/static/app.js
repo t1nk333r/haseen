@@ -91,7 +91,10 @@
     const cred = await navigator.credentials.create({ publicKey: creationOptions(publicKey) });
     if (!cred) throw new Error("No passkey was made.");
     const r = cred.response;
+    // The begin's own fields come again: an enrollment's code and name are
+    // kept by nobody in between.
     return post(finish, {
+      ...body,
       ceremony,
       credential: {
         id: cred.id,

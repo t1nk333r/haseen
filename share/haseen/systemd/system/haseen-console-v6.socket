@@ -1,0 +1,20 @@
+[Unit]
+Description=haseen console: its loopback port on ::1
+# Installed by the console layer (plan 275, part 2). The console's origin is
+# http://localhost:8743 (passkeys cannot belong to an IP address), and
+# browsers try ::1 first: held here, no other local user can take it. Its own
+# unit, so that where ::1 cannot be bound only this one fails, never
+# 127.0.0.1:8743. FreeBind binds ::1 even when IPv6 is off on lo, so the
+# address stays ours if it is turned on later.
+
+[Socket]
+ListenStream=[::1]:8743
+BindIPv6Only=ipv6-only
+FreeBind=yes
+FileDescriptorName=loopback
+Service=haseen-console.service
+IPAddressAllow=localhost
+IPAddressDeny=any
+
+[Install]
+WantedBy=sockets.target

@@ -13,11 +13,14 @@
 //!   for 5 minutes; after that a write asks for the passkey again.
 //! - A session remembers the passkey it signed in with: removing that
 //!   passkey ends it.
-//! - A ceremony's challenge is random, works once and for 3 minutes. The
-//!   ceremonies of signed-out visitors share one budget, and a full budget
-//!   refuses new ones rather than dropping one under way; each session has a
-//!   small budget of its own, so strangers cannot crowd out the owner's
-//!   step-up.
+//! - A ceremony's challenge works once and for 3 minutes. A signed-out
+//!   visitor's ceremony (a sign-in or an enrollment) is kept by nobody: its
+//!   id is a token signed with a key this process made at start (HMAC-SHA256),
+//!   and its challenge is derived from that token with the same key. Only a
+//!   token that was answered is remembered, until it would expire anyway, so
+//!   there is no budget a stranger could fill (part 2 re-check, finding 2).
+//!   A session's own ceremonies (a step-up, a new passkey) are kept, four at
+//!   most per session.
 //!
 //! There is no lock after failed passkeys (review finding 3): a signature
 //! cannot be guessed, so a lock protects nothing and hands any visitor a way
@@ -26,6 +29,9 @@
 use crate::b64;
 use crate::owner::random_bytes;
 use crate::proto::Door;
+use crate::webauthn::ct_eq;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
@@ -34,8 +40,6 @@ pub const MAX_AGE: Duration = Duration::from_secs(12 * 60 * 60);
 pub const STEP_UP: Duration = Duration::from_secs(5 * 60);
 pub const CEREMONY: Duration = Duration::from_secs(3 * 60);
 const MAX_SESSIONS: usize = 32;
-/// Sign-ins and enrollments under way from signed-out visitors.
-const MAX_OPEN_CEREMONIES: usize = 32;
 /// Step-ups and new passkeys under way for one session.
 const MAX_SESSION_CEREMONIES: usize = 4;
 
@@ -65,17 +69,9 @@ impl Session {
     }
 }
 
+/// A signed-in session's ceremony, kept until it is answered.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Purpose {
-    /// Enrolling with a one-time code: claim, add or reset. `user_handle`
-    /// is the user id the browser is asked to store with the passkey.
-    Enroll {
-        code: String,
-        label: String,
-        user_handle: String,
-    },
-    /// Signing in.
-    Login,
     /// A fresh passkey check for a signed-in session that wants to write.
     StepUp { session: String },
     /// One more passkey, from a signed-in session.
@@ -83,13 +79,55 @@ pub enum Purpose {
 }
 
 impl Purpose {
-    /// The session the ceremony belongs to, if any.
-    fn session(&self) -> Option<&str> {
+    fn session(&self) -> &str {
         match self {
-            Purpose::StepUp { session } | Purpose::AddPasskey { session, .. } => Some(session),
-            Purpose::Enroll { .. } | Purpose::Login => None,
+            Purpose::StepUp { session } | Purpose::AddPasskey { session, .. } => session,
         }
     }
+}
+
+/// A signed-out visitor's ceremony, carried in its signed token.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase", deny_unknown_fields)]
+pub enum Open {
+    /// Signing in.
+    Login,
+    /// Enrolling with a one-time code; `u` is the user id the browser is
+    /// asked to store with the passkey. The code and the name come again
+    /// with the answer, and the helper checks the code then.
+    Enroll { u: String },
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OpenToken {
+    /// What the ceremony is for.
+    w: Open,
+    /// The door, by name.
+    d: String,
+    /// Made at (seconds since the epoch).
+    t: u64,
+    /// 128 random bits, so no two tokens are alike.
+    n: String,
+}
+
+/// HMAC-SHA256 (RFC 2104).
+fn hmac(key: &[u8; 32], parts: &[&[u8]]) -> [u8; 32] {
+    let mut ipad = [0x36u8; 64];
+    let mut opad = [0x5cu8; 64];
+    for (i, k) in key.iter().enumerate() {
+        ipad[i] ^= k;
+        opad[i] ^= k;
+    }
+    let mut inner = Sha256::new();
+    inner.update(ipad);
+    for p in parts {
+        inner.update(p);
+    }
+    let mut outer = Sha256::new();
+    outer.update(opad);
+    outer.update(inner.finalize());
+    outer.finalize().into()
 }
 
 #[derive(Debug, Clone)]
@@ -100,10 +138,24 @@ pub struct Ceremony {
     pub door: Door,
 }
 
-#[derive(Default)]
 pub struct Auth {
     sessions: HashMap<String, Session>,
     ceremonies: HashMap<String, Ceremony>,
+    /// Signs and checks signed-out ceremonies; made at start, never kept.
+    key: [u8; 32],
+    /// Signed-out tokens already answered, with when they expire.
+    spent: HashMap<String, u64>,
+}
+
+impl Default for Auth {
+    fn default() -> Auth {
+        Auth {
+            sessions: HashMap::new(),
+            ceremonies: HashMap::new(),
+            key: random_bytes::<32>().expect("the kernel's random source"),
+            spent: HashMap::new(),
+        }
+    }
 }
 
 fn token() -> String {
@@ -186,8 +238,21 @@ impl Auth {
     /// Ends a session and the ceremonies it started.
     pub fn end(&mut self, token: &str) {
         self.sessions.remove(token);
-        self.ceremonies
-            .retain(|_, c| c.purpose.session() != Some(token));
+        self.ceremonies.retain(|_, c| c.purpose.session() != token);
+    }
+
+    /// Ends every session signed in with a passkey that is no longer the
+    /// owner's.
+    pub fn end_unless_known(&mut self, known: &[&str]) {
+        let gone: Vec<String> = self
+            .sessions
+            .iter()
+            .filter(|(_, s)| !known.contains(&s.credential.as_str()))
+            .map(|(t, _)| t.clone())
+            .collect();
+        for t in gone {
+            self.end(&t);
+        }
     }
 
     /// Ends every session signed in with a passkey that was just removed.
@@ -213,39 +278,61 @@ impl Auth {
         self.sessions.len()
     }
 
-    /// A new ceremony: its id and challenge, or None when signed-out
-    /// visitors already have as many under way as are allowed.
-    pub fn ceremony(
+    /// A signed-out ceremony: its token and challenge. Nothing is kept.
+    pub fn open(&self, what: Open, door: Door, now_unix: u64) -> (String, [u8; 32]) {
+        let nonce = random_bytes::<16>().expect("the kernel's random source");
+        let body = OpenToken {
+            w: what,
+            d: door.as_str().into(),
+            t: now_unix,
+            n: b64::encode(&nonce),
+        };
+        let payload = b64::encode(serde_json::to_string(&body).expect("plain data").as_bytes());
+        let mac = hmac(&self.key, &[b"token\0", payload.as_bytes()]);
+        let challenge = hmac(&self.key, &[b"challenge\0", payload.as_bytes()]);
+        (format!("{payload}.{}", b64::encode(&mac)), challenge)
+    }
+
+    /// The signed-out ceremony a token names, spent here: signed by this
+    /// process, for this door, younger than 3 minutes, never answered before.
+    /// Spent before the answer is checked, so no token is answered twice.
+    pub fn spend_open(
         &mut self,
-        purpose: Purpose,
+        token: &str,
         door: Door,
-        now: Instant,
-    ) -> Option<(String, [u8; 32])> {
+        now_unix: u64,
+    ) -> Option<(Open, [u8; 32])> {
+        self.spent.retain(|_, until| *until > now_unix);
+        let (payload, mac) = token.split_once('.')?;
+        let want = hmac(&self.key, &[b"token\0", payload.as_bytes()]);
+        if !ct_eq(&b64::decode(mac)?, &want) {
+            return None;
+        }
+        let body: OpenToken = serde_json::from_slice(&b64::decode(payload)?).ok()?;
+        let fresh = body.t <= now_unix && now_unix - body.t < CEREMONY.as_secs();
+        if body.d != door.as_str() || !fresh || self.spent.contains_key(&body.n) {
+            return None;
+        }
+        self.spent.insert(body.n, body.t + CEREMONY.as_secs());
+        let challenge = hmac(&self.key, &[b"challenge\0", payload.as_bytes()]);
+        Some((body.w, challenge))
+    }
+
+    /// A signed-in session's ceremony: its id and challenge. Each session
+    /// keeps four at most; a fifth drops that session's oldest, nobody
+    /// else's.
+    pub fn ceremony(&mut self, purpose: Purpose, door: Door, now: Instant) -> (String, [u8; 32]) {
         self.sweep(now);
-        match purpose.session().map(str::to_string) {
-            None => {
-                let open = self
-                    .ceremonies
-                    .values()
-                    .filter(|c| c.purpose.session().is_none())
-                    .count();
-                if open >= MAX_OPEN_CEREMONIES {
-                    return None;
-                }
-            }
-            Some(session) => {
-                // The session's own budget: its oldest goes, nobody else's.
-                let mut mine: Vec<(String, Instant)> = self
-                    .ceremonies
-                    .iter()
-                    .filter(|(_, c)| c.purpose.session() == Some(session.as_str()))
-                    .map(|(k, c)| (k.clone(), c.created))
-                    .collect();
-                if mine.len() >= MAX_SESSION_CEREMONIES {
-                    mine.sort_by_key(|(_, t)| *t);
-                    self.ceremonies.remove(&mine[0].0);
-                }
-            }
+        let session = purpose.session().to_string();
+        let mut mine: Vec<(String, Instant)> = self
+            .ceremonies
+            .iter()
+            .filter(|(_, c)| c.purpose.session() == session)
+            .map(|(k, c)| (k.clone(), c.created))
+            .collect();
+        if mine.len() >= MAX_SESSION_CEREMONIES {
+            mine.sort_by_key(|(_, t)| *t);
+            self.ceremonies.remove(&mine[0].0);
         }
         let id = token();
         let challenge = random_bytes::<32>().expect("the kernel's random source");
@@ -258,7 +345,7 @@ impl Auth {
                 door,
             },
         );
-        Some((id, challenge))
+        (id, challenge)
     }
 
     /// The ceremony, used up whether or not it then verifies: a challenge
@@ -319,48 +406,76 @@ mod tests {
     }
 
     #[test]
-    fn a_ceremony_works_once_and_briefly() {
+    fn a_signed_out_token_works_once_briefly_and_on_its_door() {
         let mut a = Auth::new();
-        let t0 = Instant::now();
-        let (id, ch) = a.ceremony(Purpose::Login, Door::Loopback, t0).unwrap();
-        let c = a.take_ceremony(&id, Door::Loopback, t0).unwrap();
-        assert_eq!(c.challenge, ch);
-        assert!(a.take_ceremony(&id, Door::Loopback, t0).is_none());
-        let (id, _) = a.ceremony(Purpose::Login, Door::Loopback, t0).unwrap();
-        assert!(a
-            .take_ceremony(&id, Door::Loopback, t0 + CEREMONY)
-            .is_none());
-        let (id, _) = a.ceremony(Purpose::Login, Door::Loopback, t0).unwrap();
-        assert!(a.take_ceremony(&id, Door::Pangolin, t0).is_none());
-        let (_, c1) = a.ceremony(Purpose::Login, Door::Loopback, t0).unwrap();
-        let (_, c2) = a.ceremony(Purpose::Login, Door::Loopback, t0).unwrap();
-        assert_ne!(c1, c2);
+        let (tok, ch) = a.open(Open::Login, Door::Loopback, 1000);
+        let (what, c) = a.spend_open(&tok, Door::Loopback, 1010).unwrap();
+        assert_eq!((what, c), (Open::Login, ch));
+        assert!(a.spend_open(&tok, Door::Loopback, 1011).is_none(), "spent");
+        let (tok, _) = a.open(Open::Login, Door::Loopback, 1000);
+        assert!(
+            a.spend_open(&tok, Door::Loopback, 1000 + CEREMONY.as_secs())
+                .is_none(),
+            "old"
+        );
+        let (tok, _) = a.open(Open::Login, Door::Loopback, 1000);
+        assert!(
+            a.spend_open(&tok, Door::Pangolin, 1001).is_none(),
+            "another door"
+        );
+        assert!(
+            a.spend_open(&tok, Door::Loopback, 999).is_none(),
+            "from the future"
+        );
+        let (t1, c1) = a.open(Open::Login, Door::Loopback, 1000);
+        let (t2, c2) = a.open(Open::Login, Door::Loopback, 1000);
+        assert_ne!((t1, c1), (t2, c2));
     }
 
     #[test]
-    fn strangers_cannot_crowd_out_a_ceremony_under_way() {
+    fn a_signed_out_token_cannot_be_forged_or_altered() {
+        let mut a = Auth::new();
+        let other = Auth::new();
+        let (tok, _) = other.open(Open::Login, Door::Loopback, 1000);
+        assert!(
+            a.spend_open(&tok, Door::Loopback, 1001).is_none(),
+            "another key"
+        );
+        let (tok, _) = a.open(Open::Enroll { u: "x".into() }, Door::Loopback, 1000);
+        let (payload, mac) = tok.split_once('.').unwrap();
+        let body = String::from_utf8(b64::decode(payload).unwrap()).unwrap();
+        let changed = b64::encode(body.replace("\"x\"", "\"y\"").as_bytes());
+        assert!(a
+            .spend_open(&format!("{changed}.{mac}"), Door::Loopback, 1001)
+            .is_none());
+        for junk in ["", ".", "a.b", "....", &tok[..tok.len() - 2]] {
+            assert!(a.spend_open(junk, Door::Loopback, 1001).is_none(), "{junk}");
+        }
+        assert!(a.spend_open(&tok, Door::Loopback, 1001).is_some());
+    }
+
+    #[test]
+    fn the_hmac_matches_pythons() {
+        // A 32-byte key, as ours, against a value computed independently
+        // (python3 -c 'import hmac,hashlib;print(hmac.new(bytes(range(32)),b"what do ya want for nothing?",hashlib.sha256).hexdigest())').
+        let key: [u8; 32] = core::array::from_fn(|i| i as u8);
+        let mac = hmac(&key, &[b"what do ya want ", b"for nothing?"]);
+        let hex: String = mac.iter().map(|b| format!("{b:02x}")).collect();
+        assert_eq!(
+            hex,
+            "099805f4ac310786968565c098db515cc50862b420ae31e20238312344bed36a"
+        );
+    }
+
+    #[test]
+    fn a_session_keeps_its_own_ceremonies_apart() {
         let mut a = Auth::new();
         let t0 = Instant::now();
-        let (owners, _) = a.ceremony(Purpose::Login, Door::Loopback, t0).unwrap();
         let (tok, _) = a.start(1, Door::Loopback, "k", t0, 0);
         let step = Purpose::StepUp {
             session: tok.clone(),
         };
-        let (step_id, _) = a.ceremony(step.clone(), Door::Loopback, t0).unwrap();
-        // The open budget fills up and refuses; nothing under way is lost.
-        let mut n = 1;
-        while a.ceremony(Purpose::Login, Door::Loopback, t0).is_some() {
-            n += 1;
-        }
-        assert_eq!(n, MAX_OPEN_CEREMONIES);
-        assert!(
-            a.ceremony(step.clone(), Door::Loopback, t0).is_some(),
-            "a session's own budget is apart"
-        );
-        assert!(a.take_ceremony(&owners, Door::Loopback, t0).is_some());
-        assert!(a.take_ceremony(&step_id, Door::Loopback, t0).is_some());
-        // A session's own budget drops its own oldest.
-        let first = a.ceremony(step.clone(), Door::Loopback, t0).unwrap().0;
+        let first = a.ceremony(step.clone(), Door::Loopback, t0).0;
         for i in 1..=MAX_SESSION_CEREMONIES {
             a.ceremony(
                 step.clone(),
@@ -368,14 +483,41 @@ mod tests {
                 t0 + Duration::from_millis(i as u64),
             );
         }
-        assert!(a.take_ceremony(&first, Door::Loopback, t0).is_none());
-        // Ending the session ends its ceremonies.
+        assert!(
+            a.take_ceremony(&first, Door::Loopback, t0).is_none(),
+            "its own oldest went"
+        );
+        let (id, ch) = a.ceremony(step.clone(), Door::Loopback, t0 + Duration::from_secs(1));
+        let c = a
+            .take_ceremony(&id, Door::Loopback, t0 + Duration::from_secs(1))
+            .unwrap();
+        assert_eq!(c.challenge, ch);
+        assert!(a.take_ceremony(&id, Door::Loopback, t0).is_none(), "once");
         let pending = a
             .ceremony(step.clone(), Door::Loopback, t0 + Duration::from_secs(1))
-            .unwrap()
             .0;
         a.end(&tok);
-        assert!(a.take_ceremony(&pending, Door::Loopback, t0).is_none());
+        assert!(
+            a.take_ceremony(&pending, Door::Loopback, t0).is_none(),
+            "ended with its session"
+        );
+        let late = a.ceremony(step, Door::Loopback, t0).0;
+        assert!(
+            a.take_ceremony(&late, Door::Loopback, t0 + CEREMONY)
+                .is_none(),
+            "old"
+        );
+    }
+
+    #[test]
+    fn sessions_whose_passkey_is_gone_end() {
+        let mut a = Auth::new();
+        let t0 = Instant::now();
+        let (keep, _) = a.start(1, Door::Loopback, "mine", t0, 0);
+        let (gone, _) = a.start(1, Door::Loopback, "removed", t0, 0);
+        a.end_unless_known(&["mine"]);
+        assert!(a.session(&gone, 1, Door::Loopback, t0).is_none());
+        assert!(a.session(&keep, 1, Door::Loopback, t0).is_some());
     }
 
     #[test]

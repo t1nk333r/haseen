@@ -176,7 +176,8 @@ pub fn clear_cookie(site: &DoorSite) -> String {
 /// Every value of the session cookie in `Cookie` headers. A page on another
 /// port of localhost can plant one of the same name with a narrower path;
 /// the caller tries each against its sessions, so a planted cookie neither
-/// passes nor shuts the owner out (review finding 7). At most four count.
+/// passes nor shuts the owner out (review finding 7). Browsers send longer
+/// paths first, so every value is tried, up to 32 (re-check, finding 3).
 pub fn cookie_values(headers: &[&str], name: &str) -> Vec<String> {
     headers
         .iter()
@@ -185,7 +186,7 @@ pub fn cookie_values(headers: &[&str], name: &str) -> Vec<String> {
         .filter(|(k, _)| *k == name)
         .map(|(_, v)| v.to_string())
         .filter(|v| !v.is_empty() && v.len() <= 64)
-        .take(4)
+        .take(32)
         .collect()
 }
 
@@ -376,7 +377,11 @@ mod tests {
         assert!(cookie_values(&["haseen-console-other=x"], name).is_empty());
         assert!(cookie_values(&["haseen-console="], name).is_empty());
         let many = "haseen-console=a; haseen-console=b; haseen-console=c; haseen-console=d; haseen-console=e";
-        assert_eq!(cookie_values(&[many], name).len(), 4);
+        assert_eq!(
+            cookie_values(&[many], name).len(),
+            5,
+            "the fifth is tried too"
+        );
     }
 
     #[test]
