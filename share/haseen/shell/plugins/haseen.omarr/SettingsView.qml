@@ -27,7 +27,10 @@ Column {
     readonly property var scanResults: service && service.scanResults ? service.scanResults : []
     readonly property bool scanning: service ? service.scanning === true : false
     // While a field has the keyboard the panel's single-key shortcuts stay off.
-    readonly property bool editorOpen: nameField.activeFocus || urlField.activeFocus || groupField.activeFocus || apiField.activeFocus || userField.activeFocus || passField.activeFocus
+    // The panel's keys stay off while the form is open, focused field or not:
+    // its s would close the form and lose the edit, its Tab never reach a
+    // field.
+    readonly property bool editorOpen: mode === "edit" || nameField.activeFocus || urlField.activeFocus || groupField.activeFocus || apiField.activeFocus || userField.activeFocus || passField.activeFocus
 
     readonly property var kindOptions: [
         {
@@ -139,6 +142,7 @@ Column {
         listTab = "fleet";
         resetForm();
         mode = "edit";
+        nameField.forceActiveFocus();
     }
 
     function showFleet(): void {
@@ -168,6 +172,7 @@ Column {
         apiField.text = cred && cred.apiKey ? cred.apiKey : "";
         userField.text = cred && cred.username ? cred.username : "";
         passField.text = cred && cred.password ? cred.password : "";
+        nameField.forceActiveFocus();
     }
 
     function saveForm(): void {

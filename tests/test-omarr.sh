@@ -885,6 +885,10 @@ ShellRoot {
                 probe.step = 2;
             } else if (probe.step === 2) {
                 const flick = probe.byName(probe.panel, "fleetFlick");
+                // The fleet laid out first: keys before it would scroll a
+                // view of no height.
+                if (!flick || !(flick.height > 0) || !(flick.contentHeight > flick.height))
+                    return;
                 probe.down();
                 const first = probe.panel.selectedSnap ? probe.panel.selectedSnap.id : "";
                 probe.down();
@@ -945,8 +949,41 @@ ShellRoot {
                 d.showTab("requests");
                 probe.key(Qt.Key_J);
                 probe.seen.hidden = { held: held, focus: field.activeFocus, text: field.text };
+                // A page answer that comes after the user turned back is
+                // dropped (plan 283).
+                s.turnQueuePage("k-2", 1);
+                s.turnQueuePage("k-2", -1);
+                s.setDetailQueue("k-2", 2, [{ id: "late", title: "Late" }], 30);
+                probe.seen.late = { shown: s.detailQueue.length, page: s.detailQueuePage };
+                probe.panel.detailId = "";
+                probe.panel.showSettings = true;
                 probe.step = 5;
-            } else if (probe.step === 5 && probe.ticks > 0) {
+            } else if (probe.step === 5) {
+                const loader = probe.find(probe.panel, "editorOpen");
+                if (!loader)
+                    return;
+                // The add form takes the keys: s and Tab neither close it nor
+                // reach the panel.
+                loader.startAdd();
+                const focused = loader.editorOpen;
+                probe.key(Qt.Key_S);
+                probe.key(Qt.Key_Tab);
+                probe.seen.form = { focused: focused, settings: probe.panel.showSettings, mode: loader.mode, open: loader.editorOpen };
+                loader.leaveForm();
+                probe.panel.showSettings = false;
+                // A Seerr removed with a title lookup still queued leaves no
+                // lookup marked, and its id is retired.
+                const looking = {};
+                looking["movie:4242"] = true;
+                s.seerrLooking = looking;
+                s.reqQueue = s.reqQueue.concat([{ kind: "seerr-title", serviceId: "k-4", titleKey: "movie:4242", url: "http://127.0.0.1:5055/api/v1/movie/4242" }]);
+                s.removeService("k-4");
+                probe.seen.removed = { retired: s.retiredIds.indexOf("k-4") !== -1, queued: s.reqQueue.filter(r => r && r.serviceId === "k-4").length };
+                probe.step = 6;
+            } else if (probe.step === 6) {
+                if (s.scrubRequestFiles || s.writeQueue.length)
+                    return;
+                probe.seen.removed.looking = s.seerrLooking["movie:4242"] === true;
                 console.log("RESULT " + JSON.stringify(probe.seen));
                 Qt.quit();
             }
@@ -976,6 +1013,13 @@ EOF
         assert_eq "engine: and neither closes the panel nor opens Seerr" "" "$(grep -E 'panel close' "$QS_LOG4" || true)"
         assert_eq "engine: a search field left hidden gives the keys back" "true|false|matrix" \
             "$(r '[.hidden.held, .hidden.focus, .hidden.text] | map(tostring) | join("|")')"
+        assert_eq "engine: a page answer after turning back is dropped" "0|1" "$(r '[.late.shown, .late.page] | map(tostring) | join("|")')"
+        assert_eq "engine: the add form takes the keys; s and Tab keep it open" "true|true|edit|true" \
+            "$(r '[.form.focused, .form.settings, .form.mode, .form.open] | map(tostring) | join("|")')"
+        assert_eq "engine: a removed Seerr's queued lookup goes, unmarked, and its id is retired" "true|0|false" \
+            "$(r '[.removed.retired, .removed.queued, .removed.looking] | map(tostring) | join("|")')"
+        assert_eq "engine: and the request files are emptied once the queue is idle" "0|0" \
+            "$(printf '%s|%s' "$(wc -c <"$XDG_CACHE_HOME/haseen/omarr/header.txt" 2>/dev/null || echo missing)" "$(wc -c <"$XDG_CACHE_HOME/haseen/omarr/body.txt" 2>/dev/null || echo missing)")"
     fi
     assert_eq "engine: no QML warnings in the keys scenario" "" "$(grep -E 'ReferenceError|TypeError|is not defined|Cannot read property|Unable to assign|Binding loop|Cannot anchor|Cannot open|haseen.omarr/.*(error|warning)' <<<"$OUTPUT" || true)"
 fi

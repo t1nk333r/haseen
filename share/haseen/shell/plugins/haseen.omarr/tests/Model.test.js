@@ -83,6 +83,13 @@ var idA = Model.newServiceId([])
 var idB = Model.newServiceId([{ id: "svc-1" }, { id: "svc-4" }])
 assert.ok(idA.indexOf("svc-") === 0, "new id prefix")
 assert.equal(idB, "svc-5", "new id increments")
+// A removed service's id is never handed out again: its posters and cookie
+// jar in the cache would go to the new one.
+eq([
+  [Model.newServiceId([{ id: "svc-1" }], ["svc-2"]), "svc-3", "a retired id is skipped"],
+  [Model.cachedServiceIds(["svc-2-12-poster-hd.jpg", "qbit-svc-7.cookies", "svc-2-9-fanart-hd.jpg", "header.txt", "svc-x.jpg"]).join(","), "svc-2,svc-7", "the cache's ids"],
+  [Model.addService(Model.defaultSettings(), { kind: "radarr", url: "http://127.0.0.1:7878" }, ["svc-2"]).services[0].id, "svc-3", "a new service skips them"]
+])
 
 var s1 = Model.addService(Model.defaultSettings(), { kind: "sonarr", url: "http://127.0.0.1:8989" })
 assert.equal(s1.services.length, 1, "add service")
@@ -1097,6 +1104,21 @@ assert.ok(Model.downloaderBusy([{
   id: "son", kind: "sonarr", name: "Sonarr",
   queue: [{ id: "1", title: "Show", status: "downloading", progress: 0.4, kind: "sonarr" }]
 }]) === false, "downloader idle arr")
+// A torrent that finishes falls to 0 B/s and often off the page sorted by
+// speed: it is asked for by hash, and its finish still notifies.
+var hashA = "a".repeat(40), hashB = "b".repeat(40), hashC = "c".repeat(40)
+var goneSvc = { id: "q", kind: "qbittorrent", name: "qBittorrent", notifyDownload: true }
+var gonePrev = { id: "q", kind: "qbittorrent", name: "qBittorrent", health: "up",
+  queue: [qbitItem(hashA, "Finishing", "downloading", 0.9, 5000), qbitItem(hashB, "Seeding", "uploading", 1, 0)] }
+var goneNext = { id: "q", kind: "qbittorrent", name: "qBittorrent", health: "up", queue: [qbitItem(hashC, "Other", "downloading", 0.2, 4000)] }
+eq([
+  [Model.qbitGoneHashes(gonePrev.queue, goneNext.queue, 20).join(","), hashA, "only the one downloading before is asked for"],
+  [Model.qbitTorrentsByHashUrl("http://q:8080", [hashA, hashB, "../x"]), "http://q:8080/api/v2/torrents/info?hashes=" + hashA + "%7C" + hashB, "hashes joined, nothing else"],
+  [Model.eventsFromPoll(gonePrev, goneNext, goneSvc).length, 0, "without its answer nothing is guessed"],
+  [Model.eventsFromPoll(gonePrev, Object.assign({}, goneNext, { offPage: [qbitItem(hashA, "Finishing", "stalledup", 1, 0)] }), goneSvc).map(function(e) { return e.type + ":" + e.body }).join(","),
+    "download-finished:Finishing", "its finish off the page notifies"]
+])
+
 // A torrent the user stopped (qBittorrent 5's stoppedDL, 4's pausedDL) or one
 // in error moves nothing, whatever its progress.
 ;["stoppedDL", "pausedDL", "error", "missingFiles"].forEach(function(state) {
@@ -1369,7 +1391,10 @@ eq([
 // The shipped publishFeed(), lifted out of Service.qml and run against a fake
 // root: it decides, throttles, and hands the document to the same atomic
 // writer the credentials and seen documents already go through.
-var publishFn = qmlFunction(serviceSource, "publishFeed", ["root", "Model"])
+var publishRaw = qmlFunction(serviceSource, "publishFeed", ["root", "Model", "feedRetry"])
+// The one-shot retry (feedRetry) stands in as a fake timer.
+var fakeRetry = { running: false, starts: 0, restart: function() { this.running = true; this.starts++ }, stop: function() { this.running = false } }
+function publishFn(root, model) { return publishRaw(root, model, fakeRetry) }
 function feedRoot(overrides) {
   var writes = []
   var root = {
@@ -1393,6 +1418,15 @@ eq([
 assert.ok(Math.abs(JSON.parse(publishFirst.writes[0].text).updatedAt - Date.now()) < 5000, "updatedAt is the write time")
 publishFn(publishFirst.root, Model)
 eq([[publishFirst.writes.length, 1, "a second refresh inside the floor does not write again"]])
+eq([[fakeRetry.starts, 0, "an unchanged feed inside the floor schedules nothing"]])
+// A change inside the floor is held back, and written once the floor ends,
+// even when nothing polls again (the last service just removed).
+publishFirst.root.snapshots = [Model.emptySnapshot({ id: "svc-1", kind: "sonarr", name: "Sonarr" })]
+publishFn(publishFirst.root, Model)
+eq([[publishFirst.writes.length, 1, "a change inside the floor is held back"], [fakeRetry.running, true, "and a retry is scheduled"]])
+publishFirst.root.feedWrittenAt = Date.now() - Model.FEED_MIN_WRITE_MS - 1
+publishFn(publishFirst.root, Model)
+eq([[publishFirst.writes.length, 2, "the retry writes it"], [fakeRetry.running, false, "and the retry stops"]])
 
 var publishMaterial = feedRoot({ feedWrittenAt: Date.now() - Model.FEED_MIN_WRITE_MS - 1000, feedSignature: "stale" })
 publishFn(publishMaterial.root, Model)
@@ -1490,6 +1524,20 @@ seerrNext.health = "up"
 seerrNext.pending = named
 seerrNext.pendingTotal = 3
 var seerrEvents = Model.eventsFromPoll(seerrPrev, seerrNext, seerrSvc)
+// Five of seven waiting are polled; approving 7 slides 2 up into the page.
+// It waited all along: no notification. A new 8 still notifies.
+function waiting(ids, total) {
+  var snap = Model.emptySnapshot(seerrSvc)
+  snap.health = "up"
+  snap.pending = ids.map(function(id) { return { id: String(id), title: "T" + id } })
+  snap.pendingTotal = total
+  return snap
+}
+eq([
+  [Model.eventsFromPoll(waiting([7, 6, 5, 4, 3], 7), waiting([6, 5, 4, 3, 2], 6), seerrSvc).length, 0, "an older request sliding into the page is no news"],
+  [Model.eventsFromPoll(waiting([7, 6, 5, 4, 3], 7), waiting([8, 7, 6, 5, 4], 8), seerrSvc).map(function(e) { return e.id }).join(","), "request-s-8", "a newer one is"],
+  [Model.eventsFromPoll(waiting([7], 1), waiting([7, 3], 2), seerrSvc).length, 1, "with every one listed before, any new id is news"]
+])
 eq([
   [seerrEvents.length, 1, "one new request"], [seerrEvents[0].id, "request-s-7", "request event id"],
   [seerrEvents[0].type, "request", "request event"], [seerrEvents[0].body, "The Matrix (1999) · Alice", "names what and who"],
@@ -1503,6 +1551,8 @@ eq([
   [Model.eventsFromPoll(Object.assign({}, seerrPrev, { queue: [] }), Object.assign({}, seerrPrev, { queue: named }), seerrSvc).length, 0, "a request already answered is no news"],
   [Model.emptySnapshot(seerrSvc).pending.length + Model.emptySnapshot(seerrSvc).pendingTotal, 0, "a snapshot starts with none waiting"],
   [Model.feedDocument({ snapshots: [seerrNext] }, 1).snapshots[0].pendingTotal, 3, "the feed carries the count waiting"],
+  [Model.feedDocument({ nowFeed: { onDeck: [{ id: "svc-4:x", posterId: "3b177b2a54e7c15985e84e219350c237" }, { id: "svc-2:3", posterId: "3" }] } }, 1).onDeck.map(function(r) { return r.posterId }).join(","),
+    "3b177b2a54e7c15985e84e219350c237,3", "a Jellyfin art id stays text, an *arr one a number"],
   [Model.mergeNow([Object.assign({}, seerrNext, { showQueue: true })]).downloadingCount, 0, "requests never count as downloads"]
 ])
 
