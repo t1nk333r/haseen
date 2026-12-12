@@ -325,10 +325,10 @@ impl Helper {
             Verb::ChangeConfirm { id } => change::confirm(&self.sys, id, now)
                 .map(|p| json!({ "summary": format!("kept: {}", p.summary) })),
             Verb::ChangeRevert { id } => {
-                // The timer first, so it cannot fire into the undo; an id
-                // that is not one stops nothing (review finding 5).
-                change::disarm(&self.sys, id);
-                change::undo(&self.sys, id)
+                // The change first, then its timer; never the timer's own
+                // run (re-check, finding 2). An id that is not one stops
+                // nothing (review finding 5).
+                change::revert(&self.sys, id)
                     .map(|p| json!({ "summary": format!("undone: {}", p.summary) }))
             }
         }

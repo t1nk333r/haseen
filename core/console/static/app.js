@@ -249,8 +249,10 @@
         port: Number(el.port.value),
         root_login: el.root_login.value,
       };
-      if (!Number.isInteger(settings.port) || settings.port < 1 || settings.port > 1023) {
-        return showError(form, "The port is a number from 1 to 1023: below 1024 only root may listen.");
+      // The port sshd is on now stays allowed; a new one must be below 1024.
+      const current = Number(el.port.dataset.current);
+      if (!Number.isInteger(settings.port) || settings.port < 1 || (settings.port > 1023 && settings.port !== current)) {
+        return showError(form, "A new port is a number from 1 to 1023: below 1024 only root may listen.");
       }
       if (!settings.running && !confirm("Turn SSH off? Nobody logs in over SSH until it is on again.")) return;
       showError(form, "");

@@ -1351,13 +1351,15 @@ fn fake_tools(root: &Path) -> PathBuf {
         "systemctl",
         format!(
             r#"u='{r}/units'
-case "$1" in
-is-enabled) [ -e "$u/$2.enabled" ] && echo enabled || echo disabled ;;
-is-active) [ -e "$u/$2.active" ] && echo active || echo inactive ;;
-enable) touch "$u/$2.enabled" ;;
-disable) rm -f "$u/$2.enabled" ;;
-start|restart|reload-or-restart) touch "$u/$2.active" ;;
-stop) rm -f "$u/$2.active" ;;
+c=$1; shift
+[ "$1" = --no-block ] && shift
+case "$c" in
+is-enabled) [ -e "$u/$1.enabled" ] && echo enabled || echo disabled ;;
+is-active) [ -e "$u/$1.active" ] && echo active || echo inactive ;;
+enable) touch "$u/$1.enabled" ;;
+disable) rm -f "$u/$1.enabled" ;;
+start|restart|reload-or-restart) touch "$u/$1.active" ;;
+stop) for x in "$@"; do rm -f "$u/$x.active"; done ;;
 esac
 exit 0
 "#
@@ -1372,6 +1374,7 @@ case "$1" in
 -T) p=$(sed -n 's/^Port //p' "$d" 2>/dev/null); echo "Port ${{p:-22}}"
     [ -e '{r}/etc/ssh/sshd_config.d/00-other.conf' ] && echo 'Port 2200'
     grep -q '^PasswordAuthentication yes' "$d" 2>/dev/null && echo 'PasswordAuthentication yes' || echo 'PasswordAuthentication no'
+    grep -q '^KbdInteractiveAuthentication yes' "$d" 2>/dev/null && echo 'KbdInteractiveAuthentication yes' || echo 'KbdInteractiveAuthentication no'
     r=$(sed -n 's/^PermitRootLogin //p' "$d" 2>/dev/null); echo "PermitRootLogin ${{r:-no}}" ;;
 esac
 exit 0
@@ -1427,7 +1430,12 @@ fn ssh_changes_roll_back_unless_kept() {
     let bin = fake_tools(&root);
     std::fs::write(root.join("units/sshd.service.enabled"), "").unwrap();
     std::fs::write(root.join("units/sshd.service.active"), "").unwrap();
+    std::fs::write(root.join("etc/ssh/ssh_host_ed25519_key"), "").unwrap();
     std::fs::create_dir_all(root.join("home/owner/.ssh")).unwrap();
+    // Another account's keys, which a link must not pass off as mallory's.
+    std::fs::create_dir_all(root.join("home/mallory")).unwrap();
+    std::os::unix::fs::symlink(root.join("home/owner/.ssh"), root.join("home/mallory/.ssh"))
+        .unwrap();
     std::fs::write(
         root.join("home/owner/.ssh/authorized_keys"),
         "ssh-ed25519 AAAA phone\nssh-ed25519 BBBB laptop\n",
@@ -1447,9 +1455,34 @@ fn ssh_changes_roll_back_unless_kept() {
     assert_eq!(st["passwords"], false);
     assert_eq!(
         st["keys"],
-        json!([{ "user": "owner", "keys": ["256 SHA256:fp-phone phone (ED25519)", "256 SHA256:fp-laptop laptop (ED25519)"] }]),
-        "the helper reads the file and hands it to ssh-keygen on its input"
+        json!([
+            { "user": "mallory", "keys": [], "error": "~/.ssh is a link or not a folder: left out" },
+            { "user": "owner", "keys": ["256 SHA256:fp-phone phone (ED25519)", "256 SHA256:fp-laptop laptop (ED25519)"] },
+        ]),
+        "the helper reads the file, follows no link, and hands it to ssh-keygen on its input"
     );
+    // A big key file does not freeze the helper (re-check, finding 1).
+    let big: String = (0..3000)
+        .map(|i| format!("ssh-ed25519 AAAA key-{i}-{}\n", "x".repeat(60)))
+        .collect();
+    std::fs::write(root.join("home/owner/.ssh/authorized_keys"), &big).unwrap();
+    let start = Instant::now();
+    let st = console::client::call(&sock, "ssh.status", json!({})).unwrap();
+    assert!(
+        start.elapsed() < Duration::from_secs(10),
+        "took {:?}",
+        start.elapsed()
+    );
+    assert_eq!(
+        st["keys"][1]["keys"].as_array().unwrap().len(),
+        64,
+        "at most 64 shown"
+    );
+    std::fs::write(
+        root.join("home/owner/.ssh/authorized_keys"),
+        "ssh-ed25519 AAAA phone\n",
+    )
+    .unwrap();
 
     // Off, and not kept: the rollback puts it back.
     let r = console::client::call(&sock, "ssh.set", want(false, 22, false)).unwrap();
@@ -1570,6 +1603,36 @@ fn ssh_changes_roll_back_unless_kept() {
         "gone"
     );
 
+    // An undo the timer is running: it is shown, and nothing new starts
+    // over it (re-check, findings 2 and 4).
+    let r = console::client::call(&sock, "ssh.set", want(true, 222, true)).unwrap();
+    let id = r["id"].as_str().unwrap().to_string();
+    let pending = dir.join("state/pending");
+    std::fs::rename(
+        pending.join(format!("{id}.json")),
+        pending.join(format!(".{id}.undoing")),
+    )
+    .unwrap();
+    let st = console::client::call(&sock, "status", json!({})).unwrap();
+    assert!(
+        st["pending"]["summary"]
+            .as_str()
+            .unwrap()
+            .starts_with("being undone"),
+        "{st}"
+    );
+    let err = console::client::call(&sock, "ssh.set", want(true, 22, false)).unwrap_err();
+    assert!(err.contains("waiting for its confirmation"), "{err}");
+    // Its run is gone (the stand-in says no unit is active): Undo finishes it.
+    console::client::call(&sock, "change.revert", json!({ "id": id })).unwrap();
+    assert!(std::fs::read_to_string(&dropin)
+        .unwrap()
+        .contains("PasswordAuthentication no"));
+    assert_eq!(
+        console::client::call(&sock, "status", json!({})).unwrap()["pending"],
+        Value::Null
+    );
+
     // A restart in the two minutes: the boot's --recover undoes it.
     let r = console::client::call(&sock, "ssh.set", want(false, 222, false)).unwrap();
     assert_eq!(r["changed"], true);
@@ -1591,6 +1654,10 @@ fn ssh_changes_roll_back_unless_kept() {
     assert!(
         root.join("units/sshd.service.active").exists(),
         "running again after the restart"
+    );
+    assert!(
+        calls().contains("systemctl start --no-block sshd.service"),
+        "queued, never waited for: sshd is ordered after the recovery"
     );
     assert_eq!(
         console::client::call(&sock, "status", json!({})).unwrap()["pending"],

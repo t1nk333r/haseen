@@ -13,7 +13,7 @@
 - **State**: IN PROGRESS 2026-12-12 (Phase 1 of plan 275: built and tested
   against a fixture tree with stand-in tools and in headless Helium; the
   lab VM's rollback check is left, `sudo` cannot run where it was built;
-  an independent review's findings fixed)
+  an independent review's findings and its re-check's fixed)
 
 ## What it does
 
@@ -109,3 +109,20 @@ Kept as designed, and said here: the helper trusts the web half's user, so
 whoever ran code as that user could turn on password logins and keep the
 change. The web half reaches the helper only after a passkey check and the
 CSRF token; plan 275's design puts the fence there.
+
+### The re-check (2026-12-12)
+
+The same reviewer re-checked the fixes: 1, 5, 7, 9 and 10 held, the rest
+in part, and eight new problems were shown by running them. Each is fixed
+here:
+
+| | Problem | Fix | Evidence |
+|---|---|---|---|
+| A | MEDIUM-HIGH: the key file was written into ssh-keygen before its output was read; a 196 KB file deadlocked both pipes and froze the one-at-a-time helper for good | input from a thread of its own, both outputs drained by threads, all under the deadline; key files read up to 256 KiB | the binary test's 3000-key file answers at once |
+| B | MEDIUM: Undo stopped the timer's run half way; the half-undone record was invisible, new changes started, and the next boot replayed it over later ones | Undo never stops a run, only the timer, after its own undo; a record being undone counts as waiting, blocks new changes, and is finished by Undo once no run is active | `change.rs` `undo`, `revert`; the binary test's `.ID.undoing` |
+| C | MEDIUM: at boot the recovery waited 30 s on `systemctl start sshd` (ordered after it), and a start the boot had queued outlived a disable | at boot enable/disable, then `start --no-block` or `stop --no-block` whatever the state; no reload | the binary test's `start --no-block` |
+| D | MEDIUM: a change could start in the middle of the timer's undo | as B | as B |
+| E | MEDIUM: without host keys (sshd never started; Arch installs sshd with the client) `sshd -t`/`-T` fail: the page guessed defaults and turning SSH on was refused | a throwaway host key in private tmp for `-t` and `-T`; when sshd still cannot say, the page shows "unknown" and offers no change | real sshd with no host keys: port, passwords and root read |
+| F | LOW-MEDIUM: the after-write check missed keyboard-interactive, ports in ListenAddress and Match blocks | `kbdinteractiveauthentication` compared (and shown as passwords), ListenAddress ports win over Port, Match blocks get a warning | `ssh::tests::reads_sshd_t_in_any_case`; real sshd with `ListenAddress 0.0.0.0:2222` reads 2222 |
+| G | LOW-MEDIUM: an owner on port 2222 could not turn SSH on or off | the port sshd is on now is always accepted; a new one must be below 1024 | `ssh::tests::settings_are_checked` |
+| H | LOW: a `.ssh` linked to another account's showed its keys | home, `.ssh` and the file opened without following a link, and the home's owner must own them | the binary test's `mallory` |

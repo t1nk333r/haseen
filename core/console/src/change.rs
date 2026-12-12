@@ -100,24 +100,59 @@ pub fn run_with_input(
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()?;
-    if let (Some(bytes), Some(mut stdin)) = (input, child.stdin.take()) {
-        // A program that stops reading early is its own business.
-        let _ = stdin.write_all(bytes);
-    }
+    // The input goes in from a thread of its own, under the same deadline:
+    // written before the output was read, a full output pipe and a full
+    // input pipe waited on each other for good (plan 276 re-check, 1).
+    let writer = match (input, child.stdin.take()) {
+        (Some(bytes), Some(mut stdin)) => {
+            let bytes = bytes.to_vec();
+            Some(std::thread::spawn(move || {
+                // A program that stops reading early is its own business.
+                let _ = stdin.write_all(&bytes);
+            }))
+        }
+        _ => None,
+    };
+    let stdout = child.stdout.take();
+    let stderr = child.stderr.take();
+    let drain = |pipe: Option<std::process::ChildStdout>| {
+        std::thread::spawn(move || {
+            let mut out = Vec::new();
+            if let Some(mut p) = pipe {
+                use std::io::Read;
+                let _ = p.by_ref().take(4 << 20).read_to_end(&mut out);
+            }
+            out
+        })
+    };
+    let out_thread = drain(stdout);
+    let err_thread = std::thread::spawn(move || {
+        let mut out = Vec::new();
+        if let Some(mut p) = stderr {
+            use std::io::Read;
+            let _ = p.by_ref().take(1 << 20).read_to_end(&mut out);
+        }
+        out
+    });
     let deadline = std::time::Instant::now() + Duration::from_secs(30);
     loop {
         if let Some(status) = child.try_wait()? {
-            let out = child.wait_with_output()?;
+            if let Some(w) = writer {
+                let _ = w.join();
+            }
+            let stdout = out_thread.join().unwrap_or_default();
+            let stderr = err_thread.join().unwrap_or_default();
             return Ok(Output {
                 ok: status.success(),
                 code: status.code(),
-                stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
-                stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
+                stdout: String::from_utf8_lossy(&stdout).into_owned(),
+                stderr: String::from_utf8_lossy(&stderr).into_owned(),
             });
         }
         if std::time::Instant::now() >= deadline {
             let _ = child.kill();
             let _ = child.wait();
+            // Its pipes are closed now; the threads end on their own.
             return Err(io::Error::new(
                 io::ErrorKind::TimedOut,
                 format!("{tool} took longer than 30 s"),
@@ -159,35 +194,52 @@ pub struct Pending {
     pub reload: Vec<String>,
 }
 
-/// The change waiting for its confirmation, if one is. A record that
-/// cannot be read is still a change waiting, so nothing new starts over it;
-/// Undo removes it (review finding 9).
+/// The change waiting for its confirmation, or being undone, if one is.
+/// Nothing new starts while either is so: a change made in the middle of
+/// an undo would back up a half-undone state (re-check, findings 2 and 4).
+/// A record that cannot be read is still a change waiting; Undo removes it
+/// (review finding 9).
 pub fn pending(sys: &Sys) -> Option<Pending> {
     let dir = sys.pending_dir();
-    let entry = std::fs::read_dir(&dir)
+    let mut entries: Vec<String> = std::fs::read_dir(&dir)
         .ok()?
         .filter_map(Result::ok)
-        .find(|e| {
-            e.file_name()
-                .to_str()
-                .is_some_and(|n| n.ends_with(".json") && !n.starts_with('.'))
-        })?;
-    let id = entry
-        .file_name()
-        .to_str()?
-        .trim_end_matches(".json")
-        .to_string();
-    let read = std::fs::read(entry.path())
+        .filter_map(|e| e.file_name().to_str().map(str::to_string))
+        .collect();
+    entries.sort();
+    let (id, path, undoing) = entries.iter().find_map(|n| {
+        if let Some(id) = n.strip_suffix(".json").filter(|_| !n.starts_with('.')) {
+            return Some((id.to_string(), dir.join(n), false));
+        }
+        let id = n.strip_prefix('.')?.strip_suffix(".undoing")?;
+        Some((id.to_string(), dir.join(n), true))
+    })?;
+    let read = std::fs::read(&path)
         .ok()
         .and_then(|b| serde_json::from_slice::<Pending>(&b).ok());
-    Some(read.unwrap_or(Pending {
+    let mut p = read.unwrap_or(Pending {
         summary: "a change whose record cannot be read (Undo removes it)".into(),
-        id,
+        id: id.clone(),
         expires: 0,
         files: Vec::new(),
         units: Vec::new(),
         reload: Vec::new(),
-    }))
+    });
+    if undoing {
+        p.summary = format!("being undone: {}", p.summary);
+        p.expires = 0;
+    }
+    Some(p)
+}
+
+/// Whether the timer's undo of a change is running now.
+fn undo_running(sys: &Sys, id: &str) -> bool {
+    run(
+        sys,
+        "systemctl",
+        &["is-active", &format!("{}.service", timer_unit(id))],
+    )
+    .is_ok_and(|o| matches!(o.stdout.trim(), "active" | "activating"))
 }
 
 /// A change id: 12 lowercase letters and digits, safe in a unit name.
@@ -269,6 +321,28 @@ pub fn unit_state(sys: &Sys, unit: &str) -> io::Result<UnitState> {
 
 /// Brings a unit to a state: enabled or not, running or not.
 pub fn apply_unit(sys: &Sys, want: &UnitState) -> Result<(), String> {
+    apply_unit_as(sys, want, false)
+}
+
+/// At boot, start and stop are queued, not waited for: the unit may be
+/// ordered after the one doing it (sshd after the recovery), and a start
+/// already queued is replaced by a stop whatever the unit's state now
+/// (re-check, finding 3).
+fn apply_unit_as(sys: &Sys, want: &UnitState, at_boot: bool) -> Result<(), String> {
+    if at_boot {
+        let ctl = |args: &[&str]| -> Result<(), String> {
+            let out = run(sys, "systemctl", args).map_err(|e| e.to_string())?;
+            out.ok
+                .then_some(())
+                .ok_or_else(|| format!("systemctl {}: {}", args.join(" "), out.stderr.trim()))
+        };
+        ctl(&[if want.enabled { "enable" } else { "disable" }, &want.unit])?;
+        return ctl(&[
+            if want.active { "start" } else { "stop" },
+            "--no-block",
+            &want.unit,
+        ]);
+    }
     let ctl = |args: &[&str]| -> Result<(), String> {
         let out = run(sys, "systemctl", args).map_err(|e| e.to_string())?;
         if out.ok {
@@ -345,6 +419,10 @@ fn claim(sys: &Sys, id: &str, by: &str) -> Option<PathBuf> {
 
 /// Undoes a claimed record: files back, units back, reloads.
 fn undo_record(sys: &Sys, path: &Path) -> Result<Pending, String> {
+    undo_record_as(sys, path, false)
+}
+
+fn undo_record_as(sys: &Sys, path: &Path, at_boot: bool) -> Result<Pending, String> {
     let p: Pending = match std::fs::read(path)
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
@@ -360,11 +438,12 @@ fn undo_record(sys: &Sys, path: &Path) -> Result<Pending, String> {
         errors.push(e);
     }
     for u in &p.units {
-        if let Err(e) = apply_unit(sys, u) {
+        if let Err(e) = apply_unit_as(sys, u, at_boot) {
             errors.push(e);
         }
     }
-    for unit in &p.reload {
+    // At boot the units start after this; they read the restored files then.
+    for unit in p.reload.iter().filter(|_| !at_boot) {
         if unit_state(sys, unit).is_ok_and(|s| s.active) {
             if let Ok(out) = run(sys, "systemctl", &["reload-or-restart", unit]) {
                 if !out.ok {
@@ -381,13 +460,34 @@ fn undo_record(sys: &Sys, path: &Path) -> Result<Pending, String> {
     }
 }
 
-/// Undoes a change, now: the timer's run, or Undo on the page.
+/// Undoes a change, now: the timer's run, or Undo on the page. An undo
+/// that was stopped half way (its record left `.ID.undoing`, its run gone)
+/// is finished here; one that is running is left to finish.
 pub fn undo(sys: &Sys, id: &str) -> Result<Pending, String> {
     if !valid_id(id) {
         return Err("not a change id".into());
     }
-    let path = claim(sys, id, "undoing").ok_or("no such change waiting (it was kept or undone)")?;
-    undo_record(sys, &path)
+    if let Some(path) = claim(sys, id, "undoing") {
+        return undo_record(sys, &path);
+    }
+    let half = sys.pending_dir().join(format!(".{id}.undoing"));
+    if half.exists() {
+        if undo_running(sys, id) {
+            return Err("it is being undone now".into());
+        }
+        return undo_record(sys, &half);
+    }
+    Err("no such change waiting (it was kept or undone)".into())
+}
+
+/// Undo on the page: the change undone first, then its timer stopped, never
+/// the timer's own run, which may be part way (re-check, finding 2).
+pub fn revert(sys: &Sys, id: &str) -> Result<Pending, String> {
+    let r = undo(sys, id);
+    if r.is_ok() {
+        disarm(sys, id);
+    }
+    r
 }
 
 /// Keeps a change: the rollback timer and anything it started are stopped,
@@ -403,7 +503,7 @@ pub fn confirm(sys: &Sys, id: &str, now: u64) -> Result<Pending, String> {
         }
     }
     let path =
-        claim(sys, id, "keeping").ok_or("no such change waiting (it may have been undone)")?;
+        claim(sys, id, "keeping").ok_or("no such change waiting: it is being undone, or was")?;
     let p: Option<Pending> = std::fs::read(&path)
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok());
@@ -412,17 +512,17 @@ pub fn confirm(sys: &Sys, id: &str, now: u64) -> Result<Pending, String> {
     p.ok_or_else(|| "the change record could not be read; it is removed".into())
 }
 
-/// Stops a change's timer and the run it may have started. A unit that is
-/// not loaded (after a reboot, or already done) is the state wanted.
+/// Stops a change's timer. Its run, if one started, is left alone: it
+/// finds the record gone, or finishes its undo (re-check, finding 2). A
+/// timer that is not loaded (after a reboot, or fired) is the state wanted.
 pub fn disarm(sys: &Sys, id: &str) {
     if !valid_id(id) {
         return;
     }
-    let unit = timer_unit(id);
     let _ = run(
         sys,
         "systemctl",
-        &["stop", &format!("{unit}.timer"), &format!("{unit}.service")],
+        &["stop", &format!("{}.timer", timer_unit(id))],
     );
 }
 
@@ -452,7 +552,7 @@ pub fn recover(sys: &Sys) -> Vec<Result<Pending, String>> {
         } else {
             continue;
         };
-        out.push(undo_record(sys, &path));
+        out.push(undo_record_as(sys, &path, true));
     }
     out
 }

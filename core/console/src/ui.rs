@@ -875,6 +875,9 @@ pub fn ssh(f: &Frame, st: Result<&Value, &str>) -> String {
         }
     };
     let installed = st["installed"] == true;
+    // sshd -T could not say what sshd runs with: the page shows no guess
+    // and offers no change (plan 276 re-check, finding 5).
+    let known = !st["port"].is_null();
     let running = st["running"] == true;
     let at_boot = st["at_boot"] == true;
     let port = st["port"].as_u64().unwrap_or(22);
@@ -895,7 +898,20 @@ pub fn ssh(f: &Frame, st: Result<&Value, &str>) -> String {
             format!(r#"<span class="pill">{}</span>"#, escape(no))
         }
     };
-    let firewall = if port != 22 {
+    let mut notes = String::new();
+    if !known {
+        notes.push_str(&format!(
+            r#"<div class="banner warn">{}<div><strong>sshd cannot say its settings</strong><p><code>sshd -T</code> failed, so nothing here is changed from the console. On this machine, <code>sudo sshd -T</code> says why.</p></div></div>"#,
+            icon("alert")
+        ));
+    }
+    if st["match_blocks"] == true {
+        notes.push_str(&format!(
+            r#"<div class="banner info">{}<div><strong>sshd's configuration has Match blocks</strong><p>They can change these settings for some users or addresses; what is shown is what applies to everyone else.</p></div></div>"#,
+            icon("alert")
+        ));
+    }
+    let firewall = if known && port != 22 {
         format!(
             r#"<div class="banner warn">{}<div><strong>SSH listens on port {port}</strong><p>The firewall's ssh profile opens port 22 only. Where ufw or firewalld guards this machine, port {port} needs its own rule, or remote logins fail.</p></div></div>"#,
             icon("alert")
@@ -903,13 +919,23 @@ pub fn ssh(f: &Frame, st: Result<&Value, &str>) -> String {
     } else {
         String::new()
     };
+    let unknown = || r#"<span class="muted">unknown</span>"#.to_string();
     let state = kv(&[
         ("Server", pill(running, "Running", "Stopped")),
         ("At boot", pill(at_boot, "Starts", "Does not start")),
-        ("Port", format!(r#"<span class="mono">{port}</span>"#)),
+        (
+            "Port",
+            if known {
+                format!(r#"<span class="mono">{port}</span>"#)
+            } else {
+                unknown()
+            },
+        ),
         (
             "Logins",
-            if passwords {
+            if !known {
+                unknown()
+            } else if passwords {
                 r#"<span class="pill warn-pill">Passwords allowed</span>"#.to_string()
             } else {
                 r#"<span class="pill ok">Keys only</span>"#.to_string()
@@ -917,17 +943,23 @@ pub fn ssh(f: &Frame, st: Result<&Value, &str>) -> String {
         ),
         (
             "Root",
-            escape(match root {
-                "no" => "Never",
-                "prohibit-password" | "without-password" => "By key only",
-                "yes" => "Allowed, even by password",
-                other => other,
-            }),
+            if !known {
+                unknown()
+            } else {
+                escape(match root {
+                    "no" => "Never",
+                    "prohibit-password" | "without-password" => "By key only",
+                    "yes" => "Allowed, even by password",
+                    other => other,
+                })
+            },
         ),
     ]);
-    let form = if f.read_only || f.pending.is_some() {
+    let form = if f.read_only || f.pending.is_some() || !known {
         let why = if f.read_only {
             r#"<a href="/signin">Sign in with a passkey</a> to change SSH."#
+        } else if !known {
+            "Changes wait until sshd can say its settings."
         } else {
             "Keep or undo the change above first."
         };
@@ -947,10 +979,10 @@ pub fn ssh(f: &Frame, st: Result<&Value, &str>) -> String {
 <label class="switch"><input type="checkbox" name="at_boot"{}><span class="switch-track"></span><span class="switch-text"><strong>Start at boot</strong><small>Off, a restart leaves SSH off.</small></span></label>
 <label class="switch"><input type="checkbox" name="passwords"{}><span class="switch-track"></span><span class="switch-text"><strong>Allow passwords</strong><small>Keys only is safer: a password can be guessed.</small></span></label>
 <div class="field-row">
-<label class="field"><span>Port</span><input name="port" type="number" min="1" max="1023" inputmode="numeric" value="{port}" required></label>
+<label class="field"><span>Port</span><input name="port" type="number" min="1" max="65535" inputmode="numeric" value="{port}" data-current="{port}" required></label>
 <label class="field"><span>Root</span><select name="root_login"><option value="no"{}>Never</option><option value="prohibit-password"{}>By key only</option></select></label>
 </div>
-<p class="hint">Below 1024 only root may listen. The firewall's ssh profile opens port 22 only: another port needs its own rule.</p>
+<p class="hint">A new port must be below 1024, where only root may listen. The firewall's ssh profile opens port 22 only: another port needs its own rule.</p>
 <div class="form-foot"><button class="btn primary" type="submit">{}<span>Apply</span></button><span class="hint">Undone after two minutes unless you keep it.</span></div>
 <p class="form-error" data-error role="alert" hidden></p>
 </form>"#,
@@ -1027,7 +1059,7 @@ pub fn ssh(f: &Frame, st: Result<&Value, &str>) -> String {
         }
     };
     let body = format!(
-        r#"{firewall}<div class="grid">
+        r#"{notes}{firewall}<div class="grid">
 <section class="card"><header class="card-head"><h2>{}The server</h2></header>{state}</section>
 <section class="card"><header class="card-head"><h2>{}Settings</h2></header>{form}</section>
 <section class="card"><header class="card-head"><h2>{}If SSH goes off</h2></header>{ways}</section>
