@@ -99,12 +99,14 @@ pub fn hostname() -> String {
 }
 
 /// The listening sockets systemd passed (socket activation,
-/// sd_listen_fds(3)): fds 3 and up when LISTEN_PID is this process. The
-/// variables are removed so nothing this process starts inherits them; call
-/// it before any other thread exists.
-pub fn systemd_fds() -> Vec<OwnedFd> {
+/// sd_listen_fds_with_names(3)): fds 3 and up when LISTEN_PID is this
+/// process, each with its FileDescriptorName ("" when systemd gave none).
+/// The variables are removed so nothing this process starts inherits them;
+/// call it before any other thread exists.
+pub fn systemd_fds() -> Vec<(OwnedFd, String)> {
     let pid = std::env::var("LISTEN_PID").ok();
     let fds = std::env::var("LISTEN_FDS").ok();
+    let names = std::env::var("LISTEN_FDNAMES").unwrap_or_default();
     std::env::remove_var("LISTEN_PID");
     std::env::remove_var("LISTEN_FDS");
     std::env::remove_var("LISTEN_FDNAMES");
@@ -119,9 +121,10 @@ pub fn systemd_fds() -> Vec<OwnedFd> {
         Ok(n) if (1..=8).contains(&n) => n,
         _ => return Vec::new(),
     };
+    let names: Vec<&str> = names.split(':').collect();
     const SD_LISTEN_FDS_START: RawFd = 3;
     let mut out = Vec::new();
-    for fd in SD_LISTEN_FDS_START..SD_LISTEN_FDS_START + n {
+    for (i, fd) in (SD_LISTEN_FDS_START..SD_LISTEN_FDS_START + n).enumerate() {
         // SAFETY: plain fcntl on an fd number; it fails harmlessly if the fd
         // is not open.
         if unsafe { libc::fcntl(fd, libc::F_SETFD, libc::FD_CLOEXEC) } != 0 {
@@ -130,7 +133,8 @@ pub fn systemd_fds() -> Vec<OwnedFd> {
         // SAFETY: systemd hands this process these fds as its listening
         // sockets, each is open (fcntl succeeded), and nothing else in the
         // process owns them.
-        out.push(unsafe { OwnedFd::from_raw_fd(fd) });
+        let owned = unsafe { OwnedFd::from_raw_fd(fd) };
+        out.push((owned, names.get(i).copied().unwrap_or("").to_string()));
     }
     out
 }
@@ -138,7 +142,7 @@ pub fn systemd_fds() -> Vec<OwnedFd> {
 /// The one listening socket systemd passed: the helper's.
 pub fn systemd_fd() -> Option<OwnedFd> {
     let mut fds = systemd_fds();
-    (fds.len() == 1).then(|| fds.remove(0))
+    (fds.len() == 1).then(|| fds.remove(0).0)
 }
 
 /// The unix listening socket systemd passed (the helper's).

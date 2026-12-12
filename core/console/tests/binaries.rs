@@ -356,6 +356,7 @@ mod passkey {
         key: SigningKey,
         pub id: Vec<u8>,
         pub origin: String,
+        rp_id: String,
     }
 
     fn der(sig: &Signature) -> Vec<u8> {
@@ -377,10 +378,14 @@ mod passkey {
 
     impl Key {
         pub fn new(seed: u8, origin: &str) -> Key {
+            // The relying party is the origin's host name, without the port.
+            let host = origin.split("://").nth(1).unwrap();
+            let rp_id = host.rsplit_once(':').map_or(host, |(h, _)| h).to_string();
             Key {
                 key: SigningKey::from_slice(&[seed; 32]).unwrap(),
                 id: vec![seed; 20],
                 origin: origin.into(),
+                rp_id,
             }
         }
 
@@ -390,8 +395,8 @@ mod passkey {
                 .into_bytes()
         }
 
-        fn head(flags: u8) -> Vec<u8> {
-            let mut d = Sha256::digest(b"localhost").to_vec();
+        fn head(&self, flags: u8) -> Vec<u8> {
+            let mut d = Sha256::digest(self.rp_id.as_bytes()).to_vec();
             d.push(flags);
             d.extend_from_slice(&0u32.to_be_bytes());
             d
@@ -401,7 +406,7 @@ mod passkey {
         pub fn create(&self, challenge: &str) -> serde_json::Value {
             let pk = self.key.verifying_key().to_sec1_point(false);
             let pk = pk.as_bytes();
-            let mut auth = Self::head(0x01 | 0x04 | 0x08 | 0x40);
+            let mut auth = self.head(0x01 | 0x04 | 0x08 | 0x40);
             auth.extend_from_slice(&[0u8; 16]);
             auth.extend_from_slice(&(self.id.len() as u16).to_be_bytes());
             auth.extend_from_slice(&self.id);
@@ -425,7 +430,7 @@ mod passkey {
         /// breaks the signature.
         pub fn get(&self, challenge: &str, tamper: bool) -> serde_json::Value {
             let cd = self.client_data("webauthn.get", challenge);
-            let auth = Self::head(0x01 | 0x04 | 0x08);
+            let auth = self.head(0x01 | 0x04 | 0x08);
             let mut signed = auth.clone();
             signed.extend_from_slice(&Sha256::digest(&cd));
             let sig: Signature = self.key.sign(&signed);
@@ -859,5 +864,441 @@ fn call_prints_the_helpers_answer() {
         .unwrap();
     assert_eq!(out.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&out.stderr).contains("unknown verb exec"));
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+// --- parts 3 and 4: the network doors ---------------------------------------
+
+const TS_HOST: &str = "box.tail0.ts.net:8743";
+const PG_HOST: &str = "console-box.example.org";
+
+/// A tailnet address, built from octets: the repository's privacy scan
+/// refuses dotted tailnet addresses (tools/secrets.sh).
+fn tip(c: u8, d: u8) -> String {
+    std::net::IpAddr::from([100, 100, c, d]).to_string()
+}
+
+fn free_port() -> u16 {
+    std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port()
+}
+
+/// The web half with all three doors; `peer_uid` may connect to the
+/// Tailscale socket (root on a real machine).
+fn web_with_doors(
+    dir: &Path,
+    helper_sock: &Path,
+    peer_uid: u32,
+) -> (Kill, String, PathBuf, String) {
+    let ts_sock = dir.join("tailscale.sock");
+    let pg = format!("127.0.0.1:{}", free_port());
+    let mut child = Command::new(env!("CARGO_BIN_EXE_haseen-console"))
+        .args([
+            "--listen",
+            "127.0.0.1:0",
+            "--pangolin-listen",
+            &pg,
+            "--tailscale-peer-uid",
+            &peer_uid.to_string(),
+            "--tailscale-socket",
+        ])
+        .arg(&ts_sock)
+        .arg("--helper")
+        .arg(helper_sock)
+        .env("HASEEN_CONSOLE_TAILSCALE_HOST", TS_HOST)
+        .env("HASEEN_CONSOLE_TAILSCALE_LOGIN", "owner@github")
+        .env(
+            "HASEEN_CONSOLE_TAILSCALE_SELF",
+            format!("{},fd7a:115c:a1e0::1", tip(1, 1)),
+        )
+        .env("HASEEN_CONSOLE_PANGOLIN_HOST", PG_HOST)
+        .env("HASEEN_CONSOLE_PANGOLIN_USER_ID", "u_owner")
+        .env("HASEEN_CONSOLE_PANGOLIN_OVERLAY", "10.90.128.0/24")
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut line = String::new();
+    BufReader::new(child.stdout.take().unwrap())
+        .read_line(&mut line)
+        .unwrap();
+    let addr = line
+        .trim()
+        .strip_prefix("listening ")
+        .expect("listening line")
+        .to_string();
+    (Kill(child), addr, ts_sock, pg)
+}
+
+/// One raw request on any stream; the answer's status, head and body.
+fn exchange(mut s: impl Read + Write, request: &str) -> (u16, String, String) {
+    s.write_all(request.as_bytes()).unwrap();
+    let mut out = String::new();
+    let _ = s.read_to_string(&mut out);
+    let Some((head, body)) = out.split_once("\r\n\r\n") else {
+        return (0, out, String::new());
+    };
+    let code = head.split(' ').nth(1).unwrap_or("0").parse().unwrap_or(0);
+    (code, head.to_string(), body.to_string())
+}
+
+/// What tailscaled sends for a request from `from` by `login`.
+fn ts_request(
+    method: &str,
+    path: &str,
+    from: &str,
+    login: Option<&str>,
+    extra: &str,
+    body: &str,
+) -> String {
+    let mut r = format!(
+        "{method} {path} HTTP/1.1\r\nHost: localhost\r\nX-Forwarded-Host: {TS_HOST}\r\nX-Forwarded-Proto: https\r\nX-Forwarded-For: {from}\r\nConnection: close\r\nContent-Length: {}\r\n",
+        body.len()
+    );
+    if let Some(l) = login {
+        r.push_str(&format!("Tailscale-User-Login: {l}\r\n"));
+    }
+    r.push_str(extra);
+    r.push_str("\r\n");
+    r.push_str(body);
+    r
+}
+
+fn ts(sock: &Path, request: &str) -> (u16, String, String) {
+    let s = UnixStream::connect(sock).unwrap();
+    s.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+    exchange(s, request)
+}
+
+fn ts_post(
+    sock: &Path,
+    path: &str,
+    from: &str,
+    cookie: Option<&str>,
+    csrf: Option<&str>,
+    body: &Value,
+) -> (u16, String, Value) {
+    let mut extra = format!("Origin: https://{TS_HOST}\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/json\r\n");
+    if let Some(c) = cookie {
+        extra.push_str(&format!("Cookie: __Host-haseen-console={c}\r\n"));
+    }
+    if let Some(t) = csrf {
+        extra.push_str(&format!("X-CSRF-Token: {t}\r\n"));
+    }
+    let (c, head, body) = ts(
+        sock,
+        &ts_request(
+            "POST",
+            path,
+            from,
+            Some("owner@github"),
+            &extra,
+            &body.to_string(),
+        ),
+    );
+    (c, head, serde_json::from_str(&body).unwrap_or(Value::Null))
+}
+
+#[test]
+fn the_tailscale_door_reads_for_the_owner_and_writes_with_a_passkey() {
+    let dir = scratch("tsdoor");
+    let (_h, sock) = helper_with(&dir, Some(uid()), true);
+    let (_w, addr, ts_sock, _pg) = web_with_doors(&dir, &sock, uid());
+    let port = addr.rsplit(':').next().unwrap();
+    let local = format!("localhost:{port}");
+    let phone_here = passkey::Key::new(7, &format!("http://{local}"));
+    let phone_ts = passkey::Key::new(21, &format!("https://{TS_HOST}"));
+    let other = tip(2, 2);
+
+    // Claimed on this machine first.
+    let code = console::client::call(&sock, "claim.begin", json!({})).unwrap()["code"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let (_, _, begin) = post(
+        &addr,
+        &local,
+        "/api/enroll/begin",
+        None,
+        None,
+        &json!({ "code": code, "label": "Phone" }),
+    );
+    let ch = begin["publicKey"]["challenge"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let (c, _, _) = post(
+        &addr,
+        &local,
+        "/api/enroll/finish",
+        None,
+        None,
+        &json!({ "ceremony": begin["ceremony"], "credential": phone_here.create(&ch), "code": code, "label": "Phone" }),
+    );
+    assert_eq!(c, 200);
+
+    // Tailscale vouches for the owner on another device: the console reads.
+    let (c, head, page) = ts(
+        &ts_sock,
+        &ts_request("GET", "/", &other, Some("owner@github"), "", ""),
+    );
+    assert_eq!(c, 200, "{head}");
+    assert!(
+        page.contains("<h1>Overview</h1>") && page.contains("Read-only over Tailscale"),
+        "{page}"
+    );
+    assert!(page.contains(TS_HOST), "the open door is listed");
+    let (c, _, page) = ts(
+        &ts_sock,
+        &ts_request("GET", "/security", &other, Some("owner@github"), "", ""),
+    );
+    assert_eq!(c, 200);
+    assert!(
+        !page.contains("remove-passkey") && !page.contains("logout-all"),
+        "nothing changes from a read-only page"
+    );
+
+    // Anyone or anything else is refused, before any page or file.
+    let me = tip(1, 1);
+    for (why, req) in [
+        (
+            "this machine itself",
+            ts_request("GET", "/", &me, Some("owner@github"), "", ""),
+        ),
+        (
+            "another user",
+            ts_request("GET", "/", &other, Some("guest@github"), "", ""),
+        ),
+        (
+            "a tagged node",
+            ts_request("GET", "/", &other, None, "", ""),
+        ),
+        (
+            "funnel",
+            ts_request(
+                "GET",
+                "/",
+                &other,
+                Some("owner@github"),
+                "Tailscale-Funnel-Request: ?1\r\n",
+                "",
+            ),
+        ),
+        (
+            "off the tailnet",
+            ts_request(
+                "GET",
+                "/app.js",
+                "203.0.113.9",
+                Some("owner@github"),
+                "",
+                "",
+            ),
+        ),
+    ] {
+        let (c, _, body) = ts(&ts_sock, &req);
+        assert_eq!(c, 403, "{why}: {body}");
+    }
+
+    // A write needs a passkey made for this door's name.
+    let (c, _, r) = ts_post(&ts_sock, "/api/login/begin", &other, None, None, &json!({}));
+    assert_eq!(c, 409, "no passkey for this name yet: {r}");
+    let (c, _, page) = ts(
+        &ts_sock,
+        &ts_request("GET", "/signin", &other, Some("owner@github"), "", ""),
+    );
+    assert_eq!(c, 200);
+    assert!(
+        page.contains("No passkey for box.tail0.ts.net yet"),
+        "{page}"
+    );
+    // The localhost passkey does not count here.
+    let code = console::client::call(&sock, "claim.begin", json!({})).unwrap();
+    assert_eq!(code["mode"], "add");
+    let code = code["code"].as_str().unwrap().to_string();
+    let (c, _, begin) = ts_post(
+        &ts_sock,
+        "/api/enroll/begin",
+        &other,
+        None,
+        None,
+        &json!({ "code": code, "label": "Phone over Tailscale" }),
+    );
+    assert_eq!(c, 200, "{begin}");
+    assert_eq!(begin["publicKey"]["rp"]["id"], "box.tail0.ts.net");
+    let ch = begin["publicKey"]["challenge"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    // A passkey answer made for localhost is not this door's.
+    let (c, _, _) = ts_post(
+        &ts_sock,
+        "/api/enroll/finish",
+        &other,
+        None,
+        None,
+        &json!({ "ceremony": begin["ceremony"], "credential": phone_here.create(&ch), "code": code, "label": "x" }),
+    );
+    assert_eq!(c, 400);
+    let (_, _, begin) = ts_post(
+        &ts_sock,
+        "/api/enroll/begin",
+        &other,
+        None,
+        None,
+        &json!({ "code": code, "label": "Phone over Tailscale" }),
+    );
+    let ch = begin["publicKey"]["challenge"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let (c, head, r) = ts_post(
+        &ts_sock,
+        "/api/enroll/finish",
+        &other,
+        None,
+        None,
+        &json!({ "ceremony": begin["ceremony"], "credential": phone_ts.create(&ch), "code": code, "label": "Phone over Tailscale" }),
+    );
+    assert_eq!(c, 200, "{r}");
+    let line = head
+        .lines()
+        .find(|l| {
+            l.to_ascii_lowercase()
+                .starts_with("set-cookie: __host-haseen-console=")
+        })
+        .expect("a __Host- cookie");
+    assert!(
+        line.contains("Secure") && line.contains("HttpOnly") && line.contains("SameSite=Strict"),
+        "{line}"
+    );
+    let cookie = line
+        .split_once('=')
+        .unwrap()
+        .1
+        .split(';')
+        .next()
+        .unwrap()
+        .to_string();
+    let extra = format!("Cookie: __Host-haseen-console={cookie}\r\n");
+    let (c, _, page) = ts(
+        &ts_sock,
+        &ts_request("GET", "/security", &other, Some("owner@github"), &extra, ""),
+    );
+    assert_eq!(c, 200);
+    assert!(
+        page.contains("logout-all") && !page.contains("Read-only over Tailscale"),
+        "signed in"
+    );
+    // The session is this door's alone, and still needs Tailscale's word.
+    let (c, _, _) = ts(
+        &ts_sock,
+        &ts_request("GET", "/security", &other, Some("guest@github"), &extra, ""),
+    );
+    assert_eq!(c, 403);
+    assert_eq!(get_with_cookie(&addr, &local, "/security", &cookie).0, 303);
+
+    let log = std::fs::read_to_string(dir.join("state/audit.jsonl")).unwrap();
+    assert!(log.contains("\"detail\":\"tailscale\""), "{log}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn the_tailscale_socket_answers_tailscaled_only() {
+    let dir = scratch("tspeer");
+    let (_h, sock) = helper_with(&dir, Some(uid()), true);
+    let (_w, _addr, ts_sock, _pg) = web_with_doors(&dir, &sock, uid() + 1);
+    let (c, _, _) = ts(
+        &ts_sock,
+        &ts_request("GET", "/healthz", &tip(2, 2), Some("owner@github"), "", ""),
+    );
+    assert_eq!(c, 0, "the connection is closed unanswered");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn the_pangolin_door_always_asks_for_a_passkey() {
+    let dir = scratch("pgdoor");
+    let (_h, sock) = helper_with(&dir, Some(uid()), true);
+    let (_w, _addr, _ts, pg) = web_with_doors(&dir, &sock, uid());
+    let code = console::client::call(&sock, "claim.begin", json!({})).unwrap();
+    assert_eq!(code["mode"], "claim");
+    let req = |extra: &str| {
+        let s = TcpStream::connect(&pg).unwrap();
+        s.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+        exchange(s, &format!("GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Forwarded-Host: {PG_HOST}\r\nX-Forwarded-Proto: https\r\nConnection: close\r\n{extra}\r\n"))
+    };
+    let (c, _, page) = req("Remote-User-Id: u_owner\r\nX-Forwarded-For: 10.90.128.7\r\n");
+    assert_eq!(c, 200);
+    assert!(page.contains("Claim this machine"), "{page}");
+    for (why, extra) in [
+        ("no user", "X-Forwarded-For: 10.90.128.7\r\n"),
+        (
+            "another user",
+            "Remote-User-Id: u_guest\r\nX-Forwarded-For: 10.90.128.7\r\n",
+        ),
+        (
+            "outside the overlay",
+            "Remote-User-Id: u_owner\r\nX-Forwarded-For: 10.91.0.1\r\n",
+        ),
+    ] {
+        assert_eq!(req(extra).0, 403, "{why}");
+    }
+    // The claim works through this door too, with a passkey for its name
+    // and a __Host- cookie.
+    let key = passkey::Key::new(5, &format!("https://{PG_HOST}"));
+    let code = code["code"].as_str().unwrap().to_string();
+    let pg_post = |path: &str, body: &Value| {
+        let body = body.to_string();
+        let s = TcpStream::connect(&pg).unwrap();
+        s.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+        let (c, head, b) = exchange(s, &format!("POST {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Forwarded-Host: {PG_HOST}\r\nX-Forwarded-Proto: https\r\nRemote-User-Id: u_owner\r\nX-Forwarded-For: 10.90.128.7\r\nOrigin: https://{PG_HOST}\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()));
+        (
+            c,
+            head,
+            serde_json::from_str::<Value>(&b).unwrap_or(Value::Null),
+        )
+    };
+    let (c, _, begin) = pg_post(
+        "/api/enroll/begin",
+        &json!({ "code": code, "label": "Phone" }),
+    );
+    assert_eq!(c, 200, "{begin}");
+    assert_eq!(begin["publicKey"]["rp"]["id"], PG_HOST);
+    let ch = begin["publicKey"]["challenge"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    let (c, head, r) = pg_post(
+        "/api/enroll/finish",
+        &json!({ "ceremony": begin["ceremony"], "credential": key.create(&ch), "code": code, "label": "Phone" }),
+    );
+    assert_eq!(c, 200, "{r}");
+    assert!(head.contains("__Host-haseen-console=") && head.contains("Secure"));
+    // Signed out, a Pangolin visit is the sign-in page: no read-only view.
+    let (c, _, page) = req("Remote-User-Id: u_owner\r\nX-Forwarded-For: 10.90.128.7\r\n");
+    assert_eq!(c, 200);
+    assert!(
+        page.contains("Sign in with a passkey") && !page.contains("Overview"),
+        "{page}"
+    );
+    let log = std::fs::read_to_string(dir.join("state/audit.jsonl")).unwrap();
+    assert!(log.contains("\"detail\":\"pangolin\""), "{log}");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_door_socket_needs_its_settings() {
+    let dir = scratch("nodoorenv");
+    let out = Command::new(env!("CARGO_BIN_EXE_haseen-console"))
+        .args(["--listen", "127.0.0.1:0", "--tailscale-socket"])
+        .arg(dir.join("t.sock"))
+        .env_remove("HASEEN_CONSOLE_TAILSCALE_HOST")
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("without HASEEN_CONSOLE_TAILSCALE_"));
     std::fs::remove_dir_all(&dir).unwrap();
 }

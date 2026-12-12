@@ -186,6 +186,17 @@ impl Page {
 pub struct Frame<'a> {
     pub host: &'a str,
     pub site: &'a DoorSite,
+    /// Tailscale vouched for the owner, who has not signed in with a
+    /// passkey: the pages read, and every change asks for one.
+    pub read_only: bool,
+    pub doors: Doors,
+}
+
+/// The network doors that are open, by the name each answers to.
+#[derive(Debug, Clone, Default)]
+pub struct Doors {
+    pub tailscale: Option<String>,
+    pub pangolin: Option<String>,
 }
 
 fn nav(active: Page, class: &str) -> String {
@@ -210,6 +221,34 @@ fn nav(active: Page, class: &str) -> String {
 
 fn app_page(f: &Frame, page: Page, lede: &str, actions: &str, body: &str) -> String {
     let host = escape(f.host);
+    let (account, account_small, banner) = if f.read_only {
+        (
+            format!(
+                r#"<a class="btn ghost small" href="/signin">{}<span>Sign in to change</span></a>"#,
+                icon("key")
+            ),
+            format!(
+                r#"<a class="icon-btn" href="/signin" aria-label="Sign in to change">{}</a>"#,
+                icon("key")
+            ),
+            format!(
+                r#"<div class="banner info">{}<div><strong>Read-only over Tailscale</strong><p>Tailscale says it is you. To change anything, <a href="/signin">sign in with a passkey</a> made for this address.</p></div></div>"#,
+                icon("shield")
+            ),
+        )
+    } else {
+        (
+            format!(
+                r#"<button class="btn ghost small" type="button" data-action="logout">{}<span>Sign out</span></button>"#,
+                icon("logout")
+            ),
+            format!(
+                r#"<button class="icon-btn" type="button" data-action="logout" aria-label="Sign out">{}</button>"#,
+                icon("logout")
+            ),
+            String::new(),
+        )
+    };
     format!(
         r##"{head}<body>
 <a class="skip" href="#main">Skip to content</a>
@@ -219,16 +258,17 @@ fn app_page(f: &Frame, page: Page, lede: &str, actions: &str, body: &str) -> Str
 {nav}
 <div class="sidebar-foot">
 <div class="machine"><span class="dot ok"></span><div><strong>{host}</strong><span>{door}</span></div></div>
-<button class="btn ghost small" type="button" data-action="logout">{logout}<span>Sign out</span></button>
+{account}
 </div>
 </aside>
 <div class="main">
 <header class="topbar">
 <a class="brand" href="/">{LOGO}<span class="brand-text"><strong>{host}</strong><span>haseen console</span></span></a>
-<button class="icon-btn" type="button" data-action="logout" aria-label="Sign out">{logout}</button>
+{account_small}
 </header>
 <main class="content" id="main">
 <div class="page-head"><div><p class="eyebrow">{host}</p><h1>{title}</h1><p class="lede">{lede}</p></div>{actions}</div>
+{banner}
 {body}
 </main>
 <footer class="foot">haseen console {version} · {door} · <span class="mono">{origin}</span></footer>
@@ -243,7 +283,6 @@ fn app_page(f: &Frame, page: Page, lede: &str, actions: &str, body: &str) -> Str
         nav = nav(page, "nav"),
         tabbar = nav(page, "tabbar"),
         door = door_label(f.site),
-        logout = icon("logout"),
         title = page.title(),
         version = escape(crate::VERSION),
         origin = escape(&f.site.origin),
@@ -532,7 +571,6 @@ pub fn overview(
         kv(&rows)
     };
     let doors = {
-        let open = |d: &str| status.ok().is_some_and(|s| s["doors"][d] == true);
         let row = |ic: &str, name: &str, note: &str, on: bool, here: bool| {
             let pill = match (on, here) {
                 (_, true) => r#"<span class="pill ok">You are here</span>"#,
@@ -548,8 +586,9 @@ pub fn overview(
         };
         let here = |d| f.site.door == d;
         use crate::proto::Door;
+        let d = &f.doors;
         format!(
-            r#"<ul class="doors">{}{}{}</ul><p class="hint">Network doors stay closed until the owner opens one on this machine.</p>"#,
+            r#"<ul class="doors">{}{}{}</ul><p class="hint">{}</p>"#,
             row(
                 "server",
                 "This machine",
@@ -560,17 +599,24 @@ pub fn overview(
             row(
                 "globe",
                 "Tailscale",
-                "your tailnet, HTTPS",
-                open("tailscale"),
+                d.tailscale.as_deref().unwrap_or("your tailnet, HTTPS"),
+                d.tailscale.is_some(),
                 here(Door::Tailscale)
             ),
             row(
                 "door",
                 "Pangolin",
-                "a private resource, passkey always",
-                open("pangolin"),
+                d.pangolin
+                    .as_deref()
+                    .unwrap_or("a private resource, passkey always"),
+                d.pangolin.is_some(),
                 here(Door::Pangolin)
             ),
+            if d.tailscale.is_none() && d.pangolin.is_none() {
+                "Network doors stay closed until the owner opens one on this machine: haseen console door."
+            } else {
+                "Each door has its own passkeys: add one at each address you use."
+            }
         )
     };
     let recent = match entries(audit) {
@@ -628,9 +674,12 @@ pub struct SessionView {
     pub sessions: usize,
 }
 
-pub fn security(f: &Frame, owner: &Value, now_unix: u64, s: &SessionView) -> String {
+/// `s` is None when Tailscale vouched for the owner, who has not signed in:
+/// the passkeys show, and nothing on the page changes anything.
+pub fn security(f: &Frame, owner: &Value, s: Option<&SessionView>) -> String {
     let passkeys = owner["passkeys"].as_array().cloned().unwrap_or_default();
     let only = passkeys.len() <= 1;
+    let writable = s.is_some();
     let rows: String = passkeys
         .iter()
         .map(|p| {
@@ -651,28 +700,79 @@ pub fn security(f: &Frame, owner: &Value, now_unix: u64, s: &SessionView) -> Str
             } else {
                 ""
             };
+            let remove = if writable {
+                format!(
+                    r#"<button class="icon-btn danger" type="button" data-action="remove-passkey" data-id="{}" data-label="{}" aria-label="Remove {}"{}>{}</button>"#,
+                    escape(p["id"].as_str().unwrap_or("")),
+                    escape(label),
+                    escape(label),
+                    if only { r#" disabled title="The only passkey stays""# } else { "" },
+                    icon("trash"),
+                )
+            } else {
+                String::new()
+            };
             format!(
-                r#"<li class="row"><span class="row-icon">{}</span><div class="row-main"><strong>{}</strong><span class="row-sub"><span class="mono">{}</span> · added {}{last}</span><span class="row-pills">{this_site}{synced}</span></div><button class="icon-btn danger" type="button" data-action="remove-passkey" data-id="{}" data-label="{}" aria-label="Remove {}"{}>{}</button></li>"#,
+                r#"<li class="row"><span class="row-icon">{}</span><div class="row-main"><strong>{}</strong><span class="row-sub"><span class="mono">{}</span> · added {}{last}</span><span class="row-pills">{this_site}{synced}</span></div>{remove}</li>"#,
                 icon("key"),
                 escape(label),
                 escape(rp),
                 time_unix(p["created"].as_u64().unwrap_or(0)),
-                escape(p["id"].as_str().unwrap_or("")),
-                escape(label),
-                escape(label),
-                if only { r#" disabled title="The only passkey stays""# } else { "" },
-                icon("trash"),
             )
         })
         .collect();
-    let write = match s.write_for {
-        Some(d) => format!("for {}", span(d.as_secs().max(60))),
-        None => "after a passkey check".into(),
+    let session_card = match s {
+        Some(s) => {
+            let write = match s.write_for {
+                Some(d) => format!("for {}", span(d.as_secs().max(60))),
+                None => "after a passkey check".into(),
+            };
+            format!(
+                r#"<section class="card">
+<header class="card-head"><h2>{}This session</h2></header>
+{}
+<button class="btn danger-outline" type="button" data-action="logout-all">{}<span>Sign out everywhere</span></button>
+</section>"#,
+                icon("shield"),
+                kv(&[
+                    (
+                        "Way in",
+                        format!(
+                            "{} <span class=\"mono\">{}</span>",
+                            door_label(f.site),
+                            escape(&f.site.rp_id)
+                        )
+                    ),
+                    ("Signed in", time_unix(s.since_unix)),
+                    ("Changes", escape(&write)),
+                    ("Signed-in sessions", s.sessions.to_string()),
+                ]),
+                icon("logout"),
+            )
+        }
+        None => format!(
+            r#"<section class="card">
+<header class="card-head"><h2>{}This visit</h2></header>
+<p class="muted">Tailscale says it is you, so the console reads without a passkey. Changes need one made for <span class="mono">{}</span>.</p>
+<a class="btn primary" href="/signin">{}<span>Sign in with a passkey</span></a>
+</section>"#,
+            icon("shield"),
+            escape(&f.site.rp_id),
+            icon("key"),
+        ),
+    };
+    let add = if writable {
+        format!(
+            r#"<button class="btn small" type="button" data-action="show-add">{}<span>Add a passkey</span></button>"#,
+            icon("plus")
+        )
+    } else {
+        String::new()
     };
     let body = format!(
         r#"<div class="grid">
 <section class="card wide">
-<header class="card-head"><h2>{key}Passkeys</h2><button class="btn small" type="button" data-action="show-add">{plus}<span>Add a passkey</span></button></header>
+<header class="card-head"><h2>{key}Passkeys</h2>{add}</header>
 <form class="inline-form" data-form="add-passkey" hidden novalidate>
 <label class="field"><span>Name it</span><input name="label" value="New passkey" maxlength="40" required></label>
 <button class="btn primary" type="submit">{key}<span>Create</span></button>
@@ -682,11 +782,7 @@ pub fn security(f: &Frame, owner: &Value, now_unix: u64, s: &SessionView) -> Str
 <ul class="rows">{rows}</ul>
 <p class="hint">A passkey works only at the address it was made for. Add one at each address you use.</p>
 </section>
-<section class="card">
-<header class="card-head"><h2>{shield}This session</h2></header>
-{kv}
-<button class="btn danger-outline" type="button" data-action="logout-all">{logout}<span>Sign out everywhere</span></button>
-</section>
+{session_card}
 <section class="card">
 <header class="card-head"><h2>{lock}Recovery</h2></header>
 <p class="muted">Lost every passkey? On {host}, this makes a code that replaces them all and signs everyone out:</p>
@@ -694,27 +790,10 @@ pub fn security(f: &Frame, owner: &Value, now_unix: u64, s: &SessionView) -> Str
 </section>
 </div>"#,
         key = icon("key"),
-        plus = icon("plus"),
-        shield = icon("shield"),
         lock = icon("lock"),
-        logout = icon("logout"),
         host = escape(f.host),
         cmd = command("sudo haseen console claim --reset"),
-        kv = kv(&[
-            (
-                "Way in",
-                format!(
-                    "{} <span class=\"mono\">{}</span>",
-                    door_label(f.site),
-                    escape(&f.site.rp_id)
-                )
-            ),
-            ("Signed in", time_unix(s.since_unix)),
-            ("Changes", escape(&write)),
-            ("Signed-in sessions", s.sessions.to_string()),
-        ]),
     );
-    let _ = now_unix;
     app_page(
         f,
         Page::Security,
@@ -754,6 +833,8 @@ mod tests {
         let f = Frame {
             host: "<b>h</b>",
             site: &s,
+            read_only: false,
+            doors: Doors::default(),
         };
         let status = json!({ "version": "<v>", "doors": {} });
         let system = json!({ "kernel": "<k>", "arch": "&" });
@@ -769,16 +850,12 @@ mod tests {
         assert!(page.contains("&lt;b&gt;h&lt;/b&gt;"));
         assert!(page.contains("Refused: &lt;script&gt;"));
         let owner = json!({ "passkeys": [ { "id": "\"><x", "label": "<l>", "rp_id": "<r>", "created": 0 } ] });
-        let page = security(
-            &f,
-            &owner,
-            0,
-            &SessionView {
-                since_unix: 0,
-                write_for: None,
-                sessions: 1,
-            },
-        );
+        let view = SessionView {
+            since_unix: 0,
+            write_for: None,
+            sessions: 1,
+        };
+        let page = security(&f, &owner, Some(&view));
         for raw in ["<l>", "<r>", "\"><x"] {
             assert!(!page.contains(raw), "{raw} unescaped");
         }
@@ -801,6 +878,24 @@ mod tests {
         let f = Frame {
             host: "luna",
             site: &s,
+            read_only: false,
+            doors: Doors::default(),
+        };
+        let ts = DoorSite {
+            door: crate::proto::Door::Tailscale,
+            host: "box.tail0.ts.net:8743".into(),
+            origin: "https://box.tail0.ts.net:8743".into(),
+            rp_id: "box.tail0.ts.net".into(),
+            secure: true,
+        };
+        let ro = Frame {
+            host: "luna",
+            site: &ts,
+            read_only: true,
+            doors: Doors {
+                tailscale: Some("box.tail0.ts.net:8743".into()),
+                pangolin: None,
+            },
         };
         let pages = [
             claim("luna"),
@@ -811,13 +906,14 @@ mod tests {
             security(
                 &f,
                 &json!({ "passkeys": [] }),
-                0,
-                &SessionView {
+                Some(&SessionView {
                     since_unix: 0,
                     write_for: Some(Duration::from_secs(200)),
                     sessions: 2,
-                },
+                }),
             ),
+            security(&ro, &json!({ "passkeys": [] }), None),
+            overview(&ro, Err("down"), &json!({}), &json!({}), Err("down")),
         ];
         for p in pages {
             assert!(!p.contains("style="), "inline style");
@@ -843,6 +939,41 @@ mod tests {
         let page = login("luna", &s, false);
         assert!(page.contains("No passkey for localhost yet"));
         assert!(page.contains("<details class=\"disclosure\" open>"));
+    }
+
+    #[test]
+    fn a_read_only_visit_changes_nothing() {
+        let ts = DoorSite {
+            door: crate::proto::Door::Tailscale,
+            host: "box.tail0.ts.net:8743".into(),
+            origin: "https://box.tail0.ts.net:8743".into(),
+            rp_id: "box.tail0.ts.net".into(),
+            secure: true,
+        };
+        let f = Frame {
+            host: "luna",
+            site: &ts,
+            read_only: true,
+            doors: Doors {
+                tailscale: Some("box.tail0.ts.net:8743".into()),
+                pangolin: Some("console-box.example.org".into()),
+            },
+        };
+        let owner = json!({ "passkeys": [ { "id": "a", "label": "Phone", "rp_id": "localhost", "created": 0 }, { "id": "b", "label": "Tab", "rp_id": "localhost", "created": 0 } ] });
+        let page = security(&f, &owner, None);
+        assert!(page.contains("Read-only over Tailscale"));
+        assert!(page.contains(r#"href="/signin""#));
+        for action in [
+            "remove-passkey",
+            "show-add",
+            "logout-all",
+            r#"data-action="logout""#,
+        ] {
+            assert!(!page.contains(action), "{action}");
+        }
+        let page = overview(&f, Err("x"), &json!({}), &json!({}), Err("x"));
+        assert!(page.contains("box.tail0.ts.net:8743") && page.contains("console-box.example.org"));
+        assert!(page.contains("You are here"));
     }
 
     #[test]
