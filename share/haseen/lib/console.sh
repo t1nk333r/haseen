@@ -29,6 +29,9 @@ CONSOLE_ENABLED_UNITS=("$CONSOLE_SOCKET_UNIT" "$CONSOLE_WEB_SOCKET_UNIT" "$CONSO
 CONSOLE_SERVICES=("$CONSOLE_HELPER_UNIT" "$CONSOLE_UNIT")
 CONSOLE_UNIT_DIR=/etc/systemd/system
 CONSOLE_SYSUSERS=/etc/sysusers.d/haseen-console.conf
+# What to do when the binaries are not there: no cargo build and no release
+# whose hashes this tree pins (share/haseen/console-release.sha256).
+CONSOLE_MISSING_HINT="its binaries are not built and no release this tree pins carries them; sudo pacman -S rust, run ./install.sh again from the checkout, then haseen layer apply console"
 # Folders the helper writes into but cannot create, because /etc is
 # read-only to it: made at apply, so a package installed later (samba)
 # finds its folder there, already writable to the running helper. Nothing
@@ -144,7 +147,7 @@ console_status_lines() {
         if [[ -x $u ]]; then
             echo "ok: $(basename "$u") built"
         else
-            echo "missing: $u (tools/build-sidecar.sh builds it, or downloads it where there is no cargo)"
+            echo "missing: $u ($CONSOLE_MISSING_HINT)"
             missing=$((missing + 1))
         fi
     done
@@ -188,6 +191,30 @@ console_status_lines() {
     ((missing == 0)) && return 0
     ((ok == 0)) && return 1
     return 2
+}
+
+# console_doctor_line — `haseen doctor`'s line for the console: where it is
+# and whether it is claimed, or why it is not installed (plan 275 part 5).
+# `haseen layer status` covers an applied console's parts.
+console_doctor_line() {
+    local missing=false claimed=""
+    [[ -x $CONSOLE_BIN && -x $CONSOLE_HELPER_BIN ]] || missing=true
+    # The claim is in a root-only folder: said only where it can be seen.
+    if [[ -r $(sysroot_path "$CONSOLE_CONFIG_DIR") && -x $(sysroot_path "$CONSOLE_CONFIG_DIR") ]]; then
+        claimed=" (not claimed yet: sudo haseen console claim)"
+        [[ ! -f $(sysroot_path "$CONSOLE_CONFIG_DIR/owner.json") ]] || claimed=" (claimed)"
+    fi
+    if layer_is_applied console && $missing; then
+        # An update on a machine without cargo can take the binaries away
+        # (no pin for the new version yet): the units point at nothing.
+        echo "console=broken: applied, but $CONSOLE_MISSING_HINT"
+    elif layer_is_applied console; then
+        echo "console=$CONSOLE_URL$claimed"
+    elif $missing; then
+        echo "console=not installed: $CONSOLE_MISSING_HINT"
+    else
+        echo "console=not applied: haseen layer apply console"
+    fi
 }
 
 # console_claim_report JSON [URL] — prints the code from claim.begin's answer

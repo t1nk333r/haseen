@@ -32,7 +32,7 @@ Install CachyOS with its own installer (disk, LUKS, Limine), then:
 git clone <this repo> haseen && cd haseen
 ./install.sh --dry-run          # pick, then print the full plan; change nothing
 ./install.sh                    # pick layers and optional steps, then install
-./install.sh --yes              # no questions: base chaotic omarchy-repo desktop theme flatpak shell
+./install.sh --yes              # no questions: base chaotic omarchy-repo desktop theme flatpak shell console
 haseen layer apply ai gaming    # optional layers, later
 haseen secureboot setup         # interactive; firmware must be in Setup Mode
 ```

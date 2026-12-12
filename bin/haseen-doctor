@@ -9,6 +9,8 @@ source "$HASEEN_PATH/lib/doctor.sh"
 source "$HASEEN_PATH/lib/omarchy-guard.sh"
 # shellcheck source=../share/haseen/lib/boot.sh
 source "$HASEEN_PATH/lib/boot.sh"
+# shellcheck source=../share/haseen/lib/console.sh
+source "$HASEEN_PATH/lib/console.sh"
 
 usage() { echo "Usage: haseen doctor"; }
 parse_common_flags "$@"
@@ -70,6 +72,8 @@ omarchy_guard_doctor || guard_ok=false
 # used: a hint only, since two spellings of one device differ as text
 # (plan 111).
 boot_limine_pin_report
+# haseen console (plan 275): where it is, or why it is not installed.
+console_doctor_line
 
 echo
 status=0

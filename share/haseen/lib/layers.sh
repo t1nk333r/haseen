@@ -19,7 +19,9 @@
 #                                   own arguments ("$@")
 #                    layer_precheck optional; read-only refusals that must
 #                                   happen before packages are installed
-#                                   (receives the same arguments)
+#                                   (receives the same arguments); a layer
+#                                   that steps aside, unrecorded, exits
+#                                   $LAYER_SKIPPED here (console, plan 275)
 #                    layer_skip_package NAME
 #                                   optional; read-only; returns 0, after
 #                                   saying why, for a packages.txt entry this
@@ -85,6 +87,12 @@ layer_field() {
 }
 
 layer_state_file() { sysroot_path "$HASEEN_STATE_DIR/layers/$1"; }
+
+# A precheck's exit status for "not this time, and not an error": nothing
+# installed, nothing recorded, the run goes on (EX_TEMPFAIL). Read by
+# haseen-layer-apply, the layers and the migrations that source this file.
+# shellcheck disable=SC2034
+LAYER_SKIPPED=75
 
 layer_is_applied() { [[ -r $(layer_state_file "$1") ]]; }
 
@@ -173,6 +181,9 @@ layer_run_apply() {
     local name="$1"
     shift
     (
+        # A caller that reads the status turns errexit off around the call
+        # (an `||` would make bash ignore it in here for good): on again.
+        set -e
         _layer_env "$name"
         local d ok=false
         for d in "${LAYER_DISTROS[@]}"; do

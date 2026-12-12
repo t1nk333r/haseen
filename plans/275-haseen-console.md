@@ -16,13 +16,12 @@
 - **Category**: distribution, security
 - **Planned at**: 2026-12-10 (research and design, the owner's private notes)
   and 2026-12-11 (imported here; decisions 3 and 6 answered)
-- **State**: IN PROGRESS 2026-12-12 (Phase 0, parts 3 and 4 of 5, the
-  Tailscale and Pangolin doors: the crate's 63 unit and 15 binary tests,
-  `tests/test-console.sh` 186/186, an independent review's findings fixed;
-  before them part 2: the claim,
-  passkeys, sessions and the app's pages; the crate's 55 unit and 11 binary
-  tests, `tests/test-console.sh` 117/117, and a whole claim, sign-in,
-  step-up and sign-out in headless Helium with a virtual passkey)
+- **State**: IN PROGRESS 2026-12-12 (Phase 0 complete in code: part 5
+  makes the console a default layer, with a migration, a doctor line and
+  pinned release hashes; parts 1 to 4 merged in #235, #239 and #240; the
+  phases in plans 276 to 280. Left: a real root install and the lab VM's
+  checks, which `sudo` could not run where it was built, and the owner's
+  open decisions below)
 
 ## Decisions (owner)
 
@@ -251,6 +250,72 @@ request each, so each security piece is reviewed on its own:
 | 3 | The Tailscale door: identity, the self-node check, HTTPS | this change |
 | 4 | The Pangolin door: its own listener, owner id, overlay check, passkey at login | this change |
 | 5 | The default layer (`DEFAULT_LAYERS`, `CLAUDE.md`, `AGENTS.md`), the migration and the lab acceptance in "Done when" | |
+
+### Part 5: what is built (2026-12-12)
+
+- **A default layer.** `console` joins `install.sh`'s `DEFAULT_LAYERS` and
+  the system installer's (`SI_DEFAULT_LAYERS`), and the install picker
+  offers it ticked (`LAYER_PICKABLE` is gone). It listens on 127.0.0.1 only
+  until the owner opens a door, and does nothing until claimed.
+- **It steps aside rather than stop an install.** Where neither binary is
+  there (no cargo build, no release this tree pins), `layer_precheck` warns
+  and leaves the layer runner's subshell before any package or file, so the
+  layer is not recorded and the rest of the install goes on
+  (`HASEEN_CONSOLE_OPTIONAL=1`, which `install.sh` and the migration set);
+  asked for by name, it is an error naming the fix (`sudo pacman -S rust`,
+  then `./install.sh` and `haseen layer apply console`).
+- **A migration** (`share/haseen/migrations/*-console.sh`) applies it where
+  the desktop layer was applied before it was a default, the same way; an
+  applied console is left alone.
+- **`haseen doctor`** says `console=http://localhost:8743 (claimed)`, or
+  why it is not installed and how to get it (`console_doctor_line`):
+  `haseen layer status` covers only applied layers.
+- **Pinned release hashes** (open item 9 of part 1's review). A downloaded
+  console pair runs as root, so `tools/build-sidecar.sh` installs it only
+  when it matches both the release's `SHA256SUMS` and the hash pinned in
+  `share/haseen/console-release.sha256` for this version; no pin installs
+  nothing (not an error), a different hash refuses everything.
+  `tools/release-sidecar.sh` prints the lines to pin once a release is up.
+  A release replaced whole, sums and all, still fails the tree's pin
+  (`tests/test-console.sh`).
+
+### Part 5: decisions and rejected options (2026-12-12)
+
+- **Pinned hashes, not signed releases** (the owner's question, asked on
+  2026-12-12 and left open; decided here so the default could land, and
+  the owner may reverse it): a pin changes only through a reviewed pull
+  request on protected `main`, which a stolen release upload cannot touch,
+  and there is no signing key to keep safe or lose. Signing would protect
+  a release made from a tree without the pin; the console's releases are
+  made from this tree.
+- **No release carries the console yet** (`gh release view sidecar-v0.2.5`
+  lists the sidecar and palette only), and none is published here: a
+  release is the owner's to make (`tools/release-sidecar.sh`). Until one is
+  made and pinned, a machine without cargo gets the console when it builds
+  one, and `haseen doctor` says so.
+- **"Only where install.toml picked the layer"** (plan 280's first notes)
+  became "where the desktop layer is applied": no existing machine's
+  `install.toml` could have picked a layer the picker never offered, and the
+  owner asked that every haseen machine have the console (2026-12-10).
+- **The Tailscale view without a passkey stays** (decision 3, asked again
+  on 2026-12-12 and left open): reading over the owner's own tailnet as
+  the owner is what decision 3 chose; changing it is one setting away.
+
+### Part 5: independent review (2026-12-12)
+
+A fresh reviewer, given part 5, the connector (plan 280) and CPA (plan 279)
+together, ran the layer runner on a scratch tree (a missing pair skips and
+records nothing; the rest of the apply goes on) and found no high
+problem. Part 5's findings, each fixed here:
+
+| # | Finding | Fix | Evidence |
+|---|---|---|---|
+| 3 | MEDIUM: the migration reinstalled a console the owner had removed | it leaves a machine alone where the console's state or claim is still there (`layer_remove` keeps both) | `tests/test-console.sh` "a console the owner removed stays removed" |
+| 4 | MEDIUM: an update without cargo and without a pin for the new version takes the binaries away, and doctor still said all was well | doctor checks the binaries first: `console=broken: applied, but ...` | "doctor: applied, but an update took the binaries" |
+| 5 | LOW: only both binaries missing skipped; one missing stopped the install and blocked every later migration | either missing skips | "a half-built pair steps aside too" |
+| 6 | LOW: a pin mismatch stopped the whole install or update | a loud warning, the console not installed, the rest goes on | "loudly, without stopping the rest of an update" |
+| 7 | LOW: doctor always said "not claimed": the claim's folder is root's | the claim is said only where it can be seen | — |
+| 8 | LOW: a skipped layer still ran its layer-applied hooks, and `--layers console` was optional too | a skip has its own status, `LAYER_SKIPPED` (75), which `haseen layer apply` reports and runs no hook for; `install.sh` makes the console optional only among its defaults | "haseen layer apply goes on past a layer that steps aside" |
 
 ### Parts 3 and 4: what is built
 
