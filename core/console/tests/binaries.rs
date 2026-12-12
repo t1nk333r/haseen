@@ -80,7 +80,7 @@ fn helper_answers_known_verbs_and_refuses_the_rest() {
 
     let status = console::client::call(&sock, "status", json!({})).unwrap();
     assert_eq!(status["claimed"], false);
-    assert_eq!(status["verbs"].as_array().unwrap().len(), 14);
+    assert_eq!(status["verbs"].as_array().unwrap().len(), 22);
     assert_eq!(status["verbs"][0], "status");
     assert_eq!(
         status["doors"],
@@ -1358,6 +1358,7 @@ is-enabled) [ -e "$u/$1.enabled" ] && echo enabled || echo disabled ;;
 is-active) [ -e "$u/$1.active" ] && echo active || echo inactive ;;
 enable) touch "$u/$1.enabled" ;;
 disable) rm -f "$u/$1.enabled" ;;
+reload) [ -e "$u/$1.reload-fails" ] && {{ echo 'Job failed' >&2; exit 1; }} ;;
 start|restart|reload-or-restart) touch "$u/$1.active" ;;
 stop) for x in "$@"; do rm -f "$u/$x.active"; done ;;
 esac
@@ -1381,7 +1382,57 @@ exit 0
 "#
         ),
     );
-    script("systemd-run", String::from("exit 0\n"));
+    // `--pipe` runs the program after `--` (Samba's tools, plan 277); the
+    // rollback timer's run is only recorded.
+    script(
+        "systemd-run",
+        String::from(
+            "case \" $* \" in *' --pipe '*) while [ \"$1\" != -- ]; do shift; done; shift; exec \"$@\" ;; esac\nexit 0\n",
+        ),
+    );
+    script("smbd", String::from("exit 0\n"));
+    // testparm loads smb.conf and the file it includes; a share on
+    // /srv/refused is a configuration it refuses.
+    script(
+        "testparm",
+        format!(
+            r#"conf=$3
+inc=$(sed -n 's/^include = //p' "$conf")
+f="{r}$inc"
+if [ -n "$inc" ] && grep -q 'path = /srv/refused' "$f" 2>/dev/null; then echo 'Error loading services.' >&2; exit 1; fi
+grep -q bogus "$conf" && echo 'Unknown parameter encountered: "bogus"' >&2
+echo 'Loaded services file OK.' >&2
+grep -q 'hide-include' "$conf" && inc=
+printf '[global]\n\tmap to guest = never\n'
+grep '^\[' "$conf" | grep -vi '^\[global\]'
+[ -n "$inc" ] && grep '^\[' "$f"
+exit 0
+"#
+        ),
+    );
+    // Samba's accounts, one `name:flags` line each in smbusers.
+    script(
+        "pdbedit",
+        format!(
+            r#"[ -e '{r}/smbusers' ] || exit 0
+while IFS=: read -r n fl; do printf 'Unix username:        %s\nAccount Flags:        [%sU          ]\n---------------\n' "$n" "$fl"; done <'{r}/smbusers'
+"#
+        ),
+    );
+    script(
+        "smbpasswd",
+        format!(
+            r#"u='{r}/smbusers'; touch "$u"
+case "$1" in
+-a) read -r a; read -r b; [ "$a" = "$b" ] || exit 1; printf '%s\n' "$a" >>'{r}/pw.log'
+    grep -q "^$3:" "$u" || echo "$3:" >>"$u" ;;
+-x) grep -v "^$2:" "$u" >"$u.n"; mv "$u.n" "$u" ;;
+-d) sed -i "s/^$2:.*/$2:D/" "$u" ;;
+-e) sed -i "s/^$2:.*/$2:/" "$u" ;;
+esac
+"#
+        ),
+    );
     // `-l -f -`: one fingerprint for each key line on its input.
     script(
         "ssh-keygen",
@@ -1676,4 +1727,279 @@ fn ssh_changes_roll_back_unless_kept() {
         assert!(log.contains(want), "{want} missing from {log}");
     }
     std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn samba_shares_and_users() {
+    let dir = scratch("samba");
+    let root = dir.join("root");
+    let bin = fake_tools(&root);
+    for d in ["etc/samba", "srv/media/films", "srv/refused", "outside"] {
+        std::fs::create_dir_all(root.join(d)).unwrap();
+    }
+    std::os::unix::fs::symlink(root.join("outside"), root.join("srv/escape")).unwrap();
+    std::fs::write(
+        root.join("etc/passwd"),
+        "root:x:0:0::/root:/bin/bash\nalice:x:1000:1000::/home/alice:/bin/bash\n",
+    )
+    .unwrap();
+    std::fs::write(
+        root.join("etc/group"),
+        "wheel:x:998:alice\nfamily:x:1001:alice\n",
+    )
+    .unwrap();
+    let conf = root.join("etc/samba/smb.conf");
+    std::fs::write(
+        &conf,
+        "[global]\n   workgroup = WORKGROUP\n   bogus = 1\n[home]\n   path = /home/alice\n",
+    )
+    .unwrap();
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(&conf, std::fs::Permissions::from_mode(0o644)).unwrap();
+    let shares = root.join("etc/samba/haseen-console-shares.conf");
+    let (_h, sock) = helper_on_tree(&dir, &root, &bin);
+    let call = |verb: &str, args: Value| console::client::call(&sock, verb, args);
+    let calls = || std::fs::read_to_string(root.join("calls.log")).unwrap_or_default();
+    let share = |name: &str, path: &str| {
+        json!({ "name": name, "path": path, "read_only": false, "guest": false,
+                "valid_users": ["alice", "@family"], "force_group": "family", "create_mask": "0664" })
+    };
+
+    let st = call("samba.status", json!({})).unwrap();
+    assert_eq!(st["installed"], true);
+    assert_eq!(st["shares"], json!([]));
+    assert_eq!(
+        st["others"],
+        json!(["home"]),
+        "smb.conf's own shares are listed"
+    );
+    assert!(
+        st["check_error"].is_null(),
+        "an unknown parameter is testparm's warning, not a refusal: {st}"
+    );
+    assert_eq!(st["users"], json!([]));
+    assert_eq!(
+        st["candidates"],
+        json!(["alice"]),
+        "people only, never root"
+    );
+    assert!(
+        calls().contains("systemd-run --quiet --wait --pipe --collect"),
+        "Samba's tools run in a unit of their own: {}",
+        calls()
+    );
+
+    // Added: the file, the include line once, and no reload while smbd is off.
+    let r = call("samba.share.set", share("media", "/srv/media")).unwrap();
+    assert_eq!(r["changed"], true);
+    assert_eq!(r["summary"], "share media added (/srv/media)");
+    let text = std::fs::read_to_string(&shares).unwrap();
+    assert!(
+        text.contains("[media]\n   path = /srv/media\n   read only = no\n"),
+        "{text}"
+    );
+    let c = std::fs::read_to_string(&conf).unwrap();
+    assert!(
+        c.starts_with("[global]\n   workgroup = WORKGROUP\n   bogus = 1\n[home]\n"),
+        "the rest is kept"
+    );
+    assert_eq!(
+        c.matches("include = /etc/samba/haseen-console-shares.conf")
+            .count(),
+        1
+    );
+    assert_eq!(
+        std::fs::metadata(&conf).unwrap().permissions().mode() & 0o777,
+        0o644,
+        "smb.conf keeps its mode: users' tools read it"
+    );
+    assert!(!calls().contains("systemctl reload smb.service"));
+    let st = call("samba.status", json!({})).unwrap();
+    assert_eq!(st["shares"][0]["name"], "media");
+    assert_eq!(st["shares"][0]["perms"]["exists"], true);
+    assert_eq!(st["others"], json!(["home"]));
+
+    // Changed while smbd runs: it reloads; the include line is not added twice.
+    std::fs::write(root.join("units/smb.service.active"), "").unwrap();
+    let mut changed = share("media", "/srv/media");
+    changed["read_only"] = json!(true);
+    let r = call("samba.share.set", changed.clone()).unwrap();
+    assert_eq!(r["summary"], "share media changed (/srv/media)");
+    assert!(calls().contains("systemctl reload smb.service"));
+    let c = std::fs::read_to_string(&conf).unwrap();
+    assert_eq!(c.matches("include = ").count(), 1);
+    let r = call("samba.share.set", changed).unwrap();
+    assert_eq!(r["changed"], false, "the same share changes nothing");
+
+    // Refused before anything is written, or put back after testparm.
+    let before = std::fs::read_to_string(&shares).unwrap();
+    let refused = |args: Value, want: &str| {
+        let e = call("samba.share.set", args).unwrap_err();
+        assert!(e.contains(want), "{e}");
+        assert_eq!(
+            std::fs::read_to_string(&shares).unwrap(),
+            before,
+            "unchanged"
+        );
+    };
+    refused(share("HOME", "/srv/media/films"), "another share");
+    refused(share("films", "/srv/escape"), "link");
+    refused(share("films", "/outside"), "inside");
+    refused(share("films", "/srv/refused"), "testparm refused");
+    let mut bad = share("films", "/srv/media/films");
+    bad["force_group"] = json!("wheel");
+    refused(bad, "system groups are refused");
+    let mut bad = share("films", "/srv/media/films");
+    bad["guest"] = json!(true);
+    refused(bad, "cannot also name who may connect");
+    let mut extra = share("films", "/srv/media/films");
+    extra["root_preexec"] = json!("/bin/sh");
+    assert!(
+        call("samba.share.set", extra).is_err(),
+        "no other option exists"
+    );
+
+    // A reload that fails is said, and the change stands and is logged.
+    std::fs::write(root.join("units/smb.service.reload-fails"), "").unwrap();
+    let mut films = share("films", "/srv/media/films");
+    films["valid_users"] = json!([]);
+    films["force_group"] = json!("");
+    let r = call("samba.share.set", films).unwrap();
+    assert!(
+        r["warning"].as_str().unwrap().contains("did not reload"),
+        "{r}"
+    );
+    std::fs::remove_file(root.join("units/smb.service.reload-fails")).unwrap();
+    call("samba.share.remove", json!({ "name": "films" })).unwrap();
+    let before = std::fs::read_to_string(&shares).unwrap();
+
+    // A file edited by hand is never rewritten.
+    std::fs::write(
+        &shares,
+        format!("{before}   root preexec = /bin/sh -c id\n"),
+    )
+    .unwrap();
+    let st = call("samba.status", json!({})).unwrap();
+    assert!(st["file_error"]
+        .as_str()
+        .unwrap()
+        .contains("edited by hand"));
+    assert!(call("samba.share.set", share("films", "/srv/media/films")).is_err());
+    std::fs::write(&shares, &before).unwrap();
+    let r = call("samba.share.remove", json!({ "name": "media" })).unwrap();
+    assert_eq!(r["summary"], "share media removed");
+    assert!(!std::fs::read_to_string(&shares)
+        .unwrap()
+        .contains("[media]"));
+    assert!(call("samba.share.remove", json!({ "name": "media" })).is_err());
+
+    // Users: a password on standard input, never in an argument.
+    let e = call(
+        "samba.user.add",
+        json!({ "user": "root", "password": "long enough" }),
+    )
+    .unwrap_err();
+    assert!(e.contains("people"), "{e}");
+    assert!(call(
+        "samba.user.add",
+        json!({ "user": "alice", "password": "short" })
+    )
+    .is_err());
+    let r = call(
+        "samba.user.add",
+        json!({ "user": "alice", "password": "correct horse" }),
+    )
+    .unwrap();
+    assert_eq!(r["summary"], "Samba password set for alice");
+    assert_eq!(
+        std::fs::read_to_string(root.join("pw.log")).unwrap(),
+        "correct horse\n"
+    );
+    assert!(!calls().contains("correct horse"), "never an argument");
+    let st = call("samba.status", json!({})).unwrap();
+    assert_eq!(st["users"], json!([{ "name": "alice", "disabled": false }]));
+    assert_eq!(st["candidates"], json!([]));
+    call(
+        "samba.user.set",
+        json!({ "user": "alice", "enabled": false }),
+    )
+    .unwrap();
+    let st = call("samba.status", json!({})).unwrap();
+    assert_eq!(st["users"][0]["disabled"], true);
+    call("samba.user.remove", json!({ "user": "alice" })).unwrap();
+    let st = call("samba.status", json!({})).unwrap();
+    assert_eq!(st["users"], json!([]));
+
+    // The server: smbd and nmbd together.
+    let r = call("samba.service", json!({ "running": true, "at_boot": true })).unwrap();
+    assert_eq!(r["summary"], "Samba starts at boot");
+    for u in ["smb", "nmb"] {
+        assert!(
+            root.join(format!("units/{u}.service.enabled")).exists(),
+            "{u}"
+        );
+        assert!(
+            root.join(format!("units/{u}.service.active")).exists(),
+            "{u}"
+        );
+    }
+
+    // The picker lists folders under the roots, never through a link.
+    let b = call("samba.browse", json!({ "path": "/srv" })).unwrap();
+    assert_eq!(b["dirs"], json!(["media", "refused"]));
+    assert!(call("samba.browse", json!({ "path": "/etc" })).is_err());
+
+    // The log says what changed, and never the password.
+    let log = call("audit.tail", json!({ "n": 200 })).unwrap().to_string();
+    assert!(log.contains("share media added"), "{log}");
+    assert!(log.contains("Samba password set for alice"));
+    assert!(!log.contains("correct horse"));
+    drop(_h);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn samba_writes_a_fresh_smb_conf_and_refuses_an_include_testparm_skips() {
+    let dir = scratch("samba-fresh");
+    let root = dir.join("root");
+    let bin = fake_tools(&root);
+    for d in ["etc/samba", "srv/media"] {
+        std::fs::create_dir_all(root.join(d)).unwrap();
+    }
+    std::fs::write(
+        root.join("etc/passwd"),
+        "alice:x:1000:1000::/home/alice:/bin/bash\n",
+    )
+    .unwrap();
+    let (_h, sock) = helper_on_tree(&dir, &root, &bin);
+    let share = json!({ "name": "media", "path": "/srv/media", "read_only": true, "guest": false });
+    console::client::call(&sock, "samba.share.set", share.clone()).unwrap();
+    let conf = root.join("etc/samba/smb.conf");
+    let text = std::fs::read_to_string(&conf).unwrap();
+    assert!(
+        text.contains("[global]")
+            && text.contains("include = /etc/samba/haseen-console-shares.conf"),
+        "{text}"
+    );
+    use std::os::unix::fs::PermissionsExt;
+    assert_eq!(
+        std::fs::metadata(&conf).unwrap().permissions().mode() & 0o777,
+        0o644
+    );
+
+    // An smb.conf whose include testparm does not reach: refused, put back.
+    std::fs::remove_file(root.join("etc/samba/haseen-console-shares.conf")).unwrap();
+    std::fs::write(&conf, "[global]\n# hide-include\n").unwrap();
+    let e = console::client::call(&sock, "samba.share.set", share).unwrap_err();
+    assert!(e.contains("did not load the share"), "{e}");
+    assert!(
+        !root.join("etc/samba/haseen-console-shares.conf").exists(),
+        "put back: there was none"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&conf).unwrap(),
+        "[global]\n# hide-include\n"
+    );
+    drop(_h);
+    let _ = std::fs::remove_dir_all(&dir);
 }

@@ -29,6 +29,10 @@ CONSOLE_ENABLED_UNITS=("$CONSOLE_SOCKET_UNIT" "$CONSOLE_WEB_SOCKET_UNIT" "$CONSO
 CONSOLE_SERVICES=("$CONSOLE_HELPER_UNIT" "$CONSOLE_UNIT")
 CONSOLE_UNIT_DIR=/etc/systemd/system
 CONSOLE_SYSUSERS=/etc/sysusers.d/haseen-console.conf
+# Folders the helper writes into but cannot create, because /etc is
+# read-only to it: made at apply, so a package installed later (samba)
+# finds its folder there, already writable to the running helper.
+CONSOLE_ETC_DIRS=(/etc/samba)
 CONSOLE_SYSUSERS_SRC="$HASEEN_PATH/default/sysusers.d/haseen-console.conf"
 CONSOLE_USER=haseen-console
 # Loopback only until a door opens (plan 275). haseen-console.socket names it

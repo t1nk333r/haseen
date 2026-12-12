@@ -11,3 +11,4 @@ localsend	53317/tcp 53317/udp	-	LocalSend: nearby file sharing
 mdns	5353/udp	mdns	mDNS: .local names and service discovery
 mosh	60000:61000/udp	mosh	mosh: the mobile shell's sessions (ssh starts them)
 ssh	22/tcp	ssh	SSH server (haseen setup sshd)
+samba	137:138/udp 139/tcp 445/tcp	samba	Samba: shared folders, and nmbd's network names (the console's Sharing page)

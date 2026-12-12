@@ -225,7 +225,15 @@ impl Helper {
                     }
                     // A change records what it did; one that changed nothing
                     // records nothing.
-                    Verb::SshSet(_) | Verb::ChangeConfirm { .. } | Verb::ChangeRevert { .. } => {
+                    Verb::SshSet(_)
+                    | Verb::ChangeConfirm { .. }
+                    | Verb::ChangeRevert { .. }
+                    | Verb::SambaShareSet(_)
+                    | Verb::SambaShareRemove { .. }
+                    | Verb::SambaUserAdd { .. }
+                    | Verb::SambaUserRemove { .. }
+                    | Verb::SambaUserSet { .. }
+                    | Verb::SambaService { .. } => {
                         let detail = result.as_ref().ok().and_then(|v| v["summary"].as_str());
                         let nothing = result.as_ref().is_ok_and(|v| v["changed"] == false);
                         if !nothing {
@@ -322,6 +330,20 @@ impl Helper {
                 }),
                 None => json!({ "changed": false }),
             }),
+            Verb::SambaStatus => Ok(crate::samba::status(&self.sys)),
+            Verb::SambaBrowse { path } => crate::samba::browse(&self.sys, path),
+            Verb::SambaShareSet(sh) => crate::samba::share_set(&self.sys, sh),
+            Verb::SambaShareRemove { name } => crate::samba::share_remove(&self.sys, name),
+            Verb::SambaUserAdd { user, password } => {
+                crate::samba::user_add(&self.sys, user, password)
+            }
+            Verb::SambaUserRemove { user } => crate::samba::user_remove(&self.sys, user),
+            Verb::SambaUserSet { user, enabled } => {
+                crate::samba::user_enable(&self.sys, user, *enabled)
+            }
+            Verb::SambaService { running, at_boot } => {
+                crate::samba::service(&self.sys, *running, *at_boot)
+            }
             Verb::ChangeConfirm { id } => change::confirm(&self.sys, id, now)
                 .map(|p| json!({ "summary": format!("kept: {}", p.summary) })),
             Verb::ChangeRevert { id } => {
