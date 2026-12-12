@@ -7,6 +7,7 @@
 //! the table does not name is refused before it reaches any code that acts.
 
 use crate::owner::NewPasskey;
+use crate::ssh;
 use serde::Deserialize;
 use serde_json::{Map, Value};
 
@@ -30,6 +31,10 @@ pub const VERBS: &[&str] = &[
     "passkey.remove",
     "passkey.used",
     "event.record",
+    "ssh.status",
+    "ssh.set",
+    "change.confirm",
+    "change.revert",
 ];
 
 /// Sign-in events the web half records. A fixed list: the audit log holds
@@ -112,6 +117,18 @@ pub enum Verb {
         event: Event,
         door: Door,
     },
+    /// SSH's state: the server, its settings, the keys, other ways in.
+    SshStatus,
+    /// SSH brought to a state, with a rollback armed (plan 276).
+    SshSet(ssh::Want),
+    /// Keeps the change waiting for its confirmation.
+    ChangeConfirm {
+        id: String,
+    },
+    /// Undoes the change waiting for its confirmation, now.
+    ChangeRevert {
+        id: String,
+    },
 }
 
 impl Verb {
@@ -128,6 +145,10 @@ impl Verb {
             Verb::PasskeyAdd { .. } => "passkey.add",
             Verb::PasskeyRemove { .. } => "passkey.remove",
             Verb::PasskeyUsed { .. } => "passkey.used",
+            Verb::SshStatus => "ssh.status",
+            Verb::SshSet(_) => "ssh.set",
+            Verb::ChangeConfirm { .. } => "change.confirm",
+            Verb::ChangeRevert { .. } => "change.revert",
             Verb::EventRecord { event, .. } => match event {
                 Event::Login => "session.login",
                 Event::LoginFailed => "session.login",
@@ -146,12 +167,16 @@ impl Verb {
             | Verb::AuditTail { .. }
             | Verb::ClaimCheck { .. }
             | Verb::OwnerRead
-            | Verb::PasskeyUsed { .. } => false,
+            | Verb::PasskeyUsed { .. }
+            | Verb::SshStatus => false,
             Verb::ClaimBegin { .. }
             | Verb::OwnerEnroll { .. }
             | Verb::PasskeyAdd { .. }
             | Verb::PasskeyRemove { .. }
-            | Verb::EventRecord { .. } => true,
+            | Verb::EventRecord { .. }
+            | Verb::SshSet(_)
+            | Verb::ChangeConfirm { .. }
+            | Verb::ChangeRevert { .. } => true,
         }
     }
 
@@ -343,6 +368,31 @@ pub fn parse_request(line: &[u8]) -> Result<Verb, ProtoError> {
                 door: a.door,
             })
         }
+        "ssh.status" => {
+            no_args("ssh.status", &args)?;
+            Ok(Verb::SshStatus)
+        }
+        "ssh.set" => Ok(Verb::SshSet(typed("ssh.set", args)?)),
+        "change.confirm" | "change.revert" => {
+            #[derive(Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct A {
+                id: String,
+            }
+            let confirm = raw.verb == "change.confirm";
+            let verb: &'static str = if confirm {
+                "change.confirm"
+            } else {
+                "change.revert"
+            };
+            let a: A = typed(verb, args)?;
+            let id = short(verb, a.id, 32)?;
+            Ok(if confirm {
+                Verb::ChangeConfirm { id }
+            } else {
+                Verb::ChangeRevert { id }
+            })
+        }
         other => Err(ProtoError::UnknownVerb(other.to_string())),
     }
 }
@@ -513,7 +563,20 @@ mod tests {
             let line = format!(r#"{{"verb":"{verb}","args":{args}}}"#);
             assert!(parse_request(line.as_bytes()).is_ok(), "{verb}");
         }
-        assert_eq!(VERBS.len(), 10);
+        assert_eq!(VERBS.len(), 14);
+        for (verb, args) in [
+            ("ssh.status", "{}"),
+            (
+                "ssh.set",
+                r#"{"running":true,"at_boot":true,"port":22,"passwords":false,"root_login":"no"}"#,
+            ),
+            ("change.confirm", r#"{"id":"abcdefghijkl"}"#),
+            ("change.revert", r#"{"id":"abcdefghijkl"}"#),
+        ] {
+            let line = format!(r#"{{"verb":"{verb}","args":{args}}}"#);
+            assert!(parse_request(line.as_bytes()).is_ok(), "{verb}");
+        }
+        assert!(parse_request(br#"{"verb":"ssh.set","args":{"running":true}}"#).is_err());
     }
 
     #[test]

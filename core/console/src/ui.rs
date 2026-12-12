@@ -148,18 +148,20 @@ const TOAST: &str =
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Page {
     Overview,
+    Ssh,
     Activity,
     Security,
 }
 
 impl Page {
-    fn all() -> [Page; 3] {
-        [Page::Overview, Page::Activity, Page::Security]
+    fn all() -> [Page; 4] {
+        [Page::Overview, Page::Ssh, Page::Activity, Page::Security]
     }
 
     fn path(self) -> &'static str {
         match self {
             Page::Overview => "/",
+            Page::Ssh => "/ssh",
             Page::Activity => "/activity",
             Page::Security => "/security",
         }
@@ -168,6 +170,7 @@ impl Page {
     fn title(self) -> &'static str {
         match self {
             Page::Overview => "Overview",
+            Page::Ssh => "SSH",
             Page::Activity => "Activity",
             Page::Security => "Security",
         }
@@ -176,10 +179,20 @@ impl Page {
     fn icon(self) -> &'static str {
         match self {
             Page::Overview => "overview",
+            Page::Ssh => "terminal",
             Page::Activity => "activity",
             Page::Security => "shield",
         }
     }
+}
+
+/// A change waiting for the owner's confirmation (plan 276).
+#[derive(Debug, Clone)]
+pub struct PendingView {
+    pub id: String,
+    pub summary: String,
+    /// Seconds until it is undone, at the time the page was made.
+    pub left: u64,
 }
 
 /// What every signed-in page shares.
@@ -190,6 +203,7 @@ pub struct Frame<'a> {
     /// passkey: the pages read, and every change asks for one.
     pub read_only: bool,
     pub doors: Doors,
+    pub pending: Option<PendingView>,
 }
 
 /// The network doors that are open, by the name each answers to.
@@ -217,6 +231,31 @@ fn nav(active: Page, class: &str) -> String {
         })
         .collect();
     format!(r#"<nav class="{class}" aria-label="Sections">{items}</nav>"#)
+}
+
+/// The change waiting for its confirmation, on every page: what it did, how
+/// long is left, and Keep or Undo (only to a session that may write).
+fn pending_banner(f: &Frame) -> String {
+    let Some(p) = &f.pending else {
+        return String::new();
+    };
+    let buttons = if f.read_only {
+        r#"<p>Sign in with a passkey to keep it.</p>"#.to_string()
+    } else {
+        format!(
+            r#"<div class="banner-actions"><button class="btn primary small" type="button" data-action="change-confirm" data-id="{id}">{}<span>Keep it</span></button><button class="btn small" type="button" data-action="change-revert" data-id="{id}">Undo now</button></div>"#,
+            icon("check"),
+            id = escape(&p.id)
+        )
+    };
+    format!(
+        r#"<div class="banner warn pending" role="alert">{}<div><strong>{}</strong><p>Undone in <span class="mono" data-countdown="{}">{}:{:02}</span> unless you keep it, so a change that cut you off puts itself back.</p>{buttons}</div></div>"#,
+        icon("clock"),
+        escape(&p.summary),
+        p.left,
+        p.left / 60,
+        p.left % 60,
+    )
 }
 
 fn app_page(f: &Frame, page: Page, lede: &str, actions: &str, body: &str) -> String {
@@ -269,6 +308,7 @@ fn app_page(f: &Frame, page: Page, lede: &str, actions: &str, body: &str) -> Str
 <main class="content" id="main">
 <div class="page-head"><div><p class="eyebrow">{host}</p><h1>{title}</h1><p class="lede">{lede}</p></div>{actions}</div>
 {banner}
+{waiting}
 {body}
 </main>
 <footer class="foot">haseen console {version} · {door} · <span class="mono">{origin}</span></footer>
@@ -284,6 +324,7 @@ fn app_page(f: &Frame, page: Page, lede: &str, actions: &str, body: &str) -> Str
         tabbar = nav(page, "tabbar"),
         door = door_label(f.site),
         title = page.title(),
+        waiting = pending_banner(f),
         version = escape(crate::VERSION),
         origin = escape(&f.site.origin),
     )
@@ -819,6 +860,226 @@ pub fn security(f: &Frame, owner: &Value, s: Option<&SessionView>) -> String {
     )
 }
 
+/// The SSH page (plan 276): the server's state, its settings, the ways in
+/// that stay if it goes off, and the keys that may log in (fingerprints).
+pub fn ssh(f: &Frame, st: Result<&Value, &str>) -> String {
+    let st = match st {
+        Ok(v) => v,
+        Err(why) => {
+            let body = format!(
+                r#"<div class="banner no">{}<div><strong>SSH's state cannot be read</strong><p>{}</p></div></div>"#,
+                icon("alert"),
+                escape(why)
+            );
+            return app_page(f, Page::Ssh, "The SSH server on this machine.", "", &body);
+        }
+    };
+    let installed = st["installed"] == true;
+    // sshd -T could not say what sshd runs with: the page shows no guess
+    // and offers no change (plan 276 re-check, finding 5).
+    let known = !st["port"].is_null();
+    let running = st["running"] == true;
+    let at_boot = st["at_boot"] == true;
+    let port = st["port"].as_u64().unwrap_or(22);
+    let passwords = st["passwords"] == true;
+    let root = st["root_login"].as_str().unwrap_or("no");
+    if !installed {
+        let body = format!(
+            r#"<div class="banner info">{}<div><strong>OpenSSH is not installed</strong><p>The console never installs packages. On this machine, this installs it and turns it on, keys only:</p></div></div>{}"#,
+            icon("terminal"),
+            command("haseen setup sshd")
+        );
+        return app_page(f, Page::Ssh, "The SSH server on this machine.", "", &body);
+    }
+    let pill = |on: bool, yes: &str, no: &str| {
+        if on {
+            format!(r#"<span class="pill ok">{}</span>"#, escape(yes))
+        } else {
+            format!(r#"<span class="pill">{}</span>"#, escape(no))
+        }
+    };
+    let mut notes = String::new();
+    if !known {
+        notes.push_str(&format!(
+            r#"<div class="banner warn">{}<div><strong>sshd cannot say its settings</strong><p><code>sshd -T</code> failed, so nothing here is changed from the console. On this machine, <code>sudo sshd -T</code> says why.</p></div></div>"#,
+            icon("alert")
+        ));
+    }
+    if st["match_blocks"] == true {
+        notes.push_str(&format!(
+            r#"<div class="banner info">{}<div><strong>sshd's configuration has Match blocks</strong><p>They can change these settings for some users or addresses; what is shown is what applies to everyone else.</p></div></div>"#,
+            icon("alert")
+        ));
+    }
+    let firewall = if known && port != 22 {
+        format!(
+            r#"<div class="banner warn">{}<div><strong>SSH listens on port {port}</strong><p>The firewall's ssh profile opens port 22 only. Where ufw or firewalld guards this machine, port {port} needs its own rule, or remote logins fail.</p></div></div>"#,
+            icon("alert")
+        )
+    } else {
+        String::new()
+    };
+    let unknown = || r#"<span class="muted">unknown</span>"#.to_string();
+    let state = kv(&[
+        ("Server", pill(running, "Running", "Stopped")),
+        ("At boot", pill(at_boot, "Starts", "Does not start")),
+        (
+            "Port",
+            if known {
+                format!(r#"<span class="mono">{port}</span>"#)
+            } else {
+                unknown()
+            },
+        ),
+        (
+            "Logins",
+            if !known {
+                unknown()
+            } else if passwords {
+                r#"<span class="pill warn-pill">Passwords allowed</span>"#.to_string()
+            } else {
+                r#"<span class="pill ok">Keys only</span>"#.to_string()
+            },
+        ),
+        (
+            "Root",
+            if !known {
+                unknown()
+            } else {
+                escape(match root {
+                    "no" => "Never",
+                    "prohibit-password" | "without-password" => "By key only",
+                    "yes" => "Allowed, even by password",
+                    other => other,
+                })
+            },
+        ),
+    ]);
+    let form = if f.read_only || f.pending.is_some() || !known {
+        let why = if f.read_only {
+            r#"<a href="/signin">Sign in with a passkey</a> to change SSH."#
+        } else if !known {
+            "Changes wait until sshd can say its settings."
+        } else {
+            "Keep or undo the change above first."
+        };
+        format!(r#"<p class="hint">{why}</p>"#)
+    } else {
+        let checked = |on: bool| if on { " checked" } else { "" };
+        let selected = |v: &str| {
+            if root == v || (v == "prohibit-password" && root == "without-password") {
+                " selected"
+            } else {
+                ""
+            }
+        };
+        format!(
+            r#"<form class="settings" data-form="ssh" novalidate>
+<label class="switch"><input type="checkbox" name="running"{}><span class="switch-track"></span><span class="switch-text"><strong>Running</strong><small>Turned off, nobody logs in over SSH until it is on again.</small></span></label>
+<label class="switch"><input type="checkbox" name="at_boot"{}><span class="switch-track"></span><span class="switch-text"><strong>Start at boot</strong><small>Off, a restart leaves SSH off.</small></span></label>
+<label class="switch"><input type="checkbox" name="passwords"{}><span class="switch-track"></span><span class="switch-text"><strong>Allow passwords</strong><small>Keys only is safer: a password can be guessed.</small></span></label>
+<div class="field-row">
+<label class="field"><span>Port</span><input name="port" type="number" min="1" max="65535" inputmode="numeric" value="{port}" data-current="{port}" required></label>
+<label class="field"><span>Root</span><select name="root_login"><option value="no"{}>Never</option><option value="prohibit-password"{}>By key only</option></select></label>
+</div>
+<p class="hint">A new port must be below 1024, where only root may listen. The firewall's ssh profile opens port 22 only: another port needs its own rule.</p>
+<div class="form-foot"><button class="btn primary" type="submit">{}<span>Apply</span></button><span class="hint">Undone after two minutes unless you keep it.</span></div>
+<p class="form-error" data-error role="alert" hidden></p>
+</form>"#,
+            checked(running),
+            checked(at_boot),
+            checked(passwords),
+            selected("no"),
+            selected("prohibit-password"),
+            icon("check"),
+        )
+    };
+    let ways = {
+        let d = &f.doors;
+        let mut items = vec![(
+            "server",
+            "This machine".to_string(),
+            "a keyboard and screen here, or the console at localhost".to_string(),
+        )];
+        if let Some(h) = &d.tailscale {
+            items.push(("globe", "The console over Tailscale".into(), h.clone()));
+        }
+        if let Some(h) = &d.pangolin {
+            items.push(("door", "The console over Pangolin".into(), h.clone()));
+        }
+        if st["tailscale_ssh"] == true {
+            items.push((
+                "terminal",
+                "Tailscale SSH".into(),
+                "tailscaled's own SSH, apart from sshd".into(),
+            ));
+        }
+        let rows: String = items
+            .iter()
+            .map(|(ic, name, note)| {
+                format!(
+                    r#"<li class="door">{}<div><strong>{}</strong><span>{}</span></div><span class="pill ok">Stays</span></li>"#,
+                    icon(ic),
+                    escape(name),
+                    escape(note)
+                )
+            })
+            .collect();
+        format!(
+            r#"<ul class="doors">{rows}</ul><p class="hint">Pangolin SSH resources reach port {port} through sshd, so they go down with it.</p>"#
+        )
+    };
+    let keys = {
+        let users = st["keys"].as_array().cloned().unwrap_or_default();
+        if users.is_empty() {
+            r#"<p class="empty">No user has an authorized_keys file. With keys only, nobody can log in until one does.</p>"#.to_string()
+        } else {
+            users
+                .iter()
+                .map(|u| {
+                    let list: String = u["keys"]
+                        .as_array()
+                        .map(|ks| {
+                            ks.iter()
+                                .filter_map(Value::as_str)
+                                .map(|k| format!(r#"<li class="mono">{}</li>"#, escape(k)))
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    let error = u["error"]
+                        .as_str()
+                        .map(|e| format!(r#"<p class="form-error">{}</p>"#, escape(e)))
+                        .unwrap_or_default();
+                    format!(
+                        r#"<div class="keyset"><strong>{}</strong>{error}<ul class="keys">{list}</ul></div>"#,
+                        escape(u["user"].as_str().unwrap_or("?"))
+                    )
+                })
+                .collect()
+        }
+    };
+    let body = format!(
+        r#"{notes}{firewall}<div class="grid">
+<section class="card"><header class="card-head"><h2>{}The server</h2></header>{state}</section>
+<section class="card"><header class="card-head"><h2>{}Settings</h2></header>{form}</section>
+<section class="card"><header class="card-head"><h2>{}If SSH goes off</h2></header>{ways}</section>
+<section class="card"><header class="card-head"><h2>{}Keys that may log in</h2></header>{keys}<p class="hint">Fingerprints only. Keys are added in each user's ~/.ssh/authorized_keys.</p></section>
+</div>
+<p class="hint">The firewall's SSH profile is haseen setup firewall's: <code>haseen setup firewall on ssh</code>.</p>"#,
+        icon("terminal"),
+        icon("gauge"),
+        icon("door"),
+        icon("key"),
+    );
+    app_page(
+        f,
+        Page::Ssh,
+        "The SSH server on this machine. Every change puts itself back after two minutes unless you keep it.",
+        "",
+        &body,
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -851,6 +1112,7 @@ mod tests {
             site: &s,
             read_only: false,
             doors: Doors::default(),
+            pending: None,
         };
         let status = json!({ "version": "<v>", "doors": {} });
         let system = json!({ "kernel": "<k>", "arch": "&" });
@@ -896,6 +1158,7 @@ mod tests {
             site: &s,
             read_only: false,
             doors: Doors::default(),
+            pending: None,
         };
         let ts = DoorSite {
             door: crate::proto::Door::Tailscale,
@@ -912,6 +1175,7 @@ mod tests {
                 tailscale: Some("box.tail0.ts.net:8743".into()),
                 pangolin: None,
             },
+            pending: None,
         };
         let pages = [
             claim("luna", &s),
@@ -974,6 +1238,7 @@ mod tests {
                 tailscale: Some("box.tail0.ts.net:8743".into()),
                 pangolin: Some("console-box.example.org".into()),
             },
+            pending: None,
         };
         let owner = json!({ "passkeys": [ { "id": "a", "label": "Phone", "rp_id": "localhost", "created": 0 }, { "id": "b", "label": "Tab", "rp_id": "localhost", "created": 0 } ] });
         let page = security(&f, &owner, None);
@@ -990,6 +1255,42 @@ mod tests {
         let page = overview(&f, Err("x"), &json!({}), &json!({}), Err("x"));
         assert!(page.contains("box.tail0.ts.net:8743") && page.contains("console-box.example.org"));
         assert!(page.contains("You are here"));
+    }
+
+    #[test]
+    fn the_ssh_page_shows_state_and_offers_changes_only_when_it_may() {
+        let s = site();
+        let mut f = Frame {
+            host: "luna",
+            site: &s,
+            read_only: false,
+            doors: Doors::default(),
+            pending: None,
+        };
+        let st = json!({
+            "installed": true, "running": true, "at_boot": true, "port": 2222,
+            "passwords": false, "root_login": "no", "tailscale_ssh": true,
+            "keys": [ { "user": "<u>", "keys": ["256 SHA256:<k> me@box (ED25519)"] } ],
+        });
+        let page = ssh(&f, Ok(&st));
+        assert!(page.contains("Keys only") && page.contains(">2222<"));
+        assert!(page.contains(r#"data-form="ssh""#));
+        assert!(page.contains("Tailscale SSH"));
+        assert!(!page.contains("<u>") && !page.contains("<k>"));
+        f.pending = Some(PendingView {
+            id: "abcdefghijkl".into(),
+            summary: "SSH stopped".into(),
+            left: 95,
+        });
+        let page = ssh(&f, Ok(&st));
+        assert!(!page.contains(r#"data-form="ssh""#), "one change at a time");
+        assert!(page.contains(r#"data-action="change-confirm" data-id="abcdefghijkl""#));
+        assert!(page.contains("1:35"));
+        f.read_only = true;
+        let page = ssh(&f, Ok(&st));
+        assert!(!page.contains("change-confirm") && !page.contains(r#"data-form="ssh""#));
+        let page = ssh(&f, Ok(&json!({ "installed": false })));
+        assert!(page.contains("haseen setup sshd"));
     }
 
     #[test]

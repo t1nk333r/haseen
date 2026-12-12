@@ -6,12 +6,14 @@
 pub mod audit;
 pub mod b64;
 pub mod cbor;
+pub mod change;
 pub mod client;
 pub mod doors;
 pub mod helper;
 pub mod owner;
 pub mod proto;
 pub mod session;
+pub mod ssh;
 pub mod sys;
 pub mod ui;
 pub mod web;

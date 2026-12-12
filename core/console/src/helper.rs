@@ -19,12 +19,13 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::audit::Audit;
+use crate::change::{self, Sys};
 use crate::owner::Store;
 use crate::proto::{self, Event, ProtoError, Verb, MAX_REQUEST};
 use crate::sys::{self, Peer};
 
 /// How long a client may take, in all, to send its request; and to take
-/// the answer.
+/// the answer once it is ready.
 pub const IO_TIMEOUT: Duration = Duration::from_secs(5);
 /// Connections read at once. Only root and the console's user can connect,
 /// so this bounds threads, not strangers.
@@ -43,6 +44,8 @@ pub struct Helper {
     pub config_dir: PathBuf,
     audit: Audit,
     store: Store,
+    /// Where system files and tools are; tests point it at a fixture tree.
+    pub sys: Sys,
     /// Held while a verb runs: verbs never interleave.
     running: Mutex<()>,
     pending: AtomicUsize,
@@ -60,7 +63,14 @@ impl Helper {
     pub fn new(allowed_uids: Vec<u32>, state_dir: PathBuf, config_dir: PathBuf) -> Helper {
         let audit = Audit::new(&state_dir);
         let store = Store::new(config_dir.clone(), state_dir.clone());
+        let sys = Sys {
+            root: PathBuf::new(),
+            bin: PathBuf::from("/usr/bin"),
+            state_dir: state_dir.clone(),
+            exe: std::env::current_exe().unwrap_or_else(|_| PathBuf::from("haseen-console-helper")),
+        };
         Helper {
+            sys,
             allowed_uids,
             claimer_uids: vec![0],
             state_dir,
@@ -70,6 +80,42 @@ impl Helper {
             running: Mutex::new(()),
             pending: AtomicUsize::new(0),
         }
+    }
+
+    /// The rollback timer's run (`--undo ID`): the change undone, recorded.
+    pub fn undo(&self, id: &str) -> Result<(), String> {
+        let r = change::undo(&self.sys, id);
+        let summary = r
+            .as_ref()
+            .ok()
+            .map(|p| format!("rolled back, not confirmed in time: {}", p.summary));
+        let err = r.as_ref().err().map(String::as_str);
+        self.note(
+            self.audit
+                .change_with(None, "change.rollback", err, summary.as_deref()),
+        );
+        r.map(|_| ())
+    }
+
+    /// At boot (`--recover`): whatever a reboot left waiting is undone and
+    /// recorded.
+    pub fn recover(&self) -> bool {
+        let mut ok = true;
+        for r in change::recover(&self.sys) {
+            let summary = r.as_ref().ok().map(|p| {
+                format!(
+                    "rolled back at boot, not confirmed before the restart: {}",
+                    p.summary
+                )
+            });
+            let err = r.as_ref().err().map(String::as_str);
+            ok &= r.is_ok();
+            self.note(
+                self.audit
+                    .change_with(None, "change.rollback", err, summary.as_deref()),
+            );
+        }
+        ok
     }
 
     /// Serves until the listener fails.
@@ -177,6 +223,15 @@ impl Helper {
                         let detail = result.as_ref().ok().and_then(|v| v["mode"].as_str());
                         self.note(self.audit.change_with(Some(peer), verb.name(), err, detail));
                     }
+                    // A change records what it did; one that changed nothing
+                    // records nothing.
+                    Verb::SshSet(_) | Verb::ChangeConfirm { .. } | Verb::ChangeRevert { .. } => {
+                        let detail = result.as_ref().ok().and_then(|v| v["summary"].as_str());
+                        let nothing = result.as_ref().is_ok_and(|v| v["changed"] == false);
+                        if !nothing {
+                            self.note(self.audit.change_with(Some(peer), verb.name(), err, detail));
+                        }
+                    }
                     v if v.changes_state() => {
                         self.note(self.audit.change(Some(peer), verb.name(), err));
                     }
@@ -216,6 +271,11 @@ impl Helper {
                 // listens on loopback only (plan 275).
                 "doors": { "tailscale": false, "pangolin": false },
                 "verbs": proto::VERBS,
+                "pending": change::pending(&self.sys).map(|p| json!({
+                    "id": p.id,
+                    "summary": p.summary,
+                    "expires": p.expires,
+                })),
             })),
             Verb::AuditTail { n } => self
                 .audit
@@ -252,6 +312,25 @@ impl Helper {
                 Ok(json!({}))
             }
             Verb::EventRecord { .. } => Ok(json!({})),
+            Verb::SshStatus => Ok(crate::ssh::status(&self.sys)),
+            Verb::SshSet(want) => crate::ssh::set(&self.sys, want, now).map(|p| match p {
+                Some(p) => json!({
+                    "changed": true,
+                    "id": p.id,
+                    "summary": p.summary,
+                    "expires": p.expires,
+                }),
+                None => json!({ "changed": false }),
+            }),
+            Verb::ChangeConfirm { id } => change::confirm(&self.sys, id, now)
+                .map(|p| json!({ "summary": format!("kept: {}", p.summary) })),
+            Verb::ChangeRevert { id } => {
+                // The change first, then its timer; never the timer's own
+                // run (re-check, finding 2). An id that is not one stops
+                // nothing (review finding 5).
+                change::revert(&self.sys, id)
+                    .map(|p| json!({ "summary": format!("undone: {}", p.summary) }))
+            }
         }
     }
 }

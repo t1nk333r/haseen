@@ -1,6 +1,7 @@
 # shellcheck shell=bash
 # haseen:covers core/console/** share/haseen/layers/console/** share/haseen/lib/console.sh
 # haseen:covers bin/haseen-console-* share/haseen/systemd/system/haseen-console*
+# haseen:covers share/haseen/lib/sshd.sh bin/haseen-setup-sshd
 # haseen:covers share/haseen/default/sysusers.d/haseen-console.conf tools/build-sidecar.sh
 # haseen:covers tests/fixtures/cachyos-grub-plain/**
 # Run through tests/run.sh: it sources tests/lib.sh, whose sandbox moves HOME
@@ -49,7 +50,7 @@ assert_dry_pure "apply" "$OUTPUT"
 assert_contains "installs the system user" "$OUTPUT" \
     "DRYRUN: sudo install -Dm0644 $HASEEN_PATH/default/sysusers.d/haseen-console.conf /etc/sysusers.d/haseen-console.conf"
 assert_contains "and creates it" "$OUTPUT" "DRYRUN: sudo systemd-sysusers /etc/sysusers.d/haseen-console.conf"
-UNIT_NAMES=(haseen-console-helper.socket haseen-console-helper.service haseen-console.socket haseen-console-v6.socket haseen-console.service)
+UNIT_NAMES=(haseen-console-helper.socket haseen-console-helper.service haseen-console.socket haseen-console-v6.socket haseen-console.service haseen-console-recover.service)
 for u in "${UNIT_NAMES[@]}"; do
     assert_contains "writes $u" "$OUTPUT" "DRYRUN: write /etc/systemd/system/$u (mode 0644)"
 done
@@ -60,6 +61,8 @@ assert_contains "and so does the web half" "$OUTPUT" \
     "ExecStart=\"$quoted/haseen-console\" --helper /run/haseen-console/helper.sock"
 assert_contains "enables both sockets; the services start from them" "$OUTPUT" \
     "DRYRUN: sudo systemctl enable --now haseen-console-helper.socket haseen-console.socket haseen-console-v6.socket"$'\n'
+assert_contains "the recovery is enabled for boot only" "$OUTPUT" "DRYRUN: sudo systemctl enable haseen-console-recover.service"$'\n'
+assert_contains "and runs the tree's helper" "$OUTPUT" "ExecStart=\"$quoted/haseen-console-helper\" --recover"
 assert_contains "says where it answers" "$OUTPUT" "http://localhost:8743 (this machine only)"
 assert_contains "and how to claim it" "$OUTPUT" "sudo haseen console claim"
 
@@ -100,6 +103,8 @@ for u in "${UNIT_NAMES[@]}"; do
         >"$root/etc/systemd/system/$u"
 done
 ln -s ../haseen-console-helper.socket ../haseen-console.socket ../haseen-console-v6.socket "$root/etc/systemd/system/sockets.target.wants/"
+mkdir -p "$root/etc/systemd/system/multi-user.target.wants"
+ln -s ../haseen-console-recover.service "$root/etc/systemd/system/multi-user.target.wants/"
 echo 'haseen-console:x:960:960:haseen console:/:/usr/bin/nologin' >>"$root/etc/passwd"
 console_layer status
 assert_status "status: applied and healthy" 0 "$STATUS"
@@ -272,9 +277,9 @@ DRY_RUN=true console_layer remove
 assert_status "remove dry-run succeeds" 0 "$STATUS"
 assert_dry_pure "remove" "$OUTPUT"
 assert_contains "stops and disables all four" "$OUTPUT" \
-    "DRYRUN: sudo systemctl disable --now haseen-console-helper.socket haseen-console.socket haseen-console-v6.socket haseen-console-helper.service haseen-console.service"
+    "DRYRUN: sudo systemctl disable --now haseen-console-helper.socket haseen-console.socket haseen-console-v6.socket haseen-console-recover.service haseen-console-helper.service haseen-console.service"
 assert_contains "removes the units and the sysusers file" "$OUTPUT" \
-    "DRYRUN: sudo rm -f /etc/systemd/system/haseen-console-helper.socket /etc/systemd/system/haseen-console-helper.service /etc/systemd/system/haseen-console.socket /etc/systemd/system/haseen-console-v6.socket /etc/systemd/system/haseen-console.service /etc/sysusers.d/haseen-console.conf"
+    "DRYRUN: sudo rm -f /etc/systemd/system/haseen-console-helper.socket /etc/systemd/system/haseen-console-helper.service /etc/systemd/system/haseen-console.socket /etc/systemd/system/haseen-console-v6.socket /etc/systemd/system/haseen-console.service /etc/systemd/system/haseen-console-recover.service /etc/sysusers.d/haseen-console.conf"
 assert_not_contains "and keeps the audit log" "$OUTPUT" "rm -rf"
 assert_contains "saying so" "$OUTPUT" "/var/lib/haseen-console (audit log)"
 
@@ -308,13 +313,22 @@ assert_contains "the web half starts from it" "$web_unit" $'\n'"Requires=haseen-
 assert_not_contains "and binds nothing itself" "$web_unit" "--listen"
 assert_contains "the socket is root:haseen-console" "$socket_unit" "SocketGroup=haseen-console"
 assert_contains "mode 0660" "$socket_unit" "SocketMode=0660"
-for line in "CapabilityBoundingSet=" "NoNewPrivileges=yes" "ProtectSystem=strict" "PrivateNetwork=yes" \
+recover_unit="$(cat "$UNITS/haseen-console-recover.service")"
+for line in "Before=sshd.service multi-user.target" "Type=oneshot" "CapabilityBoundingSet=" "PrivateNetwork=yes" \
+    "ConditionDirectoryNotEmpty=/var/lib/haseen-console/pending"; do
+    assert_contains "recover: $line" "$recover_unit" $'\n'"$line"$'\n'
+done
+assert_contains "the helper may read 0700 homes, for fingerprints" "$helper_unit" $'\n'"CapabilityBoundingSet=CAP_DAC_READ_SEARCH"$'\n'
+for line in "NoNewPrivileges=yes" "ProtectSystem=strict" "PrivateNetwork=yes" \
     "IPAddressDeny=any" "RestrictAddressFamilies=AF_UNIX" "SystemCallFilter=@system-service" \
     "ReadWritePaths=/etc/haseen/console" "ConfigurationDirectoryMode=0700"; do
     assert_contains "helper: $line" "$helper_unit" $'\n'"$line"$'\n'
 done
 assert_not_contains "the helper has no User= (root)" "$helper_unit" "User="
-assert_eq "it writes no other path in /etc" 1 "$(grep -c '^ReadWritePaths=' <<<"$helper_unit")"
+assert_eq "it writes its own directory and SSH's drop-ins, nothing else" \
+    $'ReadWritePaths=/etc/haseen/console\nReadWritePaths=-/etc/ssh/sshd_config.d' "$(grep '^ReadWritePaths=' <<<"$helper_unit")"
+assert_contains "it reads home only to show key fingerprints" "$helper_unit" $'\n'"ProtectHome=read-only"$'\n'
+assert_not_contains "and never writes it" "$helper_unit" "ProtectHome=no"
 for line in "User=haseen-console" "IPAddressAllow=localhost" "IPAddressDeny=any" "CapabilityBoundingSet=" \
     "NoNewPrivileges=yes" "ProtectSystem=strict"; do
     assert_contains "web: $line" "$web_unit" $'\n'"$line"$'\n'
@@ -402,8 +416,8 @@ VERSION="$(cat "$HASEEN_PATH/VERSION")"
 capture env HASEEN_VERSION="$VERSION" cargo test --locked --quiet --manifest-path "$CRATE/Cargo.toml"
 assert_status "cargo test --locked passes" 0 "$STATUS"
 assert_not_contains "no failed Rust test" "$OUTPUT" "FAILED"
-assert_contains "the unit tests ran" "$OUTPUT" "test result: ok. 63 passed; 0 failed"
-assert_contains "the binaries' tests ran" "$OUTPUT" "test result: ok. 15 passed; 0 failed"
+assert_contains "the unit tests ran" "$OUTPUT" "test result: ok. 72 passed; 0 failed"
+assert_contains "the binaries' tests ran" "$OUTPUT" "test result: ok. 16 passed; 0 failed"
 if cargo clippy --version >/dev/null 2>&1; then
     capture cargo clippy --locked --quiet --all-targets --manifest-path "$CRATE/Cargo.toml" -- -D warnings
     assert_status "clippy finds nothing" 0 "$STATUS"
@@ -421,5 +435,8 @@ capture env HASEEN_BUILD_SIDECAR=0 HASEEN_BUILD_WOOTINGD=0 HASEEN_FETCH_SIDECAR=
 assert_status "the console builds" 0 "$STATUS"
 assert_eq "the web half knows the tree's version" "$VERSION" "$("$SANDBOX/built/haseen-console" --version)"
 assert_eq "and so does the helper" "$VERSION" "$("$SANDBOX/built/haseen-console-helper" --version)"
+# The helper writes haseen setup sshd's drop-in byte for byte (plan 276).
+assert_eq "the helper's SSH drop-in is haseen setup sshd's" \
+    "$(source "$HASEEN_PATH/lib/sshd.sh" && sshd_dropin_text)" "$("$SANDBOX/built/haseen-console-helper" --sshd-dropin)"
 crate_files() { (cd "$CRATE" && find . -maxdepth 1 -not -name . -not -name target | LC_ALL=C sort | paste -sd" "); }
 assert_eq "no build output in the tracked crate" "./Cargo.lock ./Cargo.toml ./src ./static ./tests" "$(crate_files)"

@@ -169,6 +169,7 @@ h1 { font-size: 26px; line-height: 1.2; letter-spacing: -0.02em; font-weight: 65
   font-size: 12px; font-weight: 500; background: var(--surface-2); color: var(--muted); border: 1px solid var(--line);
 }
 .pill.ok { background: var(--ok-soft); color: var(--ok); border-color: transparent; }
+.pill.warn-pill { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
 
 .hint { font-size: 12px; color: var(--muted); margin-top: 12px; }
 .muted { color: var(--muted); }
@@ -235,7 +236,39 @@ h1 { font-size: 26px; line-height: 1.2; letter-spacing: -0.02em; font-weight: 65
   min-height: 42px; padding: 0 12px; border-radius: var(--radius-sm); border: 1px solid var(--line-strong);
   background: var(--bg); transition: border-color 0.15s, box-shadow 0.15s;
 }
-.field input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.field input:focus, .field select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.field select {
+  min-height: 42px; padding: 0 12px; border-radius: var(--radius-sm); border: 1px solid var(--line-strong);
+  background: var(--bg); color: var(--text); font: inherit;
+}
+
+/* --- settings forms: switches and rows ------------------------------------------- */
+.settings { display: flex; flex-direction: column; gap: 14px; }
+.field-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.form-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.form-foot .hint { margin: 0; }
+.switch { display: grid; grid-template-columns: 40px 1fr; gap: 12px; align-items: start; cursor: pointer; }
+.switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.switch-track {
+  position: relative; width: 40px; height: 24px; border-radius: 999px; background: var(--line-strong);
+  transition: background 0.15s; margin-top: 1px;
+}
+.switch-track::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%;
+  background: var(--surface); box-shadow: var(--shadow); transition: transform 0.15s;
+}
+.switch input:checked + .switch-track { background: var(--accent); }
+.switch input:checked + .switch-track::after { transform: translateX(16px); }
+.switch input:focus-visible + .switch-track { outline: 2px solid var(--accent); outline-offset: 2px; }
+.switch-text { display: flex; flex-direction: column; line-height: 1.35; }
+.switch-text small { color: var(--muted); font-size: 12px; }
+
+.keyset + .keyset { margin-top: 12px; }
+.keys { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.keys li { font-size: 12px; overflow-wrap: anywhere; color: var(--muted); }
+
+.banner.pending { align-items: flex-start; }
+.banner-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .field input[name="code"] { font-family: var(--mono); letter-spacing: 0.08em; text-transform: uppercase; font-size: 16px; }
 .inline-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; padding: 14px; margin-bottom: 14px; border-radius: var(--radius-sm); background: var(--surface-2); }
 .inline-form .field { flex: 1 1 220px; }
@@ -317,7 +350,7 @@ body.auth { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction
   .stat-value { font-size: 20px; }
   .card { padding: 16px; }
   .tabbar {
-    display: grid; grid-template-columns: repeat(3, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
+    display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; position: fixed; left: 0; right: 0; bottom: 0; z-index: 5;
     padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
     background: color-mix(in srgb, var(--surface) 92%, transparent);
     -webkit-backdrop-filter: saturate(1.4) blur(12px); backdrop-filter: saturate(1.4) blur(12px);
@@ -326,6 +359,7 @@ body.auth { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction
   .tabbar .nav-item { flex-direction: column; gap: 2px; padding: 6px 4px; font-size: 11px; justify-content: center; }
   .tabbar .nav-item .icon { width: 22px; height: 22px; }
   .tabbar .nav-item[aria-current="page"] { background: transparent; }
+  .field-row { grid-template-columns: 1fr; }
   .event { grid-template-columns: 30px 1fr; row-gap: 0; align-items: start; }
   .event-icon { grid-row: span 2; }
   .event time { grid-column: 2; margin-top: 1px; }

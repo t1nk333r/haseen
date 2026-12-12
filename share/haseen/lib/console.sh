@@ -20,9 +20,12 @@ CONSOLE_WEB_SOCKET_UNIT=haseen-console.socket
 CONSOLE_WEB_V6_SOCKET_UNIT=haseen-console-v6.socket
 CONSOLE_HELPER_UNIT=haseen-console-helper.service
 CONSOLE_SOCKET_UNIT=haseen-console-helper.socket
-CONSOLE_UNITS=("$CONSOLE_SOCKET_UNIT" "$CONSOLE_HELPER_UNIT" "$CONSOLE_WEB_SOCKET_UNIT" "$CONSOLE_WEB_V6_SOCKET_UNIT" "$CONSOLE_UNIT")
-# The units that are enabled: both services start from their sockets.
-CONSOLE_ENABLED_UNITS=("$CONSOLE_SOCKET_UNIT" "$CONSOLE_WEB_SOCKET_UNIT" "$CONSOLE_WEB_V6_SOCKET_UNIT")
+# At boot, before sshd: undo a change a restart left waiting (plan 276).
+CONSOLE_RECOVER_UNIT=haseen-console-recover.service
+CONSOLE_UNITS=("$CONSOLE_SOCKET_UNIT" "$CONSOLE_HELPER_UNIT" "$CONSOLE_WEB_SOCKET_UNIT" "$CONSOLE_WEB_V6_SOCKET_UNIT" "$CONSOLE_UNIT" "$CONSOLE_RECOVER_UNIT")
+# The units that are enabled: both services start from their sockets; the
+# recovery runs at boot.
+CONSOLE_ENABLED_UNITS=("$CONSOLE_SOCKET_UNIT" "$CONSOLE_WEB_SOCKET_UNIT" "$CONSOLE_WEB_V6_SOCKET_UNIT" "$CONSOLE_RECOVER_UNIT")
 CONSOLE_SERVICES=("$CONSOLE_HELPER_UNIT" "$CONSOLE_UNIT")
 CONSOLE_UNIT_DIR=/etc/systemd/system
 CONSOLE_SYSUSERS=/etc/sysusers.d/haseen-console.conf

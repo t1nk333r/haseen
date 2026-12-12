@@ -211,6 +211,22 @@
       const form = document.querySelector('[data-form="add-passkey"]');
       if (form) form.hidden = true;
     },
+    async "change-confirm"(btn) {
+      try {
+        await busy(btn, () => write("/api/change/confirm", { id: btn.dataset.id }));
+        location.reload();
+      } catch (e) {
+        toast(explain(e), "no");
+      }
+    },
+    async "change-revert"(btn) {
+      try {
+        await busy(btn, () => write("/api/change/revert", { id: btn.dataset.id }));
+        location.reload();
+      } catch (e) {
+        toast(explain(e), "no");
+      }
+    },
     async "remove-passkey"(btn) {
       const label = btn.dataset.label || "this passkey";
       if (!confirm(`Remove “${label}”? It will no longer sign in.`)) return;
@@ -224,6 +240,30 @@
   };
 
   const forms = {
+    async ssh(form) {
+      const el = form.elements;
+      const settings = {
+        running: el.running.checked,
+        at_boot: el.at_boot.checked,
+        passwords: el.passwords.checked,
+        port: Number(el.port.value),
+        root_login: el.root_login.value,
+      };
+      // The port sshd is on now stays allowed; a new one must be below 1024.
+      const current = Number(el.port.dataset.current);
+      if (!Number.isInteger(settings.port) || settings.port < 1 || (settings.port > 1023 && settings.port !== current)) {
+        return showError(form, "A new port is a number from 1 to 1023: below 1024 only root may listen.");
+      }
+      if (!settings.running && !confirm("Turn SSH off? Nobody logs in over SSH until it is on again.")) return;
+      showError(form, "");
+      try {
+        const r = await busy(form.querySelector("button[type=submit]"), () => write("/api/ssh/set", settings));
+        if (r.changed === false) toast("Nothing to change.");
+        location.reload();
+      } catch (e) {
+        showError(form, explain(e));
+      }
+    },
     async enroll(form) {
       const code = form.elements.code.value.trim();
       const label = form.elements.label.value.trim();
@@ -318,6 +358,29 @@
   }
   paintTimes();
   setInterval(paintTimes, 30000);
+
+  // A change waiting for its confirmation counts down; at zero it is being
+  // undone, and the page reloads once to show how things are now. A page
+  // that opens at zero says so and does not reload again: the undo may
+  // still be running, or may have failed (plan 276 review, finding 3).
+  for (const el of document.querySelectorAll("[data-countdown]")) {
+    const start = Number(el.dataset.countdown);
+    if (start <= 0) {
+      el.textContent = "now";
+      continue;
+    }
+    const end = Date.now() + start * 1000;
+    const tick = () => {
+      const left = Math.max(0, Math.round((end - Date.now()) / 1000));
+      el.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+      if (left === 0) {
+        clearInterval(timer);
+        setTimeout(() => location.reload(), 3000);
+      }
+    };
+    const timer = setInterval(tick, 1000);
+    tick();
+  }
 
   if (!window.PublicKeyCredential) {
     for (const el of document.querySelectorAll('[data-action="login"], [data-form] button[type=submit]')) {

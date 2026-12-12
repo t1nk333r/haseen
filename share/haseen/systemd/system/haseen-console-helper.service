@@ -15,13 +15,19 @@ StateDirectoryMode=0700
 ConfigurationDirectory=haseen/console
 ConfigurationDirectoryMode=0700
 ReadWritePaths=/etc/haseen/console
+# SSH (plan 276): its one drop-in, and nothing else of /etc/ssh. The dash
+# lets the helper start where openssh is not installed.
+ReadWritePaths=-/etc/ssh/sshd_config.d
 UMask=0077
-# No capabilities at all yet: root owns every file it reads and writes.
-CapabilityBoundingSet=
+# One capability: reading each user's ~/.ssh/authorized_keys, in homes
+# that are 0700, for the SSH page's fingerprints (plan 276 review, finding
+# 2). Root owns every file it writes.
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
 AmbientCapabilities=
 NoNewPrivileges=yes
 ProtectSystem=strict
-ProtectHome=yes
+# Read-only: SSH's page shows each user's authorized_keys as fingerprints.
+ProtectHome=read-only
 PrivateTmp=yes
 PrivateDevices=yes
 PrivateNetwork=yes
