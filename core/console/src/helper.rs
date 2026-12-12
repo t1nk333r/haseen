@@ -233,7 +233,8 @@ impl Helper {
                     | Verb::SambaUserAdd { .. }
                     | Verb::SambaUserRemove { .. }
                     | Verb::SambaUserSet { .. }
-                    | Verb::SambaService { .. } => {
+                    | Verb::SambaService { .. }
+                    | Verb::EnvChange(_) => {
                         let detail = result.as_ref().ok().and_then(|v| v["summary"].as_str());
                         let nothing = result.as_ref().is_ok_and(|v| v["changed"] == false);
                         if !nothing {
@@ -344,6 +345,8 @@ impl Helper {
             Verb::SambaService { running, at_boot } => {
                 crate::samba::service(&self.sys, *running, *at_boot)
             }
+            Verb::EnvStatus => Ok(crate::env::status(&self.sys)),
+            Verb::EnvChange(c) => crate::env::apply(&self.sys, c),
             Verb::ChangeConfirm { id } => change::confirm(&self.sys, id, now)
                 .map(|p| json!({ "summary": format!("kept: {}", p.summary) })),
             Verb::ChangeRevert { id } => {

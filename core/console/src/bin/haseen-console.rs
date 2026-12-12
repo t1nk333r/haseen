@@ -499,8 +499,9 @@ async fn helper(state: &State, verb: &'static str, args: Value) -> Result<Value,
     // A change waits for its commands; everything else answers at once.
     let wait = if verb == "ssh.set" || verb.starts_with("change.") {
         Duration::from_secs(120)
-    } else if verb.starts_with("samba.") {
-        // Samba's tools run in units of their own (plan 277).
+    } else if verb.starts_with("samba.") || verb.starts_with("env.") {
+        // Samba's tools run in units of their own (plan 277); a variable
+        // may restart a service (plan 278).
         Duration::from_secs(60)
     } else {
         Duration::from_secs(5)
@@ -697,7 +698,7 @@ fn open_doors(state: &State) -> ui::Doors {
 async fn page(req: &Request<Incoming>, path: &str, cx: &Ctx<'_>) -> Res {
     if !matches!(
         path,
-        "/" | "/ssh" | "/samba" | "/activity" | "/security" | "/signin"
+        "/" | "/ssh" | "/samba" | "/env" | "/activity" | "/security" | "/signin"
     ) {
         return respond(404, "text/plain; charset=utf-8", "not found\n");
     }
@@ -763,6 +764,10 @@ async fn page(req: &Request<Incoming>, path: &str, cx: &Ctx<'_>) -> Res {
         "/samba" => {
             let st = helper(cx.state, "samba.status", json!({})).await;
             html(ui::samba(&frame, st.as_ref().map_err(String::as_str)))
+        }
+        "/env" => {
+            let st = helper(cx.state, "env.status", json!({})).await;
+            html(ui::env(&frame, st.as_ref().map_err(String::as_str)))
         }
         "/activity" => {
             let audit = helper(cx.state, "audit.tail", json!({ "n": 200 })).await;
@@ -904,6 +909,8 @@ async fn api_route(req: Request<Incoming>, path: &str, cx: &Ctx<'_>) -> Res {
                 _ => api_error(400, "running and at_boot are true or false"),
             }
         }
+        "/api/env/set" => env_change(cx, call, true).await,
+        "/api/env/remove" => env_change(cx, call, false).await,
         "/api/change/confirm" => change(cx, call, "change.confirm").await,
         "/api/change/revert" => change(cx, call, "change.revert").await,
         "/api/logout" => logout(cx, call).await,
@@ -1444,6 +1451,33 @@ async fn samba_browse(cx: &Ctx<'_>, call: Call) -> Res {
     )
     .await
     {
+        Ok(v) => api(200, v),
+        Err(why) => api_error(400, &why),
+    }
+}
+
+/// A variable set or removed (plan 278): the form's fields, nothing else;
+/// the helper checks them again.
+async fn env_change(cx: &Ctx<'_>, call: Call, set: bool) -> Res {
+    if let Err(res) = writer(&call) {
+        return res;
+    }
+    let b = &call.body;
+    let mut args = json!({
+        "scope": text(b, "scope"),
+        "unit": text(b, "unit"),
+        "key": text(b, "key"),
+        "restart": b["restart"].as_bool().unwrap_or(false),
+    });
+    if set {
+        let Some(value) = b["value"].as_str() else {
+            return api_error(400, "a value is text");
+        };
+        args["value"] = value.into();
+        args["secret"] = b["secret"].as_bool().unwrap_or(false).into();
+    }
+    let verb = if set { "env.set" } else { "env.remove" };
+    match helper(cx.state, verb, args).await {
         Ok(v) => api(200, v),
         Err(why) => api_error(400, &why),
     }

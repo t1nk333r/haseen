@@ -6,6 +6,7 @@
 //! is no generic "run" verb, nothing is ever passed to a shell, and anything
 //! the table does not name is refused before it reaches any code that acts.
 
+use crate::env;
 use crate::owner::NewPasskey;
 use crate::samba;
 use crate::ssh;
@@ -44,6 +45,9 @@ pub const VERBS: &[&str] = &[
     "samba.user.remove",
     "samba.user.set",
     "samba.service",
+    "env.status",
+    "env.set",
+    "env.remove",
 ];
 
 /// Sign-in events the web half records. A fixed list: the audit log holds
@@ -166,6 +170,10 @@ pub enum Verb {
         running: bool,
         at_boot: bool,
     },
+    /// Every scope's variables, secrets as fingerprints (plan 278).
+    EnvStatus,
+    /// A variable set, or with no value removed.
+    EnvChange(env::Change),
 }
 
 impl Verb {
@@ -194,6 +202,14 @@ impl Verb {
             Verb::SambaUserRemove { .. } => "samba.user.remove",
             Verb::SambaUserSet { .. } => "samba.user.set",
             Verb::SambaService { .. } => "samba.service",
+            Verb::EnvStatus => "env.status",
+            Verb::EnvChange(c) => {
+                if c.value.is_some() {
+                    "env.set"
+                } else {
+                    "env.remove"
+                }
+            }
             Verb::EventRecord { event, .. } => match event {
                 Event::Login => "session.login",
                 Event::LoginFailed => "session.login",
@@ -215,7 +231,8 @@ impl Verb {
             | Verb::PasskeyUsed { .. }
             | Verb::SshStatus
             | Verb::SambaStatus
-            | Verb::SambaBrowse { .. } => false,
+            | Verb::SambaBrowse { .. }
+            | Verb::EnvStatus => false,
             Verb::ClaimBegin { .. }
             | Verb::OwnerEnroll { .. }
             | Verb::PasskeyAdd { .. }
@@ -229,7 +246,8 @@ impl Verb {
             | Verb::SambaUserAdd { .. }
             | Verb::SambaUserRemove { .. }
             | Verb::SambaUserSet { .. }
-            | Verb::SambaService { .. } => true,
+            | Verb::SambaService { .. }
+            | Verb::EnvChange(_) => true,
         }
     }
 
@@ -540,6 +558,45 @@ pub fn parse_request(line: &[u8]) -> Result<Verb, ProtoError> {
                 at_boot: a.at_boot,
             })
         }
+        "env.status" => {
+            no_args("env.status", &args)?;
+            Ok(Verb::EnvStatus)
+        }
+        "env.set" | "env.remove" => {
+            #[derive(Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct A {
+                scope: String,
+                #[serde(default)]
+                unit: String,
+                key: String,
+                #[serde(default)]
+                value: Option<String>,
+                #[serde(default)]
+                secret: bool,
+                #[serde(default)]
+                restart: bool,
+            }
+            let set = raw.verb == "env.set";
+            let verb: &'static str = if set { "env.set" } else { "env.remove" };
+            let a: A = typed(verb, args)?;
+            let bad = |why: &'static str| ProtoError::BadArgs { verb, why };
+            let scope = env::Scope::parse(&a.scope).ok_or(bad("no such scope"))?;
+            if set != a.value.is_some() {
+                return Err(bad("env.set takes a value and env.remove none"));
+            }
+            Ok(Verb::EnvChange(env::Change {
+                scope,
+                unit: short(verb, a.unit, 128)?,
+                key: short(verb, a.key, 64)?,
+                value: a
+                    .value
+                    .map(|v| short(verb, v, env::MAX_VALUE))
+                    .transpose()?,
+                secret: a.secret,
+                restart: a.restart,
+            }))
+        }
         other => Err(ProtoError::UnknownVerb(other.to_string())),
     }
 }
@@ -710,8 +767,17 @@ mod tests {
             let line = format!(r#"{{"verb":"{verb}","args":{args}}}"#);
             assert!(parse_request(line.as_bytes()).is_ok(), "{verb}");
         }
-        assert_eq!(VERBS.len(), 22);
+        assert_eq!(VERBS.len(), 25);
         for (verb, args) in [
+            ("env.status", "{}"),
+            (
+                "env.set",
+                r#"{"scope":"login","key":"EDITOR","value":"nvim"}"#,
+            ),
+            (
+                "env.remove",
+                r#"{"scope":"service","unit":"caddy.service","key":"A","restart":true}"#,
+            ),
             ("samba.status", "{}"),
             ("samba.browse", r#"{"path":"/srv"}"#),
             (

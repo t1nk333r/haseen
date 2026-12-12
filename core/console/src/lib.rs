@@ -9,6 +9,7 @@ pub mod cbor;
 pub mod change;
 pub mod client;
 pub mod doors;
+pub mod env;
 pub mod helper;
 pub mod owner;
 pub mod proto;

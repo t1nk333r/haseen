@@ -31,8 +31,15 @@ CONSOLE_UNIT_DIR=/etc/systemd/system
 CONSOLE_SYSUSERS=/etc/sysusers.d/haseen-console.conf
 # Folders the helper writes into but cannot create, because /etc is
 # read-only to it: made at apply, so a package installed later (samba)
-# finds its folder there, already writable to the running helper.
-CONSOLE_ETC_DIRS=(/etc/samba)
+# finds its folder there, already writable to the running helper. Nothing
+# creates /etc/environment.d, which systemd reads for the graphical
+# session's variables (plan 278).
+CONSOLE_ETC_DIRS=(/etc/samba /etc/environment.d)
+# Every service reads its variables from the console, when it has any,
+# through one top-level drop-in (plan 278): the helper writes only
+# /etc/haseen/console/env/<unit>.env, never a unit file.
+CONSOLE_ENV_DROPIN_SRC=$HASEEN_PATH/systemd/system/service.d/10-haseen-console-env.conf
+CONSOLE_ENV_DROPIN=/etc/systemd/system/service.d/10-haseen-console-env.conf
 CONSOLE_SYSUSERS_SRC="$HASEEN_PATH/default/sysusers.d/haseen-console.conf"
 CONSOLE_USER=haseen-console
 # Loopback only until a door opens (plan 275). haseen-console.socket names it
