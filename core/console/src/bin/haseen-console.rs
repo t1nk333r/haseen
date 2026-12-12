@@ -496,7 +496,13 @@ fn with_cookie(mut res: Res, cookie: &str) -> Res {
 /// One helper verb, off the async thread (the socket is blocking).
 async fn helper(state: &State, verb: &'static str, args: Value) -> Result<Value, String> {
     let path = state.helper.clone();
-    tokio::task::spawn_blocking(move || console::client::call(&path, verb, args))
+    // A change waits for its commands; everything else answers at once.
+    let wait = if verb == "ssh.set" || verb.starts_with("change.") {
+        Duration::from_secs(120)
+    } else {
+        Duration::from_secs(5)
+    };
+    tokio::task::spawn_blocking(move || console::client::call_within(&path, verb, args, wait))
         .await
         .unwrap_or_else(|_| Err("helper call failed".into()))
 }

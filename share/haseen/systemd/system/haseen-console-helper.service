@@ -19,8 +19,10 @@ ReadWritePaths=/etc/haseen/console
 # lets the helper start where openssh is not installed.
 ReadWritePaths=-/etc/ssh/sshd_config.d
 UMask=0077
-# No capabilities at all yet: root owns every file it reads and writes.
-CapabilityBoundingSet=
+# One capability: reading each user's ~/.ssh/authorized_keys, in homes
+# that are 0700, for the SSH page's fingerprints (plan 276 review, finding
+# 2). Root owns every file it writes.
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
 AmbientCapabilities=
 NoNewPrivileges=yes
 ProtectSystem=strict

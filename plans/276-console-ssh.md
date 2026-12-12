@@ -12,7 +12,8 @@
 - **Planned at**: 2026-12-10 (the owner's private notes), imported 2026-12-11
 - **State**: IN PROGRESS 2026-12-12 (Phase 1 of plan 275: built and tested
   against a fixture tree with stand-in tools and in headless Helium; the
-  lab VM's rollback check is left, `sudo` cannot run where it was built)
+  lab VM's rollback check is left, `sudo` cannot run where it was built;
+  an independent review's findings fixed)
 
 ## What it does
 
@@ -50,7 +51,8 @@ and `tests/` checks the helper's drop-in against the bash one byte for byte.
   `/var/lib/haseen-console/pending/ID.json`. **Keep it** stops the timer;
   **Undo now** restores at once; one change waits at a time, and every page
   shows it with a countdown.
-- **`ssh.status`** reads the effective settings from `sshd -T`, the unit's
+- **`ssh.status`** reads the effective settings from `sshd -T` (its keys in
+  any case: OpenSSH 10 prints `Port`, older ones `port`), the unit's
   state from systemctl, each user's `authorized_keys` as fingerprints
   (`ssh-keygen -l`, never the keys) and Tailscale SSH from `tailscale debug
   prefs`. **`ssh.set`** takes running, at boot, port, passwords and root
@@ -81,3 +83,29 @@ and `tests/` checks the helper's drop-in against the bash one byte for byte.
   and the console's doors do not go through sshd, so "another way in" always
   exists when the owner reaches the console; the two-minute rollback covers
   the settings that could still cut a remote session.
+
+## Independent review (2026-12-12)
+
+A fresh reviewer, given the code, ran the helper against the real
+OpenSSH 10.6 `sshd -T` and reasoned through the sandbox directive by
+directive (systemctl and systemd-run reach PID 1 over a path socket; `sshd
+-t`, `sshd -T` and `ssh-keygen -l` ran under the same filter as user units
+with no SIGSYS). Each finding is fixed here unless said otherwise:
+
+| # | Finding | Fix | Evidence |
+|---|---|---|---|
+| 1 | HIGH: `sshd -T` was read in lowercase; OpenSSH 10.6 prints `Port`, `PasswordAuthentication`, so the page showed defaults and on/off rewrote the drop-in (shown by running it) | keys compared without case; every `Port` line read | `ssh::tests::reads_sshd_t_in_any_case`; the stand-in now prints OpenSSH 10's case; `ssh.status` against the real sshd -T reads port 222, passwords on, root by key |
+| 2 | HIGH: with no capabilities root could not read 0700 homes, so the keys card always said "none" | `CapabilityBoundingSet=CAP_DAC_READ_SEARCH`; the helper reads each file (O_NOFOLLOW, 1 MiB) and hands it to `ssh-keygen -l -f -`; a file it cannot read says so | the binary test's two keys through stdin; `tests/test-console.sh` |
+| 3 | MEDIUM: a restart in the two minutes lost the rollback, Keep failed on the gone timer, and the page reloaded forever | `haseen-console-recover.service` runs `--recover` at boot before sshd; Keep is refused once expired and treats a gone timer as fine; a page that opens at zero does not reload | `change::tests::recover_undoes_what_a_reboot_left`; the binary test's restart |
+| 4 | MEDIUM: Keep and the timer could race | each claims the record by an atomic rename; the loser finds it gone; Keep stops the timer and its run | `change::tests::keep_and_undo_never_both_have_a_record` |
+| 5 | MEDIUM: Undo stopped `haseen-console-undo-*.timer` for any id | ids are checked before any unit is named | the binary test's `"*"` |
+| 6 | MEDIUM-LOW: the web half waited 5 s for a change of up to ten commands | 120 s for `ssh.set` and the change verbs | — |
+| 7 | LOW-MEDIUM: some failures after the write left the new drop-in | every error after the write puts the old one back | — |
+| 8 | LOW-MEDIUM: a drop-in that sorts first, or a `Port` elsewhere, made the page lie; a port of 1024 or more is any user's while sshd is down; the firewall profile stays on 22 | `sshd -T` after the write must equal what was asked, or nothing changes; ports below 1024 only; the page warns about the firewall when the port is not 22 | the binary test's `00-other.conf` and port 2222 |
+| 9 | LOW: an unreadable record looked like none | it is a change waiting; Undo removes it | `change::tests::an_unreadable_record_still_waits_and_undo_removes_it` |
+| 10 | LOW: restores set 0644; fired timers stayed loaded | the earlier mode is restored; `RemainAfterElapse=no` | `change::tests::files_go_back_as_they_were` |
+
+Kept as designed, and said here: the helper trusts the web half's user, so
+whoever ran code as that user could turn on password logins and keep the
+change. The web half reaches the helper only after a passkey check and the
+CSRF token; plan 275's design puts the fence there.

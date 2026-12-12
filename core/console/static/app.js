@@ -249,8 +249,8 @@
         port: Number(el.port.value),
         root_login: el.root_login.value,
       };
-      if (!Number.isInteger(settings.port) || settings.port < 1 || settings.port > 65535) {
-        return showError(form, "The port is a number from 1 to 65535.");
+      if (!Number.isInteger(settings.port) || settings.port < 1 || settings.port > 1023) {
+        return showError(form, "The port is a number from 1 to 1023: below 1024 only root may listen.");
       }
       if (!settings.running && !confirm("Turn SSH off? Nobody logs in over SSH until it is on again.")) return;
       showError(form, "");
@@ -357,16 +357,23 @@
   paintTimes();
   setInterval(paintTimes, 30000);
 
-  // A change waiting for its confirmation counts down; at zero it has been
-  // undone, and the page shows how things are now.
+  // A change waiting for its confirmation counts down; at zero it is being
+  // undone, and the page reloads once to show how things are now. A page
+  // that opens at zero says so and does not reload again: the undo may
+  // still be running, or may have failed (plan 276 review, finding 3).
   for (const el of document.querySelectorAll("[data-countdown]")) {
-    const end = Date.now() + Number(el.dataset.countdown) * 1000;
+    const start = Number(el.dataset.countdown);
+    if (start <= 0) {
+      el.textContent = "now";
+      continue;
+    }
+    const end = Date.now() + start * 1000;
     const tick = () => {
       const left = Math.max(0, Math.round((end - Date.now()) / 1000));
       el.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
       if (left === 0) {
         clearInterval(timer);
-        setTimeout(() => location.reload(), 1500);
+        setTimeout(() => location.reload(), 3000);
       }
     };
     const timer = setInterval(tick, 1000);

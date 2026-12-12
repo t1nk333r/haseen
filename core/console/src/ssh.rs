@@ -63,27 +63,60 @@ pub fn render(w: &Want) -> String {
     s
 }
 
-/// The settings as `sshd -T` reports them, the effective ones whatever
-/// file set them.
-fn effective(sys: &Sys) -> Option<(u16, bool, String)> {
-    let out = change::run(sys, "sshd", &["-T"]).ok()?;
-    if !out.ok {
-        return None;
-    }
-    let get = |key: &str| {
-        out.stdout
-            .lines()
-            .find_map(|l| l.strip_prefix(key).map(|v| v.trim().to_string()))
-    };
-    Some((
-        get("port ")?.parse().ok()?,
-        get("passwordauthentication ")? == "yes",
-        get("permitrootlogin ")?,
-    ))
+/// What `sshd -T` reports: every port (a `Port` line elsewhere adds one),
+/// password logins and root login, the effective values whatever file set
+/// them. Keys compare without case: OpenSSH 10 prints them capitalized
+/// (`Port 22`), older ones in lowercase (plan 276 review, finding 1).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Effective {
+    pub ports: Vec<u16>,
+    pub passwords: bool,
+    pub root_login: String,
 }
 
-/// The keys each user lets in, as fingerprints (never the keys).
+pub fn parse_effective(text: &str) -> Option<Effective> {
+    let mut ports = Vec::new();
+    let (mut passwords, mut root) = (None, None);
+    for line in text.lines() {
+        let Some((key, value)) = line.trim().split_once(' ') else {
+            continue;
+        };
+        let value = value.trim();
+        match key.to_ascii_lowercase().as_str() {
+            "port" => ports.push(value.parse().ok()?),
+            "passwordauthentication" => passwords = Some(value.eq_ignore_ascii_case("yes")),
+            "permitrootlogin" => {
+                let v = value.to_ascii_lowercase();
+                // An old name for the same setting.
+                root = Some(if v == "without-password" {
+                    "prohibit-password".to_string()
+                } else {
+                    v
+                });
+            }
+            _ => {}
+        }
+    }
+    (!ports.is_empty()).then_some(())?;
+    Some(Effective {
+        ports,
+        passwords: passwords?,
+        root_login: root?,
+    })
+}
+
+fn effective(sys: &Sys) -> Option<Effective> {
+    let out = change::run(sys, "sshd", &["-T"]).ok()?;
+    out.ok.then(|| parse_effective(&out.stdout)).flatten()
+}
+
+/// The keys each user lets in, as fingerprints (never the keys). The helper
+/// reads each file itself, without following a link, and hands it to
+/// ssh-keygen on its input; a file it cannot read says so rather than
+/// passing for none (review finding 2).
 fn keys(sys: &Sys) -> Vec<Value> {
+    use std::io::Read;
+    use std::os::unix::fs::OpenOptionsExt;
     let mut out = Vec::new();
     let mut homes: Vec<(String, std::path::PathBuf)> = std::fs::read_dir(sys.path("/home"))
         .into_iter()
@@ -92,17 +125,36 @@ fn keys(sys: &Sys) -> Vec<Value> {
         .filter_map(|e| Some((e.file_name().to_str()?.to_string(), e.path())))
         .collect();
     homes.sort();
-    for (user, home) in homes {
+    for (user, home) in homes.into_iter().take(64) {
         let file = home.join(".ssh/authorized_keys");
-        if !file.is_file() {
+        let opened = std::fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
+            .open(&file);
+        let mut f = match opened {
+            Ok(f) => f,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(e) => {
+                out.push(
+                    json!({ "user": user, "keys": [], "error": format!("cannot be read: {e}") }),
+                );
+                continue;
+            }
+        };
+        if !f.metadata().is_ok_and(|m| m.is_file()) {
             continue;
         }
-        let path = file.to_string_lossy().into_owned();
-        let fps: Vec<String> = change::run(sys, "ssh-keygen", &["-l", "-f", &path])
-            .ok()
-            .filter(|o| o.ok)
-            .map(|o| o.stdout.lines().map(str::to_string).take(64).collect())
-            .unwrap_or_default();
+        let mut bytes = Vec::new();
+        if let Err(e) = f.by_ref().take(1 << 20).read_to_end(&mut bytes) {
+            out.push(json!({ "user": user, "keys": [], "error": format!("cannot be read: {e}") }));
+            continue;
+        }
+        let fps: Vec<String> =
+            change::run_with_input(sys, "ssh-keygen", &["-l", "-f", "-"], Some(&bytes))
+                .ok()
+                .filter(|o| o.ok)
+                .map(|o| o.stdout.lines().map(str::to_string).take(64).collect())
+                .unwrap_or_default();
         out.push(json!({ "user": user, "keys": fps }));
     }
     out
@@ -134,17 +186,23 @@ pub fn status(sys: &Sys) -> Value {
         "keys": keys(sys),
         "tailscale_ssh": tailscale_ssh(sys),
     });
-    if let Some((port, passwords, root)) = installed.then(|| effective(sys)).flatten() {
-        v["port"] = port.into();
-        v["passwords"] = passwords.into();
-        v["root_login"] = root.into();
+    if let Some(e) = installed.then(|| effective(sys)).flatten() {
+        v["port"] = e.ports[0].into();
+        v["ports"] = json!(e.ports);
+        v["passwords"] = e.passwords.into();
+        v["root_login"] = e.root_login.into();
     }
     v
 }
 
 pub fn check(w: &Want) -> Result<(), String> {
-    if w.port == 0 {
-        return Err("the port must be 1 to 65535".into());
+    // Below 1024 only root may listen: a higher port is any user's to take
+    // while sshd is down, and to collect passwords on (review finding 8).
+    if !(1..1024).contains(&w.port) {
+        return Err(
+            "the port must be below 1024, where only root may listen (22, or 222 for example)"
+                .into(),
+        );
     }
     if !matches!(w.root_login.as_str(), "no" | "prohibit-password") {
         return Err("root may log in by key only, or not at all".into());
@@ -174,16 +232,14 @@ pub fn set(sys: &Sys, w: &Want, now: u64) -> Result<Option<Pending>, String> {
     // The drop-in is written when it would say something new: it differs
     // from the one there, or, with none there, the settings differ from what
     // sshd runs with now. Turning SSH on or off alone touches no file.
+    let wanted = Effective {
+        ports: vec![w.port],
+        passwords: w.passwords,
+        root_login: w.root_login.clone(),
+    };
     let file_changes = match &current {
         Some(c) => *c != text,
-        None => effective(sys).is_none_or(|(port, passwords, root)| {
-            let root = if root == "without-password" {
-                "prohibit-password".to_string()
-            } else {
-                root
-            };
-            (port, passwords, root) != (w.port, w.passwords, w.root_login.clone())
-        }),
+        None => effective(sys).is_none_or(|e| e != wanted),
     };
     let unit_changes = before_unit.enabled != w.at_boot || before_unit.active != w.running;
     if !file_changes && !unit_changes {
@@ -192,22 +248,21 @@ pub fn set(sys: &Sys, w: &Want, now: u64) -> Result<Option<Pending>, String> {
     let mut files = Vec::new();
     if file_changes {
         let b = change::backup(sys, DROPIN).map_err(|e| e.to_string())?;
-        let p = sys.path(DROPIN);
-        crate::owner::write_atomic(&p, text.as_bytes()).map_err(|e| format!("{DROPIN}: {e}"))?;
-        change::set_mode(&p, 0o644).map_err(|e| format!("{DROPIN}: {e}"))?;
-        // sshd's own check of the whole configuration, the new drop-in
-        // included; a refusal puts the old one back at once.
-        let checked = change::run(sys, "sshd", &["-t"]).map_err(|e| e.to_string())?;
-        if !checked.ok {
+        // From here every failure puts the old drop-in back before it
+        // returns (review finding 7).
+        if let Err(e) = write_and_check(sys, &text, &wanted) {
             let _ = change::restore_files(sys, std::slice::from_ref(&b));
-            return Err(format!(
-                "sshd refused the settings, nothing changed: {}",
-                checked.stderr.trim()
-            ));
+            return Err(e);
         }
         files.push(b);
     }
-    let id = change::new_id().map_err(|e| e.to_string())?;
+    let id = match change::new_id() {
+        Ok(id) => id,
+        Err(e) => {
+            let _ = change::restore_files(sys, &files);
+            return Err(e.to_string());
+        }
+    };
     let p = Pending {
         id,
         summary: summary(&before_unit, w, file_changes),
@@ -243,11 +298,38 @@ pub fn set(sys: &Sys, w: &Want, now: u64) -> Result<Option<Pending>, String> {
     });
     if let Err(e) = applied {
         // Half done: undo now rather than in two minutes.
-        let _ = change::undo(sys, &p.id);
         change::disarm(sys, &p.id);
+        let _ = change::undo(sys, &p.id);
         return Err(format!("{e}; everything was put back"));
     }
     Ok(Some(p))
+}
+
+/// Writes the drop-in, has sshd check the whole configuration, and checks
+/// that what sshd will run with is what was asked: a drop-in that sorts
+/// first, or a `Port` line elsewhere, would otherwise leave the page saying
+/// one thing and sshd doing another (review finding 8).
+fn write_and_check(sys: &Sys, text: &str, wanted: &Effective) -> Result<(), String> {
+    let p = sys.path(DROPIN);
+    crate::owner::write_atomic(&p, text.as_bytes()).map_err(|e| format!("{DROPIN}: {e}"))?;
+    change::set_mode(&p, 0o644).map_err(|e| format!("{DROPIN}: {e}"))?;
+    let checked = change::run(sys, "sshd", &["-t"]).map_err(|e| e.to_string())?;
+    if !checked.ok {
+        return Err(format!(
+            "sshd refused the settings, nothing changed: {}",
+            checked.stderr.trim()
+        ));
+    }
+    match effective(sys) {
+        Some(e) if e == *wanted => Ok(()),
+        Some(e) => Err(format!(
+            "another sshd setting overrides these (sshd would run with port {:?}, passwords {}, root {}); nothing changed: look in /etc/ssh/sshd_config and sshd_config.d",
+            e.ports,
+            if e.passwords { "on" } else { "off" },
+            e.root_login
+        )),
+        None => Err("sshd -T did not say what it would run with; nothing changed".into()),
+    }
 }
 
 fn summary(before: &UnitState, w: &Want, settings: bool) -> String {
@@ -312,12 +394,40 @@ mod tests {
             "# Written by `haseen setup sshd`.\nPermitRootLogin no\nPasswordAuthentication no\nKbdInteractiveAuthentication no\n"
         );
         let mut w = want();
-        w.port = 2222;
+        w.port = 222;
         w.passwords = true;
         w.root_login = "prohibit-password".into();
         assert_eq!(
             render(&w),
-            "# Written by `haseen setup sshd`.\nPort 2222\nPermitRootLogin prohibit-password\nPasswordAuthentication yes\nKbdInteractiveAuthentication yes\n"
+            "# Written by `haseen setup sshd`.\nPort 222\nPermitRootLogin prohibit-password\nPasswordAuthentication yes\nKbdInteractiveAuthentication yes\n"
+        );
+    }
+
+    #[test]
+    fn reads_sshd_t_in_any_case() {
+        let new =
+            "Port 22\nPort 2222\nPasswordAuthentication yes\nPermitRootLogin prohibit-password\n";
+        assert_eq!(
+            parse_effective(new),
+            Some(Effective {
+                ports: vec![22, 2222],
+                passwords: true,
+                root_login: "prohibit-password".into()
+            })
+        );
+        let old = "port 22\npasswordauthentication no\npermitrootlogin without-password\n";
+        assert_eq!(
+            parse_effective(old),
+            Some(Effective {
+                ports: vec![22],
+                passwords: false,
+                root_login: "prohibit-password".into()
+            })
+        );
+        assert_eq!(
+            parse_effective("PasswordAuthentication no\n"),
+            None,
+            "no port"
         );
     }
 
@@ -326,6 +436,10 @@ mod tests {
         let mut w = want();
         w.port = 0;
         assert!(check(&w).is_err());
+        w.port = 2222;
+        assert!(check(&w).unwrap_err().contains("below 1024"));
+        w.port = 222;
+        assert!(check(&w).is_ok());
         let mut w = want();
         w.root_login = "yes".into();
         assert!(check(&w).is_err(), "root by password is never offered");

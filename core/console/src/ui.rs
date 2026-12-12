@@ -895,6 +895,14 @@ pub fn ssh(f: &Frame, st: Result<&Value, &str>) -> String {
             format!(r#"<span class="pill">{}</span>"#, escape(no))
         }
     };
+    let firewall = if port != 22 {
+        format!(
+            r#"<div class="banner warn">{}<div><strong>SSH listens on port {port}</strong><p>The firewall's ssh profile opens port 22 only. Where ufw or firewalld guards this machine, port {port} needs its own rule, or remote logins fail.</p></div></div>"#,
+            icon("alert")
+        )
+    } else {
+        String::new()
+    };
     let state = kv(&[
         ("Server", pill(running, "Running", "Stopped")),
         ("At boot", pill(at_boot, "Starts", "Does not start")),
@@ -939,9 +947,10 @@ pub fn ssh(f: &Frame, st: Result<&Value, &str>) -> String {
 <label class="switch"><input type="checkbox" name="at_boot"{}><span class="switch-track"></span><span class="switch-text"><strong>Start at boot</strong><small>Off, a restart leaves SSH off.</small></span></label>
 <label class="switch"><input type="checkbox" name="passwords"{}><span class="switch-track"></span><span class="switch-text"><strong>Allow passwords</strong><small>Keys only is safer: a password can be guessed.</small></span></label>
 <div class="field-row">
-<label class="field"><span>Port</span><input name="port" type="number" min="1" max="65535" inputmode="numeric" value="{port}" required></label>
+<label class="field"><span>Port</span><input name="port" type="number" min="1" max="1023" inputmode="numeric" value="{port}" required></label>
 <label class="field"><span>Root</span><select name="root_login"><option value="no"{}>Never</option><option value="prohibit-password"{}>By key only</option></select></label>
 </div>
+<p class="hint">Below 1024 only root may listen. The firewall's ssh profile opens port 22 only: another port needs its own rule.</p>
 <div class="form-foot"><button class="btn primary" type="submit">{}<span>Apply</span></button><span class="hint">Undone after two minutes unless you keep it.</span></div>
 <p class="form-error" data-error role="alert" hidden></p>
 </form>"#,
@@ -1005,8 +1014,12 @@ pub fn ssh(f: &Frame, st: Result<&Value, &str>) -> String {
                                 .collect()
                         })
                         .unwrap_or_default();
+                    let error = u["error"]
+                        .as_str()
+                        .map(|e| format!(r#"<p class="form-error">{}</p>"#, escape(e)))
+                        .unwrap_or_default();
                     format!(
-                        r#"<div class="keyset"><strong>{}</strong><ul class="keys">{list}</ul></div>"#,
+                        r#"<div class="keyset"><strong>{}</strong>{error}<ul class="keys">{list}</ul></div>"#,
                         escape(u["user"].as_str().unwrap_or("?"))
                     )
                 })
@@ -1014,7 +1027,7 @@ pub fn ssh(f: &Frame, st: Result<&Value, &str>) -> String {
         }
     };
     let body = format!(
-        r#"<div class="grid">
+        r#"{firewall}<div class="grid">
 <section class="card"><header class="card-head"><h2>{}The server</h2></header>{state}</section>
 <section class="card"><header class="card-head"><h2>{}Settings</h2></header>{form}</section>
 <section class="card"><header class="card-head"><h2>{}If SSH goes off</h2></header>{ways}</section>

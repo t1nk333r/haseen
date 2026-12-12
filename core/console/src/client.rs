@@ -11,16 +11,26 @@ use std::time::Duration;
 const MAX_REPLY: u64 = 1024 * 1024;
 
 /// Sends one verb and returns its result, or the helper's refusal (or why it
-/// could not be reached) as text.
+/// could not be reached) as text. Five seconds for the answer.
 pub fn call(socket: &Path, verb: &str, args: Value) -> Result<Value, String> {
+    call_within(socket, verb, args, Duration::from_secs(5))
+}
+
+/// The same, waiting up to `wait` for the answer: a change runs several
+/// commands, each allowed 30 s (plan 276 review, finding 6).
+pub fn call_within(
+    socket: &Path,
+    verb: &str,
+    args: Value,
+    wait: Duration,
+) -> Result<Value, String> {
     let mut stream =
         UnixStream::connect(socket).map_err(|e| format!("helper not reachable: {e}"))?;
-    let timeout = Some(Duration::from_secs(5));
     stream
-        .set_read_timeout(timeout)
+        .set_read_timeout(Some(wait))
         .map_err(|e| e.to_string())?;
     stream
-        .set_write_timeout(timeout)
+        .set_write_timeout(Some(Duration::from_secs(5)))
         .map_err(|e| e.to_string())?;
     let mut line = json!({ "verb": verb, "args": args }).to_string();
     line.push('\n');

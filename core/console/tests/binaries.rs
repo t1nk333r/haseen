@@ -1327,8 +1327,10 @@ fn a_door_socket_needs_its_settings() {
 // --- plan 276: SSH, through the change pipeline -----------------------------
 
 /// Stand-ins for the tools the helper runs, keeping their state in ROOT:
-/// systemctl (units as files), sshd (-t refuses port 6666, -T reads the
-/// drop-in), systemd-run (records the rollback), ssh-keygen and tailscale.
+/// systemctl (units as files), sshd (-t refuses port 666; -T reads the
+/// drop-in and prints OpenSSH 10's capitalized keys, and a second Port when
+/// 00-other.conf exists), systemd-run (records the rollback), ssh-keygen
+/// (fingerprints what comes on its input) and tailscale.
 fn fake_tools(root: &Path) -> PathBuf {
     let bin = root.join("fakebin");
     std::fs::create_dir_all(&bin).unwrap();
@@ -1366,19 +1368,21 @@ exit 0
         format!(
             r#"d='{r}/etc/ssh/sshd_config.d/01-haseen.conf'
 case "$1" in
--t) if grep -q '^Port 6666' "$d" 2>/dev/null; then echo 'Bad port 6666' >&2; exit 1; fi ;;
--T) p=$(sed -n 's/^Port //p' "$d" 2>/dev/null); echo "port ${{p:-22}}"
-    grep -q '^PasswordAuthentication yes' "$d" 2>/dev/null && echo 'passwordauthentication yes' || echo 'passwordauthentication no'
-    r=$(sed -n 's/^PermitRootLogin //p' "$d" 2>/dev/null); echo "permitrootlogin ${{r:-no}}" ;;
+-t) if grep -q '^Port 666$' "$d" 2>/dev/null; then echo 'Bad port 666' >&2; exit 1; fi ;;
+-T) p=$(sed -n 's/^Port //p' "$d" 2>/dev/null); echo "Port ${{p:-22}}"
+    [ -e '{r}/etc/ssh/sshd_config.d/00-other.conf' ] && echo 'Port 2200'
+    grep -q '^PasswordAuthentication yes' "$d" 2>/dev/null && echo 'PasswordAuthentication yes' || echo 'PasswordAuthentication no'
+    r=$(sed -n 's/^PermitRootLogin //p' "$d" 2>/dev/null); echo "PermitRootLogin ${{r:-no}}" ;;
 esac
 exit 0
 "#
         ),
     );
     script("systemd-run", String::from("exit 0\n"));
+    // `-l -f -`: one fingerprint for each key line on its input.
     script(
         "ssh-keygen",
-        String::from("echo '256 SHA256:fakefingerprint me@box (ED25519)'\n"),
+        String::from("[ \"$3\" = - ] || exit 1\nwhile read -r t k c; do echo \"256 SHA256:fp-$c $c (ED25519)\"; done\n"),
     );
     script("tailscale", String::from("echo '{\"RunSSH\": false}'\n"));
     bin
@@ -1423,6 +1427,12 @@ fn ssh_changes_roll_back_unless_kept() {
     let bin = fake_tools(&root);
     std::fs::write(root.join("units/sshd.service.enabled"), "").unwrap();
     std::fs::write(root.join("units/sshd.service.active"), "").unwrap();
+    std::fs::create_dir_all(root.join("home/owner/.ssh")).unwrap();
+    std::fs::write(
+        root.join("home/owner/.ssh/authorized_keys"),
+        "ssh-ed25519 AAAA phone\nssh-ed25519 BBBB laptop\n",
+    )
+    .unwrap();
     let (_h, sock) = helper_on_tree(&dir, &root, &bin);
     let dropin = root.join("etc/ssh/sshd_config.d/01-haseen.conf");
     let calls = || std::fs::read_to_string(root.join("calls.log")).unwrap_or_default();
@@ -1433,8 +1443,13 @@ fn ssh_changes_roll_back_unless_kept() {
         (st["running"].clone(), st["at_boot"].clone()),
         (json!(true), json!(true))
     );
-    assert_eq!(st["port"], 22);
-    assert_eq!(st["keys"], json!([]));
+    assert_eq!(st["port"], 22, "OpenSSH 10's capitalized keys are read");
+    assert_eq!(st["passwords"], false);
+    assert_eq!(
+        st["keys"],
+        json!([{ "user": "owner", "keys": ["256 SHA256:fp-phone phone (ED25519)", "256 SHA256:fp-laptop laptop (ED25519)"] }]),
+        "the helper reads the file and hands it to ssh-keygen on its input"
+    );
 
     // Off, and not kept: the rollback puts it back.
     let r = console::client::call(&sock, "ssh.set", want(false, 22, false)).unwrap();
@@ -1482,43 +1497,70 @@ fn ssh_changes_roll_back_unless_kept() {
     );
 
     // A new port, kept: the drop-in, with haseen setup sshd's lines.
-    let r = console::client::call(&sock, "ssh.set", want(true, 2222, false)).unwrap();
+    let r = console::client::call(&sock, "ssh.set", want(true, 222, false)).unwrap();
     let id = r["id"].as_str().unwrap().to_string();
     assert_eq!(
         std::fs::read_to_string(&dropin).unwrap(),
-        "# Written by `haseen setup sshd`.\nPort 2222\nPermitRootLogin no\nPasswordAuthentication no\nKbdInteractiveAuthentication no\n"
+        "# Written by `haseen setup sshd`.\nPort 222\nPermitRootLogin no\nPasswordAuthentication no\nKbdInteractiveAuthentication no\n"
     );
     assert!(calls().contains("systemctl reload-or-restart sshd.service"));
     console::client::call(&sock, "change.confirm", json!({ "id": id })).unwrap();
     assert!(calls().contains(&format!("systemctl stop haseen-console-undo-{id}.timer")));
     assert_eq!(
         console::client::call(&sock, "ssh.status", json!({})).unwrap()["port"],
-        2222
+        222
     );
-    let r = console::client::call(&sock, "ssh.set", want(true, 2222, false)).unwrap();
+    let r = console::client::call(&sock, "ssh.set", want(true, 222, false)).unwrap();
     assert_eq!(r["changed"], false, "nothing to change");
 
     // sshd refuses: nothing changes, nothing is armed.
     let armed = calls().matches("systemd-run").count();
-    let err = console::client::call(&sock, "ssh.set", want(true, 6666, false)).unwrap_err();
+    let err = console::client::call(&sock, "ssh.set", want(true, 666, false)).unwrap_err();
     assert!(
-        err.contains("sshd refused the settings") && err.contains("Bad port 6666"),
+        err.contains("sshd refused the settings") && err.contains("Bad port 666"),
         "{err}"
     );
     assert!(
         std::fs::read_to_string(&dropin)
             .unwrap()
-            .contains("Port 2222\n"),
+            .contains("Port 222\n"),
         "put back at once"
     );
     assert_eq!(calls().matches("systemd-run").count(), armed);
 
+    // A port above 1024 is anyone's while sshd is down: refused.
+    let err = console::client::call(&sock, "ssh.set", want(true, 2222, false)).unwrap_err();
+    assert!(err.contains("below 1024"), "{err}");
+
+    // Another file adds a port: sshd -T says so, and nothing changes.
+    std::fs::write(
+        root.join("etc/ssh/sshd_config.d/00-other.conf"),
+        "Port 2200\n",
+    )
+    .unwrap();
+    let err = console::client::call(&sock, "ssh.set", want(true, 22, false)).unwrap_err();
+    assert!(
+        err.contains("another sshd setting overrides these"),
+        "{err}"
+    );
+    assert!(
+        std::fs::read_to_string(&dropin)
+            .unwrap()
+            .contains("Port 222\n"),
+        "put back"
+    );
+    std::fs::remove_file(root.join("etc/ssh/sshd_config.d/00-other.conf")).unwrap();
+
     // Undone by hand.
-    let r = console::client::call(&sock, "ssh.set", want(true, 2222, true)).unwrap();
+    let r = console::client::call(&sock, "ssh.set", want(true, 222, true)).unwrap();
     let id = r["id"].as_str().unwrap().to_string();
     assert!(std::fs::read_to_string(&dropin)
         .unwrap()
         .contains("PasswordAuthentication yes"));
+    // An id that is not one stops no timer (review finding 5).
+    let before = calls().matches("systemctl stop").count();
+    assert!(console::client::call(&sock, "change.revert", json!({ "id": "*" })).is_err());
+    assert_eq!(calls().matches("systemctl stop").count(), before);
     console::client::call(&sock, "change.revert", json!({ "id": id })).unwrap();
     assert!(std::fs::read_to_string(&dropin)
         .unwrap()
@@ -1528,8 +1570,36 @@ fn ssh_changes_roll_back_unless_kept() {
         "gone"
     );
 
+    // A restart in the two minutes: the boot's --recover undoes it.
+    let r = console::client::call(&sock, "ssh.set", want(false, 222, false)).unwrap();
+    assert_eq!(r["changed"], true);
+    assert!(!root.join("units/sshd.service.active").exists());
+    let out = Command::new(env!("CARGO_BIN_EXE_haseen-console-helper"))
+        .args(["--recover", "--state-dir"])
+        .arg(dir.join("state"))
+        .arg("--root")
+        .arg(&root)
+        .arg("--bin-dir")
+        .arg(&bin)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(
+        root.join("units/sshd.service.active").exists(),
+        "running again after the restart"
+    );
+    assert_eq!(
+        console::client::call(&sock, "status", json!({})).unwrap()["pending"],
+        Value::Null
+    );
+
     let log = std::fs::read_to_string(dir.join("state/audit.jsonl")).unwrap();
     for want in [
+        "rolled back at boot",
         "\"ssh.set\"",
         "\"change.rollback\"",
         "rolled back, not confirmed in time: SSH stopped",

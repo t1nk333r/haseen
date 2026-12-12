@@ -25,7 +25,7 @@ use crate::proto::{self, Event, ProtoError, Verb, MAX_REQUEST};
 use crate::sys::{self, Peer};
 
 /// How long a client may take, in all, to send its request; and to take
-/// the answer.
+/// the answer once it is ready.
 pub const IO_TIMEOUT: Duration = Duration::from_secs(5);
 /// Connections read at once. Only root and the console's user can connect,
 /// so this bounds threads, not strangers.
@@ -95,6 +95,27 @@ impl Helper {
                 .change_with(None, "change.rollback", err, summary.as_deref()),
         );
         r.map(|_| ())
+    }
+
+    /// At boot (`--recover`): whatever a reboot left waiting is undone and
+    /// recorded.
+    pub fn recover(&self) -> bool {
+        let mut ok = true;
+        for r in change::recover(&self.sys) {
+            let summary = r.as_ref().ok().map(|p| {
+                format!(
+                    "rolled back at boot, not confirmed before the restart: {}",
+                    p.summary
+                )
+            });
+            let err = r.as_ref().err().map(String::as_str);
+            ok &= r.is_ok();
+            self.note(
+                self.audit
+                    .change_with(None, "change.rollback", err, summary.as_deref()),
+            );
+        }
+        ok
     }
 
     /// Serves until the listener fails.
@@ -301,12 +322,14 @@ impl Helper {
                 }),
                 None => json!({ "changed": false }),
             }),
-            Verb::ChangeConfirm { id } => change::confirm(&self.sys, id)
+            Verb::ChangeConfirm { id } => change::confirm(&self.sys, id, now)
                 .map(|p| json!({ "summary": format!("kept: {}", p.summary) })),
             Verb::ChangeRevert { id } => {
-                let r = change::undo(&self.sys, id);
+                // The timer first, so it cannot fire into the undo; an id
+                // that is not one stops nothing (review finding 5).
                 change::disarm(&self.sys, id);
-                r.map(|p| json!({ "summary": format!("undone: {}", p.summary) }))
+                change::undo(&self.sys, id)
+                    .map(|p| json!({ "summary": format!("undone: {}", p.summary) }))
             }
         }
     }

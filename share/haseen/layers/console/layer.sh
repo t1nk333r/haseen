@@ -52,7 +52,10 @@ layer_apply() {
         console_render_unit "$u" | write_root_file "$CONSOLE_UNIT_DIR/$u" 0644
     done
     run_root systemctl daemon-reload
-    run_root systemctl enable --now "${CONSOLE_ENABLED_UNITS[@]}"
+    # The sockets now; the recovery only at the next boot, never on a
+    # re-apply, which would undo a change waiting to be kept.
+    run_root systemctl enable --now "$CONSOLE_SOCKET_UNIT" "$CONSOLE_WEB_SOCKET_UNIT" "$CONSOLE_WEB_V6_SOCKET_UNIT"
+    run_root systemctl enable "$CONSOLE_RECOVER_UNIT"
     # A re-apply after an update runs the new binaries.
     run_root systemctl try-restart "${CONSOLE_SERVICES[@]}"
     info "haseen console: $CONSOLE_URL (this machine only); claim it with: sudo haseen console claim"

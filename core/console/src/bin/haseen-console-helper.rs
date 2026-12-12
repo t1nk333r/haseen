@@ -13,7 +13,7 @@ use std::process::ExitCode;
 
 const USAGE: &str = "usage: haseen-console-helper [--allow-user NAME]... [--allow-uid UID]... \
 [--claimer-uid UID]... [--state-dir DIR] [--config-dir DIR] [--socket PATH] [--root DIR --bin-dir DIR] \
-| --undo ID [--state-dir DIR] | --version";
+| --undo ID [--state-dir DIR] | --recover [--state-dir DIR] | --version";
 
 fn main() -> ExitCode {
     let mut allowed = Vec::new();
@@ -22,6 +22,7 @@ fn main() -> ExitCode {
     let mut config_dir = PathBuf::from("/etc/haseen/console");
     let mut socket: Option<PathBuf> = None;
     let mut undo: Option<String> = None;
+    let mut recover = false;
     let mut root = PathBuf::new();
     let mut bin = PathBuf::from("/usr/bin");
     let mut args = std::env::args().skip(1);
@@ -63,6 +64,11 @@ fn main() -> ExitCode {
             "--socket" => value("--socket").map(|v| socket = Some(v.into())),
             // The rollback timer's run: undo one change, then exit.
             "--undo" => value("--undo").map(|v| undo = Some(v)),
+            // At boot, before sshd: undo whatever a reboot left waiting.
+            "--recover" => {
+                recover = true;
+                Ok(())
+            }
             // Tests only: the unit never passes them, so a real helper
             // changes the real system with the real tools.
             "--root" => value("--root").map(|v| root = v.into()),
@@ -73,6 +79,16 @@ fn main() -> ExitCode {
             eprintln!("haseen-console-helper: {e}");
             return ExitCode::from(2);
         }
+    }
+    if recover {
+        let mut helper = Helper::new(allowed, state_dir, config_dir);
+        helper.sys.root = root;
+        helper.sys.bin = bin;
+        return if helper.recover() {
+            ExitCode::SUCCESS
+        } else {
+            ExitCode::FAILURE
+        };
     }
     if let Some(id) = undo {
         let mut helper = Helper::new(allowed, state_dir, config_dir);
