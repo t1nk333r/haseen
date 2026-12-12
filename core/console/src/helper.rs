@@ -234,7 +234,9 @@ impl Helper {
                     | Verb::SambaUserRemove { .. }
                     | Verb::SambaUserSet { .. }
                     | Verb::SambaService { .. }
-                    | Verb::EnvChange(_) => {
+                    | Verb::EnvChange(_)
+                    | Verb::CpaSet { .. }
+                    | Verb::CpaRepair { .. } => {
                         let detail = result.as_ref().ok().and_then(|v| v["summary"].as_str());
                         let nothing = result.as_ref().is_ok_and(|v| v["changed"] == false);
                         if !nothing {
@@ -347,6 +349,14 @@ impl Helper {
             }
             Verb::EnvStatus => Ok(crate::env::status(&self.sys)),
             Verb::EnvChange(c) => crate::env::apply(&self.sys, c),
+            Verb::CpaStatus => Ok(crate::cpa::status(&self.sys)),
+            Verb::CpaSet { base_url, key } => crate::cpa::set(&self.sys, base_url, key.as_deref()),
+            Verb::CpaRepair {
+                harness,
+                on,
+                telemetry_off,
+            } => crate::cpa::repair(&self.sys, harness, *on, *telemetry_off),
+            Verb::CpaTest => crate::cpa::test(&self.sys),
             Verb::ChangeConfirm { id } => change::confirm(&self.sys, id, now)
                 .map(|p| json!({ "summary": format!("kept: {}", p.summary) })),
             Verb::ChangeRevert { id } => {

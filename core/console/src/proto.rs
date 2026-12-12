@@ -48,6 +48,10 @@ pub const VERBS: &[&str] = &[
     "env.status",
     "env.set",
     "env.remove",
+    "cpa.status",
+    "cpa.set",
+    "cpa.repair",
+    "cpa.test",
 ];
 
 /// Sign-in events the web half records. A fixed list: the audit log holds
@@ -174,6 +178,22 @@ pub enum Verb {
     EnvStatus,
     /// A variable set, or with no value removed.
     EnvChange(env::Change),
+    /// CPA's address, its key's fingerprint, and each harness (plan 279).
+    CpaStatus,
+    /// CPA's address, and its key when one is given. The key is never
+    /// written to the audit log.
+    CpaSet {
+        base_url: String,
+        key: Option<String>,
+    },
+    /// A harness's system file written for CPA, or removed.
+    CpaRepair {
+        harness: String,
+        on: bool,
+        telemetry_off: bool,
+    },
+    /// CPA's models, asked with the key.
+    CpaTest,
 }
 
 impl Verb {
@@ -203,6 +223,10 @@ impl Verb {
             Verb::SambaUserSet { .. } => "samba.user.set",
             Verb::SambaService { .. } => "samba.service",
             Verb::EnvStatus => "env.status",
+            Verb::CpaStatus => "cpa.status",
+            Verb::CpaSet { .. } => "cpa.set",
+            Verb::CpaRepair { .. } => "cpa.repair",
+            Verb::CpaTest => "cpa.test",
             Verb::EnvChange(c) => {
                 if c.value.is_some() {
                     "env.set"
@@ -232,7 +256,9 @@ impl Verb {
             | Verb::SshStatus
             | Verb::SambaStatus
             | Verb::SambaBrowse { .. }
-            | Verb::EnvStatus => false,
+            | Verb::EnvStatus
+            | Verb::CpaStatus
+            | Verb::CpaTest => false,
             Verb::ClaimBegin { .. }
             | Verb::OwnerEnroll { .. }
             | Verb::PasskeyAdd { .. }
@@ -247,7 +273,9 @@ impl Verb {
             | Verb::SambaUserRemove { .. }
             | Verb::SambaUserSet { .. }
             | Verb::SambaService { .. }
-            | Verb::EnvChange(_) => true,
+            | Verb::EnvChange(_)
+            | Verb::CpaSet { .. }
+            | Verb::CpaRepair { .. } => true,
         }
     }
 
@@ -562,6 +590,45 @@ pub fn parse_request(line: &[u8]) -> Result<Verb, ProtoError> {
             no_args("env.status", &args)?;
             Ok(Verb::EnvStatus)
         }
+        "cpa.status" | "cpa.test" => {
+            let status = raw.verb == "cpa.status";
+            no_args(if status { "cpa.status" } else { "cpa.test" }, &args)?;
+            Ok(if status {
+                Verb::CpaStatus
+            } else {
+                Verb::CpaTest
+            })
+        }
+        "cpa.set" => {
+            #[derive(Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct A {
+                base_url: String,
+                #[serde(default)]
+                key: Option<String>,
+            }
+            let a: A = typed("cpa.set", args)?;
+            Ok(Verb::CpaSet {
+                base_url: short("cpa.set", a.base_url, 256)?,
+                key: a.key.map(|k| short("cpa.set", k, 512)).transpose()?,
+            })
+        }
+        "cpa.repair" => {
+            #[derive(Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct A {
+                harness: String,
+                on: bool,
+                #[serde(default)]
+                telemetry_off: bool,
+            }
+            let a: A = typed("cpa.repair", args)?;
+            Ok(Verb::CpaRepair {
+                harness: short("cpa.repair", a.harness, 32)?,
+                on: a.on,
+                telemetry_off: a.telemetry_off,
+            })
+        }
         "env.set" | "env.remove" => {
             #[derive(Deserialize)]
             #[serde(deny_unknown_fields)]
@@ -767,8 +834,15 @@ mod tests {
             let line = format!(r#"{{"verb":"{verb}","args":{args}}}"#);
             assert!(parse_request(line.as_bytes()).is_ok(), "{verb}");
         }
-        assert_eq!(VERBS.len(), 25);
+        assert_eq!(VERBS.len(), 29);
         for (verb, args) in [
+            ("cpa.status", "{}"),
+            ("cpa.test", "{}"),
+            (
+                "cpa.set",
+                r#"{"base_url":"http://cpa.lan:8317","key":"sk-12345678"}"#,
+            ),
+            ("cpa.repair", r#"{"harness":"claude-code","on":true}"#),
             ("env.status", "{}"),
             (
                 "env.set",

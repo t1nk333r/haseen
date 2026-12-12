@@ -37,6 +37,7 @@ fn icon(name: &str) -> String {
         "disk" => "M4 6c0-1.7 3.6-3 8-3s8 1.3 8 3v12c0 1.7-3.6 3-8 3s-8-1.3-8-3zM4 6c0 1.7 3.6 3 8 3s8-1.3 8-3",
         "alert" => "M12 4l9 16H3zM12 10v4M12 17h.01",
         "door" => "M6 21V4h12v17M4 21h16M14.5 12.5h.01",
+        "sparkle" => "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z",
         "folder" => "M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z",
         "user" => "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5",
         "edit" => "M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4",
@@ -155,17 +156,19 @@ pub enum Page {
     Ssh,
     Samba,
     Env,
+    Cpa,
     Activity,
     Security,
 }
 
 impl Page {
-    fn all() -> [Page; 6] {
+    fn all() -> [Page; 7] {
         [
             Page::Overview,
             Page::Ssh,
             Page::Samba,
             Page::Env,
+            Page::Cpa,
             Page::Activity,
             Page::Security,
         ]
@@ -177,6 +180,7 @@ impl Page {
             Page::Ssh => "/ssh",
             Page::Samba => "/samba",
             Page::Env => "/env",
+            Page::Cpa => "/cpa",
             Page::Activity => "/activity",
             Page::Security => "/security",
         }
@@ -188,6 +192,7 @@ impl Page {
             Page::Ssh => "SSH",
             Page::Samba => "Sharing",
             Page::Env => "Variables",
+            Page::Cpa => "AI tools",
             Page::Activity => "Activity",
             Page::Security => "Security",
         }
@@ -199,6 +204,7 @@ impl Page {
             Page::Ssh => "terminal",
             Page::Samba => "folder",
             Page::Env => "variable",
+            Page::Cpa => "sparkle",
             Page::Activity => "activity",
             Page::Security => "shield",
         }
@@ -536,6 +542,7 @@ fn describe(e: &Value) -> (&'static str, String, &'static str) {
         "change.revert" => ("clock", sentence(detail, "Change undone"), "warn"),
         v if v.starts_with("samba.") => ("folder", sentence(detail, "Sharing changed"), "def"),
         v if v.starts_with("env.") => ("variable", sentence(detail, "Variable changed"), "def"),
+        v if v.starts_with("cpa.") => ("sparkle", sentence(detail, "CPA changed"), "def"),
         v => ("activity", v.to_string(), "def"),
     }
 }
@@ -1614,6 +1621,186 @@ pub fn env(f: &Frame, st: Result<&Value, &str>) -> String {
     app_page(f, Page::Env, LEDE, "", &body)
 }
 
+/// The AI tools page (plan 279): CPA's address and key, who may read the
+/// key, each harness, and what goes through CPA less well.
+pub fn cpa(f: &Frame, st: Result<&Value, &str>) -> String {
+    const LEDE: &str = "Every AI tool on this machine through one CPA: its address and key in one place, never inside a tool's settings.";
+    let st = match st {
+        Ok(v) => v,
+        Err(why) => {
+            let body = format!(
+                r#"<div class="banner no">{}<div><strong>CPA's settings cannot be read</strong><p>{}</p></div></div>"#,
+                icon("alert"),
+                escape(why)
+            );
+            return app_page(f, Page::Cpa, LEDE, "", &body);
+        }
+    };
+    let may_write = !f.read_only;
+    let signin = r#"<p class="hint"><a href="/signin">Sign in with a passkey</a> to change CPA's settings.</p>"#;
+    let mut notes = String::new();
+    if st["ready"] == false {
+        notes.push_str(&format!(
+            r#"<div class="banner info">{}<div><strong>/etc/cpa does not exist yet</strong><p>On this machine, this makes it:</p></div></div>{}"#,
+            icon("alert"),
+            command("haseen layer apply console")
+        ));
+    }
+    let url = st["base_url"].as_str();
+    let key_set = st["key_set"] == true;
+    let group = st["group"].as_str().unwrap_or("ai");
+    let members: Vec<&str> = st["members"]
+        .as_array()
+        .map(|a| a.iter().filter_map(Value::as_str).collect())
+        .unwrap_or_default();
+    let state = kv(&[
+        (
+            "Address",
+            url.map_or_else(
+                || r#"<span class="muted">not set</span>"#.to_string(),
+                |u| format!(r#"<span class="mono">{}</span>"#, escape(u)),
+            ),
+        ),
+        (
+            "Key",
+            if key_set && may_write {
+                format!(
+                    r#"<span class="pill ok">Set</span> <span class="muted mono">{}…</span>"#,
+                    escape(st["key_fingerprint"].as_str().unwrap_or(""))
+                )
+            } else if key_set {
+                r#"<span class="pill ok">Set</span>"#.to_string()
+            } else {
+                r#"<span class="muted">not set</span>"#.to_string()
+            },
+        ),
+        (
+            "May read the key",
+            if members.is_empty() {
+                format!(
+                    r#"<span class="muted">nobody in group {}</span>"#,
+                    escape(group)
+                )
+            } else {
+                escape(&members.join(", "))
+            },
+        ),
+    ]);
+    let form = if !may_write {
+        signin.to_string()
+    } else {
+        format!(
+            r#"<form class="settings" data-form="cpa" autocomplete="off" novalidate>
+<label class="field"><span>Address</span><input name="base_url" autocomplete="off" spellcheck="false" placeholder="http://cpa.example.lan:8317" value="{}"></label>
+<label class="field"><span>Key</span><input name="key" type="password" autocomplete="new-password" placeholder="{}"></label>
+<div class="form-foot"><button class="btn primary" type="submit">{}<span>Save</span></button><button class="btn" type="button" data-action="cpa-test"{}>{}<span>Test</span></button></div>
+<p class="hint" data-cpa-result role="status"></p>
+<p class="form-error" data-error role="alert" hidden></p>
+</form>"#,
+            escape(url.unwrap_or("")),
+            if key_set {
+                "(keep the key that is set)"
+            } else {
+                "paste it once"
+            },
+            icon("check"),
+            if url.is_some() && key_set {
+                ""
+            } else {
+                " disabled"
+            },
+            icon("gauge"),
+        )
+    };
+    let who = format!(
+        r#"<p class="hint">The key is in <code>/etc/cpa/key</code>, readable by root and group {g} only. A person's tools read it through that file, so they must be in the group:</p>{}"#,
+        command(&format!("sudo gpasswd -a USER {group}")),
+        g = escape(group)
+    );
+    let harnesses = st["harnesses"].as_array().cloned().unwrap_or_default();
+    let rows: String = harnesses
+        .iter()
+        .map(|h| {
+            let name = h["name"].as_str().unwrap_or("?");
+            let installed = h["installed"] == true;
+            let mut pills = vec![if installed {
+                format!(
+                    r#"<span class="pill">{}</span>"#,
+                    escape(h["package"].as_str().unwrap_or("installed"))
+                )
+            } else {
+                r#"<span class="pill">Not installed</span>"#.to_string()
+            }];
+            if h["adapter"] == true {
+                pills.push(if h["on_cpa"] == true {
+                    r#"<span class="pill ok">On CPA, locked</span>"#.to_string()
+                } else if h["written"] == true {
+                    r#"<span class="pill warn-pill">Points elsewhere: repair</span>"#.to_string()
+                } else {
+                    r#"<span class="pill">Not on CPA</span>"#.to_string()
+                });
+            }
+            let actions = if may_write && h["adapter"] == true {
+                let on = h["on_cpa"] == true;
+                let id = escape(h["id"].as_str().unwrap_or(""));
+                let telemetry = if h["telemetry_off"] == true { " checked" } else { "" };
+                let preview = h["preview"]
+                    .as_str()
+                    .map(|p| {
+                        format!(
+                            r#"<details class="preview"><summary>What it writes to <code>{}</code></summary><pre>{}</pre></details>"#,
+                            escape(h["file"].as_str().unwrap_or("")),
+                            escape(p)
+                        )
+                    })
+                    .unwrap_or_default();
+                format!(
+                    r#"<div class="harness-actions"><label class="check"><input type="checkbox" data-telemetry="{id}"{telemetry}> Telemetry off</label><button class="btn small primary" type="button" data-action="cpa-repair" data-harness="{id}" data-on="true">{}</button>{}</div>{preview}"#,
+                    if on { "Repair" } else { "Put on CPA" },
+                    if h["written"] == true {
+                        format!(
+                            r#"<button class="btn small ghost" type="button" data-action="cpa-repair" data-harness="{id}" data-on="false">Take off CPA</button>"#
+                        )
+                    } else {
+                        String::new()
+                    }
+                )
+            } else {
+                String::new()
+            };
+            format!(
+                r#"<div class="row harness"><span class="row-icon">{}</span><div class="row-main"><strong>{}</strong><div class="row-pills">{}</div><span class="row-sub">{}</span>{actions}</div></div>"#,
+                icon("sparkle"),
+                escape(name),
+                pills.join(""),
+                escape(h["note"].as_str().unwrap_or(""))
+            )
+        })
+        .collect();
+    let gaps: String = st["gaps"]
+        .as_array()
+        .map(|a| {
+            a.iter()
+                .filter_map(Value::as_str)
+                .map(|g| format!("<li>{}</li>", escape(g)))
+                .collect()
+        })
+        .unwrap_or_default();
+    let body = format!(
+        r#"{notes}<div class="grid">
+<section class="card"><header class="card-head"><h2>{}CPA</h2></header>{state}{who}</section>
+<section class="card"><header class="card-head"><h2>{}Address and key</h2></header>{form}</section>
+<section class="card wide"><header class="card-head"><h2>{}The tools</h2></header>{rows}</section>
+<section class="card wide"><header class="card-head"><h2>{}Through CPA</h2></header><ul class="gaps">{gaps}</ul><p class="hint">Moving a machine whose tools already reach CPA from their own settings: put the tool on CPA here, start a new session (<code>claude -p hi</code>), and only then take the address and key out of your own settings. The console never edits them.</p></section>
+</div>"#,
+        icon("server"),
+        icon("key"),
+        icon("sparkle"),
+        icon("alert"),
+    );
+    app_page(f, Page::Cpa, LEDE, "", &body)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1908,6 +2095,47 @@ mod tests {
         assert!(
             !page.contains("ab12cd34"),
             "no fingerprint without a passkey"
+        );
+    }
+
+    #[test]
+    fn the_ai_tools_page_shows_cpa_and_never_the_key() {
+        let s = site();
+        let mut f = Frame {
+            host: "luna",
+            site: &s,
+            read_only: false,
+            doors: Doors::default(),
+            pending: None,
+        };
+        let st = json!({
+            "ready": true, "base_url": "http://cpa.lan:8317", "key_set": true,
+            "key_fingerprint": "ab12cd34", "group": "ai", "members": ["alice"],
+            "harnesses": [
+                { "id": "claude-code", "name": "Claude Code", "installed": true, "package": "claude-code 2.1.341-1",
+                  "adapter": true, "on_cpa": false, "written": false, "note": "n", "file": "/etc/claude-code/x.json",
+                  "preview": "{\"apiKeyHelper\": \"<p1>\"}" },
+                { "id": "codex", "name": "Codex", "installed": false, "adapter": false, "note": "later" },
+            ],
+            "gaps": ["usage meter"],
+        });
+        let page = cpa(&f, Ok(&st));
+        assert!(page.contains("http://cpa.lan:8317") && page.contains("ab12cd34"));
+        assert!(
+            page.contains(r#"data-action="cpa-repair" data-harness="claude-code" data-on="true""#)
+        );
+        assert!(
+            !page.contains(r#"data-harness="codex""#),
+            "no adapter, no button"
+        );
+        assert!(page.contains("sudo gpasswd -a USER ai"));
+        assert!(!page.contains("<p1>"), "escaped");
+        f.read_only = true;
+        let page = cpa(&f, Ok(&st));
+        assert!(
+            !page.contains("data-form=")
+                && !page.contains("cpa-repair")
+                && !page.contains("ab12cd34")
         );
     }
 

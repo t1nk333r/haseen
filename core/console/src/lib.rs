@@ -8,6 +8,7 @@ pub mod b64;
 pub mod cbor;
 pub mod change;
 pub mod client;
+pub mod cpa;
 pub mod doors;
 pub mod env;
 pub mod helper;

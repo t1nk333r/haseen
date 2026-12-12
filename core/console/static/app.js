@@ -353,6 +353,34 @@
         toast(explain(e), "no");
       }
     },
+    // --- AI tools on CPA (plan 279) -----------------------------------------------
+    async "cpa-test"(btn) {
+      const out = document.querySelector("[data-cpa-result]");
+      if (out) out.textContent = "Asking CPA for its models…";
+      try {
+        const r = await busy(btn, () => write("/api/cpa/test", {}));
+        const some = (r.models || []).slice(0, 6).join(", ");
+        if (out) out.textContent = `CPA answered: ${r.count} model${r.count === 1 ? "" : "s"}${some ? ` (${some}${r.count > 6 ? ", …" : ""})` : ""}.`;
+      } catch (e) {
+        if (out) out.textContent = "";
+        toast(explain(e), "no");
+      }
+    },
+    async "cpa-repair"(btn) {
+      const harness = btn.dataset.harness;
+      const on = btn.dataset.on === "true";
+      const telemetry = document.querySelector(`[data-telemetry="${CSS.escape(harness)}"]`);
+      if (!on && !confirm("Take it off CPA system-wide? Each user's own settings decide again.")) return;
+      try {
+        const r = await busy(btn, () =>
+          write("/api/cpa/repair", { harness, on, telemetry_off: !!telemetry?.checked }),
+        );
+        if (r.changed === false) toast("Nothing to change.");
+        location.reload();
+      } catch (e) {
+        toast(explain(e), "no");
+      }
+    },
     async "remove-passkey"(btn) {
       const label = btn.dataset.label || "this passkey";
       if (!confirm(`Remove “${label}”? It will no longer sign in.`)) return;
@@ -464,6 +492,22 @@
   });
 
   const forms = {
+    async cpa(form) {
+      const base_url = form.elements.base_url.value.trim().replace(/\/+$/, "");
+      const key = form.elements.key.value.trim();
+      if (!/^https?:\/\/[^\s"'`$\\]+$/.test(base_url)) {
+        return showError(form, "The address is a plain URL, as http://cpa.example.lan:8317.");
+      }
+      showError(form, "");
+      try {
+        const r = await busy(form.querySelector("button[type=submit]"), () => write("/api/cpa/set", { base_url, key }));
+        form.elements.key.value = "";
+        if (r.changed === false) toast("Nothing to change.");
+        location.reload();
+      } catch (e) {
+        showError(form, explain(e));
+      }
+    },
     async env(form) {
       const el = form.elements;
       const body = {
@@ -643,6 +687,10 @@
       run(form);
     }
   });
+
+  // Seven sections do not fit a phone's width: the tab bar scrolls, and
+  // the page's own tab is brought into view.
+  document.querySelector('.tabbar [aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "center" });
 
   // Codes are easier to read in groups of four.
   document.addEventListener("input", (ev) => {

@@ -55,6 +55,7 @@ layer_apply() {
     install_root_file "$CONSOLE_SYSUSERS_SRC" "$CONSOLE_SYSUSERS" 0644
     run_root systemd-sysusers "$CONSOLE_SYSUSERS"
     run_root install -d -m 0755 "${CONSOLE_ETC_DIRS[@]}"
+    run_root install -d -m 2750 -o root -g ai "$CONSOLE_CPA_DIR"
     install_root_file "$CONSOLE_ENV_DROPIN_SRC" "$CONSOLE_ENV_DROPIN" 0644
     local u
     for u in "${CONSOLE_UNITS[@]}"; do
@@ -76,6 +77,9 @@ layer_apply() {
 layer_remove() {
     # Open doors close first: no tailscale serve pointing at a socket that
     # is gone, no drop-in naming a unit that is gone.
+    # Claude Code's CPA drop-in goes: managed settings would keep every user
+    # on CPA with nothing left to undo it (plan 279's review). /etc/cpa stays.
+    run_root rm -f "$CONSOLE_CLAUDE_DROPIN"
     # The connector first: newt must not go on tunneling to a port that is
     # about to be free (plan 280's review, finding 1).
     if console_newt_installed; then
