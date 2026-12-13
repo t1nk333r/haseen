@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# agent-usage-cpa — the CLIProxyAPI backbone as one usage record for the agents
+# haseen:summary Print the CLIProxyAPI usage record as JSON
+# haseen:args [--url URL] [--management-url URL] [--force] [--limits-only] [--dry-run]
+# haseen-agent-usage-cpa — the CLIProxyAPI backbone as one usage record for the agents
 # panel, read from its exporter's OpenMetrics endpoint, its management API's
 # credential list, or both.
 #
-#   agent-usage-cpa [--url URL] [--management-url URL] [--force] [--limits-only] [--dry-run]
+#   haseen agent usage cpa [--url URL] [--management-url URL] [--force] [--limits-only] [--dry-run]
 #
 # CLIProxyAPI backs haseen.agents and several accounts here, and it already
 # knows what it carried; nothing else on this machine counts its traffic.
@@ -16,7 +18,7 @@
 #
 # Nothing is read unless a URL is configured — --url, HASEEN_CPA_USAGE_URL, or
 # haseen.agents' `usageUrl` in shell.json — so a machine without the exporter
-# prints no record and omarchy-agent-usage-update writes none. Read-only: the
+# prints no record and haseen-agent-usage-update writes none. Read-only: the
 # one output is the record on stdout.
 #
 # The management API (plan 269, owner 2026-12-11): with a management URL
@@ -30,21 +32,22 @@
 # usage queue is destructive and belongs to the exporter alone (plan 124). The
 # key reaches curl on stdin, never on its command line.
 #
-# It sits in share/haseen/libexec, not beside Omarchy's collectors in
-# omarchy/bin: that directory is exactly Omarchy's command set (`tests/
-# test-omarchy-commands.sh`), and this is haseen's own row for a backbone
-# Omarchy has no collector for. omarchy-agent-usage-update runs it too.
+# It is haseen's own command, `haseen agent usage cpa`, beside the other
+# collectors (plan 287; share/haseen/libexec until then). Omarchy has no
+# collector for this backbone, so no omarchy-agent-usage-cpa name answers it:
+# share/haseen/omarchy/bin is exactly Omarchy's command set
+# (tests/test-omarchy-commands.sh). haseen-agent-usage-update runs it too.
 set -Eeuo pipefail
-# shellcheck source=../lib/common.sh
-source "$(dirname "$(readlink -f "$0")")/../lib/common.sh"
+# shellcheck source=../share/haseen/lib/common.sh
+source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
 # The row is interface text the panel draws, so it follows `haseen language`
 # like a notification does (plan 109); numbers and provider names are data.
-# shellcheck source=../lib/i18n.sh
+# shellcheck source=../share/haseen/lib/i18n.sh
 source "$HASEEN_PATH/lib/i18n.sh"
 
 usage() {
     cat <<'TEXT'
-Usage: agent-usage-cpa [--url URL] [--management-url URL] [--force] [--limits-only] [--dry-run]
+Usage: haseen agent usage cpa [--url URL] [--management-url URL] [--force] [--limits-only] [--dry-run]
 
 Prints one JSON usage record for the agents panel from cpa-usage-exporter's
 OpenMetrics endpoint (URL: --url, $HASEEN_CPA_USAGE_URL, or the haseen.agents
@@ -78,12 +81,12 @@ while (($#)); do
         shift
         ;;
     --force | --limits-only)
-        # Every collector takes these (omarchy-agent-usage-update passes them
+        # Every collector takes these (haseen-agent-usage-update passes them
         # to all of them); the exporter is summed fresh each time, so there is
         # no cache to bypass and no cheaper limits-only path.
         ;;
     *)
-        echo "agent-usage-cpa: unknown argument $1" >&2
+        echo "haseen-agent-usage-cpa: unknown argument $1" >&2
         usage >&2
         exit 1
         ;;

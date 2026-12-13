@@ -1,6 +1,6 @@
 # shellcheck shell=bash
-# haseen:covers share/haseen/libexec/agent-usage-cpa bin/haseen-agent-cpa-key
-# haseen:covers share/haseen/omarchy/bin/omarchy-agent-usage-update
+# haseen:covers bin/haseen-agent-usage-cpa bin/haseen-agent-cpa-key
+# haseen:covers share/haseen/omarchy/bin/omarchy-agent-usage-update bin/haseen-agent-usage-update
 # haseen:covers share/haseen/shell/plugins/haseen.agents/manifest.json
 # Run through tests/run.sh: it sources tests/lib.sh, whose sandbox moves HOME
 # off the live machine. Run directly, the fixtures land in the real ~/.config.
@@ -15,7 +15,7 @@ sandbox agent-usage-cpa
 # binary, which only ever reads the fixture below.
 stub curl 'exec /usr/bin/curl "$@"'
 OMA="$HASEEN_PATH/omarchy/bin"
-CPA="$HASEEN_PATH/libexec/agent-usage-cpa"
+CPA="$HASEEN_PATH/../../bin/haseen-agent-usage-cpa"
 USAGE="$SANDBOX/usage"
 
 cat >"$SANDBOX/metrics.txt" <<'METRICS'

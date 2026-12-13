@@ -6,7 +6,7 @@
 # haseen:covers share/haseen/omarchy/bin/omarchy-hw-aarch64*
 # haseen:covers share/haseen/omarchy/bin/omarchy-remove-ai-*
 # haseen:covers share/haseen/omarchy/bin/omarchy-hyprland-workspace-layout-*
-# haseen:covers share/haseen/omarchy/bin/omarchy-{agent-usage-grok,agent-usage-kimi}
+# haseen:covers bin/haseen-agent-usage-{grok,kimi}
 # haseen:covers share/haseen/omarchy/bin/omarchy-{apply-n1x-gpu-memory,ascii,boot-direct}
 # haseen:covers share/haseen/omarchy/bin/omarchy-branding-about-animation
 # haseen:covers share/haseen/omarchy/bin/omarchy-capture-screenrecording{,-process}

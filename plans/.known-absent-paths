@@ -8,3 +8,4 @@ t1nk333r/t1nk33r-lab	a GitHub repo, not a path (handoff.md, plan 014)
 share/haseen/sidecar/	tools/build-sidecar.sh's output directory, never tracked (docs/architecture.md)
 share/haseen/sidecar/wootingd	built into share/haseen/sidecar/ by tools/build-sidecar.sh, never tracked
 default/themed/shell.toml.tpl	Omarchy's file (v4.5.0-rc1), cited by docs/architecture.md; not in this repository
+share/haseen/libexec/agent-usage-cpa	the CLIProxyAPI collector until plan 287 moved it to bin/haseen-agent-usage-cpa; cited by plans 124, 198, 201, 269, 287

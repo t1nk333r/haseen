@@ -47,7 +47,7 @@ skipped() { echo "  SKIP $(declare -f "$1" | grep -cE '^[[:space:]]*assert_') $2
 plant_tree() {
     mkdir -p "$1$REPO/bin" "$1$REPO/share/haseen/lib" "$1$REPO/share/haseen/layers"
     cp "$REPO/bin/haseen" "$REPO/bin/haseen-secureboot-sign" "$1$REPO/bin/"
-    cp "$REPO/share/haseen/lib/"* "$1$REPO/share/haseen/lib/"
+    cp -R "$REPO/share/haseen/lib/"* "$1$REPO/share/haseen/lib/"
     cp -R "$REPO/share/haseen/layers/secureboot" "$1$REPO/share/haseen/layers/"
     chmod -R go-w "$1"
 }

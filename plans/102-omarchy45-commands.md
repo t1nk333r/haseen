@@ -371,8 +371,8 @@ The 94 rows added (`share/haseen/omarchy/commands.tsv`):
 | `omarchy-agent-account-state` | translate | own script | runs Omarchy's own account registry when Omarchy is installed (haseen has no agent accounts yet) |
 | `omarchy-agent-account-transfer` | refuse | none: sign in on the other machine with the agent's own CLI | It exports and imports agent login credentials for account copy; haseen never ships agent credentials to another host. |
 | `omarchy-agent-account-use` | translate | own script | runs Omarchy's own account choice when Omarchy is installed (haseen has no agent accounts yet) |
-| `omarchy-agent-usage-grok` | port | own script | prints the Grok usage record as JSON for an agents panel |
-| `omarchy-agent-usage-kimi` | port | own script | prints the Kimi usage record as JSON for an agents panel |
+| `omarchy-agent-usage-grok` | shim | `haseen-agent-usage-grok` (own script until plan 287 moved it) | prints the Grok usage record as JSON for an agents panel |
+| `omarchy-agent-usage-kimi` | shim | `haseen-agent-usage-kimi` (own script until plan 287 moved it) | prints the Kimi usage record as JSON for an agents panel |
 | `omarchy-apply-n1x-gpu-memory` | port | own script | on an NVIDIA N1x, shrinks the firmware's GPU memory reservation to 4 GiB; elsewhere nothing |
 | `omarchy-ascii` | translate | own script | runs Omarchy's own omarchy-ascii when installed: haseen does not ship its unlicensed logo font |
 | `omarchy-boot-direct` | port | own script | exit 0 when an active haseen or Omarchy direct-boot UEFI entry is set; --number lists them |

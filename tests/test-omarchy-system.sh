@@ -4,6 +4,7 @@
 # haseen:covers bin/haseen-{drive-info,drive-select,hook,install,layer-apply,menu,menu-select}
 # haseen:covers bin/haseen-{notification-send,plugin-settings,remove,setup-ddc,setup-default}
 # haseen:covers bin/haseen-{setup-dns,shell-ipc,terminal-run,theme-list,theme-set,upload}
+# haseen:covers bin/haseen-agent-usage-{claude,codex,fireworks} share/haseen/lib/agent-usage/collectors.py
 # haseen:covers bin/haseen-browser-* bin/haseen-screen-* share/haseen/VERSION
 # haseen:covers share/haseen/default/{menu.jsonc,shell.json} share/haseen/layers/base/lib.sh
 # haseen:covers share/haseen/layers/dms/ipc-translate share/haseen/layers/theme/theme-lib.sh
@@ -44,8 +45,7 @@
 
 OMA="$HASEEN_PATH/omarchy/bin"
 
-MINE=(omarchy-agent omarchy-agent-prompt omarchy-agent-usage-claude omarchy-agent-usage-codex
-    omarchy-agent-usage-fireworks omarchy-agent-usage-update omarchy-audio-input-mute
+MINE=(omarchy-agent omarchy-agent-prompt omarchy-audio-input-mute
     omarchy-audio-input-set-default omarchy-audio-output-set-default omarchy-audio-output-sink
     omarchy-audio-output-switch omarchy-audio-output-volume omarchy-audio-sink-availability
     omarchy-audio-source-switch omarchy-audio-tuning omarchy-bar omarchy-battery-low
@@ -172,8 +172,9 @@ box omarchy-system-claude
 CLAUDE="$HOME/.claude"
 mkdir -p "$CLAUDE/projects/p"
 now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+printf '{"type":"user","sessionId":"s1","timestamp":"%s","message":{"role":"user","content":"hi"}}\n' "$now" >"$CLAUDE/projects/p/s.jsonl"
 printf '{"type":"assistant","sessionId":"s1","timestamp":"%s","message":{"id":"m1","role":"assistant","model":"claude-test","usage":{"input_tokens":100,"output_tokens":20}}}\n' \
-    "$now" >"$CLAUDE/projects/p/s.jsonl"
+    "$now" >>"$CLAUDE/projects/p/s.jsonl"
 capture "$OMA/omarchy-agent-usage-claude" --force
 assert_status "the Claude collector succeeds" 0 "$STATUS"
 assert_eq "the Claude record carries the transcript stats" "claude true 1 100 Waiting for auth" \
@@ -195,13 +196,15 @@ while IFS= read -r line; do
     printf "%s\n" "$line" >>"$SANDBOX/codex.in"
     case $line in
     *"\"id\": 1,"*) echo "{\"id\":1,\"result\":{}}" ;;
-    *"\"id\": 2,"*) echo "{\"id\":2,\"result\":{\"account\":{\"type\":\"chatgpt\",\"planType\":\"plus\"}}}" ;;
-    *"\"id\": 3,"*) echo "{\"id\":3,\"result\":{\"rateLimits\":{\"primary\":{\"usedPercent\":40,\"windowDurationMins\":300,\"resetsAt\":1900000000},\"secondary\":{\"usedPercent\":10,\"windowDurationMins\":10080}}}}" ;;
+    *"\"id\": 3,"*) echo "{\"id\":3,\"result\":{\"account\":{\"type\":\"chatgpt\",\"planType\":\"plus\"}}}" ;;
+    *"\"id\": 2,"*) echo "{\"id\":2,\"result\":{\"rateLimits\":{\"primary\":{\"usedPercent\":40,\"windowDurationMins\":300,\"resetsAt\":1900000000},\"secondary\":{\"usedPercent\":10,\"windowDurationMins\":10080}}}}" ;;
     esac
 done'
+mkdir -p "$HOME/.codex"
+echo '{"auth_mode":"chatgpt","tokens":{"access_token":"x"}}' >"$HOME/.codex/auth.json"
 capture "$OMA/omarchy-agent-usage-codex" --force
 assert_status "the Codex collector succeeds" 0 "$STATUS"
-assert_eq "the Codex record carries the plan and limits" "codex plus 5h window 0.4 Weekly (7-day) 0.1" \
+assert_eq "the Codex record carries the plan and limits" "codex Plus 5h window 0.4 Weekly (7-day) 0.1" \
     "$(jq -r '[.id, .tierLabel, .limits[0].label, .limits[0].percent, .limits[1].label, .limits[1].percent] | join(" ")' <<<"$OUTPUT")"
 assert_eq "the app server is started read-only" "-s read-only -a on-request app-server" "$(<"$SANDBOX/codex.args")"
 assert_contains "haseen introduces itself to the app server" "$(<"$SANDBOX/codex.in")" '"name": "haseen-agent-usage"'
@@ -211,11 +214,13 @@ assert_eq "the Codex collector caches under haseen" "yes no" \
 # Fireworks: no key, no request; with one, a loopback billing API.
 box omarchy-system-fireworks
 capture "$OMA/omarchy-agent-usage-fireworks"
-assert_eq "without a key nothing is asked" "fireworks Fireworks unavailable false" \
+assert_eq "without a key nothing is asked" "fireworks  false" \
     "$(jq -r '[.id, .usageStatusText, .ready] | join(" ")' <<<"$OUTPUT")"
-mkdir -p "$HOME/.config/haseen/agents" "$HOME/.config/omarchy/agents"
+# Omarchy 4.6.1 reads everything with the key alone (plan 287): the account
+# from /v1/accounts, its tier, the month's spend against its cap and each
+# day's cost. The credits file earlier ports read is left alone.
+mkdir -p "$HOME/.config/haseen/agents"
 echo '{"accountId":"acct-haseen","fundedAmount":10}' >"$HOME/.config/haseen/agents/fireworks.json"
-echo '{"accountId":"acct-omarchy","fundedAmount":99}' >"$HOME/.config/omarchy/agents/fireworks.json"
 cat >"$SANDBOX/fw.py" <<'PY'
 import http.server, json, os, sys
 port_file, log_file = sys.argv[1], sys.argv[2]
@@ -227,14 +232,27 @@ class Handler(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
-    def do_GET(self):
+    def log(self, method):
         auth = "ok" if self.headers.get("Authorization") == "Bearer fw-test-key" else "bad"
         with open(log_file, "a") as log:
-            log.write(f"GET {self.path.split('?')[0]} auth={auth}\n")
-        if self.path.split("?")[0].endswith(":getBalance"):
-            self.reply({"balance": {"units": "7", "nanos": 500000000}})
-        elif "/billingUsage" in self.path:
+            log.write(f"{method} {self.path.split('?')[0]} auth={auth}\n")
+    def do_GET(self):
+        self.log("GET")
+        path = self.path.split("?")[0]
+        if path == "/v1/accounts":
+            self.reply({"accounts": [{"name": "accounts/acct-fw", "email": "me@example.test", "ratelimitTier": 2}]})
+        elif path == "/v1/accounts/acct-fw/billingUsage":
             self.reply({"serverlessCosts": []})
+        elif path == "/v1/accounts/acct-fw/quotas/monthly-spend-usd":
+            self.reply({"usage": 12.5, "value": 50})
+        else:
+            self.send_response(404)
+            self.end_headers()
+    def do_POST(self):
+        self.log("POST")
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        if self.path.split("?")[0] == "/v1/accounts/acct-fw/usageCosts:query":
+            self.reply({"rows": []})
         else:
             self.send_response(404)
             self.end_headers()
@@ -256,20 +274,26 @@ capture env FIREWORKS_API_KEY=fw-test-key "$OMA/omarchy-agent-usage-fireworks" \
     --api-base-url "http://127.0.0.1:$(<"$SANDBOX/fw.port")"
 kill "$fw_pid" 2>/dev/null || true
 wait "$fw_pid" 2>/dev/null || true
-assert_eq "the Fireworks record carries the live balance and haseen's funding" "true 7.5 10 2.5" \
-    "$(jq -r '[.ready, .balance.remaining * 1, .balance.funded * 1, .balance.spent * 1] | map(tostring) | join(" ")' <<<"$OUTPUT")"
-assert_contains "the account comes from haseen's fireworks.json" "$(<"$SANDBOX/fw.log")" \
-    "GET /v1/accounts/acct-haseen/billingUsage auth=ok"
-assert_not_contains "Omarchy's fireworks.json is not read" "$(<"$SANDBOX/fw.log")" "acct-omarchy"
+assert_eq "the Fireworks record carries the tier and the month's spend against its cap" \
+    "true Tier 2 12.5 50 me@example.test" \
+    "$(jq -r '[.ready, .tierLabel, .spend.amount * 1, .spend.cap * 1, .accountName] | map(tostring) | join(" ")' <<<"$OUTPUT")"
+assert_contains "the account is found with the key" "$(<"$SANDBOX/fw.log")" "GET /v1/accounts auth=ok"
+assert_contains "its usage is asked for" "$(<"$SANDBOX/fw.log")" \
+    "GET /v1/accounts/acct-fw/billingUsage auth=ok"
+assert_contains "and each day's cost" "$(<"$SANDBOX/fw.log")" \
+    "POST /v1/accounts/acct-fw/usageCosts:query auth=ok"
+assert_not_contains "the old credits file is not read" "$(<"$SANDBOX/fw.log")" "acct-haseen"
 assert_not_contains "the Fireworks key is never printed" "$OUTPUT" "fw-test-key"
 
 # The updater runs every collector beside it into haseen's state.
 box omarchy-system-usage
 stub codex 'exit 1'
 capture "$OMA/omarchy-agent-usage-update" --dry-run
-assert_contains "a dry update lists the collectors" "$OUTPUT" "omarchy-agent-usage-claude"
+assert_contains "a dry update lists the collectors" "$OUTPUT" "haseen-agent-usage-claude"
 assert_eq "a dry update writes nothing" "no" "$([[ -e $HOME/.local/state/haseen ]] && echo yes || echo no)"
-assert_dry_pure "omarchy-agent-usage-update" "$OUTPUT"
+assert_dry_pure "haseen-agent-usage-update" "$OUTPUT"
+capture "$OMA/omarchy-agent-usage-update" --dry-run
+assert_contains "Omarchy's name answers with haseen's command" "$OUTPUT" "haseen-agent-usage-claude"
 capture "$OMA/omarchy-agent-usage-update" claude fireworks
 assert_status "the updater succeeds" 0 "$STATUS"
 assert_eq "the updater stores each record in haseen's state" "claude fireworks" \

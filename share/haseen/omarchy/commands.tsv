@@ -34,18 +34,18 @@ omarchy-agent-prompt	port	-	starts the default coding agent with a prompt
 omarchy-agent-resume	translate	-	plan 205: runs Omarchy's own session resume when Omarchy is installed
 omarchy-agent-skills-link	translate	-	plan 205: runs Omarchy's own skills linker when Omarchy is installed
 omarchy-agent-usage-agy	translate	-	plan 205: runs Omarchy's Antigravity usage collector when Omarchy is installed
-omarchy-agent-usage-claude	port	-	prints the Claude Code usage record as JSON for an agents panel
-omarchy-agent-usage-codex	port	-	prints the Codex usage record as JSON for an agents panel
+omarchy-agent-usage-claude	shim	haseen-agent-usage-claude	prints the Claude Code usage record as JSON for an agents panel
+omarchy-agent-usage-codex	shim	haseen-agent-usage-codex	prints the Codex usage record as JSON for an agents panel
 omarchy-agent-usage-copilot	translate	-	plan 205: runs Omarchy's GitHub Copilot usage collector when Omarchy is installed
 omarchy-agent-usage-cursor	translate	-	plan 205: runs Omarchy's Cursor usage collector when Omarchy is installed
 omarchy-agent-usage-deepseek	translate	-	plan 205: runs Omarchy's DeepSeek usage collector when Omarchy is installed
 omarchy-agent-usage-devin	translate	-	plan 205: runs Omarchy's Devin usage collector when Omarchy is installed
-omarchy-agent-usage-fireworks	port	-	prints the Fireworks usage record as JSON for an agents panel
-omarchy-agent-usage-grok	port	-	prints the Grok usage record as JSON for an agents panel
+omarchy-agent-usage-fireworks	shim	haseen-agent-usage-fireworks	prints the Fireworks usage record as JSON for an agents panel
+omarchy-agent-usage-grok	shim	haseen-agent-usage-grok	prints the Grok usage record as JSON for an agents panel
 omarchy-agent-usage-grokbot	translate	-	plan 205: runs Omarchy's Grok Bot usage collector when Omarchy is installed
 omarchy-agent-usage-hermes	translate	-	plan 205: runs Omarchy's Hermes Agent usage collector when Omarchy is installed
 omarchy-agent-usage-kimchi	translate	-	plan 205: runs Omarchy's Kimchi usage collector when Omarchy is installed
-omarchy-agent-usage-kimi	port	-	prints the Kimi usage record as JSON for an agents panel
+omarchy-agent-usage-kimi	shim	haseen-agent-usage-kimi	prints the Kimi usage record as JSON for an agents panel
 omarchy-agent-usage-local	translate	-	local models: runs Omarchy's self-hosted model usage collector when Omarchy is installed
 omarchy-agent-usage-minimax	translate	-	plan 205: runs Omarchy's MiniMax usage collector when Omarchy is installed
 omarchy-agent-usage-muse	translate	-	plan 205: runs Omarchy's Muse usage collector when Omarchy is installed
@@ -54,7 +54,7 @@ omarchy-agent-usage-opencode	translate	-	plan 205: runs Omarchy's OpenCode usage
 omarchy-agent-usage-openrouter	translate	-	plan 205: runs Omarchy's OpenRouter usage collector when Omarchy is installed
 omarchy-agent-usage-qwen	translate	-	plan 205: runs Omarchy's Qwen Code usage collector when Omarchy is installed
 omarchy-agent-usage-synthetic	translate	-	plan 205: runs Omarchy's Synthetic usage collector when Omarchy is installed
-omarchy-agent-usage-update	port	-	runs the usage collectors and stores their records in haseen's state
+omarchy-agent-usage-update	shim	haseen-agent-usage-update	runs the usage collectors and stores their records in haseen's state
 omarchy-agent-usage-vibe	translate	-	plan 205: runs Omarchy's Mistral Vibe usage collector when Omarchy is installed
 omarchy-agent-usage-zai	translate	-	plan 205: runs Omarchy's Z.ai usage collector when Omarchy is installed
 omarchy-apply-fingerprint-pam	refuse	haseen setup fingerprint	It rewrites the sudo and polkit PAM stacks; haseen sets fingerprint sign-in up through its own command.
