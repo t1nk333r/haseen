@@ -56,6 +56,7 @@ layer_apply() {
     run_root systemd-sysusers "$CONSOLE_SYSUSERS"
     run_root install -d -m 0755 "${CONSOLE_ETC_DIRS[@]}"
     run_root install -d -m 2750 -o root -g ai "$CONSOLE_CPA_DIR"
+    run_root install -d -m 0755 "$CONSOLE_NEWT_DIR"
     install_root_file "$CONSOLE_ENV_DROPIN_SRC" "$CONSOLE_ENV_DROPIN" 0644
     local u
     for u in "${CONSOLE_UNITS[@]}"; do
@@ -68,6 +69,12 @@ layer_apply() {
     run_root systemctl enable "$CONSOLE_RECOVER_UNIT"
     # A re-apply after an update runs the new binaries.
     run_root systemctl try-restart "${CONSOLE_SERVICES[@]}"
+    # A connector set up before plan 289 ran newt-bin's /usr/bin/newt; its
+    # unit now runs the release the console downloads, which is not there
+    # yet.
+    if console_newt_installed && [[ ! -x $(sysroot_path "$CONSOLE_NEWT_DIR/newt") ]]; then
+        warn "the Pangolin connector needs newt's release now: open the Pangolin door again from the console's Overview (newt-bin from the AUR is no longer used)"
+    fi
     info "haseen console: $CONSOLE_URL (this machine only); claim it with: sudo haseen console claim"
 }
 
@@ -102,7 +109,7 @@ layer_remove() {
     for u in "${CONSOLE_UNITS[@]}"; do
         files+=("$CONSOLE_UNIT_DIR/$u")
     done
-    run_root rm -f "${files[@]}" "$CONSOLE_SYSUSERS" "$CONSOLE_ENV_DROPIN"
+    run_root rm -f "${files[@]}" "$CONSOLE_SYSUSERS" "$CONSOLE_ENV_DROPIN" "$CONSOLE_NEWT_DIR/newt"
     run_root systemctl daemon-reload
     info "haseen console removed; $CONSOLE_STATE_DIR (audit log), $CONSOLE_CONFIG_DIR and the user $CONSOLE_USER are kept"
 }

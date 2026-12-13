@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 use crate::audit::Audit;
 use crate::change::{self, Sys};
 use crate::owner::Store;
-use crate::proto::{self, Event, ProtoError, Verb, MAX_REQUEST};
+use crate::proto::{self, Door, Event, ProtoError, Verb, MAX_REQUEST};
 use crate::sys::{self, Peer};
 
 /// How long a client may take, in all, to send its request; and to take
@@ -46,6 +46,9 @@ pub struct Helper {
     store: Store,
     /// Where system files and tools are; tests point it at a fixture tree.
     pub sys: Sys,
+    /// The SHA-256 newt must have, in place of this build's pin: tests only
+    /// (`--newt-pin`, which only the unit's ExecStart could give).
+    pub newt_pin: Option<String>,
     /// Held while a verb runs: verbs never interleave.
     running: Mutex<()>,
     pending: AtomicUsize,
@@ -73,6 +76,7 @@ impl Helper {
             sys,
             allowed_uids,
             claimer_uids: vec![0],
+            newt_pin: None,
             state_dir,
             config_dir,
             audit,
@@ -219,7 +223,7 @@ impl Helper {
                             Some(door.as_str()),
                         ));
                     }
-                    Verb::ClaimBegin { .. } | Verb::OwnerEnroll { .. } => {
+                    Verb::ClaimBegin { .. } | Verb::OwnerEnroll { .. } | Verb::ClaimDoor { .. } => {
                         let detail = result.as_ref().ok().and_then(|v| v["mode"].as_str());
                         self.note(self.audit.change_with(Some(peer), verb.name(), err, detail));
                     }
@@ -236,7 +240,10 @@ impl Helper {
                     | Verb::SambaService { .. }
                     | Verb::EnvChange(_)
                     | Verb::CpaSet { .. }
-                    | Verb::CpaRepair { .. } => {
+                    | Verb::CpaRepair { .. }
+                    | Verb::DoorPangolinOpen(_)
+                    | Verb::DoorPangolinClose { .. }
+                    | Verb::DoorNewtUpdate => {
                         let detail = result.as_ref().ok().and_then(|v| v["summary"].as_str());
                         let nothing = result.as_ref().is_ok_and(|v| v["changed"] == false);
                         if !nothing {
@@ -357,6 +364,56 @@ impl Helper {
                 telemetry_off,
             } => crate::cpa::repair(&self.sys, harness, *on, *telemetry_off),
             Verb::CpaTest => crate::cpa::test(&self.sys),
+            Verb::DoorStatus => Ok(crate::pangolin::status(
+                &self.sys,
+                &self.config_dir,
+                &self.newt_pin(),
+            )),
+            Verb::DoorPangolinOpen(o) => {
+                let pin = self.newt_pin()?;
+                let mut r = crate::pangolin::open(&self.sys, &self.config_dir, o, &pin)?;
+                // The new address needs a passkey of its own, and the web
+                // half restarts and signs everyone out: the code to add one
+                // comes with the answer (plan 289).
+                // A reset code waiting is kept: it is root's, made at the
+                // machine (review finding 3).
+                if self.store.owner_path().is_file() && !self.store.reset_waiting(now) {
+                    if let Ok((code, _, expires)) = self.store.begin(false, Door::Pangolin, now) {
+                        r["code"] = code.into();
+                        r["mode"] = "add".into();
+                        r["expires"] = expires.into();
+                    }
+                }
+                Ok(r)
+            }
+            Verb::DoorNewtFetch => crate::pangolin::fetch_start(&self.sys, &self.newt_pin()?),
+            Verb::DoorNewtUpdate => {
+                crate::pangolin::newt_update(&self.sys, &self.config_dir, &self.newt_pin()?)
+            }
+            Verb::DoorPangolinClose { resource_removed } => {
+                crate::pangolin::close(&self.sys, &self.config_dir, *resource_removed)
+            }
+            Verb::ClaimDoor { door } => {
+                // Only a door that is open (review finding 7).
+                let dropin = format!(
+                    "{}/door-{}.conf",
+                    crate::pangolin::DROPIN_DIR,
+                    door.as_str()
+                );
+                if !self.sys.path(&dropin).exists() {
+                    return Err(format!("the {} door is not open", door.as_str()));
+                }
+                if !self.store.owner_path().is_file() {
+                    return Err("this machine has no owner yet: sudo haseen console claim".into());
+                }
+                if self.store.reset_waiting(now) {
+                    return Err("a reset code made at this machine is waiting: use it first, or let it expire".into());
+                }
+                let (code, mode, expires) = self.store.begin(false, *door, now)?;
+                Ok(
+                    json!({ "code": code, "mode": mode.as_str(), "expires": expires, "door": door.as_str() }),
+                )
+            }
             Verb::ChangeConfirm { id } => change::confirm(&self.sys, id, now)
                 .map(|p| json!({ "summary": format!("kept: {}", p.summary) })),
             Verb::ChangeRevert { id } => {
@@ -367,6 +424,17 @@ impl Helper {
                     .map(|p| json!({ "summary": format!("undone: {}", p.summary) }))
             }
         }
+    }
+}
+
+impl Helper {
+    /// This build's newt pin, or a test's SHA-256 in its place.
+    fn newt_pin(&self) -> Result<crate::pangolin::Pin, String> {
+        let mut pin = crate::pangolin::pin()?;
+        if let Some(sha) = &self.newt_pin {
+            pin.sha256 = sha.clone();
+        }
+        Ok(pin)
     }
 }
 

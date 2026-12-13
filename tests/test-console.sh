@@ -50,7 +50,8 @@ assert_dry_pure "apply" "$OUTPUT"
 assert_contains "installs the system user" "$OUTPUT" \
     "DRYRUN: sudo install -Dm0644 $HASEEN_PATH/default/sysusers.d/haseen-console.conf /etc/sysusers.d/haseen-console.conf"
 assert_contains "and creates it" "$OUTPUT" "DRYRUN: sudo systemd-sysusers /etc/sysusers.d/haseen-console.conf"
-assert_contains "it makes the folders the helper writes into" "$OUTPUT" "DRYRUN: sudo install -d -m 0755 /etc/samba /etc/environment.d /etc/xdg/uwsm/env-hyprland.d /etc/claude-code/managed-settings.d"
+assert_contains "it makes the folders the helper writes into" "$OUTPUT" "DRYRUN: sudo install -d -m 0755 /etc/samba /etc/environment.d /etc/xdg/uwsm/env-hyprland.d /etc/claude-code/managed-settings.d /etc/systemd/system/haseen-console.service.d"
+assert_contains "and newt's, for its release (plan 289)" "$OUTPUT" "DRYRUN: sudo install -d -m 0755 /var/lib/haseen-console-connector"
 assert_contains "and CPA's, the ai group's" "$OUTPUT" "DRYRUN: sudo install -d -m 2750 -o root -g ai /etc/cpa"
 assert_contains "every service reads its variables through one drop-in" "$OUTPUT" "/systemd/system/service.d/10-haseen-console-env.conf /etc/systemd/system/service.d/10-haseen-console-env.conf"
 assert_contains "named after the unit, optional" "$(cat "$REPO/share/haseen/systemd/system/service.d/10-haseen-console-env.conf")" "EnvironmentFile=-/etc/haseen/console/env/%n.env"
@@ -110,7 +111,7 @@ assert_not_contains "an applied console is left alone" "$OUTPUT" "DRYRUN"
 rm -f "$root/var/lib/haseen/layers/console" "$root/var/lib/haseen/layers/desktop"
 
 DRY_RUN=true console_layer apply
-UNIT_NAMES=(haseen-console-helper.socket haseen-console-helper.service haseen-console.socket haseen-console-v6.socket haseen-console.service haseen-console-recover.service)
+UNIT_NAMES=(haseen-console-helper.socket haseen-console-helper.service haseen-console.socket haseen-console-v6.socket haseen-console.service haseen-console-recover.service haseen-console-pangolin.socket haseen-console-newt.service)
 for u in "${UNIT_NAMES[@]}"; do
     assert_contains "writes $u" "$OUTPUT" "DRYRUN: write /etc/systemd/system/$u (mode 0644)"
 done
@@ -288,13 +289,15 @@ assert_not_contains "and leaves tailscale serve alone" "$OUTPUT" "tailscale serv
 capture env HASEEN_SYSROOT="$root" haseen console door tailscale
 assert_status "a fixture tree only dry-runs" 1 "$STATUS"
 
+# The Pangolin door: the command asks the helper (plan 289), as the
+# Overview does; a dry run shows the request, never the secret.
 door pangolin --name Console-Box.Example.org --user-id u_owner --overlay 10.90.128.0/24
 assert_status "the Pangolin door opens (dry run)" 0 "$STATUS"
-assert_contains "its own loopback port" "$OUTPUT" "/etc/systemd/system/haseen-console-pangolin.socket"
-assert_contains "the name, lowercase" "$OUTPUT" '| Environment="HASEEN_CONSOLE_PANGOLIN_HOST=console-box.example.org"'
-assert_contains "the owner's user id" "$OUTPUT" '| Environment="HASEEN_CONSOLE_PANGOLIN_USER_ID=u_owner"'
-assert_contains "the overlay" "$OUTPUT" '| Environment="HASEEN_CONSOLE_PANGOLIN_OVERLAY=10.90.128.0/24"'
-assert_contains "and where newt points" "$OUTPUT" "target http://127.0.0.1:8744"
+assert_contains "through the helper" "$OUTPUT" "door.pangolin.open -"
+assert_contains "the name, lowercase" "$OUTPUT" '"name":"console-box.example.org"'
+assert_contains "the owner's user id" "$OUTPUT" '"user_id":"u_owner"'
+assert_contains "the overlay" "$OUTPUT" '"overlay":"10.90.128.0/24"'
+assert_not_contains "no connector asked" "$OUTPUT" '"connector"'
 door pangolin --name console-box.example.org
 assert_status "no user id" 1 "$STATUS"
 door pangolin --name box --user-id u
@@ -305,47 +308,49 @@ for bad in console-box.example.org:0 console-box.example.org:99999 console-box.e
 done
 door pangolin --name console-box.example.org --user-id u --overlay nope
 assert_status "an overlay that is not a range" 1 "$STATUS"
-# The connector (plan 280): newt as this machine's service, its secret on
-# standard input, its private resource a blueprint.
+# The connector (plans 280 and 289): its secret on standard input, never an
+# argument, and never printed.
 connector=(pangolin --name console-box.example.org --user-id u_owner --connector
-    --endpoint https://pangolin.example.org --site-id abc123 --grant owner@example.org)
+    --endpoint https://pangolin.example.org/ --site-id abc123 --grant owner@example.org)
 door "${connector[@]}" <<<"s3cretSiteKey9"
-assert_status "the connector installs (dry run)" 0 "$STATUS"
-assert_contains "newt comes from the AUR, the last resort" "$OUTPUT" "newt-bin"
-assert_contains "its credentials file is made 0600 before it is written" "$OUTPUT" "DRYRUN: sudo install -D -m 0600 /dev/null /etc/haseen/console/newt.env"
-assert_contains "the site and server" "$OUTPUT" "| NEWT_ID=abc123"
-assert_contains "the server, without a trailing slash" "$OUTPUT" "| PANGOLIN_ENDPOINT=https://pangolin.example.org"
+assert_status "the connector is asked for (dry run)" 0 "$STATUS"
+assert_contains "newt's download starts first, on its own" "$OUTPUT" "call door.newt.fetch"
+assert_contains "the site, the server without its slash, the grant" "$OUTPUT" \
+    '"connector":{"endpoint":"https://pangolin.example.org","site_id":"abc123","secret":"(withheld)","grant":"owner@example.org"}'
 assert_not_contains "the secret is never printed" "$OUTPUT" "s3cretSiteKey9"
-assert_contains "the resource's name" "$OUTPUT" '|     full-domain: "console-box.example.org"'
-assert_contains "granted to the owner" "$OUTPUT" '|       - "owner@example.org"'
-assert_contains "its target the door's listener" "$OUTPUT" "|     destination-port: 8744"
-assert_contains "the unit runs the resolved newt" "$OUTPUT" '| ExecStart="/usr/bin/newt"'
-assert_contains "as a dynamic user" "$OUTPUT" "| DynamicUser=yes"
-assert_contains "and starts it" "$OUTPUT" "DRYRUN: sudo systemctl restart haseen-console-newt.service"
-assert_not_contains "nothing to make by hand" "$OUTPUT" "make a private HTTPS resource"
+assert_not_contains "nor in the helper's command line" "$OUTPUT" "secret\":\"s3"
+assert_not_contains "no AUR build any more" "$OUTPUT" "newt-bin"
 door "${connector[@]}" <<<"short"
 assert_status "a secret that is not one is refused" 1 "$STATUS"
-assert_not_contains "before anything is written" "$OUTPUT" "DRYRUN: write"
+assert_not_contains "before the helper is asked" "$OUTPUT" "door.pangolin.open"
 for bad in "--endpoint http://pangolin.example.org" "--endpoint https://x/../y" "--site-id a-b" "--grant owner" '--grant a"b@example.org'; do
     read -r flag value <<<"$bad"
     door "${connector[@]}" "$flag" "$value" <<<"s3cretSiteKey9"
     assert_status "$bad is refused" 1 "$STATUS"
 done
-# --off with haseen's connector: newt stops first, so no prompt is needed,
-# even when the door itself was closed already.
-mkdir -p "$root/etc/systemd/system"
-: >"$root/etc/systemd/system/haseen-console-newt.service"
+# --off with haseen's connector (its unit enabled): no prompt is needed.
+mkdir -p "$root/etc/systemd/system/multi-user.target.wants"
+ln -s ../haseen-console-newt.service "$root/etc/systemd/system/multi-user.target.wants/"
+DRY_RUN=true console_layer apply
+assert_contains "an old connector is told to fetch newt's release" "$OUTPUT" "open the Pangolin door again from the console's Overview"
 door pangolin --off </dev/null
 assert_status "the connector goes with --off" 0 "$STATUS"
-assert_contains "stopped first" "$OUTPUT" "DRYRUN: sudo systemctl disable --now haseen-console-newt.service"
-assert_contains "its credentials removed" "$OUTPUT" "/etc/haseen/console/newt.env"
+assert_contains "the helper closes it" "$OUTPUT" "door.pangolin.close -"
 assert_not_contains "no prompt about the resource" "$OUTPUT" "Is the Pangolin resource removed?"
+capture env HASEEN_SYSROOT="$root" haseen console door
+assert_contains "the listing names the connector" "$OUTPUT" "newt is not in /var/lib/haseen-console-connector"
 DRY_RUN=true console_layer remove
 assert_contains "removing the layer removes the connector too" "$OUTPUT" "DRYRUN: sudo systemctl disable --now haseen-console-newt.service"
+assert_contains "and its credentials" "$OUTPUT" "DRYRUN: sudo rm -f /etc/haseen/console/newt.env /etc/haseen/console/pangolin-blueprint.yaml"
 assert_contains "and Claude Code's CPA drop-in" "$OUTPUT" "DRYRUN: sudo rm -f /etc/claude-code/managed-settings.d/50-haseen-cpa.json"
-rm -f "$root/etc/systemd/system/haseen-console-newt.service"
+rm -f "$root/etc/systemd/system/multi-user.target.wants/haseen-console-newt.service"
+door pangolin --off </dev/null
+assert_status "closing a door that is not open is fine" 0 "$STATUS"
+assert_contains "and says so" "$OUTPUT" "the Pangolin door is not open"
 unit="$(cat "$REPO/share/haseen/systemd/system/haseen-console-newt.service")"
 assert_contains "newt holds no capability" "$unit" $'\nCapabilityBoundingSet=\n'
+assert_contains "it runs the release the helper keeps" "$unit" $'\nExecStart=/var/lib/haseen-console-connector/newt\n'
+assert_contains "and only once it is there" "$unit" $'\nConditionPathIsExecutable=/var/lib/haseen-console-connector/newt\n'
 assert_contains "and reads its blueprint as a credential" "$unit" "LoadCredential=blueprint.yaml:/etc/haseen/console/pangolin-blueprint.yaml"
 door sideways
 assert_status "an unknown door is a usage error" 2 "$STATUS"
@@ -381,7 +386,7 @@ assert_dry_pure "remove" "$OUTPUT"
 assert_contains "stops and disables all four" "$OUTPUT" \
     "DRYRUN: sudo systemctl disable --now haseen-console-helper.socket haseen-console.socket haseen-console-v6.socket haseen-console-recover.service haseen-console-helper.service haseen-console.service"
 assert_contains "removes the units and the sysusers file" "$OUTPUT" \
-    "DRYRUN: sudo rm -f /etc/systemd/system/haseen-console-helper.socket /etc/systemd/system/haseen-console-helper.service /etc/systemd/system/haseen-console.socket /etc/systemd/system/haseen-console-v6.socket /etc/systemd/system/haseen-console.service /etc/systemd/system/haseen-console-recover.service /etc/sysusers.d/haseen-console.conf"
+    "DRYRUN: sudo rm -f /etc/systemd/system/haseen-console-helper.socket /etc/systemd/system/haseen-console-helper.service /etc/systemd/system/haseen-console.socket /etc/systemd/system/haseen-console-v6.socket /etc/systemd/system/haseen-console.service /etc/systemd/system/haseen-console-recover.service /etc/systemd/system/haseen-console-pangolin.socket /etc/systemd/system/haseen-console-newt.service /etc/sysusers.d/haseen-console.conf /etc/systemd/system/service.d/10-haseen-console-env.conf /var/lib/haseen-console-connector/newt"
 assert_not_contains "and keeps the audit log" "$OUTPUT" "rm -rf"
 assert_contains "saying so" "$OUTPUT" "/var/lib/haseen-console (audit log)"
 
@@ -432,7 +437,7 @@ assert_eq "and no capability that would make it work" "CapabilityBoundingSet=CAP
     "$(grep '^CapabilityBoundingSet=' <<<"$helper_unit")"
 assert_not_contains "the helper has no User= (root)" "$helper_unit" "User="
 assert_eq "it writes its own directory, SSH's drop-ins, Samba's folder and the variables' files, nothing else" \
-    $'ReadWritePaths=/etc/haseen/console\nReadWritePaths=-/etc/ssh/sshd_config.d\nReadWritePaths=-/etc/samba\nReadWritePaths=-/etc/profile.d -/etc/environment.d -/etc/environment -/etc/xdg/uwsm/env-hyprland.d\nReadWritePaths=-/etc/cpa -/etc/claude-code/managed-settings.d' "$(grep '^ReadWritePaths=' <<<"$helper_unit")"
+    $'ReadWritePaths=/etc/haseen/console\nReadWritePaths=-/etc/ssh/sshd_config.d\nReadWritePaths=-/etc/samba\nReadWritePaths=-/etc/profile.d -/etc/environment.d -/etc/environment -/etc/xdg/uwsm/env-hyprland.d\nReadWritePaths=-/etc/cpa -/etc/claude-code/managed-settings.d\nReadWritePaths=-/etc/systemd/system/haseen-console.service.d -/var/lib/haseen-console-connector' "$(grep '^ReadWritePaths=' <<<"$helper_unit")"
 assert_contains "it reads home only to show key fingerprints" "$helper_unit" $'\n'"ProtectHome=read-only"$'\n'
 assert_not_contains "and never writes it" "$helper_unit" "ProtectHome=no"
 for line in "User=haseen-console" "IPAddressAllow=localhost" "IPAddressDeny=any" "CapabilityBoundingSet=" \
@@ -538,8 +543,8 @@ VERSION="$(cat "$HASEEN_PATH/VERSION")"
 capture env HASEEN_VERSION="$VERSION" cargo test --locked --quiet --manifest-path "$CRATE/Cargo.toml"
 assert_status "cargo test --locked passes" 0 "$STATUS"
 assert_not_contains "no failed Rust test" "$OUTPUT" "FAILED"
-assert_contains "the unit tests ran" "$OUTPUT" "test result: ok. 90 passed; 0 failed"
-assert_contains "the binaries' tests ran" "$OUTPUT" "test result: ok. 20 passed; 0 failed"
+assert_contains "the unit tests ran" "$OUTPUT" "test result: ok. 95 passed; 0 failed"
+assert_contains "the binaries' tests ran" "$OUTPUT" "test result: ok. 21 passed; 0 failed"
 if cargo clippy --version >/dev/null 2>&1; then
     capture cargo clippy --locked --quiet --all-targets --manifest-path "$CRATE/Cargo.toml" -- -D warnings
     assert_status "clippy finds nothing" 0 "$STATUS"
@@ -561,4 +566,4 @@ assert_eq "and so does the helper" "$VERSION" "$("$SANDBOX/built/haseen-console-
 assert_eq "the helper's SSH drop-in is haseen setup sshd's" \
     "$(source "$HASEEN_PATH/lib/sshd.sh" && sshd_dropin_text)" "$("$SANDBOX/built/haseen-console-helper" --sshd-dropin)"
 crate_files() { (cd "$CRATE" && find . -maxdepth 1 -not -name . -not -name target | LC_ALL=C sort | paste -sd" "); }
-assert_eq "no build output in the tracked crate" "./Cargo.lock ./Cargo.toml ./src ./static ./tests" "$(crate_files)"
+assert_eq "no build output in the tracked crate" "./Cargo.lock ./Cargo.toml ./newt-release.txt ./src ./static ./tests" "$(crate_files)"

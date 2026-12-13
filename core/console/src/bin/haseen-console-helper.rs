@@ -12,12 +12,13 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 const USAGE: &str = "usage: haseen-console-helper [--allow-user NAME]... [--allow-uid UID]... \
-[--claimer-uid UID]... [--state-dir DIR] [--config-dir DIR] [--socket PATH] [--root DIR --bin-dir DIR] \
+[--claimer-uid UID]... [--newt-pin SHA256] [--state-dir DIR] [--config-dir DIR] [--socket PATH] [--root DIR --bin-dir DIR] \
 | --undo ID [--state-dir DIR] | --recover [--state-dir DIR] | --version";
 
 fn main() -> ExitCode {
     let mut allowed = Vec::new();
     let mut claimers = vec![0];
+    let mut newt_pin: Option<String> = None;
     let mut state_dir = PathBuf::from("/var/lib/haseen-console");
     let mut config_dir = PathBuf::from("/etc/haseen/console");
     let mut socket: Option<PathBuf> = None;
@@ -59,6 +60,8 @@ fn main() -> ExitCode {
                     .map(|u| claimers.push(u))
                     .map_err(|_| format!("--claimer-uid {u}: not a uid"))
             }),
+            // Tests only, as above: the SHA-256 a stand-in newt has.
+            "--newt-pin" => value("--newt-pin").map(|v| newt_pin = Some(v)),
             "--state-dir" => value("--state-dir").map(|v| state_dir = v.into()),
             "--config-dir" => value("--config-dir").map(|v| config_dir = v.into()),
             "--socket" => value("--socket").map(|v| socket = Some(v.into())),
@@ -130,6 +133,7 @@ fn main() -> ExitCode {
     }
     let mut helper = Helper::new(allowed, state_dir, config_dir);
     helper.claimer_uids = claimers;
+    helper.newt_pin = newt_pin;
     helper.sys.root = root;
     helper.sys.bin = bin;
     let helper = std::sync::Arc::new(helper);

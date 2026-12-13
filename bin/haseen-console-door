@@ -5,14 +5,13 @@
 # Plan 275, parts 3 and 4. Without a door, lists the doors. A door is a
 # socket unit and a drop-in for haseen-console.service that gives the web half
 # the socket and the door's settings; the console listens on loopback only
-# until one is opened.
+# until one is opened. The Pangolin door is opened and closed by the console's
+# helper, as the Overview does it (plan 289): this command asks it.
 set -Eeuo pipefail
 # shellcheck source=../share/haseen/lib/common.sh
 source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
 # shellcheck source=../share/haseen/lib/console.sh
 source "$HASEEN_PATH/lib/console.sh"
-# shellcheck source=../share/haseen/lib/packages.sh
-source "$HASEEN_PATH/lib/packages.sh"
 
 usage() {
     cat <<USAGE
@@ -34,15 +33,20 @@ pangolin   The console at https://NAME through a private Pangolin resource
            your Pangolin user id; CIDR, if given, your organization's overlay
            range. A passkey is always asked for.
 
-           --connector also installs newt, Pangolin's site connector, as
-           this machine's own system service (plan 280): URL is your Pangolin
-           server, ID and the secret (asked for, or one line on standard
-           input; never an argument) are a site made for this machine in
-           Pangolin, and EMAIL the Pangolin user the private resource is
-           granted to. newt keeps the resource in Pangolin from then on.
+           --connector also runs newt, Pangolin's site connector, as this
+           machine's own system service (plans 280 and 289): the console
+           downloads newt's release and checks it against the SHA-256 haseen
+           pins. URL is your Pangolin server, ID and the secret (asked for,
+           or one line on standard input; never an argument) are a site made
+           for this machine in Pangolin, and EMAIL the Pangolin user the
+           private resource is granted to. newt keeps the resource in
+           Pangolin from then on.
 
-Either way, add a passkey at the new address with a code from
-'sudo haseen console claim'. --off closes the door.
+           The console's Overview opens and closes the same door.
+
+Opening the Pangolin door prints a code that adds a passkey at the new
+address; for the Tailscale door, make one with 'sudo haseen console claim
+--door tailscale'. --off closes the door.
 USAGE
 }
 
@@ -171,27 +175,41 @@ if [[ $door == tailscale ]]; then
     exit 0
 fi
 
-# pangolin
+# pangolin: the helper opens and closes it (plan 289), as the Overview does;
+# the checks below say early what it would refuse.
+[[ -x $CONSOLE_BIN ]] || die "the console is not built: run tools/build-sidecar.sh, then install.sh"
+in_sysroot || console_trusted_binary "$CONSOLE_BIN" ||
+    die "$CONSOLE_BIN is not owned by root at every level; use haseen's installed tree"
 if $off; then
-    # haseen's own connector goes first, door open or not: with newt
-    # stopped, no tunnel reaches the port, so freeing it gives nobody the
-    # console's name (plan 280's review, finding 11).
-    if console_newt_installed; then
-        console_newt_remove
-        info "the Pangolin connector is removed; delete its site in Pangolin too"
-    elif console_door_open pangolin; then
+    resource_removed=false
+    if ! console_newt_installed && console_door_open pangolin; then
         # Someone else's connector: its resource first, or another local
         # user could take the freed port and stand in for the console at
         # its name (doors review).
         warn "remove the Pangolin resource for this console first: closing frees $CONSOLE_PG_LISTEN"
-        confirm "Is the Pangolin resource removed?" || exit 1
-    fi
-    console_door_open pangolin || {
+        if $DRY_RUN; then
+            info "would ask: Is the Pangolin resource removed?"
+        else
+            confirm "Is the Pangolin resource removed?" || exit 1
+        fi
+        resource_removed=true
+    elif ! console_newt_installed; then
         info "the Pangolin door is not open"
         exit 0
-    }
-    console_door_remove pangolin
-    info "the Pangolin door is closed"
+    fi
+    if $DRY_RUN; then
+        printf '{"resource_removed":%s}\n' "$resource_removed" |
+            run_root "$CONSOLE_BIN" call --wait 120 door.pangolin.close -
+        exit 0
+    fi
+    printf '{"resource_removed":%s}\n' "$resource_removed" |
+        run_root "$CONSOLE_BIN" call --wait 120 door.pangolin.close - >/dev/null ||
+        die "the console's helper did not close the door"
+    if $resource_removed; then
+        info "the Pangolin door is closed"
+    else
+        info "the Pangolin door and its connector are closed; delete its site in Pangolin too"
+    fi
     exit 0
 fi
 name="${name,,}"
@@ -200,9 +218,8 @@ valid_token "$user_id" || die "--user-id ${user_id@Q} is not a plain id (Pangoli
 if [[ -n $overlay ]]; then
     [[ $overlay =~ ^[0-9a-fA-F.:]+/[0-9]{1,3}$ ]] || die "--overlay ${overlay@Q} is not ADDRESS/BITS"
 fi
+secret=""
 if $connector; then
-    # Checked before anything changes: each goes into a file systemd or
-    # newt reads.
     [[ $endpoint =~ ^https://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[1-9][0-9]{0,4})?/?$ ]] ||
         die "--endpoint ${endpoint@Q}: give your Pangolin server's address, https://pangolin.example.org"
     [[ $site_id =~ ^[A-Za-z0-9]{1,64}$ ]] ||
@@ -218,49 +235,45 @@ if $connector; then
     [[ $secret =~ ^[A-Za-z0-9]{8,128}$ ]] ||
         die "that is not a site secret: give the one Pangolin showed when the site was made"
 fi
-settings=("HASEEN_CONSOLE_PANGOLIN_HOST=$name" "HASEEN_CONSOLE_PANGOLIN_USER_ID=$user_id")
-[[ -z $overlay ]] || settings+=("HASEEN_CONSOLE_PANGOLIN_OVERLAY=$overlay")
-console_door_write pangolin "${settings[@]}"
-info "the Pangolin door is listening on $CONSOLE_PG_LISTEN for https://$name"
+# The request goes to the helper on standard input, the secret with it:
+# jq reads it from its own input, never from an argument.
+request="$(printf '%s\n' "$secret" | jq -Rnc \
+    --arg name "$name" --arg user_id "$user_id" --arg overlay "$overlay" \
+    --arg endpoint "${endpoint%/}" --arg site_id "$site_id" --arg grant "$grant" \
+    --argjson connector "$connector" '
+    {name: $name, user_id: $user_id}
+    + (if $overlay == "" then {} else {overlay: $overlay} end)
+    + (if $connector then {connector: {endpoint: $endpoint, site_id: $site_id, secret: input, grant: $grant}} else {} end)')"
+if $DRY_RUN; then
+    $connector && run_root "$CONSOLE_BIN" call door.newt.fetch
+    printf 'DRYRUN: ask the console helper door.pangolin.open (on standard input):\n'
+    jq -c 'if .connector then .connector.secret = "(withheld)" else . end' <<<"$request" | sed 's/^/    | /'
+    printf '%s\n' "$request" | run_root "$CONSOLE_BIN" call --wait 360 door.pangolin.open -
+    exit 0
+fi
+# newt downloads in a unit of its own (plan 289): start it, then wait for it.
+if $connector; then
+    started="$(run_root "$CONSOLE_BIN" call door.newt.fetch)" || die "newt's download did not start"
+    if ! jq -e '.ready' <<<"$started" >/dev/null; then
+        info "downloading newt $(jq -r '.version // ""' <<<"$started")"
+        for ((waited = 0; waited < 360; waited += 2)); do
+            sleep 2
+            st="$(run_root "$CONSOLE_BIN" call door.status)" || break
+            jq -e '.pangolin.newt | .current or (.fetching | not)' <<<"$st" >/dev/null && break
+        done
+    fi
+fi
+out="$(printf '%s\n' "$request" | run_root "$CONSOLE_BIN" call --wait 360 door.pangolin.open -)" ||
+    die "the console's helper did not open the door (haseen console status says what is missing)"
+unset request secret
+info "$(jq -r '.summary // "the Pangolin door is open"' <<<"$out")"
 if ! $connector; then
     info "In Pangolin, make a private HTTPS resource $name for your user only, with"
     info "the target http://$CONSOLE_PG_LISTEN on this machine's site, or run this"
-    info "again with --connector to have haseen install newt and keep the resource."
-    info "Then run 'sudo haseen console claim' and add a passkey at https://$name."
-    exit 0
+    info "again with --connector to have the console run newt and keep the resource."
 fi
-
-# The connector (plan 280): newt from the AUR, the last resort, since no
-# repository carries it; trusted as the console's own binaries are.
-have newt || pkg_install_aur "$CONSOLE_NEWT_PACKAGE"
-newt_bin="$(command -v newt || true)"
-if [[ -z $newt_bin ]]; then
-    $DRY_RUN || die "newt is not installed ($CONSOLE_NEWT_PACKAGE)"
-    newt_bin=/usr/bin/newt
-fi
-if ! in_sysroot && ! $DRY_RUN; then
-    console_trusted_binary "$newt_bin" || die "$newt_bin is not owned by root at every level"
-fi
-console_path_ok "$newt_bin" || die "$newt_bin cannot go into a systemd unit"
-host="$(uname -n)"
-host="${host%%.*}"
-host="${host,,}"
-[[ $host =~ ^[a-z0-9-]{1,63}$ ]] || host=machine
-# The secret file is made 0600 before anything is written to it.
-run_root install -D -m 0600 /dev/null "$CONSOLE_NEWT_ENV"
-if $DRY_RUN; then
-    printf 'NEWT_ID=%s\nNEWT_SECRET=(withheld)\nPANGOLIN_ENDPOINT=%s\n' "$site_id" "${endpoint%/}" |
-        write_root_file "$CONSOLE_NEWT_ENV" 0600
+if jq -e '.code' <<<"$out" >/dev/null; then
+    console_claim_report "$out" "https://$name" || true
 else
-    printf 'NEWT_ID=%s\nNEWT_SECRET=%s\nPANGOLIN_ENDPOINT=%s\n' "$site_id" "$secret" "${endpoint%/}" |
-        write_root_file "$CONSOLE_NEWT_ENV" 0600
+    info "Then run 'sudo haseen console claim --door pangolin' and add a passkey at https://$name."
 fi
-console_newt_blueprint "$name" "$grant" "$host" | write_root_file "$CONSOLE_NEWT_BLUEPRINT" 0600
-console_render_newt "$newt_bin" | write_root_file "$CONSOLE_UNIT_DIR/$CONSOLE_NEWT_UNIT" 0644
-run_root systemctl daemon-reload
-run_root systemctl enable "$CONSOLE_NEWT_UNIT"
-# A connector already running reads its new credentials and blueprint.
-run_root systemctl restart "$CONSOLE_NEWT_UNIT"
-info "newt connects this machine to ${endpoint%/} as site $site_id and keeps the"
-info "private resource $name for $grant (journalctl -u $CONSOLE_NEWT_UNIT)."
-info "Then run 'sudo haseen console claim' and add a passkey at https://$name."

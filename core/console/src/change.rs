@@ -87,6 +87,17 @@ pub fn run_with_input(
     args: &[&str],
     input: Option<&[u8]>,
 ) -> io::Result<Output> {
+    run_within(sys, tool, args, input, Duration::from_secs(30))
+}
+
+/// The same, allowed `limit` instead of 30 s: a download (plan 289).
+pub fn run_within(
+    sys: &Sys,
+    tool: &str,
+    args: &[&str],
+    input: Option<&[u8]>,
+    limit: Duration,
+) -> io::Result<Output> {
     let mut child = Command::new(sys.tool(tool))
         .args(args)
         .env_clear()
@@ -134,7 +145,7 @@ pub fn run_with_input(
         }
         out
     });
-    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    let deadline = std::time::Instant::now() + limit;
     loop {
         if let Some(status) = child.try_wait()? {
             if let Some(w) = writer {
@@ -155,7 +166,7 @@ pub fn run_with_input(
             // Its pipes are closed now; the threads end on their own.
             return Err(io::Error::new(
                 io::ErrorKind::TimedOut,
-                format!("{tool} took longer than 30 s"),
+                format!("{tool} took longer than {} s", limit.as_secs()),
             ));
         }
         std::thread::sleep(Duration::from_millis(20));

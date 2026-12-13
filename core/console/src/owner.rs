@@ -325,6 +325,15 @@ impl Store {
         Ok((format_code(&code), mode, pending.expires))
     }
 
+    /// A reset code is waiting, unused and unexpired: a code for a door
+    /// must not replace it (plan 289 review, finding 3).
+    pub fn reset_waiting(&self, now: u64) -> bool {
+        matches!(
+            read_json::<PendingCode>(&self.claim_path()),
+            Ok(Some(p)) if p.mode == CodeMode::Reset && now < p.expires
+        )
+    }
+
     /// Checks a typed code without using it up. Wrong, expired and absent
     /// are one answer, `CODE_REFUSED`.
     /// A code made for another door reads the same as a wrong one.
@@ -578,6 +587,9 @@ mod tests {
 
         let (code, mode, _) = s.begin(true, Door::Loopback, 3000).unwrap();
         assert_eq!(mode, CodeMode::Reset);
+        // A reset code waiting is seen, until it expires (plan 289).
+        assert!(s.reset_waiting(3000));
+        assert!(!s.reset_waiting(3000 + CODE_LIFETIME));
         assert_eq!(
             s.enroll(&code, Door::Loopback, &passkey(3), "New phone", None, 3001),
             Ok(CodeMode::Reset)

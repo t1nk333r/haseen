@@ -381,6 +381,45 @@
         toast(explain(e), "no");
       }
     },
+    // --- The Pangolin door (plan 289) ---------------------------------------------
+    async "door-code"(btn) {
+      try {
+        const r = await busy(btn, () => write("/api/door/code", { door: btn.dataset.door }));
+        doorResult(r, false);
+      } catch (e) {
+        toast(explain(e), "no");
+      }
+    },
+    async "newt-update"(btn) {
+      try {
+        const r = await busy(btn, async () => {
+          await newtReady((t) => toast(t));
+          return write("/api/door/newt/update", {});
+        });
+        toast(r.summary || "newt is the pinned version.");
+        setTimeout(() => location.reload(), 1500);
+      } catch (e) {
+        toast(explain(e), "no");
+      }
+    },
+    async "door-close"(btn) {
+      const ours = btn.dataset.ours === "true";
+      let resource_removed = false;
+      if (ours) {
+        if (!confirm("Close the Pangolin door? newt stops and its credentials are removed, and the console restarts, which signs you out here.")) return;
+      } else {
+        if (!confirm("Is the console's resource removed in Pangolin? Closing frees its port, which another user here could then take.")) return;
+        resource_removed = true;
+      }
+      try {
+        const r = await busy(btn, () => write("/api/door/pangolin/close", { resource_removed }));
+        toast(r.summary || "The door is closed.");
+        // The console restarts onto its doors two seconds after answering.
+        setTimeout(() => location.reload(), 4000);
+      } catch (e) {
+        toast(explain(e), "no");
+      }
+    },
     async "remove-passkey"(btn) {
       const label = btn.dataset.label || "this passkey";
       if (!confirm(`Remove “${label}”? It will no longer sign in.`)) return;
@@ -492,7 +531,110 @@
     if (form && (ev.target.name === "scope" || ev.target.name === "secret")) envScope(form);
   });
 
+  // newt's download runs on its own (plan 289 review, finding 1): start it,
+  // then ask until it is done. Resolves once newt is the pinned one, or the
+  // download ended and the next step can check it.
+  async function newtReady(note) {
+    const started = await write("/api/door/newt/fetch", {});
+    if (started.ready) return;
+    const until = Date.now() + 6 * 60 * 1000;
+    while (Date.now() < until) {
+      note?.("Downloading newt…");
+      await new Promise((r) => setTimeout(r, 2000));
+      const st = await post("/api/door/status", {});
+      const n = st.pangolin?.newt || {};
+      if (n.current || !n.fetching) return;
+    }
+    throw new Error("newt took longer than six minutes to download: try again.");
+  }
+
+  // What opening the door, or a new code, says: the address, and the code
+  // that adds a passkey there.
+  function doorResult(r, opened) {
+    const box = document.querySelector("[data-door-result]");
+    if (!box) return;
+    box.replaceChildren();
+    const line = (text) => {
+      const p = document.createElement("p");
+      p.textContent = text;
+      box.append(p);
+      return p;
+    };
+    if (opened) {
+      line(r.summary || "The Pangolin door is open.");
+      line("The console restarts in a moment and signs you out here: sign in again with your passkey.");
+    }
+    if (r.code) {
+      const minutes = r.expires ? Math.max(1, Math.round((r.expires * 1000 - Date.now()) / 60000)) : 10;
+      const p = line("");
+      p.append("On a device with the Pangolin client connected, open ");
+      const a = document.createElement("a");
+      a.href = r.url;
+      a.textContent = r.url;
+      p.append(a, `, choose "New device, or lost your passkey?", and type this code within ${minutes} minutes:`);
+      const code = line(r.code);
+      code.className = "code-big";
+      const copy = document.createElement("button");
+      copy.type = "button";
+      copy.className = "btn small";
+      copy.dataset.copy = r.code;
+      copy.textContent = "Copy the code";
+      box.append(copy);
+    } else if (opened) {
+      line("This machine has no owner to add a passkey for: claim it first with sudo haseen console claim.");
+    }
+    box.hidden = false;
+    box.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
   const forms = {
+    async door(form) {
+      const el = form.elements;
+      const value = (n) => el[n].value.trim();
+      const body = {
+        name: value("name").toLowerCase(),
+        endpoint: value("endpoint").toLowerCase().replace(/\/+$/, ""),
+        site_id: value("site_id"),
+        secret: value("secret"),
+        grant: value("grant"),
+        user_id: value("user_id"),
+      };
+      if (!/^[a-z0-9]([a-z0-9.-]*[a-z0-9])?$/.test(body.name) || !body.name.includes(".")) {
+        return showError(form, "The address is a full name, as console-luna.example.org.");
+      }
+      if (!/^https:\/\/[a-z0-9.-]+(:[0-9]+)?$/i.test(body.endpoint)) {
+        return showError(form, "The Pangolin server is its address, as https://pangolin.example.org.");
+      }
+      if (!/^[A-Za-z0-9]{1,64}$/.test(body.site_id) || !/^[A-Za-z0-9]{8,128}$/.test(body.secret)) {
+        return showError(form, "Copy the site's ID and secret exactly as Pangolin showed them.");
+      }
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(body.grant) || !body.user_id) {
+        return showError(form, "Give your Pangolin user's email and ID.");
+      }
+      showError(form, "");
+      const button = form.querySelector("button[type=submit]");
+      const status = form.querySelector("[data-door-status]");
+      const note = (text) => {
+        if (status) {
+          status.textContent = text;
+          status.hidden = !text;
+        }
+      };
+      try {
+        const r = await busy(button, async () => {
+          await newtReady(note);
+          note("Opening the door. Confirm with your passkey if it asks.");
+          return write("/api/door/pangolin/open", body);
+        });
+        note("");
+        el.secret.value = "";
+        form.closest("details")?.removeAttribute("open");
+        doorResult(r, true);
+      } catch (e) {
+        note("");
+        showError(form, explain(e));
+      }
+    },
     async cpa(form) {
       const base_url = form.elements.base_url.value.trim().replace(/\/+$/, "");
       const key = form.elements.key.value.trim();

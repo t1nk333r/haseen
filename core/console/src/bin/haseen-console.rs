@@ -53,7 +53,7 @@ use std::time::{Duration, Instant};
 use tokio::net::{TcpListener, UnixListener};
 use tokio::sync::Semaphore;
 
-const USAGE: &str = "usage: haseen-console [--listen 127.0.0.1:PORT] [--tailscale-socket PATH] [--pangolin-listen 127.0.0.1:PORT] [--tailscale-peer-uid UID] [--helper SOCKET] | call VERB [JSON] [--helper SOCKET] | --version";
+const USAGE: &str = "usage: haseen-console [--listen 127.0.0.1:PORT] [--tailscale-socket PATH] [--pangolin-listen 127.0.0.1:PORT] [--tailscale-peer-uid UID] [--helper SOCKET] | call VERB [JSON | -] [--helper SOCKET] [--wait SECONDS] | --version";
 /// Open connections at once, all doors together; more wait for a slot.
 const MAX_CONNECTIONS: usize = 64;
 /// The longest a connection stays open, keep-alive included, so idle ones
@@ -297,6 +297,7 @@ fn start(
 /// JSON; a refusal goes to stderr with status 1.
 fn call(args: Vec<String>) -> ExitCode {
     let mut helper = PathBuf::from(DEFAULT_HELPER);
+    let mut wait = Duration::from_secs(5);
     let mut rest = Vec::new();
     let mut it = args.into_iter();
     while let Some(a) = it.next() {
@@ -308,8 +309,34 @@ fn call(args: Vec<String>) -> ExitCode {
                     return ExitCode::from(2);
                 }
             }
+        } else if a == "--wait" {
+            // A verb that downloads or restarts takes longer (plan 289).
+            match it.next().and_then(|s| s.parse::<u64>().ok()) {
+                Some(s) if (1..=600).contains(&s) => wait = Duration::from_secs(s),
+                _ => {
+                    eprintln!("haseen-console: --wait needs 1 to 600 seconds");
+                    return ExitCode::from(2);
+                }
+            }
         } else {
             rest.push(a);
+        }
+    }
+    // `-` reads the arguments from standard input: a secret never goes in
+    // an argument, which every user can read in /proc (plan 289).
+    if let [_, args] = rest.as_mut_slice() {
+        if args == "-" {
+            let mut input = String::new();
+            use std::io::Read;
+            if std::io::stdin()
+                .take(console::proto::MAX_REQUEST as u64)
+                .read_to_string(&mut input)
+                .is_err()
+            {
+                eprintln!("haseen-console: the arguments on standard input are not text");
+                return ExitCode::from(2);
+            }
+            *args = input;
         }
     }
     let (verb, args) = match rest.as_slice() {
@@ -326,7 +353,7 @@ fn call(args: Vec<String>) -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    match console::client::call(&helper, &verb, args) {
+    match console::client::call_within(&helper, &verb, args, wait) {
         Ok(v) => {
             println!("{v}");
             ExitCode::SUCCESS
@@ -497,7 +524,13 @@ fn with_cookie(mut res: Res, cookie: &str) -> Res {
 async fn helper(state: &State, verb: &'static str, args: Value) -> Result<Value, String> {
     let path = state.helper.clone();
     // A change waits for its commands; everything else answers at once.
-    let wait = if verb == "ssh.set" || verb.starts_with("change.") {
+    // The door's changes run several systemctl calls (plan 289); newt's
+    // download runs in a unit of its own and is only started here.
+    let wait = if verb == "ssh.set"
+        || verb.starts_with("change.")
+        || verb.starts_with("door.pangolin.")
+        || verb.starts_with("door.newt.")
+    {
         Duration::from_secs(120)
     } else if verb.starts_with("samba.") || verb.starts_with("env.") || verb.starts_with("cpa.") {
         // Samba's tools run in units of their own (plan 277); a variable
@@ -794,12 +827,14 @@ async fn page(req: &Request<Incoming>, path: &str, cx: &Ctx<'_>) -> Res {
         _ => {
             let audit = helper(cx.state, "audit.tail", json!({ "n": 20 })).await;
             let system = console::sys::system_info();
+            let doors = helper(cx.state, "door.status", json!({})).await.ok();
             html(ui::overview(
                 &frame,
                 status.as_ref().map_err(String::as_str),
                 &system,
                 &owner,
                 audit.as_ref().map_err(String::as_str),
+                doors.as_ref(),
             ))
         }
     }
@@ -935,6 +970,18 @@ async fn api_route(req: Request<Incoming>, path: &str, cx: &Ctx<'_>) -> Res {
         "/api/cpa/test" => cpa_write(cx, &call, "cpa.test", json!({})).await,
         "/api/env/set" => env_change(cx, call, true).await,
         "/api/env/remove" => env_change(cx, call, false).await,
+        "/api/door/pangolin/open" => door_open(cx, call).await,
+        "/api/door/pangolin/close" => door_close(cx, call).await,
+        "/api/door/code" => door_code(cx, call).await,
+        "/api/door/newt/fetch" => door_newt(cx, call, "door.newt.fetch").await,
+        "/api/door/newt/update" => door_newt(cx, call, "door.newt.update").await,
+        "/api/door/status" => match &call.session {
+            Some(_) => match helper(cx.state, "door.status", json!({})).await {
+                Ok(v) => api(200, v),
+                Err(why) => api_error(400, &why),
+            },
+            None => signed_out(),
+        },
         "/api/change/confirm" => change(cx, call, "change.confirm").await,
         "/api/change/revert" => change(cx, call, "change.revert").await,
         "/api/logout" => logout(cx, call).await,
@@ -1275,6 +1322,19 @@ fn writer(call: &Call) -> Result<(String, Session), Res> {
     Ok((t, s))
 }
 
+/// A writer whose passkey check is a minute old at most: what opens a
+/// network door or makes a passkey code for one (plan 289 review, finding
+/// 7). A session taken over would otherwise have five minutes to point the
+/// door at someone else's Pangolin and take a code for it.
+fn fresh_writer(call: &Call) -> Result<(String, Session), Res> {
+    let (t, s) = writer(call)?;
+    let left = s.stepped_up_until.saturating_duration_since(Instant::now());
+    if left + Duration::from_secs(60) < console::session::STEP_UP {
+        return Err(needs_step_up());
+    }
+    Ok((t, s))
+}
+
 async fn passkey_begin(cx: &Ctx<'_>, call: Call) -> Res {
     let (token, _) = match writer(&call) {
         Ok(w) => w,
@@ -1502,6 +1562,86 @@ async fn env_change(cx: &Ctx<'_>, call: Call, set: bool) -> Res {
     }
     let verb = if set { "env.set" } else { "env.remove" };
     match helper(cx.state, verb, args).await {
+        Ok(v) => api(200, v),
+        Err(why) => api_error(400, &why),
+    }
+}
+
+/// The Pangolin door from the Overview (plan 289): the site Pangolin made
+/// for this machine, and the console's name there. The helper checks every
+/// value again; the secret goes no further than its 0600 file.
+async fn door_open(cx: &Ctx<'_>, call: Call) -> Res {
+    if let Err(res) = fresh_writer(&call) {
+        return res;
+    }
+    let b = &call.body;
+    let mut args = json!({
+        "name": text(b, "name"),
+        "user_id": text(b, "user_id"),
+        "connector": {
+            "endpoint": text(b, "endpoint"),
+            "site_id": text(b, "site_id"),
+            "secret": text(b, "secret"),
+            "grant": text(b, "grant"),
+        },
+    });
+    if let Some(o) = b["overlay"].as_str().filter(|o| !o.is_empty()) {
+        args["overlay"] = o.into();
+    }
+    match helper(cx.state, "door.pangolin.open", args).await {
+        Ok(mut v) => {
+            if let Some(h) = v["host"].as_str() {
+                v["url"] = format!("https://{h}").into();
+            }
+            api(200, v)
+        }
+        Err(why) => api_error(400, &why),
+    }
+}
+
+async fn door_close(cx: &Ctx<'_>, call: Call) -> Res {
+    if let Err(res) = writer(&call) {
+        return res;
+    }
+    let args =
+        json!({ "resource_removed": call.body["resource_removed"].as_bool().unwrap_or(false) });
+    match helper(cx.state, "door.pangolin.close", args).await {
+        Ok(v) => api(200, v),
+        Err(why) => api_error(400, &why),
+    }
+}
+
+/// A code for adding a passkey at a network door that is open: what `sudo
+/// haseen console claim --door` gives, for an owner who checked their
+/// passkey here a moment ago.
+async fn door_code(cx: &Ctx<'_>, call: Call) -> Res {
+    if let Err(res) = fresh_writer(&call) {
+        return res;
+    }
+    let doors = open_doors(cx.state);
+    let (door, host) = match text(&call.body, "door") {
+        "pangolin" => ("pangolin", doors.pangolin),
+        "tailscale" => ("tailscale", doors.tailscale),
+        _ => return api_error(400, "door is pangolin or tailscale"),
+    };
+    let Some(host) = host else {
+        return api_error(400, "that door is not open");
+    };
+    match helper(cx.state, "claim.door", json!({ "door": door })).await {
+        Ok(mut v) => {
+            v["url"] = format!("https://{host}").into();
+            api(200, v)
+        }
+        Err(why) => api_error(400, &why),
+    }
+}
+
+/// newt's download, and a newer one put in place.
+async fn door_newt(cx: &Ctx<'_>, call: Call, verb: &'static str) -> Res {
+    if let Err(res) = writer(&call) {
+        return res;
+    }
+    match helper(cx.state, verb, json!({})).await {
         Ok(v) => api(200, v),
         Err(why) => api_error(400, &why),
     }
