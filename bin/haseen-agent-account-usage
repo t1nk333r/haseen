@@ -17,7 +17,7 @@ Usage: haseen agent account usage [--timer] [--dry-run]
 Asks Anthropic for the limits of every signed-in Claude account, each with
 its own sign-in, and writes the usage record the agents panel's usage
 section reads ($HASEEN_USER_STATE/agents/usage/claude.json, through
-omarchy-agent-usage-update). Run by hand it asks for fresh numbers.
+haseen-agent-usage-update). Run by hand it asks for fresh numbers.
 
   --timer   what $AGENT_USAGE_TIMER runs every 15 minutes: nothing
             unless Claude has two or more accounts and the agents panel's
@@ -58,4 +58,4 @@ if $timer; then
     usage_section_on || exit 0
     flags=(--limits-only)
 fi
-run "$HASEEN_PATH/omarchy/bin/omarchy-agent-usage-update" "${flags[@]}" claude
+run "$(dirname "$(readlink -f "$0")")/haseen-agent-usage-update" "${flags[@]}" claude

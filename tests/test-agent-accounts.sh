@@ -1,7 +1,8 @@
 # shellcheck shell=bash
 # haseen:covers bin/haseen-agent-account-* share/haseen/lib/agent-accounts.sh
 # haseen:covers share/haseen/omarchy/bin/omarchy-agent-account-* share/haseen/omarchy/commands.tsv
-# haseen:covers share/haseen/omarchy/bin/omarchy-{agent,default-agent,agent-usage-update}
+# haseen:covers share/haseen/omarchy/bin/omarchy-{agent,default-agent}
+# haseen:covers bin/haseen-agent-usage-update
 # haseen:covers bin/haseen-setup-default share/haseen/default/menu.jsonc
 # Run through tests/run.sh: it sources tests/lib.sh, whose sandbox moves HOME
 # off the live machine. Run directly, the fixtures land in the real ~/.config.
@@ -623,7 +624,7 @@ never_printed "the usage record" "$(cat "$SANDBOX/usage/claude.json")"
 mkdir -p "$SANDBOX/no-omarchy"
 capture env HASEEN_SYSROOT="$SANDBOX/no-omarchy" HASEEN_AGENT_USAGE_DIR="$SANDBOX/usage" "$OMA/omarchy-agent-usage-update" --dry-run
 assert_status "a bare run without Omarchy succeeds" 0 "$STATUS"
-assert_contains "it runs haseen's own collectors" "$OUTPUT" "omarchy-agent-usage-codex  > $SANDBOX/usage/codex.json"
+assert_contains "it runs haseen's own collectors" "$OUTPUT" "haseen-agent-usage-codex  > $SANDBOX/usage/codex.json"
 assert_not_contains "and none that needs Omarchy's copy" "$OUTPUT" "omarchy-agent-usage-copilot"
 assert_eq "six collectors in all" "6" "$(grep -c '^DRYRUN: ' <<<"$OUTPUT")"
 capture env HASEEN_SYSROOT="$SANDBOX/no-omarchy" HASEEN_AGENT_USAGE_DIR="$SANDBOX/usage" "$OMA/omarchy-agent-usage-update" copilot --dry-run
@@ -682,7 +683,8 @@ assert_eq "so does a remove that leaves two" "" "$(timer_calls)"
 
 # A live token whose numbers were just measured, and a lapsed one whose
 # refresh token is still good, each with its own cache. The fresh cache is
-# dated ahead, so the probe's reuse window cannot lapse on a slow runner.
+# stamped just before the collector runs: a stamp from the future proves
+# nothing to the reuse window, and a probe would leave the machine.
 now_ms=$(($(date +%s) * 1000))
 future_ms=$((now_ms + 86400000))
 LIMITS="$XDG_CACHE_HOME/haseen/agent-usage"
@@ -692,7 +694,7 @@ printf '{"claudeAiOauth":{"accessToken":"%s","refreshToken":"%s","expiresAt":%s,
 printf '{"claudeAiOauth":{"accessToken":"%s","refreshToken":"%s","expiresAt":1,"refreshTokenExpiresAt":%s}}\n' \
     "$FAKE_TOKEN" "$FAKE_TOKEN" "$future_ms" >"$STATE/claude/work/.credentials.json"
 printf '{"fetchedAtMs":%s,"limits":[{"label":"Session","title":"Session","percent":0.42,"resetsAt":""}]}\n' \
-    "$((now_ms + 600000))" >"$LIMITS/claude-limits-uuid-main.json"
+    "$(($(date +%s) * 1000))" >"$LIMITS/claude-limits-uuid-main.json"
 printf '{"fetchedAtMs":1700000000000,"limits":[{"label":"Week","title":"Week","percent":0.5,"resetsAt":""}]}\n' \
     >"$LIMITS/claude-limits-uuid-work.json"
 haseen agent account use claude work >/dev/null
@@ -716,8 +718,9 @@ assert_eq "no shared cache stands in for an account" "no" "$([[ -e $LIMITS/claud
 
 # haseen agent account usage: by hand it asks for fresh numbers; the timer's
 # run asks only while there is a second account and the panel shows usage.
+BIN="$(cd "$HASEEN_PATH/../../bin" && pwd)"
 capture haseen agent account usage --dry-run
-assert_eq "a run by hand forces fresh numbers" "DRYRUN: $OMA/omarchy-agent-usage-update --force claude" "$OUTPUT"
+assert_eq "a run by hand forces fresh numbers" "DRYRUN: $BIN/haseen-agent-usage-update --force claude" "$OUTPUT"
 capture haseen agent account usage --timer --dry-run
 assert_status "the timer's run with the usage section off" 0 "$STATUS"
 assert_eq "asks nobody" "" "$OUTPUT"
@@ -725,7 +728,7 @@ mkdir -p "$XDG_CONFIG_HOME/haseen"
 printf '{"plugins":{"haseen.agents":{"settings":{"usage":true}}}}\n' >"$XDG_CONFIG_HOME/haseen/shell.json"
 capture haseen agent account usage --timer --dry-run
 assert_eq "with it on, the timer's run reuses recent numbers" \
-    "DRYRUN: $OMA/omarchy-agent-usage-update --limits-only claude" "$OUTPUT"
+    "DRYRUN: $BIN/haseen-agent-usage-update --limits-only claude" "$OUTPUT"
 capture haseen agent account usage --help
 assert_status "usage --help" 0 "$STATUS"
 assert_contains "names the timer" "$OUTPUT" "haseen-agent-usage.timer"

@@ -3,7 +3,7 @@
 # haseen:covers share/haseen/shell/lib/plugin.sh share/haseen/shell/plugin.schema.json
 # haseen:covers share/haseen/shell/plugins/haseen.{agents,background,imagepicker}/**
 # haseen:covers tests/fixtures/agents/** share/haseen/shell/plugins/*/manifest.json
-# haseen:covers share/haseen/libexec/agent-usage-*
+# haseen:covers bin/haseen-agent-usage-*
 # Run through tests/run.sh: it sources tests/lib.sh, whose sandbox moves HOME
 # off the live machine. Run directly, the fixtures land in the real ~/.config.
 [[ -v TESTS_RUN ]] || { echo "run it as: tests/run.sh ${BASH_SOURCE[0]}" >&2; return 2 2>/dev/null || exit 2; }
@@ -175,8 +175,12 @@ assert_contains "usage records are read as files, in haseen's state" "$ag" 'Path
 # lists every record; the ones haseen ships keep their place first.
 assert_contains "the panel lists every record in the usage directory" "$ag" "model: root.usageRecords"
 usage_model="$(grep -F 'const USAGE_FIRST' "$PLUGINS/haseen.agents/Agents.js")"
-for collector in "$HASEEN_PATH"/libexec/agent-usage-*; do
-    assert_contains "the panel draws ${collector##*/agent-usage-}'s usage record first" "$usage_model" "\"${collector##*/agent-usage-}\""
+# haseen's collectors are its own commands since plan 287 (cpa sat in
+# share/haseen/libexec before); the updater is not one.
+for collector in "$HASEEN_PATH"/../../bin/haseen-agent-usage-*; do
+    agent="${collector##*/haseen-agent-usage-}"
+    [[ $agent == update ]] && continue
+    assert_contains "the panel draws $agent's usage record first" "$usage_model" "\"$agent\""
 done
 assert_eq "the panel never runs a usage collector" "" \
     "$(grep -nHE 'agent-usage|omarchy-' "$PLUGINS/haseen.agents"/*.qml | grep -vE '^[^:]+:[0-9]+:[[:space:]]*//' || true)"

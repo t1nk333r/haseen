@@ -57,12 +57,30 @@ assert_status "so are two" 2 "$STATUS"
 
 # A refresh is the updater with fresh limits and recent scans, writing where
 # an Omarchy agents panel on haseen reads ($XDG_STATE_HOME/haseen/agents/usage).
+BIN="$(cd "$HASEEN_PATH/../../bin" && pwd)"
 capture haseen agent usage refresh --dry-run
 assert_status "refresh, dry run" 0 "$STATUS"
-assert_eq "refresh runs the updater for limits" "DRYRUN: $OMA/omarchy-agent-usage-update --limits-only" "$OUTPUT"
+assert_eq "refresh runs the updater for limits" "DRYRUN: $BIN/haseen-agent-usage-update --limits-only" "$OUTPUT"
+capture haseen agent usage refresh codex kimi --dry-run
+assert_eq "refresh takes the agents to collect (plan 287)" \
+    "DRYRUN: $BIN/haseen-agent-usage-update --limits-only codex kimi" "$OUTPUT"
 capture "$OMA/omarchy-agent-usage-update" --limits-only --dry-run
 assert_contains "whose records land in haseen's usage directory" "$OUTPUT" \
-    "omarchy-agent-usage-claude --limits-only > $XDG_STATE_HOME/haseen/agents/usage/claude.json"
+    "haseen-agent-usage-claude --limits-only > $XDG_STATE_HOME/haseen/agents/usage/claude.json"
+assert_contains "the CLIProxyAPI collector is one of them" "$OUTPUT" \
+    "haseen-agent-usage-cpa --limits-only > $XDG_STATE_HOME/haseen/agents/usage/cpa.json"
+assert_not_contains "and runs once, not again under an Omarchy name" "$OUTPUT" "omarchy-agent-usage-claude"
+
+# Each agent's collector is a command of its own (plan 287): the router takes
+# the longest match, so `haseen agent usage codex` never reaches this one.
+for agent in claude codex cpa fireworks grok kimi; do
+    capture haseen agent usage "$agent" --dry-run
+    assert_status "haseen agent usage $agent, dry run" 0 "$STATUS"
+done
+capture haseen agent usage codex --dry-run
+assert_eq "it prints the record, not the timer's state" "DRYRUN: collect the codex usage record" "$OUTPUT"
+capture haseen agent usage --help
+assert_contains "the help names the per-agent commands" "$OUTPUT" "haseen agent usage AGENT"
 
 unit_dir="$HASEEN_PATH/systemd/user"
 assert_contains "the service runs a refresh" "$(cat "$unit_dir/haseen-agent-usage-refresh.service")" \

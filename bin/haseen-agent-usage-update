@@ -1,0 +1,157 @@
+#!/usr/bin/env bash
+# haseen:summary Collect every agent's usage record for the agents panel
+# haseen:args [--force] [--limits-only] [--except AGENT] [AGENT...] [--dry-run]
+# haseen:hidden
+# haseen-agent-usage-update — run every agent usage collector and write each
+# one's JSON record atomically to ~/.local/state/haseen/agents/usage/<agent>.json,
+# where an agents panel watches them. `haseen agent usage refresh` and the
+# timers run it; Omarchy's name, omarchy-agent-usage-update, is a shim to it
+# (plan 287). Adapted from Omarchy bin/omarchy-agent-usage-update@v4.6.1 (MIT,
+# Copyright (c) David Heinemeier Hansson): the collectors are haseen's own
+# commands (bin/haseen-agent-usage-<agent>), plus plan 204's passthrough
+# collectors in share/haseen/omarchy/bin where Omarchy is installed, and the
+# records go to haseen's state (HASEEN_AGENT_USAGE_DIR overrides it) instead of
+# ~/.local/state/omarchy; --dry-run lists what would run (plan 093). As in
+# 4.6.1, collectors take only spare CPU and disk time and run two at a time.
+# A collector with nothing to say (cpa before its exporter is configured, plan
+# 124) prints nothing and succeeds. With several Claude, Codex or Grok accounts
+# (plan 108), a record describes the active one: its collector reads that
+# account's home, and the record names it under "account". Claude's record
+# also lists every account's limits under "accounts" (plan 146). Omarchy's
+# account alert at the end of a run is not taken: haseen's
+# omarchy-agent-account-state has no alert verb.
+set -Eeuo pipefail
+# The passthrough collectors' helpers (omarchy_installed_copy) and
+# HASEEN_OMARCHY_DIR; this sources lib/common.sh.
+# shellcheck source=../share/haseen/omarchy/lib.sh
+source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/omarchy/lib.sh"
+# shellcheck source=../share/haseen/lib/agent-accounts.sh
+source "$HASEEN_PATH/lib/agent-accounts.sh"
+
+USAGE_DIR="${HASEEN_AGENT_USAGE_DIR:-$HASEEN_USER_STATE/agents/usage}"
+usage() {
+    cat <<EOF
+Usage: haseen agent usage update [--force] [--limits-only] [--except <agent>] [agent...] [--dry-run]
+
+Runs the usage collectors (claude, codex, cpa, fireworks, grok, kimi, and where
+Omarchy is installed the ones that run its own copy), two at a time, and writes
+each record to $USAGE_DIR/<agent>.json.
+Exits 1 when a collector failed. Collectors read local session files, ask the
+agent's own usage endpoint with your credentials, or (cpa) read CLIProxyAPI's
+management API.
+EOF
+}
+parse_common_flags "$@"
+set -- "${REST[@]}"
+flags=()
+only=()
+declare -A excluded=()
+while (($#)); do
+    case $1 in
+    --force | --limits-only) flags+=("$1") ;;
+    --except)
+        [[ -n ${2:-} ]] || {
+            usage >&2
+            exit 1
+        }
+        excluded[$2]=1
+        shift
+        ;;
+    *) only+=("$1") ;;
+    esac
+    shift
+done
+
+wanted() {
+    local agent=$1 candidate
+    [[ -n ${excluded[$agent]:-} ]] && return 1
+    ((${#only[@]} == 0)) && return 0
+    for candidate in "${only[@]}"; do
+        [[ $candidate == "$agent" ]] && return 0
+    done
+    return 1
+}
+
+collect() {
+    local collector=$1 agent=$2 record tmp home_env home account=""
+    local -a select=()
+    # Two collectors still compete with a foreground using every thread, so
+    # each takes only spare CPU and disk time (Omarchy 4.6.1).
+    chrt --idle -p 0 "$BASHPID" 2>/dev/null || true
+    ionice -c 3 -p "$BASHPID" 2>/dev/null || true
+    if acct_provider_ok "$agent" && account="$(acct_active_label "$agent")"; then
+        home_env="$(acct_home_env "$agent")"
+        home="$("$HASEEN_OMARCHY_DIR/bin/omarchy-agent-account-home" "$agent")"
+        [[ -z ${!home_env:-} && -n $home ]] && select=("$home_env=$home")
+    fi
+    local status=0
+    record="$(env "${select[@]}" "$collector" "${flags[@]}")" || status=$?
+    if ((status != 0)); then
+        echo "haseen-agent-usage-update: $agent collector failed" >&2
+        return 1
+    fi
+    # A collector with nothing to report (a backbone that is not configured on
+    # this machine, plan 124) prints nothing and succeeds: no record, and a
+    # record left from when it was configured goes away.
+    if [[ -z $record ]]; then
+        rm -f -- "$USAGE_DIR/$agent.json"
+        return 0
+    fi
+    if ! jq -e . >/dev/null 2>&1 <<<"$record"; then
+        echo "haseen-agent-usage-update: $agent collector failed" >&2
+        return 1
+    fi
+    [[ -z $account ]] || record="$(jq -c --argjson a "$account" '. + {account: $a}' <<<"$record")"
+    tmp="$(mktemp "$USAGE_DIR/.$agent.XXXXXX")"
+    printf '%s\n' "$record" >"$tmp"
+    mv -f -- "$tmp" "$USAGE_DIR/$agent.json"
+}
+
+$DRY_RUN || mkdir -p "$USAGE_DIR"
+
+# Collectors forced together read the stores they share (Codex rollouts, pi and
+# opencode sessions) once between them, by knowing when this refresh began
+# (collectors.py). EPOCHREALTIME uses the locale's decimal separator, a comma
+# in many.
+export HASEEN_AGENT_USAGE_REFRESH_AT=${EPOCHREALTIME/,/.}
+
+# Every collector re-scans local session stores, and all of them at once pin
+# every core for the whole scan, so they take turns, two at a time (4.6.1).
+max_jobs=2
+
+# haseen's own collectors first; then the Omarchy names that are not shims to
+# them, which are plan 204's passthrough collectors.
+declare -A seen=()
+pids=()
+for collector in "$HASEEN_BIN"/haseen-agent-usage-* "$HASEEN_OMARCHY_DIR"/bin/omarchy-agent-usage-*; do
+    [[ -x $collector ]] || continue
+    agent="${collector##*/}"
+    agent="${agent#haseen-agent-usage-}"
+    agent="${agent#omarchy-agent-usage-}"
+    [[ $agent == update || -n ${seen[$agent]:-} ]] && continue
+    seen[$agent]=1
+    wanted "$agent" || continue
+    # Plan 204's passthrough collectors only run Omarchy's own copy and refuse
+    # without it, so a run that names no agent leaves them out there (plan
+    # 235); named, one still runs and says why.
+    if ((${#only[@]} == 0)) && grep -q omarchy_passthrough_row "$collector" &&
+        ! omarchy_installed_copy "${collector##*/}" >/dev/null; then
+        continue
+    fi
+    if $DRY_RUN; then
+        echo "DRYRUN: $collector ${flags[*]} > $USAGE_DIR/$agent.json"
+        continue
+    fi
+    # wait -n only frees a slot; each status is read from its own pid below.
+    while (($(jobs -pr | wc -l) >= max_jobs)); do
+        wait -n || true
+    done
+    collect "$collector" "$agent" &
+    pids+=($!)
+done
+
+status=0
+for pid in "${pids[@]}"; do
+    wait "$pid" || status=1
+done
+exit "$status"
