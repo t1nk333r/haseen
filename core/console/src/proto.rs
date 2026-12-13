@@ -8,6 +8,7 @@
 
 use crate::env;
 use crate::owner::NewPasskey;
+use crate::pangolin;
 use crate::samba;
 use crate::ssh;
 use serde::Deserialize;
@@ -52,6 +53,10 @@ pub const VERBS: &[&str] = &[
     "cpa.set",
     "cpa.repair",
     "cpa.test",
+    "door.status",
+    "door.pangolin.open",
+    "door.pangolin.close",
+    "claim.door",
 ];
 
 /// Sign-in events the web half records. A fixed list: the audit log holds
@@ -194,6 +199,16 @@ pub enum Verb {
     },
     /// CPA's models, asked with the key.
     CpaTest,
+    DoorStatus,
+    DoorPangolinOpen(pangolin::Open),
+    DoorPangolinClose {
+        resource_removed: bool,
+    },
+    /// A code for adding a passkey at a network door, asked by a signed-in
+    /// owner with a fresh passkey check (plan 289).
+    ClaimDoor {
+        door: Door,
+    },
 }
 
 impl Verb {
@@ -227,6 +242,10 @@ impl Verb {
             Verb::CpaSet { .. } => "cpa.set",
             Verb::CpaRepair { .. } => "cpa.repair",
             Verb::CpaTest => "cpa.test",
+            Verb::DoorStatus => "door.status",
+            Verb::DoorPangolinOpen(_) => "door.pangolin.open",
+            Verb::DoorPangolinClose { .. } => "door.pangolin.close",
+            Verb::ClaimDoor { .. } => "claim.door",
             Verb::EnvChange(c) => {
                 if c.value.is_some() {
                     "env.set"
@@ -258,7 +277,8 @@ impl Verb {
             | Verb::SambaBrowse { .. }
             | Verb::EnvStatus
             | Verb::CpaStatus
-            | Verb::CpaTest => false,
+            | Verb::CpaTest
+            | Verb::DoorStatus => false,
             Verb::ClaimBegin { .. }
             | Verb::OwnerEnroll { .. }
             | Verb::PasskeyAdd { .. }
@@ -275,7 +295,10 @@ impl Verb {
             | Verb::SambaService { .. }
             | Verb::EnvChange(_)
             | Verb::CpaSet { .. }
-            | Verb::CpaRepair { .. } => true,
+            | Verb::CpaRepair { .. }
+            | Verb::DoorPangolinOpen(_)
+            | Verb::DoorPangolinClose { .. }
+            | Verb::ClaimDoor { .. } => true,
         }
     }
 
@@ -664,6 +687,59 @@ pub fn parse_request(line: &[u8]) -> Result<Verb, ProtoError> {
                 restart: a.restart,
             }))
         }
+        "door.status" => {
+            no_args("door.status", &args)?;
+            Ok(Verb::DoorStatus)
+        }
+        "door.pangolin.open" => {
+            const VERB: &str = "door.pangolin.open";
+            let a: pangolin::Open = typed(VERB, args)?;
+            let long = |v: &str, n: usize| v.len() > n;
+            let c = a.connector.as_ref();
+            if long(&a.name, 253)
+                || long(&a.user_id, 128)
+                || a.overlay.as_deref().is_some_and(|o| long(o, 64))
+                || c.is_some_and(|c| {
+                    long(&c.endpoint, 300)
+                        || long(&c.site_id, 64)
+                        || long(&c.secret, 128)
+                        || long(&c.grant, 254)
+                })
+            {
+                return Err(ProtoError::BadArgs {
+                    verb: VERB,
+                    why: "a value is too long",
+                });
+            }
+            Ok(Verb::DoorPangolinOpen(a))
+        }
+        "door.pangolin.close" => {
+            #[derive(Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct A {
+                #[serde(default)]
+                resource_removed: bool,
+            }
+            let a: A = typed("door.pangolin.close", args)?;
+            Ok(Verb::DoorPangolinClose {
+                resource_removed: a.resource_removed,
+            })
+        }
+        "claim.door" => {
+            #[derive(Deserialize)]
+            #[serde(deny_unknown_fields)]
+            struct A {
+                door: Door,
+            }
+            let a: A = typed("claim.door", args)?;
+            if a.door == Door::Loopback {
+                return Err(ProtoError::BadArgs {
+                    verb: "claim.door",
+                    why: "a code is for a network door: on this machine, add a passkey on the Security page",
+                });
+            }
+            Ok(Verb::ClaimDoor { door: a.door })
+        }
         other => Err(ProtoError::UnknownVerb(other.to_string())),
     }
 }
@@ -834,7 +910,7 @@ mod tests {
             let line = format!(r#"{{"verb":"{verb}","args":{args}}}"#);
             assert!(parse_request(line.as_bytes()).is_ok(), "{verb}");
         }
-        assert_eq!(VERBS.len(), 29);
+        assert_eq!(VERBS.len(), 33);
         for (verb, args) in [
             ("cpa.status", "{}"),
             ("cpa.test", "{}"),

@@ -610,6 +610,7 @@ pub fn overview(
     system: &Value,
     owner: &Value,
     audit: Result<&Value, &str>,
+    door_status: Option<&Value>,
 ) -> String {
     let u = |k: &str| system[k].as_u64();
     let stats = {
@@ -736,7 +737,7 @@ pub fn overview(
                 here(Door::Pangolin)
             ),
             if d.tailscale.is_none() && d.pangolin.is_none() {
-                "Network doors stay closed until the owner opens one on this machine: haseen console door."
+                "Network doors stay closed until the owner opens one: the Pangolin door below, or haseen console door."
             } else {
                 "Each door has its own passkeys: add one at each address you use."
             }
@@ -750,11 +751,13 @@ pub fn overview(
         }
         Err(why) => format!(r#"<p class="empty">{}</p>"#, escape(&why)),
     };
+    let pangolin = pangolin_card(f, door_status);
     let body = format!(
         r#"{stats}
 <div class="grid">
 <section class="card"><header class="card-head"><h2>{}This machine</h2></header>{machine}</section>
 <section class="card"><header class="card-head"><h2>{}Ways in</h2></header>{doors}</section>
+{pangolin}
 <section class="card wide"><header class="card-head"><h2>{}Recent activity</h2><a class="link" href="/activity">All activity</a></header>{recent}</section>
 </div>"#,
         icon("server"),
@@ -767,6 +770,111 @@ pub fn overview(
         "How this machine is doing, and who came in.",
         "",
         &body,
+    )
+}
+
+/// The Pangolin door from the Overview (plan 289): a form to open it while it
+/// is closed, and while it is open its address, its connector, a code for a
+/// passkey there and a way to close it. Nothing for a viewer who may not
+/// write, or when the helper cannot say.
+fn pangolin_card(f: &Frame, st: Option<&Value>) -> String {
+    let Some(st) = st else {
+        return String::new();
+    };
+    if f.read_only {
+        return String::new();
+    }
+    let p = &st["pangolin"];
+    let head = format!(
+        r#"<header class="card-head"><h2>{}The Pangolin door</h2></header>"#,
+        icon("door")
+    );
+    let result = r#"<div class="door-result" data-door-result hidden></div>"#;
+    if p["open"] == true {
+        let host = p["host"].as_str().unwrap_or("?");
+        let newt = &p["newt"];
+        let connector = if p["connector"] == true {
+            let state = if newt["active"] == true {
+                r#"<span class="pill ok">Running</span>"#
+            } else {
+                r#"<span class="pill warn-pill">Not running</span>"#
+            };
+            format!(
+                r#"<li class="door">{}<div><strong>newt {}</strong><span>site {} at {}</span></div>{state}</li>"#,
+                icon("server"),
+                escape(newt["version"].as_str().unwrap_or("")),
+                escape(p["site_id"].as_str().unwrap_or("?")),
+                escape(p["endpoint"].as_str().unwrap_or("?")),
+            )
+        } else {
+            format!(
+                r#"<li class="door">{}<div><strong>Your own connector</strong><span>a Pangolin site of yours sends the resource to {}</span></div></li>"#,
+                icon("server"),
+                escape(st["listen"].as_str().unwrap_or("127.0.0.1:8744")),
+            )
+        };
+        let ours = p["connector"] == true;
+        let here = f.site.door == crate::proto::Door::Pangolin;
+        let close_note = match (ours, here) {
+            (_, true) => "You came in through this door: closing it ends this visit.",
+            (true, false) => "Closing stops newt and removes its credentials; then delete the site in Pangolin.",
+            (false, false) => "Remove the console's resource in Pangolin before closing: the port it frees could be taken by another user here.",
+        };
+        return format!(
+            r#"<section class="card wide" id="pangolin-door">{head}
+<ul class="doors"><li class="door">{}<div><strong><a href="https://{h}">https://{h}</a></strong><span>a private resource; every visit asks for a passkey made there</span></div><span class="pill ok">Open</span></li>{connector}</ul>
+<div class="form-foot"><button class="btn primary" type="button" data-action="door-code" data-door="pangolin">{}<span>Add a passkey there</span></button><button class="btn danger-outline door-close" type="button" data-action="door-close" data-ours="{ours}">{}<span>Close the door</span></button></div>
+<p class="hint">{close_note}</p>
+{result}
+<p class="form-error" data-error role="alert" hidden></p>
+</section>"#,
+            icon("door"),
+            icon("key"),
+            icon("x"),
+            h = escape(host),
+        );
+    }
+    if st["ready"] != true {
+        return format!(
+            r#"<section class="card wide" id="pangolin-door">{head}<p class="empty">This machine's console was installed before the door could open from here. This makes what it needs:</p>{}</section>"#,
+            command("haseen layer apply console")
+        );
+    }
+    format!(
+        r#"<section class="card wide" id="pangolin-door">{head}
+<p class="muted">The console at a name of your own through Pangolin, for your Pangolin user alone. This machine runs newt, Pangolin's connector, which keeps the private resource in Pangolin.</p>
+<details class="disclosure">
+<summary>Open the Pangolin door</summary>
+<div class="disclosure-body">
+<ol class="door-steps">
+<li>In Pangolin, add a site of type <strong>Newt</strong> for this machine and keep its ID and secret.</li>
+<li>Fill in the form; the console downloads newt {v}, checks it against the SHA-256 haseen pins, and starts it.</li>
+<li>Open the new address on a device with the Pangolin client connected and add a passkey there with the code the console shows.</li>
+</ol>
+<form class="settings" data-form="door" autocomplete="off" novalidate>
+<div class="field-row">
+<label class="field"><span>Address</span><input name="name" autocomplete="off" spellcheck="false" placeholder="console-{host}.example.org" required></label>
+<label class="field"><span>Pangolin server</span><input name="endpoint" type="url" autocomplete="off" spellcheck="false" placeholder="https://pangolin.example.org" required></label>
+</div>
+<div class="field-row">
+<label class="field"><span>Site ID</span><input name="site_id" autocomplete="off" spellcheck="false" required></label>
+<label class="field"><span>Site secret</span><input name="secret" type="password" autocomplete="new-password" spellcheck="false" required></label>
+</div>
+<div class="field-row">
+<label class="field"><span>Your Pangolin email</span><input name="grant" type="email" autocomplete="off" spellcheck="false" required></label>
+<label class="field"><span>Your Pangolin user ID</span><input name="user_id" autocomplete="off" spellcheck="false" required></label>
+</div>
+<p class="hint">The address becomes a private resource granted to that email only. The user ID is on your user's page in Pangolin; the console checks it on every visit. The secret is kept in a file only root can read and is never shown again.</p>
+<div class="form-foot"><button class="btn primary" type="submit">{}<span>Open the door</span></button><span class="hint">The console restarts afterward and signs you out here.</span></div>
+<p class="form-error" data-error role="alert" hidden></p>
+</form>
+</div>
+</details>
+{result}
+</section>"#,
+        icon("check"),
+        v = escape(st["pangolin"]["newt"]["version"].as_str().unwrap_or("")),
+        host = escape(f.host),
     )
 }
 
@@ -1872,6 +1980,68 @@ mod tests {
     }
 
     #[test]
+    fn the_pangolin_door_opens_and_closes_from_the_overview() {
+        let s = site();
+        let mut f = Frame {
+            host: "luna",
+            site: &s,
+            read_only: false,
+            doors: Doors::default(),
+            pending: None,
+        };
+        let closed = json!({
+            "ready": true,
+            "listen": "127.0.0.1:8744",
+            "pangolin": { "open": false, "newt": { "version": "1.22.2" } },
+        });
+        let page = overview(
+            &f,
+            Err("x"),
+            &json!({}),
+            &json!({}),
+            Err("x"),
+            Some(&closed),
+        );
+        assert!(page.contains(r#"data-form="door""#));
+        assert!(page.contains(r#"name="secret" type="password""#));
+        assert!(page.contains("newt 1.22.2"));
+        assert!(
+            page.contains("console-luna.example.org"),
+            "the placeholder names this machine"
+        );
+        // Before the layer made its folders: the command that makes them.
+        let unready = json!({ "ready": false, "pangolin": { "open": false } });
+        let page = overview(
+            &f,
+            Err("x"),
+            &json!({}),
+            &json!({}),
+            Err("x"),
+            Some(&unready),
+        );
+        assert!(!page.contains(r#"data-form="door""#));
+        assert!(page.contains("haseen layer apply console"));
+        let open = json!({
+            "ready": true,
+            "listen": "127.0.0.1:8744",
+            "pangolin": {
+                "open": true, "host": "<h>.example.org", "connector": true,
+                "site_id": "abc", "endpoint": "https://p.example.org",
+                "newt": { "version": "1.22.2", "active": true },
+            },
+        });
+        let page = overview(&f, Err("x"), &json!({}), &json!({}), Err("x"), Some(&open));
+        assert!(!page.contains("<h>"), "escaped");
+        assert!(page.contains(r#"data-action="door-code""#));
+        assert!(page.contains(r#"data-action="door-close" data-ours="true""#));
+        assert!(page.contains("Running"));
+        // A viewer who may not write sees none of it.
+        f.read_only = true;
+        let page = overview(&f, Err("x"), &json!({}), &json!({}), Err("x"), Some(&open));
+        assert!(!page.contains("door-close") && !page.contains("The Pangolin door"));
+    }
+
+    #[test]
     fn the_load_and_disk_cards_say_what_they_measure() {
         let s = site();
         let f = Frame {
@@ -1887,7 +2057,7 @@ mod tests {
             "disk_total": 2_000_000_000_000_u64,
             "disk_free": 243_000_000_000_u64,
         });
-        let page = overview(&f, Err("x"), &system, &json!({}), Err("x"));
+        let page = overview(&f, Err("x"), &system, &json!({}), Err("x"), None);
         assert!(page.contains("of 16 cores · 1.30 over 15 min"));
         assert!(page.contains(r#"aria-label="9%""#), "the load's bar");
         assert!(page.contains("226 GiB free of 1.8 TiB on /"));
@@ -1898,6 +2068,7 @@ mod tests {
             &json!({ "load": [1.0, 2.0, 3.0] }),
             &json!({}),
             Err("x"),
+            None,
         );
         assert!(page.contains("2.00 · 3.00 (5, 15 min)"));
     }
@@ -1919,7 +2090,7 @@ mod tests {
             { "time": "<t>", "verb": "<script>", "ok": false, "error": "<e>" },
             { "time": "2026-12-12T00:00:00Z", "verb": "session.login", "ok": true, "detail": "<d>" },
         ]});
-        let page = overview(&f, Ok(&status), &system, &owner, Ok(&audit));
+        let page = overview(&f, Ok(&status), &system, &owner, Ok(&audit), None);
         for raw in ["<b>h</b>", "<v>", "<k>", "<script>", "<e>", "<t>", "\"x\""] {
             assert!(!page.contains(raw), "{raw} unescaped");
         }
@@ -1979,7 +2150,7 @@ mod tests {
             claim("luna", &s),
             login("luna", &s, true),
             login("luna", &s, false),
-            overview(&f, Err("down"), &json!({}), &json!({}), Err("down")),
+            overview(&f, Err("down"), &json!({}), &json!({}), Err("down"), None),
             activity(&f, Ok(&json!({ "entries": [] }))),
             security(
                 &f,
@@ -1991,7 +2162,7 @@ mod tests {
                 }),
             ),
             security(&ro, &json!({ "passkeys": [] }), None),
-            overview(&ro, Err("down"), &json!({}), &json!({}), Err("down")),
+            overview(&ro, Err("down"), &json!({}), &json!({}), Err("down"), None),
         ];
         for p in pages {
             assert!(!p.contains("style="), "inline style");
@@ -2050,7 +2221,7 @@ mod tests {
         ] {
             assert!(!page.contains(action), "{action}");
         }
-        let page = overview(&f, Err("x"), &json!({}), &json!({}), Err("x"));
+        let page = overview(&f, Err("x"), &json!({}), &json!({}), Err("x"), None);
         assert!(page.contains("box.tail0.ts.net:8743") && page.contains("console-box.example.org"));
         assert!(page.contains("You are here"));
     }

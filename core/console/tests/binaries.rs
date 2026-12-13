@@ -80,7 +80,7 @@ fn helper_answers_known_verbs_and_refuses_the_rest() {
 
     let status = console::client::call(&sock, "status", json!({})).unwrap();
     assert_eq!(status["claimed"], false);
-    assert_eq!(status["verbs"].as_array().unwrap().len(), 29);
+    assert_eq!(status["verbs"].as_array().unwrap().len(), 33);
     assert_eq!(status["verbs"][0], "status");
     assert_eq!(
         status["doors"],
@@ -1353,11 +1353,12 @@ fn fake_tools(root: &Path) -> PathBuf {
             r#"u='{r}/units'
 c=$1; shift
 [ "$1" = --no-block ] && shift
+now=; [ "$1" = --now ] && {{ now=1; shift; }}
 case "$c" in
 is-enabled) [ -e "$u/$1.enabled" ] && echo enabled || echo disabled ;;
 is-active) [ -e "$u/$1.active" ] && echo active || echo inactive ;;
-enable) touch "$u/$1.enabled" ;;
-disable) rm -f "$u/$1.enabled" ;;
+enable) touch "$u/$1.enabled"; [ -n "$now" ] && touch "$u/$1.active" ;;
+disable) rm -f "$u/$1.enabled"; [ -n "$now" ] && rm -f "$u/$1.active" ;;
 reload) [ -e "$u/$1.reload-fails" ] && {{ echo 'Job failed' >&2; exit 1; }} ;;
 start|restart|reload-or-restart) touch "$u/$1.active" ;;
 stop) for x in "$@"; do rm -f "$u/$x.active"; done ;;
@@ -1391,10 +1392,18 @@ exit 0
     );
     // `--pipe` runs the program after `--` (Samba's tools, plan 277); the
     // rollback timer's run is only recorded.
+    // newt's download (plan 289): systemd writes curl's output into the
+    // file StandardOutput names; here a stand-in newt, or other bytes.
     script(
         "systemd-run",
-        String::from(
-            "case \" $* \" in *' --pipe '*) while [ \"$1\" != -- ]; do shift; done; shift; exec \"$@\" ;; esac\nexit 0\n",
+        format!(
+            r#"case " $* " in *' --pipe '*) while [ "$1" != -- ]; do shift; done; shift; exec "$@" ;; esac
+for a; do case "$a" in --property=StandardOutput=truncate:*)
+    [ -e '{r}/fetch-fails' ] && exit 1
+    if [ -e '{r}/fetch-other' ]; then echo 'not newt' >"${{a#--property=StandardOutput=truncate:}}"; else echo 'fake newt' >"${{a#--property=StandardOutput=truncate:}}"; fi ;;
+esac; done
+exit 0
+"#
         ),
     );
     script("smbd", String::from("exit 0\n"));
@@ -2022,6 +2031,191 @@ fn samba_writes_a_fresh_smb_conf_and_refuses_an_include_testparm_skips() {
         "[global]\n# hide-include\n"
     );
     drop(_h);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The helper with a stand-in newt's SHA-256 as its pin.
+fn helper_with_newt(dir: &Path, root: &Path, bin: &Path) -> (Kill, PathBuf) {
+    let sock = dir.join("helper.sock");
+    let child = Command::new(env!("CARGO_BIN_EXE_haseen-console-helper"))
+        .args(["--socket", sock.to_str().unwrap()])
+        .args(["--state-dir", dir.join("state").to_str().unwrap()])
+        .args(["--config-dir", dir.join("etc").to_str().unwrap()])
+        .args(["--allow-uid", &uid().to_string()])
+        .args(["--root", root.to_str().unwrap()])
+        .args(["--bin-dir", bin.to_str().unwrap()])
+        // sha256 of "fake newt\n"
+        .args([
+            "--newt-pin",
+            "ed81dff44aef9d39d4f75fb6c463da3c3a142068606d4664b7037e1206754279",
+        ])
+        .spawn()
+        .unwrap();
+    let start = Instant::now();
+    while UnixStream::connect(&sock).is_err() {
+        assert!(
+            start.elapsed() < Duration::from_secs(10),
+            "helper did not start"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    (Kill(child), sock)
+}
+
+#[test]
+fn the_pangolin_door_opens_and_closes_from_the_helper() {
+    let dir = scratch("pangolin");
+    let root = dir.join("root");
+    let bin = fake_tools(&root);
+    let conf = dir.join("etc");
+    let (_h, sock) = helper_with_newt(&dir, &root, &bin);
+    let call = |verb: &str, args: Value| console::client::call(&sock, verb, args);
+    let calls = || std::fs::read_to_string(root.join("calls.log")).unwrap_or_default();
+    let dropin = root.join("etc/systemd/system/haseen-console.service.d/door-pangolin.conf");
+    let newt = root.join("var/lib/haseen-console-connector/newt");
+    let want = |secret: &str| {
+        json!({
+            "name": "Console-Luna.Example.org",
+            "user_id": "u_123",
+            "connector": {
+                "endpoint": "https://pangolin.example.org/",
+                "site_id": "abc123",
+                "secret": secret,
+                "grant": "owner@example.org",
+            },
+        })
+    };
+
+    // Before the layer made its folders, nothing opens.
+    let st = call("door.status", json!({})).unwrap();
+    assert_eq!(st["ready"], false);
+    assert_eq!(st["pangolin"]["open"], false);
+    let e = call("door.pangolin.open", want("s3cr3tvalue")).unwrap_err();
+    assert!(e.contains("haseen layer apply console"), "{e}");
+    std::fs::create_dir_all(dropin.parent().unwrap()).unwrap();
+    std::fs::create_dir_all(newt.parent().unwrap()).unwrap();
+    assert_eq!(call("door.status", json!({})).unwrap()["ready"], true);
+
+    // A bad value is refused before anything is written or fetched.
+    let e = call("door.pangolin.open", want("short")).unwrap_err();
+    assert!(e.contains("site secret"), "{e}");
+    assert!(!calls().contains("StandardOutput"));
+    // A download that is not the pinned newt is thrown away, and the door
+    // stays closed.
+    std::fs::write(root.join("fetch-other"), "").unwrap();
+    let e = call("door.pangolin.open", want("s3cr3tvalue")).unwrap_err();
+    assert!(e.contains("SHA-256"), "{e}");
+    assert!(!newt.exists() && !dropin.exists());
+    assert!(!root
+        .join("var/lib/haseen-console-connector/newt.download")
+        .exists());
+    std::fs::remove_file(root.join("fetch-other")).unwrap();
+
+    let r = console::client::call_within(
+        &sock,
+        "door.pangolin.open",
+        want("s3cr3tvalue"),
+        Duration::from_secs(30),
+    )
+    .unwrap();
+    assert!(!r.to_string().contains("s3cr3tvalue"), "{r}");
+    assert_eq!(r["host"], "console-luna.example.org");
+    assert!(
+        r["summary"].as_str().unwrap().contains("SHA-256 checked"),
+        "{r}"
+    );
+    assert!(r.get("code").is_none(), "no owner, no code");
+    let fetch = calls()
+        .lines()
+        .find(|l| l.contains("StandardOutput"))
+        .unwrap()
+        .to_string();
+    assert!(fetch.contains("--property=DynamicUser=yes"), "{fetch}");
+    assert!(
+        fetch.contains("https://github.com/fosrl/newt/releases/download/"),
+        "{fetch}"
+    );
+    assert!(fetch.contains("--proto =https"), "{fetch}");
+    use std::os::unix::fs::PermissionsExt;
+    assert_eq!(std::fs::read_to_string(&newt).unwrap(), "fake newt\n");
+    assert_eq!(
+        std::fs::metadata(&newt).unwrap().permissions().mode() & 0o777,
+        0o755
+    );
+    let d = std::fs::read_to_string(&dropin).unwrap();
+    assert!(d.contains("Environment=\"HASEEN_CONSOLE_PANGOLIN_HOST=console-luna.example.org\"\n"));
+    assert!(d.contains("Sockets=haseen-console-pangolin.socket\n"));
+    let env = conf.join("newt.env");
+    assert!(std::fs::read_to_string(&env)
+        .unwrap()
+        .contains("NEWT_SECRET=s3cr3tvalue\n"));
+    assert_eq!(
+        std::fs::metadata(&env).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+    assert!(
+        std::fs::read_to_string(conf.join("pangolin-blueprint.yaml"))
+            .unwrap()
+            .contains("full-domain: \"console-luna.example.org\"")
+    );
+    let log = calls();
+    assert!(log.contains("systemctl enable --now haseen-console-pangolin.socket"));
+    assert!(log.contains("systemctl enable haseen-console-newt.service"));
+    assert!(log.contains("systemctl restart haseen-console-newt.service"));
+    assert!(
+        log.contains("--on-active=2"),
+        "the web half restarts after it answered"
+    );
+    assert!(log.contains("try-restart haseen-console.service"));
+    let audit = std::fs::read_to_string(dir.join("state/audit.jsonl")).unwrap_or_default();
+    assert!(
+        audit.contains("door.pangolin.open") && !audit.contains("s3cr3tvalue"),
+        "{audit}"
+    );
+
+    let st = call("door.status", json!({})).unwrap();
+    assert_eq!(st["pangolin"]["open"], true);
+    assert_eq!(st["pangolin"]["host"], "console-luna.example.org");
+    assert_eq!(st["pangolin"]["connector"], true);
+    assert_eq!(st["pangolin"]["site_id"], "abc123");
+    assert_eq!(st["pangolin"]["newt"]["current"], true);
+    assert!(!st.to_string().contains("s3cr3tvalue"));
+    // Opened again, newt is already the pinned one: no second download.
+    let fetches = calls().matches("StandardOutput").count();
+    console::client::call_within(
+        &sock,
+        "door.pangolin.open",
+        want("n3wsecretvalue"),
+        Duration::from_secs(30),
+    )
+    .unwrap();
+    assert_eq!(calls().matches("StandardOutput").count(), fetches);
+
+    // A code for a passkey there needs an owner.
+    let e = call("claim.door", json!({ "door": "pangolin" })).unwrap_err();
+    assert!(e.contains("no owner"), "{e}");
+    assert!(call("claim.door", json!({ "door": "loopback" })).is_err());
+
+    // Closing stops haseen's connector first and removes its credentials.
+    let r = call("door.pangolin.close", json!({})).unwrap();
+    assert_eq!(r["changed"], true);
+    assert!(!dropin.exists() && !env.exists() && !conf.join("pangolin-blueprint.yaml").exists());
+    assert!(calls().contains("systemctl disable --now haseen-console-newt.service"));
+    assert!(calls().contains("systemctl disable --now haseen-console-pangolin.socket"));
+    assert_eq!(
+        call("door.pangolin.close", json!({})).unwrap()["changed"],
+        false
+    );
+
+    // Without haseen's connector, the owner says the resource is gone first.
+    let mut own = want("x");
+    own.as_object_mut().unwrap().remove("connector");
+    call("door.pangolin.open", own).unwrap();
+    let e = call("door.pangolin.close", json!({})).unwrap_err();
+    assert!(e.contains("remove the console's resource"), "{e}");
+    assert!(dropin.exists());
+    call("door.pangolin.close", json!({ "resource_removed": true })).unwrap();
+    assert!(!dropin.exists());
     let _ = std::fs::remove_dir_all(&dir);
 }
 

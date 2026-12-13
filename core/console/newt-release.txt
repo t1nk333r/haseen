@@ -1,0 +1,9 @@
+# newt, Pangolin's site connector, as the console downloads it for the
+# Pangolin door (plan 289). The helper builds this into itself and fetches
+# https://github.com/fosrl/newt/releases/download/<version>/<file>, then
+# keeps the file only if its SHA-256 is the one below. These are the hashes
+# GitHub publishes for the release, the same ones the AUR's newt-bin pins.
+# A new newt is a change to this file, reviewed like any other.
+version 1.22.2
+334b44de3c1de86e00317e913c5341c800bb68ff58de91b4cd0f3e732be83b18  newt_linux_amd64
+0213e092b9f9f1df5efd3390a94df3911b5fe987d019ac77a88e0e2aaed9b35c  newt_linux_arm64

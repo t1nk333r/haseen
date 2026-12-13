@@ -38,7 +38,9 @@ on install, and the door opens only through a Pangolin client.
 - **`haseen console door pangolin ... --connector --endpoint URL --site-id
   ID --grant EMAIL`** opens the door as before and installs newt as this
   machine's own system service, `haseen-console-newt.service`:
-  - newt comes from the AUR (`newt-bin`, fosrl/newt's release), the last
+  - (Replaced by plan 289: the helper downloads newt's release and checks
+    it against a pinned SHA-256, and the layer installs newt's unit.)
+    newt came from the AUR (`newt-bin`, fosrl/newt's release), the last
     resort, through `pkg_install_aur`: no repository, Chaotic-AUR or
     `[omarchy]` package carries it (checked 2026-12-12). Its path must be
     root's at every level, as the console's binaries must.

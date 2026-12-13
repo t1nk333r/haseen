@@ -1,6 +1,7 @@
 [Unit]
 Description=haseen console: the Pangolin door's port
-# Installed by `haseen console door pangolin` (plan 275, part 4). newt, the
+# Installed by the console layer and enabled while the door is open (plans
+# 275, part 4, and 289). newt, the
 # Pangolin site connector, ends TLS and forwards the owner's private
 # resource here: a loopback port apart from the loopback door's, so the door
 # is told by the socket, never by a header. Any local user can reach it too,

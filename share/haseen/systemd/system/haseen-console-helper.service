@@ -34,6 +34,10 @@ ReadWritePaths=-/etc/profile.d -/etc/environment.d -/etc/environment -/etc/xdg/u
 # AI harnesses on CPA (plan 279): CPA's address and key, and Claude Code's
 # managed-settings drop-in.
 ReadWritePaths=-/etc/cpa -/etc/claude-code/managed-settings.d
+# The Pangolin door from the Overview (plan 289): the web half's drop-in
+# folder, for the door's settings, and newt's folder, for its release. The
+# units are the layer's; systemd (PID 1) makes the links that enable them.
+ReadWritePaths=-/etc/systemd/system/haseen-console.service.d -/var/lib/haseen-console-connector
 UMask=0077
 # One capability: reading each user's ~/.ssh/authorized_keys, in homes
 # that are 0700, for the SSH page's fingerprints (plan 276 review, finding

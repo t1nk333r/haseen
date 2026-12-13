@@ -13,6 +13,7 @@ pub mod doors;
 pub mod env;
 pub mod helper;
 pub mod owner;
+pub mod pangolin;
 pub mod proto;
 pub mod samba;
 pub mod session;

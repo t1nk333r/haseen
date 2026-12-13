@@ -22,7 +22,10 @@ CONSOLE_HELPER_UNIT=haseen-console-helper.service
 CONSOLE_SOCKET_UNIT=haseen-console-helper.socket
 # At boot, before sshd: undo a change a restart left waiting (plan 276).
 CONSOLE_RECOVER_UNIT=haseen-console-recover.service
-CONSOLE_UNITS=("$CONSOLE_SOCKET_UNIT" "$CONSOLE_HELPER_UNIT" "$CONSOLE_WEB_SOCKET_UNIT" "$CONSOLE_WEB_V6_SOCKET_UNIT" "$CONSOLE_UNIT" "$CONSOLE_RECOVER_UNIT")
+# The Pangolin door's socket and its connector are installed with the rest
+# and enabled only while the door is open, by the helper (plan 289): it
+# writes no unit file of its own.
+CONSOLE_UNITS=("$CONSOLE_SOCKET_UNIT" "$CONSOLE_HELPER_UNIT" "$CONSOLE_WEB_SOCKET_UNIT" "$CONSOLE_WEB_V6_SOCKET_UNIT" "$CONSOLE_UNIT" "$CONSOLE_RECOVER_UNIT" haseen-console-pangolin.socket haseen-console-newt.service)
 # The units that are enabled: both services start from their sockets; the
 # recovery runs at boot.
 CONSOLE_ENABLED_UNITS=("$CONSOLE_SOCKET_UNIT" "$CONSOLE_WEB_SOCKET_UNIT" "$CONSOLE_WEB_V6_SOCKET_UNIT" "$CONSOLE_RECOVER_UNIT")
@@ -37,8 +40,9 @@ CONSOLE_MISSING_HINT="its binaries are not built and no release this tree pins c
 # finds its folder there, already writable to the running helper. Nothing
 # creates /etc/environment.d, which systemd reads for the graphical
 # session's variables (plan 278), or /etc/xdg/uwsm/env-hyprland.d, which
-# uwsm sources for a Hyprland session.
-CONSOLE_ETC_DIRS=(/etc/samba /etc/environment.d /etc/xdg/uwsm/env-hyprland.d /etc/claude-code/managed-settings.d)
+# uwsm sources for a Hyprland session. The web half's drop-in folder is
+# where the helper writes the Pangolin door's settings (plan 289).
+CONSOLE_ETC_DIRS=(/etc/samba /etc/environment.d /etc/xdg/uwsm/env-hyprland.d /etc/claude-code/managed-settings.d /etc/systemd/system/haseen-console.service.d)
 # CPA's address and key (plan 279): setgid root:ai, so the key the helper
 # writes is the ai group's without the helper changing any owner.
 CONSOLE_CPA_DIR=/etc/cpa
@@ -252,65 +256,33 @@ CONSOLE_DROPIN_DIR=/etc/systemd/system/haseen-console.service.d
 CONSOLE_TS_SOCKET=/run/haseen-console/tailscale.sock
 CONSOLE_PG_LISTEN=127.0.0.1:8744
 # The Pangolin door's connector (plan 280): one newt for this machine, its
-# site credentials root's alone, its private resource as a blueprint.
+# site credentials root's alone, its private resource as a blueprint. The
+# helper downloads newt's release into its folder and checks it against the
+# hash core/console/newt-release.txt pins (plan 289): no repository carries
+# newt, and the helper cannot build an AUR package.
 CONSOLE_NEWT_UNIT=haseen-console-newt.service
 CONSOLE_NEWT_ENV=/etc/haseen/console/newt.env
 CONSOLE_NEWT_BLUEPRINT=/etc/haseen/console/pangolin-blueprint.yaml
-# newt from the AUR (newt-bin, fosrl/newt's release): no repository,
-# Chaotic-AUR or [omarchy] package carries it.
-CONSOLE_NEWT_PACKAGE="newt-bin"
+CONSOLE_NEWT_DIR=/var/lib/haseen-console-connector
 
-# console_newt_blueprint NAME EMAIL HOST — the private resource: the console's
-# name, granted to the owner alone, its target the door's loopback listener.
-# Every value is checked before it gets here, and quoted.
-console_newt_blueprint() {
-    local name="$1" email="$2" host="$3"
-    cat <<YAML
-# Written by \`haseen console door pangolin --connector\` (plan 280). newt
-# applies it to Pangolin each time it connects; edits here are overwritten.
-private-resources:
-  haseen-console-$host:
-    name: "haseen console ($host)"
-    mode: http
-    destination: "${CONSOLE_PG_LISTEN%:*}"
-    destination-port: ${CONSOLE_PG_LISTEN##*:}
-    full-domain: "$name"
-    ssl: true
-    scheme: http
-    users:
-      - "$email"
-YAML
-}
+# console_newt_installed — haseen's connector is on: its unit, which the
+# layer installs, is enabled while the door has one.
+console_newt_installed() { console_unit_enabled "$CONSOLE_NEWT_UNIT"; }
 
-# console_render_newt NEWT — the connector's unit for the newt binary at
-# NEWT (resolved, as the console's own are).
-console_render_newt() {
-    local line newt
-    newt="$(readlink -f -- "$1" || printf '%s' "$1")"
-    newt="$(console_systemd_arg "$newt")"
-    while IFS= read -r line || [[ -n $line ]]; do
-        printf '%s\n' "${line//@NEWT@/"$newt"}"
-    done <"$HASEEN_PATH/systemd/system/$CONSOLE_NEWT_UNIT"
-}
-
-# console_newt_installed — haseen's connector is on this machine.
-console_newt_installed() { [[ -e $(sysroot_path "$CONSOLE_UNIT_DIR/$CONSOLE_NEWT_UNIT") ]]; }
-
-# console_newt_remove — stops the connector and removes its unit, its site
-# credentials and its blueprint.
+# console_newt_remove — stops the connector and removes its site credentials
+# and its blueprint; the unit stays, disabled, with the layer's others.
 console_newt_remove() {
     run_root systemctl disable --now "$CONSOLE_NEWT_UNIT" || true
-    run_root rm -f "$CONSOLE_UNIT_DIR/$CONSOLE_NEWT_UNIT" "$CONSOLE_NEWT_ENV" "$CONSOLE_NEWT_BLUEPRINT"
-    run_root systemctl daemon-reload
+    run_root rm -f "$CONSOLE_NEWT_ENV" "$CONSOLE_NEWT_BLUEPRINT"
 }
 
 # console_newt_lines — the connector's state, for the door listing.
 console_newt_lines() {
     console_newt_installed || return 0
-    if console_unit_enabled "$CONSOLE_NEWT_UNIT"; then
-        echo "ok: the Pangolin connector (newt) is installed and enabled"
+    if [[ -x $(sysroot_path "$CONSOLE_NEWT_DIR/newt") ]]; then
+        echo "ok: the Pangolin connector (newt) is enabled"
     else
-        echo "missing: the Pangolin connector is installed but not enabled (systemctl enable --now $CONSOLE_NEWT_UNIT)"
+        echo "missing: the Pangolin connector is enabled but newt is not in $CONSOLE_NEWT_DIR (open the Pangolin door again from the console's Overview)"
     fi
 }
 
