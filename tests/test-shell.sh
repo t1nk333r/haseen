@@ -3,6 +3,7 @@
 # haseen:covers bin/haseen-notification-send
 # haseen:covers bin/haseen-plugin-{disable,enable,info,list,new,settings,validate}
 # haseen:covers bin/haseen-shell-{ipc,restart,run} bin/haseen-toggle-idle share/haseen/VERSION
+# haseen:covers share/haseen/lib/polkit.sh
 # haseen:covers share/haseen/default/shell.json share/haseen/layers/dms/ipc-translate
 # haseen:covers share/haseen/layers/shell/** share/haseen/lib/{cairn,layers,packages,preflight}.sh
 # haseen:covers share/haseen/omarchy/** share/haseen/shell/** tools/fonts.py
@@ -537,6 +538,20 @@ assert_contains "restart without the unit finishes in its own session" "$(cat "$
     "setsid: -f $REPO/bin/haseen-shell-restart"
 capture haseen shell restart extra
 assert_status "restart rejects arguments" 2 "$STATUS"
+# A password prompt waiting (plan 290): the shell is its polkit agent, and
+# dropping it counts as a failed password, so the restart refuses; --force
+# restarts anyway.
+stub systemctl '[ "$2" = is-active ] && exit 0
+[ "$1" = list-units ] && { echo "polkit-agent-helper@9-1-2_3-$(id -u).service loaded active running polkit"; exit 0; }
+echo "STUB-CALLED: systemctl $*" >&2; exit 97'
+capture haseen shell restart --dry-run
+assert_status "restart refuses while a prompt waits" 1 "$STATUS"
+assert_contains "and says why" "$OUTPUT" "1 password prompt(s) are waiting"
+assert_contains "and how to go on" "$OUTPUT" "haseen shell restart --force"
+assert_not_contains "nothing is restarted" "$OUTPUT" "DRYRUN: systemctl --user restart"
+capture haseen shell restart --force --dry-run
+assert_status "--force restarts anyway" 0 "$STATUS"
+assert_contains "through the unit" "$OUTPUT" "DRYRUN: systemctl --user restart haseen-shell.service"
 
 # --- shell layer -----------------------------------------------------------
 shell_layer() { # FIXTURE ACTION — runs the layer directly (its requirements have their own tests)

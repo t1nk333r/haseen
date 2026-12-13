@@ -185,6 +185,27 @@ ShellRoot {
         // Escape cancels.
         escape.activated();
         r.canceled = flow.canceled;
+
+        // pam_faillock's count (plan 290): faillock's table, then its
+        // configuration. Only valid entries inside fail_interval count.
+        const lockout = find(prompt, "polkitLockout");
+        const now = new Date("2026-12-13T23:33:00").getTime();
+        const table = rows => "t1nk33r:\nWhen                Type  Source   Valid\n" + rows.map(t => t + " SVC   polkit-1 V").join("\n") + "\n";
+        r.lockoutHidden = lockout.visible;
+        state.readFaillock(table(["2026-12-13 23:32:06"]) + "---conf---\n", now);
+        r.oneFailure = state.faillockWarning;
+        r.lockoutShown = lockout.visible;
+        state.readFaillock(table(["2026-12-13 23:31:00", "2026-12-13 23:32:06"]) + "---conf---\n", now);
+        r.twoFailures = state.faillockWarning;
+        state.readFaillock(table(["2026-12-13 23:30:00", "2026-12-13 23:31:00", "2026-12-13 23:32:06"]) + "---conf---\n", now);
+        r.locked = state.faillockWarning;
+        state.readFaillock(table(["2026-12-13 22:00:00"]) + "---conf---\n", now);
+        r.oldFailure = state.faillockWarning;
+        state.readFaillock(table(["2026-12-13 23:32:06"]) + "---conf---\n# deny = 9\ndeny = 5\nunlock_time = 1200\n", now);
+        r.configured = state.faillockWarning;
+        state.readFaillock("t1nk33r:\nWhen Type Source Valid\n2026-12-13 23:32:06 SVC polkit-1 I\n---conf---\n", now);
+        r.invalidEntry = state.faillockWarning;
+        r.lockoutHiddenAgain = lockout.visible;
     }
 
     Timer {
@@ -256,6 +277,15 @@ QML
     assert_eq "in red" true "$(r .wrongRed)"
     assert_eq "the field is read-only on failure" true "$(r .readOnlyOnFailure)"
     assert_eq "and empty" '""' "$(r .textOnFailure)"
+    assert_eq "no lockout line without failures" false "$(r .lockoutHidden)"
+    assert_eq "one failure: two more lock the account" '"2 more failed passwords, Cancel included, lock you out for 10 min"' "$(r .oneFailure)"
+    assert_eq "the line shows" true "$(r .lockoutShown)"
+    assert_eq "two failures: one more, or Cancel, locks it" '"One more failed password, or Cancel, locks you out for 10 min"' "$(r .twoFailures)"
+    assert_eq "three: locked" '"Too many failed passwords: locked for up to 10 min"' "$(r .locked)"
+    assert_eq "a failure older than fail_interval does not count" '""' "$(r .oldFailure)"
+    assert_eq "faillock.conf's deny and unlock_time count, comments not" '"4 more failed passwords, Cancel included, lock you out for 20 min"' "$(r .configured)"
+    assert_eq "an invalid (reset) entry does not count" '""' "$(r .invalidEntry)"
+    assert_eq "and the line hides again" false "$(r .lockoutHiddenAgain)"
     assert_eq "read-only on every tick of the flash" true "$(r .heldEveryTick)"
     assert_eq "and empty on every tick" true "$(r .emptyEveryTick)"
     assert_eq "the flash lasts its 1200 ms" true "$(jq '.flashLasted >= 1150' <<<"$RESULT")"

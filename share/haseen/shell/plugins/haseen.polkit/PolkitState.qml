@@ -19,6 +19,26 @@ Item {
     property real shakeOffset: 0
     property bool cancelRevealed: false
 
+    // pam_faillock (plan 290): the failed passwords in its window and its
+    // limits, read when a prompt opens and after each wrong password. A
+    // prompt that ends unanswered (Cancel, or the shell stopping) counts as
+    // a failed password too: on luna three dropped prompts locked the owner
+    // out for ten minutes (2026-12-13). The prompt says so before it happens.
+    property int recentFailures: 0
+    property int denyAfter: 3
+    property int unlockSeconds: 600
+    readonly property string faillockWarning: {
+        if (denyAfter <= 0 || recentFailures <= 0)
+            return "";
+        const left = denyAfter - recentFailures;
+        const minutes = Math.max(1, Math.round(unlockSeconds / 60));
+        if (left <= 0)
+            return I18n.tr("Too many failed passwords: locked for up to %1 min", minutes);
+        if (left === 1)
+            return I18n.tr("One more failed password, or Cancel, locks you out for %1 min", minutes);
+        return I18n.tr("%1 more failed passwords, Cancel included, lock you out for %2 min", left, minutes);
+    }
+
     readonly property bool responseRequired: flow !== null && flow.isResponseRequired
     // pam_fprintd asks for no input and says to touch the reader. Never
     // while polkit wants an answer, so a field that takes input always shows.
@@ -61,6 +81,37 @@ Item {
                 enabled: spec.gradient.enabled
             }
         };
+    }
+
+    // `faillock --user`'s table, a "---conf---" line, then faillock.conf.
+    // Valid entries (V) inside fail_interval count; deny, fail_interval and
+    // unlock_time come from the file, else pam_faillock's defaults.
+    function readFaillock(text: string, nowMs: real): void {
+        const parts = String(text).split("---conf---");
+        let deny = 3, interval = 900, unlock = 600;
+        for (const raw of (parts[1] || "").split("\n")) {
+            const m = raw.replace(/#.*/, "").match(/^\s*(deny|fail_interval|unlock_time)\s*=\s*(\d+)\s*$/);
+            if (!m)
+                continue;
+            if (m[1] === "deny")
+                deny = Number(m[2]);
+            else if (m[1] === "fail_interval")
+                interval = Number(m[2]);
+            else
+                unlock = Number(m[2]);
+        }
+        let count = 0;
+        for (const line of parts[0].split("\n")) {
+            const m = line.match(/^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d)\s.*\sV\s*$/);
+            if (!m)
+                continue;
+            const at = new Date(m[1] + "T" + m[2]).getTime();
+            if (!isNaN(at) && nowMs - at <= interval * 1000)
+                count += 1;
+        }
+        denyAfter = deny;
+        unlockSeconds = unlock;
+        recentFailures = count;
     }
 
     function failed(): void {

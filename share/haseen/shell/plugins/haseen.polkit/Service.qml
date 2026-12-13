@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import Quickshell.Hyprland
+import Quickshell.Io
 import Quickshell.Services.Polkit
 import Quickshell.Wayland
 
@@ -66,7 +67,30 @@ Scope {
 
         path: "/org/haseen/PolkitAgent"
         onIsRegisteredChanged: console.info(root.pluginId + ": " + (isRegistered ? "registered as the polkit agent" : "polkit agent unregistered"))
-        onIsActiveChanged: prompt.reset()
+        onIsActiveChanged: {
+            prompt.reset();
+            if (isActive)
+                faillock.running = true;
+        }
+    }
+
+    // How close the owner is to pam_faillock's lockout (PolkitState says
+    // why); read again after each wrong password.
+    Process {
+        id: faillock
+
+        command: ["sh", "-c", "faillock --user \"$(id -un)\" 2>/dev/null; echo ---conf---; cat /etc/security/faillock.conf 2>/dev/null"]
+        stdout: StdioCollector {
+            onStreamFinished: prompt.readFaillock(text, Date.now())
+        }
+    }
+
+    Connections {
+        target: root.flow
+
+        function onAuthenticationFailed() {
+            faillock.running = true;
+        }
     }
 
     LazyLoader {

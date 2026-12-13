@@ -24,7 +24,9 @@ printf '%s\n' '#!/bin/sh' 'echo "hyprctl $*" >>"$LOG"' >"$SANDBOX/tools-stubs/hy
 # is-active report the shell stopped.
 printf '%s\n' '#!/bin/sh' 'echo "systemctl $*" >>"$LOG"' \
     '[ "$2" = daemon-reload ] && [ -n "${SYSTEMCTL_NO_MANAGER:-}" ] && exit 1' \
-    '[ "$2" = is-active ] && [ -n "${SYSTEMCTL_SHELL_STOPPED:-}" ] && exit 3' 'exit 0' >"$SANDBOX/tools-stubs/systemctl"
+    '[ "$2" = is-active ] && [ -n "${SYSTEMCTL_SHELL_STOPPED:-}" ] && exit 3' \
+    '[ "$1" = list-units ] && [ -n "${SYSTEMCTL_PROMPT_WAITING:-}" ] && echo "polkit-agent-helper@7-1-2_3-$(id -u).service loaded active running polkit"' \
+    'exit 0' >"$SANDBOX/tools-stubs/systemctl"
 chmod 755 "$SANDBOX/tools-stubs"/*
 REAL_PATH="$SANDBOX/tools-stubs:$REPO/bin:/usr/bin:/bin"
 g() { env PATH="$REAL_PATH" git "$@"; }
@@ -98,6 +100,23 @@ assert_eq "the units are read again, then the shell restarts" \
     "systemctl --user daemon-reload|systemctl --user restart haseen-shell.service" \
     "$(grep -E 'daemon-reload|restart haseen-shell' "$LOG" | paste -sd'|')"
 assert_contains "the update says what it did" "$OUTPUT" "haseen-shell.service restarted"
+
+# A password prompt waiting (plan 290): the shell is its polkit agent, and a
+# restart would count it as a failed password, so the update leaves the
+# shell running and says why.
+reload_desktop() {
+    capture env PATH="$REAL_PATH" "$@" bash -c 'source "$HASEEN_PATH/lib/common.sh"; source "$HASEEN_PATH/lib/install-stamp.sh"; source "$HASEEN_PATH/lib/self-update.sh"; self_update_reload_desktop'
+}
+: >"$LOG"
+reload_desktop SYSTEMCTL_PROMPT_WAITING=1
+assert_status "a prompt waiting does not fail the reload" 0 "$STATUS"
+assert_contains "it says a prompt waits" "$OUTPUT" "1 password prompt(s) are waiting"
+assert_contains "and what to do" "$OUTPUT" "haseen shell restart"
+assert_not_contains "the shell is not restarted" "$(cat "$LOG")" "restart haseen-shell.service"
+assert_contains "Hyprland still reloads" "$(cat "$LOG")" "hyprctl reload"
+: >"$LOG"
+reload_desktop
+assert_contains "with none waiting, the shell restarts" "$(cat "$LOG")" "systemctl --user restart haseen-shell.service"
 assert_eq "the checkout is at the new commit" "$commit" "$(g -C "$work" rev-parse --short HEAD)"
 assert_eq "and at the new version" "0.3.0-dev" "$(cat "$work/share/haseen/VERSION")"
 

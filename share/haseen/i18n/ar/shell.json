@@ -138,6 +138,7 @@
     "zero": "لا أسطر"
   },
   "%1 min": "%1 د",
+  "%1 more failed passwords, Cancel included, lock you out for %2 min": "%1 محاولات فاشلة أخرى، ومنها الإلغاء، تقفل حسابك لمدة %2 دقيقة",
   "%1 more waiting in Seerr": {
     "few": "%1 طلبات أخرى بانتظار الموافقة في Seerr",
     "many": "%1 طلبًا آخر بانتظار الموافقة في Seerr",
@@ -1102,6 +1103,7 @@
   "On": "تشغيل",
   "On battery": "على البطارية",
   "On power %1": "على الشاحن %1",
+  "One more failed password, or Cancel, locks you out for %1 min": "محاولة فاشلة أخرى، أو الإلغاء، تقفل حسابك لمدة %1 دقيقة",
   "Only Snippets rows can be deleted.": "لا يمكن حذف إلا صفوف المقتطفات.",
   "Only open ones": "المفتوحة فقط",
   "Open": "فتح",
@@ -1685,6 +1687,7 @@
   "Tomorrow": "غدًا",
   "Tonal spot": "بقعة لونية",
   "Too many attempts": "محاولات كثيرة جدًا",
+  "Too many failed passwords: locked for up to %1 min": "محاولات فاشلة كثيرة: الحساب مقفل لمدة تصل إلى %1 دقيقة",
   "Tool group filter": "عامل تصفية مجموعات الأدوات",
   "Tool inventory": "جرد الأدوات",
   "Tools": "الأدوات",
