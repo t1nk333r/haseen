@@ -85,7 +85,7 @@ tree="$(readlink -f "$HASEEN_PATH/../..")"
 mkdir -p "$sysroot$tree/bin" "$sysroot$tree/share/haseen/lib" "$sysroot$tree/share/haseen/shell/greeter"
 cp "$REPO/bin/haseen-greeter" "$sysroot$tree/bin/"
 cp "$HASEEN_PATH/VERSION" "$sysroot$tree/share/haseen/"
-cp "$HASEEN_PATH/lib/"* "$sysroot$tree/share/haseen/lib/"
+cp -R "$HASEEN_PATH/lib/"* "$sysroot$tree/share/haseen/lib/"
 cp "$HASEEN_PATH/shell/greeter/"* "$sysroot$tree/share/haseen/shell/greeter/"
 chmod -R go-w "$sysroot"
 root_stat on

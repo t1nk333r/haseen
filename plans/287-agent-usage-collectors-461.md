@@ -138,4 +138,10 @@ as plan 067 records.
   clean `origin/main` (`d728392d`): the shell running the tests had
   `HASEEN_AGENT` set, which `tests/lib.sh`'s sandbox does not clear, so
   Claude read as the default agent. With `env -u HASEEN_AGENT`: 404/404.
+- CI's full run (pull request #252, run 49081151178): 25107/25110. Three
+  files aborted, `test-greeter.sh`, `test-omarchy-guard.sh` and
+  `test-secureboot.sh`: their fixtures copied `share/haseen/lib/*` with a
+  plain `cp`, and `lib/agent-usage/` is the first directory in `lib/`. They
+  copy with `cp -R` now (the installer already copies the tree recursively,
+  `install.sh:258`): 562/562.
 - `tools/lint.sh`, `tools/check-docs.sh` and `tools/secrets.sh` pass.

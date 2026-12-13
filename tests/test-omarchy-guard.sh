@@ -62,7 +62,7 @@ plant_tree() {
     mkdir -p "$1$REPO/bin" "$1$REPO/share/haseen/lib" "$1$REPO/share/haseen/default/omarchy-guard"
     cp "$REPO/bin/haseen" "$REPO/bin/haseen-omarchy-guard" "$1$REPO/bin/"
     cp "$REPO/share/haseen/VERSION" "$1$REPO/share/haseen/"
-    cp "$REPO/share/haseen/lib/"* "$1$REPO/share/haseen/lib/"
+    cp -R "$REPO/share/haseen/lib/"* "$1$REPO/share/haseen/lib/"
     cp "$REPO/share/haseen/default/omarchy-guard/"* "$1$REPO/share/haseen/default/omarchy-guard/"
     chmod -R go-w "$1"
 }
