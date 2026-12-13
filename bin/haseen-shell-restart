@@ -1,25 +1,44 @@
 #!/usr/bin/env bash
 # haseen:summary Restart the haseen shell (the user unit when active, else the qs instance)
-# haseen:args [--dry-run]
+# haseen:args [--force] [--dry-run]
 set -Eeuo pipefail
 # shellcheck source=../share/haseen/lib/common.sh
 source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
+# shellcheck source=../share/haseen/lib/polkit.sh
+source "$HASEEN_PATH/lib/polkit.sh"
 BIN_DIR="$(dirname "$(readlink -f "$0")")"
 
 usage() {
     cat <<EOF
-Usage: haseen shell restart [--dry-run]
+Usage: haseen shell restart [--force] [--dry-run]
 
 Restarts haseen-shell.service when it is active. Otherwise kills the qs
 instance running \$HASEEN_PATH/shell and starts a detached one through
 'haseen shell run', as the unit does.
+
+While a password prompt waits, it refuses: the shell is the polkit agent,
+and each prompt it drops counts as a failed password, three of which lock
+the account for ten minutes. --force restarts anyway.
 EOF
 }
+args=("$@")
 parse_common_flags "$@"
-((${#REST[@]} == 0)) || {
-    usage >&2
-    exit 2
-}
+force=false
+set -- "${REST[@]}"
+while (($#)); do
+    case "$1" in
+    --force) force=true ;;
+    *)
+        usage >&2
+        exit 2
+        ;;
+    esac
+    shift
+done
+# A read: which prompts wait (plan 290).
+if ! $force && polkit_restart_blocked; then
+    die "the shell was not restarted (haseen shell restart --force restarts it anyway)"
+fi
 
 shell_dir="$HASEEN_PATH/shell"
 # Read-only probe; is-active exits non-zero for inactive and unknown units.
@@ -35,7 +54,7 @@ fi
 # own, writing nowhere the old shell owned.
 if ! $DRY_RUN && [[ -z ${HASEEN_SHELL_RESTART_DETACHED:-} ]]; then
     info "restarting the haseen shell (qs -p $shell_dir)"
-    HASEEN_SHELL_RESTART_DETACHED=1 exec setsid -f "$BIN_DIR/haseen-shell-restart" "$@" </dev/null >/dev/null 2>&1
+    HASEEN_SHELL_RESTART_DETACHED=1 exec setsid -f "$BIN_DIR/haseen-shell-restart" "${args[@]}" </dev/null >/dev/null 2>&1
 fi
 # No instance running is fine: qs kill then just reports nothing to kill.
 run qs kill -p "$shell_dir" || true

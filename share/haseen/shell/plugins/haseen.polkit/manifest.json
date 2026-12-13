@@ -10,5 +10,7 @@
   "entry": {
     "service": "Service.qml"
   },
-  "permissions": []
+  "permissions": [
+    "exec"
+  ]
 }

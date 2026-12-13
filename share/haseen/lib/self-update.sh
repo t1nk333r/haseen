@@ -10,6 +10,10 @@
 #
 # Sourced after common.sh and install-stamp.sh.
 
+# The shell restart waits for password prompts (plan 290).
+# shellcheck source=polkit.sh
+source "$HASEEN_PATH/lib/polkit.sh"
+
 SELF_UPDATE_REMOTE="${HASEEN_UPDATE_REMOTE:-https://github.com/t1nk333r/haseen.git}"
 SELF_UPDATE_BRANCH="${HASEEN_UPDATE_BRANCH:-main}"
 SELF_UPDATE_REF="origin/$SELF_UPDATE_BRANCH"
@@ -144,7 +148,11 @@ self_update_reload_desktop() {
     # copy it read until told to read them again: a restart without this runs
     # the old unit and warns that it changed on disk (plan 142).
     run systemctl --user daemon-reload || warn "systemctl --user daemon-reload failed; the units are read again at the next login"
-    if systemctl --user is-active --quiet haseen-shell.service 2>/dev/null; then
+    # A password prompt the shell holds would count as a failed password if
+    # the restart dropped it (plan 290): the update leaves the shell running.
+    if systemctl --user is-active --quiet haseen-shell.service 2>/dev/null && polkit_restart_blocked; then
+        warn "haseen-shell.service keeps running the old tree until 'haseen shell restart'"
+    elif systemctl --user is-active --quiet haseen-shell.service 2>/dev/null; then
         if $DRY_RUN; then
             echo "DRYRUN: systemctl --user restart haseen-shell.service"
         else

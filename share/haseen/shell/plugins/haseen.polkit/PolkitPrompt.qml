@@ -255,10 +255,10 @@ Item {
         // which identity answers; with more than one, a click away from
         // the next.
         Rectangle {
-            readonly property real naturalWidth: Math.ceil(Math.max(messageMetrics.advanceWidth, identity.visible ? identityMetrics.advanceWidth : 0)) + Theme.space(24)
+            readonly property real naturalWidth: Math.ceil(Math.max(messageMetrics.advanceWidth, identity.visible ? identityMetrics.advanceWidth : 0, lockout.visible ? lockoutMetrics.advanceWidth : 0)) + Theme.space(24)
 
             width: Math.min(naturalWidth, Math.max(0, prompt.width - Theme.gapsOut * 2))
-            height: Math.max(Theme.space(28), lines.implicitHeight + Theme.space(identity.visible ? 16 : 10))
+            height: Math.max(Theme.space(28), lines.implicitHeight + Theme.space(identity.visible || lockout.visible ? 16 : 10))
             anchors.horizontalCenter: card.horizontalCenter
             anchors.bottom: card.top
             anchors.bottomMargin: Theme.space(10)
@@ -278,6 +278,13 @@ Item {
 
                 font: identity.font
                 text: identity.text
+            }
+
+            TextMetrics {
+                id: lockoutMetrics
+
+                font: lockout.font
+                text: lockout.text
             }
 
             Column {
@@ -340,6 +347,24 @@ Item {
                             prompt.flow.selectedIdentity = ids[(i + 1) % ids.length];
                         }
                     }
+                }
+
+                // pam_faillock's count: how many more failed passwords, a
+                // Cancel included, lock the account (plan 290).
+                Text {
+                    id: lockout
+
+                    objectName: "polkitLockout"
+                    width: parent.width
+                    visible: text !== ""
+                    text: prompt.service.faillockWarning
+                    textFormat: Text.PlainText
+                    maximumLineCount: 2
+                    wrapMode: Text.WordWrap
+                    color: Theme.polkit.textError
+                    font.family: prompt.fontFamily
+                    font.pixelSize: Theme.font.bodySmall
+                    horizontalAlignment: Text.AlignHCenter
                 }
             }
         }
