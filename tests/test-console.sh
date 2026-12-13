@@ -314,6 +314,7 @@ connector=(pangolin --name console-box.example.org --user-id u_owner --connector
     --endpoint https://pangolin.example.org/ --site-id abc123 --grant owner@example.org)
 door "${connector[@]}" <<<"s3cretSiteKey9"
 assert_status "the connector is asked for (dry run)" 0 "$STATUS"
+assert_contains "newt's download starts first, on its own" "$OUTPUT" "call door.newt.fetch"
 assert_contains "the site, the server without its slash, the grant" "$OUTPUT" \
     '"connector":{"endpoint":"https://pangolin.example.org","site_id":"abc123","secret":"(withheld)","grant":"owner@example.org"}'
 assert_not_contains "the secret is never printed" "$OUTPUT" "s3cretSiteKey9"
@@ -330,6 +331,8 @@ done
 # --off with haseen's connector (its unit enabled): no prompt is needed.
 mkdir -p "$root/etc/systemd/system/multi-user.target.wants"
 ln -s ../haseen-console-newt.service "$root/etc/systemd/system/multi-user.target.wants/"
+DRY_RUN=true console_layer apply
+assert_contains "an old connector is told to fetch newt's release" "$OUTPUT" "open the Pangolin door again from the console's Overview"
 door pangolin --off </dev/null
 assert_status "the connector goes with --off" 0 "$STATUS"
 assert_contains "the helper closes it" "$OUTPUT" "door.pangolin.close -"

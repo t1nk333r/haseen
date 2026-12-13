@@ -524,10 +524,13 @@ fn with_cookie(mut res: Res, cookie: &str) -> Res {
 async fn helper(state: &State, verb: &'static str, args: Value) -> Result<Value, String> {
     let path = state.helper.clone();
     // A change waits for its commands; everything else answers at once.
-    let wait = if verb == "door.pangolin.open" {
-        // newt's download is allowed five minutes (plan 289).
-        Duration::from_secs(360)
-    } else if verb == "ssh.set" || verb.starts_with("change.") || verb.starts_with("door.") {
+    // The door's changes run several systemctl calls (plan 289); newt's
+    // download runs in a unit of its own and is only started here.
+    let wait = if verb == "ssh.set"
+        || verb.starts_with("change.")
+        || verb.starts_with("door.pangolin.")
+        || verb.starts_with("door.newt.")
+    {
         Duration::from_secs(120)
     } else if verb.starts_with("samba.") || verb.starts_with("env.") || verb.starts_with("cpa.") {
         // Samba's tools run in units of their own (plan 277); a variable
@@ -970,6 +973,15 @@ async fn api_route(req: Request<Incoming>, path: &str, cx: &Ctx<'_>) -> Res {
         "/api/door/pangolin/open" => door_open(cx, call).await,
         "/api/door/pangolin/close" => door_close(cx, call).await,
         "/api/door/code" => door_code(cx, call).await,
+        "/api/door/newt/fetch" => door_newt(cx, call, "door.newt.fetch").await,
+        "/api/door/newt/update" => door_newt(cx, call, "door.newt.update").await,
+        "/api/door/status" => match &call.session {
+            Some(_) => match helper(cx.state, "door.status", json!({})).await {
+                Ok(v) => api(200, v),
+                Err(why) => api_error(400, &why),
+            },
+            None => signed_out(),
+        },
         "/api/change/confirm" => change(cx, call, "change.confirm").await,
         "/api/change/revert" => change(cx, call, "change.revert").await,
         "/api/logout" => logout(cx, call).await,
@@ -1310,6 +1322,19 @@ fn writer(call: &Call) -> Result<(String, Session), Res> {
     Ok((t, s))
 }
 
+/// A writer whose passkey check is a minute old at most: what opens a
+/// network door or makes a passkey code for one (plan 289 review, finding
+/// 7). A session taken over would otherwise have five minutes to point the
+/// door at someone else's Pangolin and take a code for it.
+fn fresh_writer(call: &Call) -> Result<(String, Session), Res> {
+    let (t, s) = writer(call)?;
+    let left = s.stepped_up_until.saturating_duration_since(Instant::now());
+    if left + Duration::from_secs(60) < console::session::STEP_UP {
+        return Err(needs_step_up());
+    }
+    Ok((t, s))
+}
+
 async fn passkey_begin(cx: &Ctx<'_>, call: Call) -> Res {
     let (token, _) = match writer(&call) {
         Ok(w) => w,
@@ -1546,7 +1571,7 @@ async fn env_change(cx: &Ctx<'_>, call: Call, set: bool) -> Res {
 /// for this machine, and the console's name there. The helper checks every
 /// value again; the secret goes no further than its 0600 file.
 async fn door_open(cx: &Ctx<'_>, call: Call) -> Res {
-    if let Err(res) = writer(&call) {
+    if let Err(res) = fresh_writer(&call) {
         return res;
     }
     let b = &call.body;
@@ -1590,7 +1615,7 @@ async fn door_close(cx: &Ctx<'_>, call: Call) -> Res {
 /// haseen console claim --door` gives, for an owner who checked their
 /// passkey here a moment ago.
 async fn door_code(cx: &Ctx<'_>, call: Call) -> Res {
-    if let Err(res) = writer(&call) {
+    if let Err(res) = fresh_writer(&call) {
         return res;
     }
     let doors = open_doors(cx.state);
@@ -1607,6 +1632,17 @@ async fn door_code(cx: &Ctx<'_>, call: Call) -> Res {
             v["url"] = format!("https://{host}").into();
             api(200, v)
         }
+        Err(why) => api_error(400, &why),
+    }
+}
+
+/// newt's download, and a newer one put in place.
+async fn door_newt(cx: &Ctx<'_>, call: Call, verb: &'static str) -> Res {
+    if let Err(res) = writer(&call) {
+        return res;
+    }
+    match helper(cx.state, verb, json!({})).await {
+        Ok(v) => api(200, v),
         Err(why) => api_error(400, &why),
     }
 }

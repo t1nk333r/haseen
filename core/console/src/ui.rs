@@ -814,6 +814,17 @@ fn pangolin_card(f: &Frame, st: Option<&Value>) -> String {
             )
         };
         let ours = p["connector"] == true;
+        // A newer pin (an update of haseen) reaches a running connector
+        // only when asked (review finding 5).
+        let stale = if ours && newt["current"] != true {
+            format!(
+                r#"<div class="banner warn">{}<div><strong>newt is not the version haseen pins</strong><p>The console downloads newt {} and checks it, then restarts the connector.</p><button class="btn small" type="button" data-action="newt-update">Update newt</button></div></div>"#,
+                icon("alert"),
+                escape(newt["version"].as_str().unwrap_or(""))
+            )
+        } else {
+            String::new()
+        };
         let here = f.site.door == crate::proto::Door::Pangolin;
         let close_note = match (ours, here) {
             (_, true) => "You came in through this door: closing it ends this visit.",
@@ -822,7 +833,7 @@ fn pangolin_card(f: &Frame, st: Option<&Value>) -> String {
         };
         return format!(
             r#"<section class="card wide" id="pangolin-door">{head}
-<ul class="doors"><li class="door">{}<div><strong><a href="https://{h}">https://{h}</a></strong><span>a private resource; every visit asks for a passkey made there</span></div><span class="pill ok">Open</span></li>{connector}</ul>
+{stale}<ul class="doors"><li class="door">{}<div><strong><a href="https://{h}">https://{h}</a></strong><span>a private resource; every visit asks for a passkey made there</span></div><span class="pill ok">Open</span></li>{connector}</ul>
 <div class="form-foot"><button class="btn primary" type="button" data-action="door-code" data-door="pangolin">{}<span>Add a passkey there</span></button><button class="btn danger-outline door-close" type="button" data-action="door-close" data-ours="{ours}">{}<span>Close the door</span></button></div>
 <p class="hint">{close_note}</p>
 {result}
@@ -866,6 +877,7 @@ fn pangolin_card(f: &Frame, st: Option<&Value>) -> String {
 </div>
 <p class="hint">The address becomes a private resource granted to that email only. The user ID is on your user's page in Pangolin; the console checks it on every visit. The secret is kept in a file only root can read and is never shown again.</p>
 <div class="form-foot"><button class="btn primary" type="submit">{}<span>Open the door</span></button><span class="hint">The console restarts afterward and signs you out here.</span></div>
+<p class="hint" data-door-status role="status" hidden></p>
 <p class="form-error" data-error role="alert" hidden></p>
 </form>
 </div>
@@ -2035,6 +2047,21 @@ mod tests {
         assert!(page.contains(r#"data-action="door-code""#));
         assert!(page.contains(r#"data-action="door-close" data-ours="true""#));
         assert!(page.contains("Running"));
+        assert!(
+            page.contains(r#"data-action="newt-update""#),
+            "not the pinned newt"
+        );
+        let mut current = open.clone();
+        current["pangolin"]["newt"]["current"] = true.into();
+        let page = overview(
+            &f,
+            Err("x"),
+            &json!({}),
+            &json!({}),
+            Err("x"),
+            Some(&current),
+        );
+        assert!(!page.contains("newt-update"));
         // A viewer who may not write sees none of it.
         f.read_only = true;
         let page = overview(&f, Err("x"), &json!({}), &json!({}), Err("x"), Some(&open));

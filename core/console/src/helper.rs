@@ -242,7 +242,8 @@ impl Helper {
                     | Verb::CpaSet { .. }
                     | Verb::CpaRepair { .. }
                     | Verb::DoorPangolinOpen(_)
-                    | Verb::DoorPangolinClose { .. } => {
+                    | Verb::DoorPangolinClose { .. }
+                    | Verb::DoorNewtUpdate => {
                         let detail = result.as_ref().ok().and_then(|v| v["summary"].as_str());
                         let nothing = result.as_ref().is_ok_and(|v| v["changed"] == false);
                         if !nothing {
@@ -374,7 +375,9 @@ impl Helper {
                 // The new address needs a passkey of its own, and the web
                 // half restarts and signs everyone out: the code to add one
                 // comes with the answer (plan 289).
-                if self.store.owner_path().is_file() {
+                // A reset code waiting is kept: it is root's, made at the
+                // machine (review finding 3).
+                if self.store.owner_path().is_file() && !self.store.reset_waiting(now) {
                     if let Ok((code, _, expires)) = self.store.begin(false, Door::Pangolin, now) {
                         r["code"] = code.into();
                         r["mode"] = "add".into();
@@ -383,12 +386,28 @@ impl Helper {
                 }
                 Ok(r)
             }
+            Verb::DoorNewtFetch => crate::pangolin::fetch_start(&self.sys, &self.newt_pin()?),
+            Verb::DoorNewtUpdate => {
+                crate::pangolin::newt_update(&self.sys, &self.config_dir, &self.newt_pin()?)
+            }
             Verb::DoorPangolinClose { resource_removed } => {
                 crate::pangolin::close(&self.sys, &self.config_dir, *resource_removed)
             }
             Verb::ClaimDoor { door } => {
+                // Only a door that is open (review finding 7).
+                let dropin = format!(
+                    "{}/door-{}.conf",
+                    crate::pangolin::DROPIN_DIR,
+                    door.as_str()
+                );
+                if !self.sys.path(&dropin).exists() {
+                    return Err(format!("the {} door is not open", door.as_str()));
+                }
                 if !self.store.owner_path().is_file() {
                     return Err("this machine has no owner yet: sudo haseen console claim".into());
+                }
+                if self.store.reset_waiting(now) {
+                    return Err("a reset code made at this machine is waiting: use it first, or let it expire".into());
                 }
                 let (code, mode, expires) = self.store.begin(false, *door, now)?;
                 Ok(

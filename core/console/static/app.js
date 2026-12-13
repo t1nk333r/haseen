@@ -390,6 +390,18 @@
         toast(explain(e), "no");
       }
     },
+    async "newt-update"(btn) {
+      try {
+        const r = await busy(btn, async () => {
+          await newtReady((t) => toast(t));
+          return write("/api/door/newt/update", {});
+        });
+        toast(r.summary || "newt is the pinned version.");
+        setTimeout(() => location.reload(), 1500);
+      } catch (e) {
+        toast(explain(e), "no");
+      }
+    },
     async "door-close"(btn) {
       const ours = btn.dataset.ours === "true";
       let resource_removed = false;
@@ -519,6 +531,23 @@
     if (form && (ev.target.name === "scope" || ev.target.name === "secret")) envScope(form);
   });
 
+  // newt's download runs on its own (plan 289 review, finding 1): start it,
+  // then ask until it is done. Resolves once newt is the pinned one, or the
+  // download ended and the next step can check it.
+  async function newtReady(note) {
+    const started = await write("/api/door/newt/fetch", {});
+    if (started.ready) return;
+    const until = Date.now() + 6 * 60 * 1000;
+    while (Date.now() < until) {
+      note?.("Downloading newt…");
+      await new Promise((r) => setTimeout(r, 2000));
+      const st = await post("/api/door/status", {});
+      const n = st.pangolin?.newt || {};
+      if (n.current || !n.fetching) return;
+    }
+    throw new Error("newt took longer than six minutes to download: try again.");
+  }
+
   // What opening the door, or a new code, says: the address, and the code
   // that adds a passkey there.
   function doorResult(r, opened) {
@@ -564,7 +593,7 @@
       const value = (n) => el[n].value.trim();
       const body = {
         name: value("name").toLowerCase(),
-        endpoint: value("endpoint").replace(/\/+$/, ""),
+        endpoint: value("endpoint").toLowerCase().replace(/\/+$/, ""),
         site_id: value("site_id"),
         secret: value("secret"),
         grant: value("grant"),
@@ -584,13 +613,25 @@
       }
       showError(form, "");
       const button = form.querySelector("button[type=submit]");
-      toast("Opening the door. Downloading newt can take a minute.");
+      const status = form.querySelector("[data-door-status]");
+      const note = (text) => {
+        if (status) {
+          status.textContent = text;
+          status.hidden = !text;
+        }
+      };
       try {
-        const r = await busy(button, () => write("/api/door/pangolin/open", body));
+        const r = await busy(button, async () => {
+          await newtReady(note);
+          note("Opening the door. Confirm with your passkey if it asks.");
+          return write("/api/door/pangolin/open", body);
+        });
+        note("");
         el.secret.value = "";
         form.closest("details")?.removeAttribute("open");
         doorResult(r, true);
       } catch (e) {
+        note("");
         showError(form, explain(e));
       }
     },

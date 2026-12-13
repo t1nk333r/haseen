@@ -187,7 +187,11 @@ if $off; then
         # user could take the freed port and stand in for the console at
         # its name (doors review).
         warn "remove the Pangolin resource for this console first: closing frees $CONSOLE_PG_LISTEN"
-        confirm "Is the Pangolin resource removed?" || exit 1
+        if $DRY_RUN; then
+            info "would ask: Is the Pangolin resource removed?"
+        else
+            confirm "Is the Pangolin resource removed?" || exit 1
+        fi
         resource_removed=true
     elif ! console_newt_installed; then
         info "the Pangolin door is not open"
@@ -241,12 +245,24 @@ request="$(printf '%s\n' "$secret" | jq -Rnc \
     + (if $overlay == "" then {} else {overlay: $overlay} end)
     + (if $connector then {connector: {endpoint: $endpoint, site_id: $site_id, secret: input, grant: $grant}} else {} end)')"
 if $DRY_RUN; then
+    $connector && run_root "$CONSOLE_BIN" call door.newt.fetch
     printf 'DRYRUN: ask the console helper door.pangolin.open (on standard input):\n'
     jq -c 'if .connector then .connector.secret = "(withheld)" else . end' <<<"$request" | sed 's/^/    | /'
     printf '%s\n' "$request" | run_root "$CONSOLE_BIN" call --wait 360 door.pangolin.open -
     exit 0
 fi
-$connector && info "opening the Pangolin door; downloading newt can take a minute"
+# newt downloads in a unit of its own (plan 289): start it, then wait for it.
+if $connector; then
+    started="$(run_root "$CONSOLE_BIN" call door.newt.fetch)" || die "newt's download did not start"
+    if ! jq -e '.ready' <<<"$started" >/dev/null; then
+        info "downloading newt $(jq -r '.version // ""' <<<"$started")"
+        for ((waited = 0; waited < 360; waited += 2)); do
+            sleep 2
+            st="$(run_root "$CONSOLE_BIN" call door.status)" || break
+            jq -e '.pangolin.newt | .current or (.fetching | not)' <<<"$st" >/dev/null && break
+        done
+    fi
+fi
 out="$(printf '%s\n' "$request" | run_root "$CONSOLE_BIN" call --wait 360 door.pangolin.open -)" ||
     die "the console's helper did not open the door (haseen console status says what is missing)"
 unset request secret

@@ -69,6 +69,12 @@ layer_apply() {
     run_root systemctl enable "$CONSOLE_RECOVER_UNIT"
     # A re-apply after an update runs the new binaries.
     run_root systemctl try-restart "${CONSOLE_SERVICES[@]}"
+    # A connector set up before plan 289 ran newt-bin's /usr/bin/newt; its
+    # unit now runs the release the console downloads, which is not there
+    # yet.
+    if console_newt_installed && [[ ! -x $(sysroot_path "$CONSOLE_NEWT_DIR/newt") ]]; then
+        warn "the Pangolin connector needs newt's release now: open the Pangolin door again from the console's Overview (newt-bin from the AUR is no longer used)"
+    fi
     info "haseen console: $CONSOLE_URL (this machine only); claim it with: sudo haseen console claim"
 }
 

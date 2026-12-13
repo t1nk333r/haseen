@@ -22,7 +22,6 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::path::Path;
-use std::time::Duration;
 
 pub const DROPIN_DIR: &str = "/etc/systemd/system/haseen-console.service.d";
 pub const DROPIN: &str = "/etc/systemd/system/haseen-console.service.d/door-pangolin.conf";
@@ -357,25 +356,39 @@ fn unit_state(sys: &Sys, verb: &str, unit: &str) -> bool {
 
 // --- newt -----------------------------------------------------------------------------
 
-/// newt in its folder, as pinned: kept when it is already the pinned file,
-/// fetched otherwise. True when it was fetched.
 /// newt is in its folder, and was the pinned file when it was kept.
 fn newt_is(sys: &Sys, pin: &Pin) -> bool {
     sys.path(NEWT_BIN).is_file()
         && std::fs::read_to_string(sys.path(NEWT_SUM)).is_ok_and(|s| s.trim() == pin.sha256)
 }
 
-pub fn ensure_newt(sys: &Sys, pin: &Pin) -> Result<bool, String> {
-    let bin = sys.path(NEWT_BIN);
+fn part(sys: &Sys) -> std::path::PathBuf {
+    sys.path(&format!("{NEWT_DIR}/newt.download"))
+}
+
+/// curl's unit is running: newt is on its way.
+fn fetching(sys: &Sys) -> bool {
+    unit_state(sys, "is-active", &format!("{FETCH_UNIT}.service"))
+}
+
+/// `door.newt.fetch`: newt's download started in a transient unit of its
+/// own, without waiting for it (review finding 1): a 90 MB download outlives
+/// a page's request and must not hold the one-at-a-time helper. The page
+/// asks `door.status` until it is done, then opens the door, which checks
+/// the file.
+pub fn fetch_start(sys: &Sys, pin: &Pin) -> Result<Value, String> {
     if newt_is(sys, pin) {
-        return Ok(false);
+        return Ok(json!({ "ready": true }));
+    }
+    if fetching(sys) {
+        return Ok(json!({ "fetching": true }));
     }
     if !sys.path(NEWT_DIR).is_dir() {
         return Err(format!(
             "{NEWT_DIR} does not exist: haseen layer apply console makes it"
         ));
     }
-    let part = sys.path(&format!("{NEWT_DIR}/newt.download"));
+    let part = part(sys);
     remove(&part)?;
     let out_prop = format!("--property=StandardOutput=truncate:{}", part.display());
     let url = pin.url();
@@ -389,7 +402,6 @@ pub fn ensure_newt(sys: &Sys, pin: &Pin) -> Result<bool, String> {
     let curl = sys.tool("curl").display().to_string();
     let args = [
         "--quiet",
-        "--wait",
         "--collect",
         "--service-type=exec",
         "--expand-environment=no",
@@ -422,39 +434,77 @@ pub fn ensure_newt(sys: &Sys, pin: &Pin) -> Result<bool, String> {
         MAX_BYTES,
         url.as_str(),
     ];
-    let limit = Duration::from_secs(FETCH_SECONDS + 15);
-    let out = change::run_within(sys, "systemd-run", &args, None, limit)
-        .map_err(|e| format!("newt could not be downloaded: {e}"))?;
+    let out = change::run(sys, "systemd-run", &args).map_err(|e| e.to_string())?;
     if !out.ok {
-        let _ = remove(&part);
         return Err(format!(
-            "newt {} could not be downloaded from GitHub (journalctl -u {FETCH_UNIT} says why)",
+            "newt's download could not start: {}",
+            out.stderr.trim()
+        ));
+    }
+    Ok(json!({ "fetching": true, "version": pin.version }))
+}
+
+/// newt in its folder, as pinned: kept when it is already the pinned file,
+/// otherwise the finished download, kept only if its SHA-256 is the pin's.
+/// True when a download was kept.
+pub fn install_download(sys: &Sys, pin: &Pin) -> Result<bool, String> {
+    if newt_is(sys, pin) {
+        return Ok(false);
+    }
+    if fetching(sys) {
+        return Err("newt is still downloading: try again in a moment".into());
+    }
+    let part = part(sys);
+    if !part.is_file() {
+        return Err(format!(
+            "newt {} is not downloaded yet: start its download first (door.newt.fetch)",
             pin.version
         ));
     }
-    let got = sha256_file(&part);
-    if got.as_deref() != Some(pin.sha256.as_str()) {
+    if sha256_file(&part).as_deref() != Some(pin.sha256.as_str()) {
         let _ = remove(&part);
         return Err(format!(
-            "the download is not newt {}: its SHA-256 is not the one haseen pins",
+            "newt {} did not download, or the file is not it: its SHA-256 is not the one haseen pins (journalctl -u {FETCH_UNIT} says why)",
             pin.version
         ));
     }
     change::set_mode(&part, 0o755).map_err(|e| format!("{}: {e}", part.display()))?;
     // The old sum goes first: a newt without its sum is fetched again.
     remove(&sys.path(NEWT_SUM))?;
+    let bin = sys.path(NEWT_BIN);
     std::fs::rename(&part, &bin).map_err(|e| format!("{}: {e}", bin.display()))?;
     write(&sys.path(NEWT_SUM), &format!("{}\n", pin.sha256), 0o644)?;
     Ok(true)
 }
 
+/// `door.newt.update`: a newer pinned newt for a door that is open, its
+/// credentials unchanged (review finding 5).
+pub fn newt_update(sys: &Sys, config_dir: &Path, pin: &Pin) -> Result<Value, String> {
+    if !config_dir.join(NEWT_ENV).exists() {
+        return Err("the Pangolin door has no connector of haseen's to update".into());
+    }
+    if !install_download(sys, pin)? {
+        return Ok(json!({ "changed": false }));
+    }
+    systemctl(sys, &["restart", NEWT_UNIT])?;
+    Ok(
+        json!({ "changed": true, "summary": format!("newt updated to {} (SHA-256 checked)", pin.version) }),
+    )
+}
+
 /// The web half restarted onto its new set of sockets, two seconds from
 /// now: after it has answered the call that opened or closed the door.
 fn restart_web_soon(sys: &Sys) -> Result<(), String> {
+    // A name of its own each time: two door changes in one second must not
+    // meet (review finding 9).
+    let tag: String = crate::owner::random_bytes::<4>()
+        .map_err(|e| e.to_string())?
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
     let unit = format!(
-        "--unit=haseen-console-restart-{}-{}",
-        crate::sys::unix_now(),
-        std::process::id()
+        "--unit=haseen-console-restart-{}-{tag}",
+        crate::sys::unix_now()
     );
     let systemctl = sys.tool("systemctl").display().to_string();
     let out = change::run(
@@ -503,6 +553,8 @@ pub fn status(sys: &Sys, config_dir: &Path, pin: &Result<Pin, String>) -> Value 
                 "enabled": unit_state(sys, "is-enabled", NEWT_UNIT),
                 "active": unit_state(sys, "is-active", NEWT_UNIT),
                 "current": present.unwrap_or(false),
+                "fetching": fetching(sys),
+                "downloaded": part(sys).is_file(),
                 "version": pin.as_ref().ok().map(|p| p.version.clone()),
             },
         },
@@ -512,7 +564,55 @@ pub fn status(sys: &Sys, config_dir: &Path, pin: &Result<Pin, String>) -> Value 
     })
 }
 
-/// `door.pangolin.open`. `pin` is this build's, or a test's.
+/// What opening changes, as it was before: put back when a step fails, so a
+/// failed open leaves no half-open door (review finding 4).
+struct Before {
+    /// Each file, its bytes before (None: it did not exist) and its mode.
+    files: Vec<(std::path::PathBuf, Option<Vec<u8>>, u32)>,
+    socket_enabled: bool,
+    newt_enabled: bool,
+}
+
+impl Before {
+    fn take(sys: &Sys, paths: &[(std::path::PathBuf, u32)]) -> Before {
+        Before {
+            files: paths
+                .iter()
+                .map(|(p, mode)| (p.clone(), std::fs::read(p).ok(), *mode))
+                .collect(),
+            socket_enabled: unit_state(sys, "is-enabled", SOCKET),
+            newt_enabled: unit_state(sys, "is-enabled", NEWT_UNIT),
+        }
+    }
+
+    fn put_back(&self, sys: &Sys, why: String) -> String {
+        let mut left = Vec::new();
+        for (p, bytes, mode) in &self.files {
+            let r = match bytes {
+                Some(b) => crate::owner::write_atomic_mode(p, b, *mode).map_err(|e| e.to_string()),
+                None => remove(p),
+            };
+            if let Err(e) = r {
+                left.push(e);
+            }
+        }
+        let _ = systemctl(sys, &["daemon-reload"]);
+        if !self.newt_enabled {
+            let _ = systemctl(sys, &["disable", "--now", NEWT_UNIT]);
+        }
+        if !self.socket_enabled {
+            let _ = systemctl(sys, &["disable", "--now", SOCKET]);
+        }
+        if left.is_empty() {
+            format!("{why}; nothing was changed")
+        } else {
+            format!("{why}; putting it back failed too: {}", left.join("; "))
+        }
+    }
+}
+
+/// `door.pangolin.open`. `pin` is this build's, or a test's. With a
+/// connector, newt must be downloaded first (`door.newt.fetch`).
 pub fn open(sys: &Sys, config_dir: &Path, o: &Open, pin: &Pin) -> Result<Value, String> {
     let o = check(o)?;
     if !sys.path(DROPIN_DIR).is_dir() {
@@ -520,27 +620,43 @@ pub fn open(sys: &Sys, config_dir: &Path, o: &Open, pin: &Pin) -> Result<Value, 
             "{DROPIN_DIR} does not exist: haseen layer apply console makes it"
         ));
     }
-    // newt first: a download that fails changes nothing.
+    // newt first: a download that is not the pinned file changes nothing.
     let fetched = match &o.connector {
-        Some(_) => ensure_newt(sys, pin)?,
+        Some(_) => install_download(sys, pin)?,
         None => false,
     };
-    write(&sys.path(DROPIN), &render_dropin(&o), 0o644)?;
-    if let Some(c) = &o.connector {
-        // 0600 from the first byte: written to a new file with that mode.
-        write(&config_dir.join(NEWT_ENV), &render_env(c), 0o600)?;
-        write(
-            &config_dir.join(BLUEPRINT),
-            &render_blueprint(&o.name, &c.grant, &short_host()),
-            0o600,
-        )?;
-    }
-    systemctl(sys, &["daemon-reload"])?;
-    systemctl(sys, &["enable", "--now", SOCKET])?;
-    if o.connector.is_some() {
-        systemctl(sys, &["enable", NEWT_UNIT])?;
-        // A connector already running reads its new credentials.
-        systemctl(sys, &["restart", NEWT_UNIT])?;
+    let env = config_dir.join(NEWT_ENV);
+    let blueprint = config_dir.join(BLUEPRINT);
+    let before = Before::take(
+        sys,
+        &[
+            (sys.path(DROPIN), 0o644),
+            (env.clone(), 0o600),
+            (blueprint.clone(), 0o600),
+        ],
+    );
+    let steps = || -> Result<(), String> {
+        write(&sys.path(DROPIN), &render_dropin(&o), 0o644)?;
+        if let Some(c) = &o.connector {
+            // 0600 from the first byte: written to a new file with that mode.
+            write(&env, &render_env(c), 0o600)?;
+            write(
+                &blueprint,
+                &render_blueprint(&o.name, &c.grant, &short_host()),
+                0o600,
+            )?;
+        }
+        systemctl(sys, &["daemon-reload"])?;
+        systemctl(sys, &["enable", "--now", SOCKET])?;
+        if o.connector.is_some() {
+            systemctl(sys, &["enable", NEWT_UNIT])?;
+            // A connector already running reads its new credentials.
+            systemctl(sys, &["restart", NEWT_UNIT])?;
+        }
+        Ok(())
+    };
+    if let Err(e) = steps() {
+        return Err(before.put_back(sys, e));
     }
     restart_web_soon(sys)?;
     let mut summary = format!("Pangolin door opened for https://{}", o.name);

@@ -80,7 +80,7 @@ fn helper_answers_known_verbs_and_refuses_the_rest() {
 
     let status = console::client::call(&sock, "status", json!({})).unwrap();
     assert_eq!(status["claimed"], false);
-    assert_eq!(status["verbs"].as_array().unwrap().len(), 33);
+    assert_eq!(status["verbs"].as_array().unwrap().len(), 35);
     assert_eq!(status["verbs"][0], "status");
     assert_eq!(
         status["doors"],
@@ -1357,7 +1357,7 @@ now=; [ "$1" = --now ] && {{ now=1; shift; }}
 case "$c" in
 is-enabled) [ -e "$u/$1.enabled" ] && echo enabled || echo disabled ;;
 is-active) [ -e "$u/$1.active" ] && echo active || echo inactive ;;
-enable) touch "$u/$1.enabled"; [ -n "$now" ] && touch "$u/$1.active" ;;
+enable) [ -e "$u/$1.enable-fails" ] && {{ echo "Failed to enable $1" >&2; exit 1; }}; touch "$u/$1.enabled"; [ -n "$now" ] && touch "$u/$1.active" ;;
 disable) rm -f "$u/$1.enabled"; [ -n "$now" ] && rm -f "$u/$1.active" ;;
 reload) [ -e "$u/$1.reload-fails" ] && {{ echo 'Job failed' >&2; exit 1; }} ;;
 start|restart|reload-or-restart) touch "$u/$1.active" ;;
@@ -2096,13 +2096,23 @@ fn the_pangolin_door_opens_and_closes_from_the_helper() {
     std::fs::create_dir_all(newt.parent().unwrap()).unwrap();
     assert_eq!(call("door.status", json!({})).unwrap()["ready"], true);
 
-    // A bad value is refused before anything is written or fetched.
+    // A bad value is refused before anything is written.
     let e = call("door.pangolin.open", want("short")).unwrap_err();
     assert!(e.contains("site secret"), "{e}");
-    assert!(!calls().contains("StandardOutput"));
+    // With a connector, newt is downloaded first, on its own (review
+    // finding 1): the open does not wait for it.
+    let e = call("door.pangolin.open", want("s3cr3tvalue")).unwrap_err();
+    assert!(e.contains("not downloaded yet"), "{e}");
+    assert!(!dropin.exists());
     // A download that is not the pinned newt is thrown away, and the door
     // stays closed.
     std::fs::write(root.join("fetch-other"), "").unwrap();
+    let r = call("door.newt.fetch", json!({})).unwrap();
+    assert_eq!(r["fetching"], true);
+    assert!(
+        !calls().contains("--wait --collect"),
+        "the helper does not wait for curl"
+    );
     let e = call("door.pangolin.open", want("s3cr3tvalue")).unwrap_err();
     assert!(e.contains("SHA-256"), "{e}");
     assert!(!newt.exists() && !dropin.exists());
@@ -2110,6 +2120,24 @@ fn the_pangolin_door_opens_and_closes_from_the_helper() {
         .join("var/lib/haseen-console-connector/newt.download")
         .exists());
     std::fs::remove_file(root.join("fetch-other")).unwrap();
+    // While curl's unit runs, the open waits for it.
+    call("door.newt.fetch", json!({})).unwrap();
+    std::fs::write(
+        root.join("units/haseen-console-newt-fetch.service.active"),
+        "",
+    )
+    .unwrap();
+    assert_eq!(
+        call("door.status", json!({})).unwrap()["pangolin"]["newt"]["fetching"],
+        true
+    );
+    assert_eq!(
+        call("door.newt.fetch", json!({})).unwrap()["fetching"],
+        true
+    );
+    let e = call("door.pangolin.open", want("s3cr3tvalue")).unwrap_err();
+    assert!(e.contains("still downloading"), "{e}");
+    std::fs::remove_file(root.join("units/haseen-console-newt-fetch.service.active")).unwrap();
 
     let r = console::client::call_within(
         &sock,
@@ -2205,6 +2233,24 @@ fn the_pangolin_door_opens_and_closes_from_the_helper() {
     assert_eq!(
         call("door.pangolin.close", json!({})).unwrap()["changed"],
         false
+    );
+    let e = call("claim.door", json!({ "door": "pangolin" })).unwrap_err();
+    assert!(e.contains("not open"), "{e}");
+
+    // A step that fails puts everything back (review finding 4).
+    std::fs::write(
+        root.join("units/haseen-console-pangolin.socket.enable-fails"),
+        "",
+    )
+    .unwrap();
+    let e = call("door.pangolin.open", want("s3cr3tvalue")).unwrap_err();
+    assert!(e.contains("nothing was changed"), "{e}");
+    assert!(!dropin.exists() && !env.exists() && !conf.join("pangolin-blueprint.yaml").exists());
+    std::fs::remove_file(root.join("units/haseen-console-pangolin.socket.enable-fails")).unwrap();
+    assert_eq!(
+        call("door.newt.fetch", json!({})).unwrap()["ready"],
+        true,
+        "newt stays"
     );
 
     // Without haseen's connector, the owner says the resource is gone first.

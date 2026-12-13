@@ -57,6 +57,8 @@ pub const VERBS: &[&str] = &[
     "door.pangolin.open",
     "door.pangolin.close",
     "claim.door",
+    "door.newt.fetch",
+    "door.newt.update",
 ];
 
 /// Sign-in events the web half records. A fixed list: the audit log holds
@@ -209,6 +211,8 @@ pub enum Verb {
     ClaimDoor {
         door: Door,
     },
+    DoorNewtFetch,
+    DoorNewtUpdate,
 }
 
 impl Verb {
@@ -246,6 +250,8 @@ impl Verb {
             Verb::DoorPangolinOpen(_) => "door.pangolin.open",
             Verb::DoorPangolinClose { .. } => "door.pangolin.close",
             Verb::ClaimDoor { .. } => "claim.door",
+            Verb::DoorNewtFetch => "door.newt.fetch",
+            Verb::DoorNewtUpdate => "door.newt.update",
             Verb::EnvChange(c) => {
                 if c.value.is_some() {
                     "env.set"
@@ -298,7 +304,9 @@ impl Verb {
             | Verb::CpaRepair { .. }
             | Verb::DoorPangolinOpen(_)
             | Verb::DoorPangolinClose { .. }
-            | Verb::ClaimDoor { .. } => true,
+            | Verb::ClaimDoor { .. }
+            | Verb::DoorNewtFetch
+            | Verb::DoorNewtUpdate => true,
         }
     }
 
@@ -713,6 +721,14 @@ pub fn parse_request(line: &[u8]) -> Result<Verb, ProtoError> {
             }
             Ok(Verb::DoorPangolinOpen(a))
         }
+        "door.newt.fetch" => {
+            no_args("door.newt.fetch", &args)?;
+            Ok(Verb::DoorNewtFetch)
+        }
+        "door.newt.update" => {
+            no_args("door.newt.update", &args)?;
+            Ok(Verb::DoorNewtUpdate)
+        }
         "door.pangolin.close" => {
             #[derive(Deserialize)]
             #[serde(deny_unknown_fields)]
@@ -910,7 +926,7 @@ mod tests {
             let line = format!(r#"{{"verb":"{verb}","args":{args}}}"#);
             assert!(parse_request(line.as_bytes()).is_ok(), "{verb}");
         }
-        assert_eq!(VERBS.len(), 33);
+        assert_eq!(VERBS.len(), 35);
         for (verb, args) in [
             ("cpa.status", "{}"),
             ("cpa.test", "{}"),
