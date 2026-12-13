@@ -63,6 +63,12 @@ sandbox() {
     # Coding agents' credentials and config homes: a command under test (the
     # agent usage collectors, plan 093) must never reach the live account's.
     unset CLAUDE_CONFIG_DIR CODEX_HOME HERMES_HOME T3CODE_HOME
+    # The session's defaults (`haseen setup default` exports them through
+    # uwsm, bin/haseen-setup-default VARS): a test run from a shell haseen
+    # started inherits them, and setup-default falls back to the environment,
+    # so `HASEEN_AGENT=claude` made "no default yet" read as Claude. A test
+    # that wants one sets it itself (plan 288).
+    unset BROWSER TERMINAL EDITOR HASEEN_AGENT
     local var
     for var in $(compgen -e | grep -E '^(ANTHROPIC|OPENAI|FIREWORKS)_' || true); do
         unset "$var"
