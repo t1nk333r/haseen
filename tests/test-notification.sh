@@ -150,6 +150,47 @@ assert_contains "send dry run prints the whole call" "$OUTPUT" \
 assert_contains "send dry run names the click command" "$OUTPUT" "DRYRUN: on click: clicked-cmd a"
 assert_eq "send dry run sends nothing" no "$([[ -e $argv ]] && echo yes || echo no)"
 
+# Plan 292: Omarchy 4.6's buttons. Each --action is an -A the daemon shows;
+# the clicked one runs its own words with the --with arguments after them.
+stub notify-send "printf '%s\n' \"\$@\" >'$argv'; echo 7; echo a1"
+capture haseen notification send "Head" "Body" --action Open clicked-cmd open --action Trim clicked-cmd trim --with "/tmp/my file.mp4"
+assert_status "a clicked button runs its command" 0 "$STATUS"
+assert_eq "the second button runs its words, then --with's, unsplit" "CLICKED:trim
+CLICKED:/tmp/my file.mp4" "$OUTPUT"
+assert_contains "each button is offered to the daemon" "$(cat "$argv")" "-A
+a0=Open
+-A
+a1=Trim
+--
+Head
+Body"
+stub notify-send "echo 7; echo a0"
+capture haseen notification send "Head" --action Open clicked-cmd open
+assert_eq "a button without --with runs its words alone" "CLICKED:open" "$OUTPUT"
+stub notify-send "echo 7; echo a2"
+capture haseen notification send "Head" --action Open clicked-cmd open
+assert_eq "an answer for a button that is not there runs nothing" "0|" "$STATUS|$OUTPUT"
+stub notify-send "echo 7"
+capture haseen notification send "Head" --action Open clicked-cmd open --with x
+assert_eq "an unanswered notice runs nothing" "0|" "$STATUS|$OUTPUT"
+capture haseen notification send "Head" --action Open "clicked-cmd open"
+assert_status "a button's quoted command string is refused" 1 "$STATUS"
+assert_contains "and the refusal shows the unquoted form" "$OUTPUT" "separate words"
+capture haseen notification send "Head" --action Open clicked-cmd --exec clicked-cmd
+assert_status "--exec and --action together are refused" 1 "$STATUS"
+capture haseen notification send "Head" --with x
+assert_status "--with without a button is refused" 1 "$STATUS"
+capture haseen notification send "Head" --action A a --action B b --action C c --action D d
+assert_status "four buttons are refused" 1 "$STATUS"
+capture haseen notification send "Head" --action Open
+assert_status "a button without a command is refused" 1 "$STATUS"
+rm -f "$argv"
+capture haseen notification send --dry-run "Head" --action Open clicked-cmd open --action GIF clicked-cmd gif --with f.mp4
+assert_dry_pure "button dry run" "$OUTPUT"
+assert_contains "the button dry run names each button's command" "$OUTPUT" "DRYRUN: on Open: clicked-cmd open f.mp4
+DRYRUN: on GIF: clicked-cmd gif f.mp4"
+assert_eq "the button dry run sends nothing" no "$([[ -e $argv ]] && echo yes || echo no)"
+
 # --- haseen notification dismiss --------------------------------------------
 
 stub qs 'echo "qs: $*"'

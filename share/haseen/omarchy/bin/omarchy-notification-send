@@ -11,11 +11,13 @@
 # "low". --transient and 4.6's --sticky are hints to Omarchy's own daemon
 # (bin/omarchy-notification-send@v4.6.0-rc2: keep it out of the history, keep
 # it in the panel); they are accepted and dropped, so a caller that passes one
-# still notifies (plan 204).
+# still notifies (plan 204). 4.6's buttons, `--action <label> <program>
+# [words...]` and `--with <args...>`, pass through to haseen's, which takes
+# the same shape (plan 292); laqta's `--notify` needs them.
 set -Eeuo pipefail
 # shellcheck source=../lib.sh
 source "$(dirname "$(readlink -f "$0")")/../lib.sh"
-omarchy_help "Usage: omarchy-notification-send [--app-name <app-name>] [-g <glyph>] [-u <low|normal|critical>] [-i <icon>] [-t <ms>] [-r <id>] [-p] [--transient] [--sticky] [--image <path-or-uri>] <headline> [description] [--exec <program> [args...]]
+omarchy_help "Usage: omarchy-notification-send [--app-name <app-name>] [-g <glyph>] [-u <low|normal|critical>] [-i <icon>] [-t <ms>] [-r <id>] [-p] [--transient] [--sticky] [--image <path-or-uri>] <headline> [description] [--exec <program> [args...] | --action <label> <program> [words...]... [--with <args...>]]
 
 haseen's answer to Omarchy's command: haseen notification send, urgency low
 unless given, --image as the icon, the glyph, --transient and --sticky dropped." "$@"
@@ -55,19 +57,22 @@ omarchy_option() {
 
 while (($#)) && omarchy_option "$@"; do shift "$used"; done
 (($#)) || {
-    echo "Usage: omarchy-notification-send [--app-name <app-name>] [-g <glyph>] [-u <low|normal|critical>] [-i <icon>] [-t <ms>] [-r <id>] [-p] [--transient] [--sticky] [--image <path-or-uri>] <headline> [description] [--exec <program> [args...]]" >&2
+    echo "Usage: omarchy-notification-send [--app-name <app-name>] [-g <glyph>] [-u <low|normal|critical>] [-i <icon>] [-t <ms>] [-r <id>] [-p] [--transient] [--sticky] [--image <path-or-uri>] <headline> [description] [--exec <program> [args...] | --action <label> <program> [words...]... [--with <args...>]]" >&2
     exit 1
 }
 text=("$1")
 shift
-# The description is the next word unless that is an option or --exec.
-if (($#)) && [[ $1 != --exec ]] && ! omarchy_option "$@"; then
+# tail_start WORD — true for the words that start the buttons: --exec,
+# --action and --with, which pass through as they are.
+tail_start() { [[ $1 == --exec || $1 == --action || $1 == --with ]]; }
+# The description is the next word unless that is an option or a button.
+if (($#)) && ! tail_start "$1" && ! omarchy_option "$@"; then
     text+=("$1")
     shift
-elif (($#)) && [[ $1 != --exec ]]; then
+elif (($#)) && ! tail_start "$1"; then
     shift "$used"
 fi
-while (($#)) && [[ $1 != --exec ]]; do
+while (($#)) && ! tail_start "$1"; do
     omarchy_option "$@" || {
         printf 'Unknown option: %s\n' "$1" >&2
         exit 1

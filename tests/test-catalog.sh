@@ -7,6 +7,7 @@
 # haseen:covers share/haseen/default/hypr/** share/haseen/default/shell.json
 # haseen:covers share/haseen/layers/{base,chaotic,desktop,gaming,flatpak,shell}/**
 # haseen:covers share/haseen/migrations/1797028001-strata.sh share/haseen/migrations/1797031577-strata-file-chooser.sh
+# haseen:covers share/haseen/migrations/1797246845-omacut.sh
 # haseen:covers share/haseen/lib/strata.sh
 # haseen:covers share/haseen/lib/{branding,catalog,greeter,layers,packages,preflight,shellrc}.sh
 # haseen:covers share/haseen/lib/terminal.sh tests/fixtures/desk-cachyos-amd/**
@@ -638,6 +639,33 @@ printf '[omarchy]\nServer = x\n' >>"$MROOT/etc/pacman.conf"
 printf 'strata\n' >"$MROOT/var/lib/pacman/sync/omarchy.pkgs"
 strata_migrate
 assert_eq "strata migration: without the desktop layer, nothing to do" "0 " "$STATUS $OUTPUT"
+
+# Plan 292: the same for Omacut, the saved recording's Trim button.
+omacut_migrate() {
+    capture env DRY_RUN=true HASEEN_SYSROOT="$MROOT" HASEEN_MIGRATION=1797246845-omacut.sh \
+        bash -Eeuo pipefail "$HASEEN_PATH/migrations/1797246845-omacut.sh"
+}
+assert_contains "the desktop layer installs omacut from [omarchy]" \
+    "$(cat "$REPO/share/haseen/layers/desktop/packages.txt")" "omarchy:omacut "
+strata_root omacut-repo
+printf '[omarchy]\nSigLevel = Required DatabaseOptional\nServer = x\n' >>"$MROOT/etc/pacman.conf"
+printf 'omarchy-keyring\nomacut\n' >"$MROOT/var/lib/pacman/sync/omarchy.pkgs"
+omacut_migrate
+assert_dry_pure "omacut migration" "$OUTPUT"
+assert_eq "omacut migration: Omacut from [omarchy], and nothing else" \
+    "0|DRYRUN: sudo pacman -S --needed omarchy/omacut" "$STATUS|$OUTPUT"
+mkdir -p "$MROOT/var/lib/pacman/local/omacut-0.8.4-1"
+omacut_migrate
+assert_eq "omacut migration: installed already, nothing to do" "0 " "$STATUS $OUTPUT"
+strata_root omacut-norepo
+omacut_migrate
+assert_status "omacut migration: without [omarchy] it still succeeds" 0 "$STATUS"
+assert_contains "omacut migration: without [omarchy] it says how to add Omacut" "$OUTPUT" \
+    "skipping omacut: haseen installs them only from Omarchy's [omarchy] repo, which is not enabled. To add them: haseen layer apply omarchy-repo desktop"
+strata_root omacut-nodesktop
+rm "$MROOT/var/lib/haseen/layers/desktop"
+omacut_migrate
+assert_eq "omacut migration: without the desktop layer, nothing to do" "0 " "$STATUS $OUTPUT"
 
 # Plan 285: a second migration makes Strata the file chooser through Strata's
 # own installer, once the package is installed and Strata has no answer yet.

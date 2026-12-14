@@ -427,6 +427,14 @@ capture fk omarchy-notification-send --sticky -g x "Ready" "Body" --transient
 assert_status "--sticky and --transient are accepted" 0 "$STATUS"
 assert_eq "and dropped" "haseen-notification-send [-u] [low] [Ready] [Body]" "$(calls)"
 : >"$LOG"
+# Plan 292: 4.6's buttons pass through as they are (laqta's --notify sends them).
+capture fk omarchy-notification-send -t 4500 "Saved" "Body" --action Open xdg-open --action Edit laqta --file --with /tmp/a.png
+assert_status "--action and --with are accepted" 0 "$STATUS"
+assert_eq "and passed through" "haseen-notification-send [-u] [low] [-t] [4500] [Saved] [Body] [--action] [Open] [xdg-open] [--action] [Edit] [laqta] [--file] [--with] [/tmp/a.png]" "$(calls)"
+: >"$LOG"
+capture fk omarchy-notification-send "Saved" --action Open xdg-open --with /tmp/a.png
+assert_eq "a button right after the headline is no description" "haseen-notification-send [-u] [low] [Saved] [--action] [Open] [xdg-open] [--with] [/tmp/a.png]" "$(calls)"
+: >"$LOG"
 capture fk omarchy-system firmware
 assert_status "a reboot into the firmware is refused" 1 "$STATUS"
 assert_contains "naming systemd's" "$OUTPUT" "systemctl reboot --firmware-setup"

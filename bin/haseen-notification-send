@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # haseen:summary Send a desktop notification (urgency, icon, replace id, click action)
-# haseen:args [-u <low|normal|critical>] [-i <icon>] [-t <ms>] [-r <id>] [-p] <headline> [body] [--exec <program> [args...]]
+# haseen:args [-u <low|normal|critical>] [-i <icon>] [-t <ms>] [-r <id>] [-p] <headline> [body] [--exec <program> [args...] | --action <label> <program> [words...]... [--with <args...>]]
 #
 # Adapted from Omarchy bin/omarchy-notification-send (MIT, Copyright (c) David
 # Heinemeier Hansson). Changes: haseen.pager implements the freedesktop spec
@@ -9,7 +9,10 @@
 # omarchy-exec-argv hint, which needed a busctl Notify call and a jq-built JSON
 # vector). That leaves notify-send -a haseen, haseen's convention everywhere
 # else, as the sender; the headline and body ride behind `--` so a dash-leading
-# string is content, never an option or a hint.
+# string is content, never an option or a hint. Omarchy 4.6's buttons,
+# `--action <label> <program> [words...]` (up to three) and `--with <args...>`,
+# follow its argument shape and are real actions too: the one clicked runs
+# its words and the --with arguments (plan 292).
 set -Eeuo pipefail
 # shellcheck source=../share/haseen/lib/common.sh
 source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
@@ -17,6 +20,7 @@ source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/com
 usage() {
     cat <<EOF
 Usage: haseen notification send [options] <headline> [body] [--exec <program> [args...]]
+       haseen notification send [options] <headline> [body] --action <label> <program> [words...]... [--with <args...>]
 
 Options:
   -u, --urgency <low|normal|critical>   default: the daemon's (normal)
@@ -35,6 +39,12 @@ a shell, and must come last: everything after it is the command's argv. The
 click is a freedesktop action, so this process stays alive until the toast is
 answered or goes away. When no notification server shows it, --exec fails
 (exit 1) and runs nothing; stopping this process (TERM, HUP, INT) closes it.
+
+--action <label> <program> [words...] adds a button, up to three; its words
+end at the next --action, --with or --exec. --with takes the rest of the line
+and appends it to every button's command, so data such as a file name goes
+there and the buttons' own words stay the caller's literals. A click runs that
+button's command as --exec does. --exec and --action cannot be combined.
 EOF
 }
 
@@ -47,6 +57,14 @@ action_label="Open"
 print_id=false
 exec_present=false
 exec_argv=()
+# The buttons (plan 292): labels, and each one's words as a slice of one flat
+# list (start, count), since bash has no list of lists.
+action_labels=()
+action_starts=()
+action_counts=()
+action_flat=()
+with_args=()
+with_present=false
 opt_consumed=0
 
 # Recognize a known option in both `--flag value` and `--flag=value` form, and
@@ -98,7 +116,7 @@ parse_option() {
 # A known option in the body's slot is an option; anything else is the body.
 known_flag() {
     case $1 in
-    -u | -i | -t | -r | -a | -p | --urgency | --icon | --expire-time | --replace-id | --app-name | --print-id | --action-label | --exec) return 0 ;;
+    -u | -i | -t | -r | -a | -p | --urgency | --icon | --expire-time | --replace-id | --app-name | --print-id | --action-label | --exec | --action | --with) return 0 ;;
     --urgency=* | --icon=* | --expire-time=* | --replace-id=* | --app-name=* | --action-label=*) return 0 ;;
     esac
     return 1
@@ -139,6 +157,30 @@ while (($# > 0)); do
         exec_argv=("$@")
         exec_present=true
         break
+    elif [[ $1 == --action ]]; then
+        # Its words are the caller's own literals and end at the next
+        # --action, --with or --exec; untrusted data goes after --with.
+        shift
+        (($# >= 2)) && [[ -n $1 && -n $2 ]] ||
+            die "--action needs a label and a command: --action <label> <program> [words...]"
+        action_labels+=("$1")
+        shift
+        action_starts+=("${#action_flat[@]}")
+        n=0
+        while (($# > 0)) && [[ $1 != --action && $1 != --with && $1 != --exec ]]; do
+            action_flat+=("$1")
+            n=$((n + 1))
+            shift
+        done
+        action_counts+=("$n")
+        if ((n == 1)) && [[ ${action_flat[-1]} == *[[:space:]]* ]]; then
+            die "--action takes the command as separate words, not one quoted string. Write: --action \"${action_labels[-1]}\" ${action_flat[-1]}"
+        fi
+    elif [[ $1 == --with ]]; then
+        shift
+        with_args=("$@")
+        with_present=true
+        break
     elif parse_option "$@"; then
         shift "$opt_consumed"
     else
@@ -157,6 +199,17 @@ if $exec_present; then
     fi
 fi
 
+actions=${#action_labels[@]}
+if ((actions > 0)); then
+    $exec_present && die "--exec and --action cannot be combined"
+    ((actions <= 3)) || die "a notification takes at most 3 actions"
+elif $with_present; then
+    die "--with gives arguments to --action; it needs at least one --action before it"
+fi
+# Either kind of button: the process waits for the answer.
+waits=$exec_present
+((actions == 0)) || waits=true
+
 $DRY_RUN || have notify-send || die "notify-send is not installed (package libnotify)"
 
 # One argv, built word by word: no string is ever assembled and re-parsed.
@@ -168,23 +221,38 @@ cmd=(notify-send -a "$app_name")
 # With --exec the id is always asked for: notify-send prints it once the
 # daemon has shown the notification (0 when it could not), which is how this
 # script knows the action button exists at all.
-{ $print_id || $exec_present; } && cmd+=(-p)
+{ $print_id || $waits; } && cmd+=(-p)
 # -A implies --wait: notify-send stays up until the action is clicked or the
 # notification closes, then prints the clicked action's name on stdout.
 $exec_present && cmd+=(-A "exec=$action_label")
+for i in "${!action_labels[@]}"; do
+    cmd+=(-A "a$i=${action_labels[i]}")
+done
 # `--` keeps a dash-leading headline or body positional, so neither can be read
 # as an option or a hint.
 cmd+=(-- "$headline")
 [[ -z $body ]] || cmd+=("$body")
 
-if ! $exec_present; then
+if ! $waits; then
     run "${cmd[@]}"
     exit 0
 fi
 
+# action_argv N — button N's command: its words, then the --with arguments.
+action_argv() {
+    ACTION_ARGV=("${action_flat[@]:${action_starts[$1]}:${action_counts[$1]}}" "${with_args[@]}")
+}
+
 if $DRY_RUN; then
     run "${cmd[@]}"
-    echo "DRYRUN: on click: ${exec_argv[*]}"
+    if $exec_present; then
+        echo "DRYRUN: on click: ${exec_argv[*]}"
+    else
+        for i in "${!action_labels[@]}"; do
+            action_argv "$i"
+            echo "DRYRUN: on ${action_labels[i]}: ${ACTION_ARGV[*]}"
+        done
+    fi
     exit 0
 fi
 
@@ -222,5 +290,11 @@ read -r answer <&"$note" || true
 wait "$note_pid" 2>/dev/null || true
 trap - TERM HUP INT
 exec {note}<&-
-[[ $answer == exec ]] || exit 0
-exec "${exec_argv[@]}"
+if [[ $answer == exec ]] && $exec_present; then
+    exec "${exec_argv[@]}"
+fi
+if [[ $answer =~ ^a([0-2])$ ]] && ((BASH_REMATCH[1] < actions)); then
+    action_argv "${BASH_REMATCH[1]}"
+    exec "${ACTION_ARGV[@]}"
+fi
+exit 0
