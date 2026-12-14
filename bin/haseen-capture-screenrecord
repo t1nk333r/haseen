@@ -359,6 +359,9 @@ if [[ -n $geometry && ! $geometry =~ ^(-?[0-9]+),(-?[0-9]+)\ ([0-9]+)x([0-9]+)$ 
 fi
 
 clear_stale
+# The folder setting this capture runs with, for the recent captures panel,
+# which runs where Hyprland's env is not set (plan 293).
+$DRY_RUN || "$(dirname "$SELF")/haseen-capture-recent" remember screenrecord >/dev/null 2>&1 || true
 if $pause; then
     mkdir -p "$RUN_DIR"
     exec 9>"$LOCK_FILE"

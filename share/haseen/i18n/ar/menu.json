@@ -692,6 +692,9 @@
   "trigger.capture.qr": {
     "label": "رمز QR"
   },
+  "trigger.capture.recent": {
+    "label": "الالتقاطات الأخيرة"
+  },
   "trigger.capture.screenrecord": {
     "label": "تسجيل الشاشة"
   },

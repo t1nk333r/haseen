@@ -142,6 +142,9 @@ while (($#)); do
     esac
     shift
 done
+# The folder setting this capture runs with, for the recent captures panel,
+# which runs where Hyprland's env is not set (plan 293).
+$DRY_RUN || "$(dirname "$(readlink -f "$0")")/haseen-capture-recent" remember screenshot >/dev/null 2>&1 || true
 [[ -z $output ]] || mode=output
 case $format in
 png) grim_type=png mime=image/png ;;
