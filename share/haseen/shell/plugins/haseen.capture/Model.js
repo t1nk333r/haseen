@@ -48,6 +48,8 @@ var GLYPHS = {
     options: "\u{F0493}",
     close: "\u{F0156}",
     stop: "\u{F04DB}",
+    pause: "\u{F03E4}",
+    resume: "\u{F040A}",
     edit: "\u{F03EB}",
     delay: "\u{F051B}",
     format: "\u{F0223}",
@@ -219,6 +221,24 @@ function countdownNext(untilMs, nowMs) {
 function sinceSeconds(value) {
     var s = String(value === undefined || value === null ? "" : value).trim()
     return /^[0-9]+$/.test(s) ? Number(s) : 0
+}
+
+// The recording flag's second line while paused, "paused EPOCH" (plan 291):
+// the pause's start in epoch seconds, else 0.
+function pausedAt(detail) {
+    var m = /^paused ([0-9]+)$/.exec(String(detail === undefined || detail === null ? "" : detail).trim())
+    return m ? Number(m[1]) : 0
+}
+
+// The recorded seconds: up to the pause while paused, else up to now.
+function recordedSeconds(since, pausedSince, now) {
+    if (!(since > 0))
+        return 0
+    return Math.max(0, (pausedSince > 0 ? pausedSince : now) - since)
+}
+
+function pauseCommand() {
+    return ["haseen", "capture", "screenrecord", "--pause"]
 }
 
 // 75 -> "1:15", 3725 -> "1:02:05".

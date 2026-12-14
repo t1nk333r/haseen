@@ -36,6 +36,9 @@ Singleton {
     // epoch (plan 150); "" when off or written by an older recorder.
     readonly property string recordingStart: recordingFile.on ? recordingFile.value : ""
     readonly property string audioRecordingStart: audioRecordingFile.on ? audioRecordingFile.value : ""
+    // The screen recording's second line while it is paused: "paused EPOCH"
+    // (plan 291); "" while it records.
+    readonly property string recordingPause: recordingFile.on ? recordingFile.detail : ""
     // Set by the `gestures` hardware quirk on a machine with a touchpad: the
     // haseen.gestures bar widget shows only then.
     readonly property bool gestures: gesturesFile.on
@@ -76,15 +79,19 @@ Singleton {
         // theirs and are read, never written, from here (plan 128).
         property string dir: root.dir
         property bool on: false
-        // The file's first line, for a flag that names something.
+        // The file's first line, for a flag that names something, and its
+        // second, for one that says more (the recording's pause, plan 291).
         property string value: ""
+        property string detail: ""
 
         path: root._dirReady ? dir + "/" + name : ""
         watchChanges: true
         printErrors: false
         onFileChanged: reload()
         onLoaded: {
-            value = text().split("\n")[0].trim();
+            const lines = text().split("\n");
+            value = lines[0].trim();
+            detail = (lines[1] || "").trim();
             on = true;
         }
         onLoadFailed: on = false

@@ -196,13 +196,26 @@ trig_sandbox trigger-record
 stub notify-send 'echo "notify-send $*" >>"$CALLS"
 case " $* " in *" -A "*) echo 7; echo exec ;; esac'
 stub xdg-open 'echo "xdg-open $*" >>"$CALLS"'
-# Fake gpu-screen-recorder: creates its -o file, finalizes on SIGINT.
+# Fake gpu-screen-recorder: creates its -o file, finalizes on SIGINT, and
+# says when SIGUSR2 pauses or resumes it (plan 291).
 stub gpu-screen-recorder 'echo "gsr $*" >>"$CALLS"
 out=""; prev=""
 for a in "$@"; do [ "$prev" = "-o" ] && out=$a; prev=$a; done
 trap "echo finalized >>\"\$out\"; exit 0" INT
+trap "echo \"gsr usr2\" >>\"\$CALLS\"" USR2
 echo started >"$out"
 while :; do sleep 0.1; done'
+# Fake ffprobe and ffmpeg for the finalize step (plan 291): ffprobe finds a
+# sound track while $HOME/audio exists; ffmpeg copies its input to its last
+# argument and marks it, fails while $HOME/ffmpeg-fails exists and takes 2 s
+# while $HOME/ffmpeg-slow does.
+stub ffprobe 'echo "ffprobe $*" >>"$CALLS"; [ -e "$HOME/audio" ] && echo audio; exit 0'
+stub ffmpeg 'echo "ffmpeg $*" >>"$CALLS"
+[ -e "$HOME/ffmpeg-fails" ] && exit 1
+[ -e "$HOME/ffmpeg-slow" ] && sleep 2
+in=""; prev=""; out=""
+for a in "$@"; do [ "$prev" = "-i" ] && in=$a; prev=$a; out=$a; done
+{ cat "$in"; echo faststart; } >"$out"'
 capture haseen capture screenrecord --geometry "0,0 100x100"
 assert_status "record start" 0 "$STATUS"
 assert_contains "record start reports the file" "$OUTPUT" "Recording to $HOME/VIDEOS/screenrecording-"
@@ -228,8 +241,78 @@ assert_contains "the saved notice has an Open button" "$(<"$CALLS")" \
 opened() { grep -q "^xdg-open" "$CALLS"; }
 wait_for opened || true
 assert_eq "clicking it opens the video" "xdg-open $(echo "$HOME"/VIDEOS/screenrecording-*.mp4)" "$(grep "^xdg-open" "$CALLS")"
+# Plan 291: the saved file was finalized, its index moved to the front; no
+# sound track, so no sound filter.
+assert_contains "the saved file is finalized" "$(cat "$HOME"/VIDEOS/screenrecording-*.mp4)" "finalized
+faststart"
+assert_contains "the finalizing copy is a hidden file beside it" "$(grep '^ffmpeg' "$CALLS")" "$HOME/VIDEOS/.screenrecording-"
+assert_contains "finalize moves the index to the front" "$(grep '^ffmpeg' "$CALLS")" "-map 0 -c copy -movflags +faststart"
+assert_not_contains "no sound track: no sound filter" "$(grep '^ffmpeg' "$CALLS")" "-af"
+assert_eq "no finalizing copy is left behind" "" "$(compgen -G "$HOME/VIDEOS/.*finalizing*" || true)"
 capture haseen capture screenrecord --stop
 assert_status "--stop with nothing running" 1 "$STATUS"
+capture haseen capture screenrecord --pause
+assert_status "--pause with nothing running" 1 "$STATUS"
+assert_contains "--pause with nothing running says so" "$OUTPUT" "Not recording"
+
+# --- pause and resume (plan 291) ----------------------------------------------
+rm -f "$HOME"/VIDEOS/*.mp4
+: >"$CALLS"
+touch "$HOME/audio"
+haseen capture screenrecord --geometry "0,0 100x100" >/dev/null 2>&1
+start="$(head -n1 "$FLAG")"
+capture haseen capture screenrecord --pause --dry-run
+assert_contains "a dry-run pause plans the signal" "$OUTPUT" "DRYRUN: kill -USR2"
+assert_eq "a dry-run pause sends nothing" "" "$(grep 'gsr usr2' "$CALLS" || true)"
+capture haseen capture screenrecord --pause
+assert_status "pause" 0 "$STATUS"
+assert_contains "pause reported" "$OUTPUT" "Recording paused"
+usr2() { [[ $(grep -c 'gsr usr2' "$CALLS") -ge $1 ]]; }
+wait_for usr2 1 || true
+assert_eq "pause sends the recorder SIGUSR2" 1 "$(grep -c 'gsr usr2' "$CALLS")"
+assert_eq "the flag keeps the start and says since when it is paused" yes \
+    "$([[ $(sed -n 1p "$FLAG") == "$start" && $(sed -n 2p "$FLAG") =~ ^paused\ [0-9]+$ ]] && echo yes)"
+assert_contains "the pause notice says how to resume" "$(<"$CALLS")" \
+    "notify-send -a haseen -t 2000 Screen recording paused ALT + SHIFT + PRINT resumes it"
+# A pause of 100 s from a start 1000 s before it: resuming moves the start
+# forward by the pause, so the clock reads 900 s.
+now="$(date +%s)"
+printf '%s\npaused %s\n' "$((now - 1000))" "$((now - 100))" >"$FLAG"
+capture haseen capture screenrecord --pause
+assert_contains "resume reported" "$OUTPUT" "Recording resumed"
+wait_for usr2 2 || true
+assert_eq "resume sends SIGUSR2 again" 2 "$(grep -c 'gsr usr2' "$CALLS")"
+assert_eq "resuming leaves one line" 1 "$(wc -l <"$FLAG")"
+moved="$(head -n1 "$FLAG")"
+assert_eq "resuming moves the start forward by the pause" yes \
+    "$([[ $((moved - (now - 900))) -ge 0 && $((moved - (now - 900))) -le 2 ]] && echo yes)"
+# Stopping does not wait for the finalize step: the flag is gone at once,
+# and the saved notice comes after it.
+touch "$HOME/ffmpeg-slow"
+t0="$(date +%s%N)"
+capture haseen capture screenrecord
+t1="$(date +%s%N)"
+assert_contains "stop while finalizing reported" "$OUTPUT" "Recording stopped"
+assert_eq "stop returns before the finalize step ends" yes "$([[ $(((t1 - t0) / 1000000)) -lt 1800 ]] && echo yes)"
+wait_for no_flag || true
+assert_eq "the flag goes before the finalize step ends" no "$([[ -e $FLAG ]] && echo yes || echo no)"
+assert_not_contains "and before the saved notice" "$(<"$CALLS")" "Screen recording saved"
+wait_for saved_shown || true
+assert_contains "the saved notice follows the finalize step" "$(<"$CALLS")" "Screen recording saved"
+assert_contains "a sound track: the first 400 ms are muted" "$(grep '^ffmpeg' "$CALLS")" \
+    "-c:a aac -b:a 160k -af volume=enable='lt(t,0.4)':volume=0,afade=t=in:st=0.4:d=0.05"
+rm -f "$HOME/ffmpeg-slow" "$HOME/audio"
+# A failing ffmpeg keeps the recording as the recorder wrote it.
+rm -f "$HOME"/VIDEOS/*.mp4
+: >"$CALLS"
+touch "$HOME/ffmpeg-fails"
+haseen capture screenrecord --geometry "0,0 100x100" >/dev/null 2>&1
+haseen capture screenrecord >/dev/null 2>&1
+wait_for saved_shown || true
+assert_eq "a failed finalize keeps the recorder's file" "started
+finalized" "$(cat "$HOME"/VIDEOS/screenrecording-*.mp4)"
+assert_eq "and leaves no finalizing copy" "" "$(compgen -G "$HOME/VIDEOS/.*finalizing*" || true)"
+rm -f "$HOME/ffmpeg-fails"
 
 # Recorder crash: the supervisor's trap still removes the flag.
 haseen capture screenrecord --geometry "0,0 100x100" >/dev/null 2>&1

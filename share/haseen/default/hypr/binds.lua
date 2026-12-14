@@ -182,6 +182,7 @@ b("PRINT", "Capture toolbar or screenshot", "haseen capture toolbar")
 b("SHIFT + PRINT", "Screenshot window", "haseen capture screenshot window")
 b("CTRL + PRINT", "Screenshot monitor", "haseen capture screenshot output")
 b("ALT + PRINT", "Screen recording start/stop", "haseen capture screenrecord")
+b("ALT + SHIFT + PRINT", "Screen recording pause/resume", "haseen capture screenrecord --pause")
 b("SUPER + PRINT", "Color picker", "haseen capture color")
 -- Screen search, on the keys the owner uses: read a region, or act on the
 -- picture itself. `haseen capture text` is the plain stock OCR and stays in

@@ -95,6 +95,10 @@ Window {
         // The clock.
         eq("since", [1700000000, 0, 0], [M.sinceSeconds("1700000000\n"), M.sinceSeconds(""), M.sinceSeconds("soon")]);
         eq("elapsed", ["0:00", "1:15", "1:02:05", "0:00"], [M.elapsedText(0), M.elapsedText(75.9), M.elapsedText(3725), M.elapsedText(-4)]);
+        // Plan 291: the flag's second line while paused, and the clock it stops.
+        eq("paused at", [1700000060, 0, 0, 0], [M.pausedAt("paused 1700000060"), M.pausedAt(""), M.pausedAt("paused soon"), M.pausedAt(undefined)]);
+        eq("recorded seconds", [60, 90, 0, 0], [M.recordedSeconds(1000, 1060, 1090), M.recordedSeconds(1000, 0, 1090), M.recordedSeconds(0, 0, 1090), M.recordedSeconds(1000, 0, 900)]);
+        eq("pause command", [["haseen", "capture", "screenrecord", "--pause"]], [M.pauseCommand()]);
 
         // Rows and the cursor: the bar, and the options card above it.
         const bar = ["mode:screenshot", "mode:video", "mode:audio", "target:region", "target:window", "target:output", "target:screen", "capture", "options", "close"];
@@ -159,7 +163,7 @@ if [[ -x $QML ]]; then
     while read -r line; do
         assert_eq "js: ${line#*UNIT-FAIL }" "" "fail"
     done < <(grep 'UNIT-FAIL' <<<"$units" || true)
-    assert_eq "js unit count" "53" "$(grep -c 'UNIT-PASS' <<<"$units")"
+    assert_eq "js unit count" "56" "$(grep -c 'UNIT-PASS' <<<"$units")"
 else
     _fail "qml runner missing: $QML"
 fi
@@ -372,6 +376,9 @@ mkdir -p "$FLAGS"
 started=$(($(date +%s) - 3600))
 printf '#!/bin/sh\necho %s >"%s"\n' "$started" "$FLAGS/recording" >"$SANDBOX/mkflag"
 chmod +x "$SANDBOX/mkflag"
+# The same recording paused a minute after its start (plan 291).
+printf '#!/bin/sh\nprintf "%%s\\npaused %%s\\n" %s %s >"%s"\n' "$started" "$((started + 60))" "$FLAGS/recording" >"$SANDBOX/mkpaused"
+chmod +x "$SANDBOX/mkpaused"
 jq -n '{plugins: {"haseen.capture": {enabled: true, settings: {delay: 3, pill: false}}}}' >"$XDG_CONFIG_HOME/haseen/shell.json"
 harness="$SANDBOX/shell"
 mkdir -p "$harness"
@@ -529,6 +536,11 @@ ShellRoot {
                 probe.seen.recording = { kind: s.recordingKind, since: s.recordingSince, elapsedOk: /^1:00:0[0-9]/.test(s.elapsed),
                     rows: probe.panel.rows, stop: probe.shown("captureStop"), ticking: s.ticking,
                     pillScreen: s.pillScreen !== null && s.pillScreen === Quickshell.screens[0] };
+                Quickshell.execDetached(["$SANDBOX/mkpaused"]);
+                probe.step = 40;
+            } else if (probe.step === 40 && s.paused) {
+                // Plan 291: paused a minute in, the clock reads that minute and stops.
+                probe.seen.paused = { elapsed: s.elapsed, ticking: s.ticking, since: s.recordingSince };
                 // Plan 241: stopping from the toolbar closes it, as starting does.
                 probe.closes = 0;
                 probe.panel.press("stop");
@@ -600,6 +612,8 @@ assert_eq "engine: a capture waits out its delay with the command ready" 'true|[
 assert_eq "engine: sound without a source does not start" "false|false" "$(r '[.silent.capture, .silent.pending] | map(tostring) | join("|")')"
 assert_eq "engine: a running recording, its start from the flag" "video|$started|true|true|true" \
     "$(r '[.recording.kind, .recording.since, .recording.elapsedOk, .recording.stop, .recording.ticking] | map(tostring) | join("|")')"
+assert_eq "engine: paused, the clock shows the recorded minute and stops" "1:00|false|$started" \
+    "$(r '[.paused.elapsed, .paused.ticking, .paused.since] | map(tostring) | join("|")')"
 assert_eq "engine: the bar is stop and close" '[["stop","close"]]' "$(r '.recording.rows | tojson')"
 assert_eq "engine: closed, the service knows and the clock stops (no pill)" "false|false" "$(r '[.closed.panelOpen, .closed.ticking] | map(tostring) | join("|")')"
 assert_eq "engine: the Guide button stops it" "true" "$(r '.stopped != null')"
