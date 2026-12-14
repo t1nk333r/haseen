@@ -133,7 +133,8 @@ between parts. The engineering record is `plans/`, indexed by
     4.5's keys join them (owner, 2026-10-21, "New binds" and "Quake console",
     plan 105): SUPER + GRAVE console, SUPER + CTRL + ALT + F full-screen
     desktop, SUPER + CTRL + ALT + C screenshot, SUPER + SHIFT + CTRL + arrows
-    window to monitor. Per-monitor workspaces on SUPER + 1..0 are off until
+    window to monitor. ALT + SHIFT + PRINT pauses or resumes a screen
+    recording (owner, 2026-12-14, plan 291). Per-monitor workspaces on SUPER + 1..0 are off until
     `haseen toggle monitor-workspaces on` (plan 105). PRINT opens
     haseen.capture's toolbar while that plugin is on, and is Omasnap's (or
     laqta's, plan 202) screenshot otherwise (owner, 2026-11-02, "bind the printscreen button",

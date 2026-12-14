@@ -695,6 +695,9 @@
   "trigger.capture.screenrecord": {
     "label": "Screenrecord"
   },
+  "trigger.capture.screenrecord-pause": {
+    "label": "Pause or Resume Screenrecording"
+  },
   "trigger.capture.screenrecord-stop": {
     "label": "Stop Screenrecording"
   },

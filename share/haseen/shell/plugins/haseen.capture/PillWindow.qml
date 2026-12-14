@@ -7,7 +7,9 @@ import "Model.js" as Model
 
 // The recording pill (plan 150): while a screen or sound recording runs, a
 // small pill beside the bar on the screen that was focused when it started,
-// with a red dot, the elapsed time, what it records and a stop button, in
+// with a red dot, the elapsed time, what it records, a pause button for a
+// screen recording (plan 291; the dot dims and the clock stops while it is
+// paused) and a stop button, in
 // the original toolbar's look and the theme's colors (`shape` as the
 // toolbar's). It exists only while
 // a recording runs (the service's LazyLoader) and takes no keyboard. A file
@@ -63,7 +65,7 @@ PanelWindow {
                 width: Theme.space(10)
                 height: width
                 radius: width / 2
-                color: Theme.urgent
+                color: win.service && win.service.paused ? Qt.alpha(Theme.popups.text, 0.4) : Theme.urgent
             }
 
             Text {
@@ -78,6 +80,23 @@ PanelWindow {
                 anchors.verticalCenter: parent.verticalCenter
                 glyph: win.service && win.service.recordingKind === "audio" ? Model.GLYPHS.sound : Model.MODES[1].glyph
                 color: Qt.alpha(Theme.popups.text, 0.7)
+            }
+
+            PanelButton {
+                objectName: "capturePillPause"
+                visible: !!win.service && win.service.recordingKind === "video"
+                anchors.verticalCenter: parent.verticalCenter
+                implicitWidth: Math.round(Theme.spacing.controlHeight * 1.3)
+                implicitHeight: implicitWidth
+                horizontalPadding: 0
+                verticalPadding: 0
+                radius: card.round ? Theme.space(10) : Theme.radius
+                iconText: win.service && win.service.paused ? Model.GLYPHS.resume : Model.GLYPHS.pause
+                iconSize: Theme.font.iconLarge
+                foreground: Theme.popups.text
+                Accessible.name: win.service && win.service.paused ? I18n.tr("Resume") : I18n.tr("Pause")
+                onClicked: if (win.service)
+                    win.service.togglePause()
             }
 
             PanelButton {

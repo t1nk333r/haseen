@@ -53,6 +53,10 @@ Scope {
         const flagged = Model.sinceSeconds(recordingKind === "audio" ? Flags.audioRecordingStart : Flags.recordingStart);
         return flagged > 0 ? flagged : seenAt;
     }
+    // A screen recording paused with `haseen capture screenrecord --pause`
+    // (plan 291): its clock stops at the pause. Sound recordings have none.
+    readonly property real pausedAt: recordingKind === "video" ? Model.pausedAt(Flags.recordingPause) : 0
+    readonly property bool paused: pausedAt > 0
     // The screen the pill sits on: the one focused when the recording
     // started, set once, so a focus change never moves it (plan 233).
     property var pillScreen: null
@@ -63,9 +67,9 @@ Scope {
     // The recording's clock, for the pill and the toolbar: `now` moves once
     // a second, and only while one of them shows a running recording.
     property bool pillShown: false
-    readonly property bool ticking: recording && (panelOpen || pillShown)
+    readonly property bool ticking: recording && !paused && (panelOpen || pillShown)
     property real now: Date.now() / 1000
-    readonly property string elapsed: Model.elapsedText(recordingSince > 0 ? now - recordingSince : 0)
+    readonly property string elapsed: Model.elapsedText(Model.recordedSeconds(recordingSince, pausedAt, now))
     onTickingChanged: {
         now = Date.now() / 1000;
         if (ticking)
@@ -130,6 +134,11 @@ Scope {
             countdownTimer.interval = next;
             countdownTimer.restart();
         }
+    }
+
+    function togglePause(): void {
+        if (recordingKind === "video")
+            Quickshell.execDetached(Model.pauseCommand());
     }
 
     function stop(): void {

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # haseen:summary Start or stop a screen recording (gpu-screen-recorder) into ~/Videos
-# haseen:args [--fullscreen|--window|--geometry "X,Y WxH"] [--desktop-audio] [--microphone] [--webcam] [--stop] [--dry-run]
+# haseen:args [--fullscreen|--window|--geometry "X,Y WxH"] [--desktop-audio] [--microphone] [--webcam] [--stop|--pause] [--dry-run]
 #
 # Adapted from Omarchy bin/omarchy-capture-screenrecording (MIT, Copyright (c)
 # David Heinemeier Hansson): slurp region or full monitor, merged desktop and
@@ -11,7 +11,16 @@
 # dot watch, and an EXIT trap removes it however the recorder ends. If the
 # supervisor itself is SIGKILLed, the next start sees its PID is gone and
 # clears the stale flag. The flag's first line is the start, in seconds since
-# the epoch, for the haseen.capture pill's clock (plan 150).
+# the epoch, for the haseen.capture pill's clock (plan 150). While the
+# recording is paused a second line says `paused EPOCH`; resuming moves the
+# start forward by the pause, so the first line alone still gives the
+# recorded length (plan 291).
+#
+# Saved recordings are finalized as Omarchy 4.6's are (its
+# bin/omarchy-capture-screenrecording finalize_recording, MIT, same notice):
+# the MP4 index moves to the front, and the first 400 ms of sound, where
+# PipeWire's capture-open pop sits, are muted. Omarchy's 0.1 s trim and its
+# loudness normalization are not taken (owner, 2026-12-14, plan 291).
 set -Eeuo pipefail
 
 SELF="$(readlink -f "$0")"
@@ -35,6 +44,8 @@ Options:
   --webcam              show a webcam overlay (mpv, first /dev/video*)
   --webcam-device=DEV   webcam device for --webcam
   --stop                only stop; exit 1 when nothing is recording
+  --pause               pause the running recording, or resume a paused one;
+                        exit 1 when nothing is recording
   --dry-run             print the plan
 
 Files go to \$HASEEN_SCREENRECORD_DIR or \$(xdg-user-dir VIDEOS).
@@ -47,6 +58,7 @@ FLAG="$HASEEN_USER_STATE/flags/recording"
 RUN_DIR="${XDG_RUNTIME_DIR:-$HASEEN_USER_STATE}/haseen-screenrecord"
 PID_FILE="$RUN_DIR/pid"
 GSR_PID_FILE="$RUN_DIR/gsr.pid"
+LOCK_FILE="$RUN_DIR/lock"
 WEBCAM_ID=haseen-webcam
 
 notify() { have notify-send && notify-send -a haseen "$@" || true; }
@@ -137,15 +149,23 @@ supervise() {
     local file=$1 webcam=$2
     shift 3
     # Globals, not locals: the EXIT trap runs after this function returns.
-    gsr_pid="" cam_pid=""
+    gsr_pid="" cam_pid="" released=false
     local rc=0
     mkdir -p "$RUN_DIR" "$(dirname "$FLAG")"
     record $$ "$PID_FILE"
-    finish() {
+    # The recording is over once the recorder exits: the flag, the PID files
+    # and the webcam go then, before the file is finalized, so the pill and
+    # the privacy dot leave at once and the next toggle starts a new
+    # recording instead of stopping this finalizing one (plan 291). After
+    # that the EXIT trap leaves the files alone: they may be the next
+    # recording's.
+    release() {
+        $released && return 0
+        released=true
         alive "$cam_pid" && kill "$cam_pid" 2>/dev/null
         rm -f "$FLAG" "$PID_FILE" "$GSR_PID_FILE"
     }
-    trap finish EXIT
+    trap release EXIT
     trap 'alive "$gsr_pid" && kill -INT "$gsr_pid"' INT TERM HUP
 
     if [[ -n $webcam ]]; then
@@ -172,11 +192,79 @@ supervise() {
     while alive "$gsr_pid"; do
         wait "$gsr_pid" && rc=0 || rc=$?
     done
+    release
     if [[ -s $file ]]; then
+        finalize "$file"
         notify_saved "$file" "$(i18n "Screen recording saved")" "${file/#"$HOME"/\~}"
     else
         notify -u critical "$(i18n "Screen recording failed")" "$(i18n "gpu-screen-recorder exited (%1)" "$rc")"
     fi
+}
+
+# finalize FILE — the index to the front (+faststart), and the first 400 ms
+# of sound muted with a 50 ms fade after them, as Omarchy 4.6 does: the pop
+# PipeWire makes as the capture opens is too loud for a fade alone. The video
+# is copied; only the sound is encoded again, at the recorder's AAC default,
+# 160 kb/s. The finalized copy replaces the file only when ffmpeg succeeds,
+# so a failure keeps the recording as the recorder wrote it. The copy is a
+# hidden file beside it, renamed over it at the end: a synced folder (the
+# Nextcloud client skips hidden files by default) or a watcher on the folder
+# never sees it half written.
+finalize() {
+    local file=$1 tmp audio base
+    have ffmpeg && have ffprobe || return 0
+    base="$(basename -- "$file")"
+    tmp="$(dirname -- "$file")/.${base%.*}.finalizing.${base##*.}"
+    audio="$(ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 "$file" 2>/dev/null || true)"
+    local args=(-hide_banner -loglevel error -nostdin -y -i "$file" -map 0 -c copy -movflags +faststart)
+    [[ $audio == *audio* ]] &&
+        args+=(-c:a aac -b:a 160k -af "volume=enable='lt(t,0.4)':volume=0,afade=t=in:st=0.4:d=0.05")
+    if nice -n 10 ffmpeg "${args[@]}" "$tmp" </dev/null && [[ -s $tmp ]]; then
+        mv -f "$tmp" "$file"
+    else
+        rm -f "$tmp"
+    fi
+}
+
+# pause_recording — SIGUSR2 pauses gpu-screen-recorder or resumes it (4.1.11
+# and later); the flag's second line says which, for the pill's clock. The
+# lock keeps two quick presses from reading the same flag. A pause is shown
+# in a short notice too: the pill is haseen.capture's, which is off by
+# default, and a key press needs an answer.
+pause_recording() {
+    local gsr start paused now
+    gsr="$(recorded "$GSR_PID_FILE")"
+    if [[ -z $gsr ]]; then
+        echo "Not recording" >&2
+        return 1
+    fi
+    { read -r start && read -r paused; } 2>/dev/null <"$FLAG" || true
+    paused=${paused#paused }
+    now="$(date +%s)"
+    if $DRY_RUN; then
+        if [[ $paused =~ ^[0-9]+$ ]]; then
+            echo "DRYRUN: kill -USR2 $gsr (resume); $FLAG start moves forward by the pause"
+        else
+            echo "DRYRUN: kill -USR2 $gsr (pause); $FLAG gains \"paused $now\""
+        fi
+        return 0
+    fi
+    kill -USR2 "$gsr"
+    if [[ $paused =~ ^[0-9]+$ ]]; then
+        [[ $start =~ ^[0-9]+$ ]] && start=$((start + now - paused))
+        printf '%s\n' "$start" >"$FLAG.tmp"
+        mv -f "$FLAG.tmp" "$FLAG"
+        notify -t 2000 "$(i18n "Screen recording resumed")"
+        echo "Recording resumed"
+    else
+        printf '%s\npaused %s\n' "$start" "$now" >"$FLAG.tmp"
+        mv -f "$FLAG.tmp" "$FLAG"
+        notify -t 2000 "$(i18n "Screen recording paused")" "$(i18n "ALT + SHIFT + PRINT resumes it")"
+        echo "Recording paused"
+    fi
+    # The recorder may have ended between the check and the write: its
+    # supervisor removed the flag, and this write must not bring it back.
+    alive "$gsr" || rm -f "$FLAG"
 }
 
 stop_recording() {
@@ -187,13 +275,21 @@ stop_recording() {
         echo "DRYRUN: kill -INT ${gsr:-$sup} (stop gpu-screen-recorder, supervisor $sup removes $FLAG)"
         return 0
     fi
-    # SIGINT makes gpu-screen-recorder finalize the file.
-    if alive "$gsr"; then kill -INT "$gsr"; else kill -TERM "$sup" 2>/dev/null || true; fi
+    # SIGINT makes gpu-screen-recorder write the file's end. The wait is for
+    # the recorder, not the supervisor, which finalizes the file after it
+    # (plan 291) and may take longer than this wait on a long recording.
+    local waited=$sup
+    if alive "$gsr"; then
+        kill -INT "$gsr"
+        waited=$gsr
+    else
+        kill -TERM "$sup" 2>/dev/null || true
+    fi
     for ((i = 0; i < 50; i++)); do
-        alive "$sup" || break
+        alive "$waited" || break
         sleep 0.1
     done
-    if alive "$sup"; then
+    if alive "$waited"; then
         alive "$gsr" && kill -KILL "$gsr" 2>/dev/null
         kill -TERM "$sup" 2>/dev/null || true
         notify -u critical "$(i18n "Screen recording error")" "$(i18n "haseen force-stopped the recorder. Check the video for damage.")"
@@ -209,7 +305,7 @@ fi
 
 parse_common_flags "$@"
 set -- "${REST[@]}"
-fullscreen=false window=false geometry="" desktop=false mic=false webcam=false webcam_dev="" stop_only=false
+fullscreen=false window=false geometry="" desktop=false mic=false webcam=false webcam_dev="" stop_only=false pause=false
 while (($#)); do
     case "$1" in
     --fullscreen) fullscreen=true ;;
@@ -225,6 +321,7 @@ while (($#)); do
     --webcam) webcam=true ;;
     --webcam-device=*) webcam=true webcam_dev=${1#*=} ;;
     --stop) stop_only=true ;;
+    --pause) pause=true ;;
     *) usage >&2; exit 2 ;;
     esac
     shift
@@ -235,6 +332,13 @@ if [[ -n $geometry && ! $geometry =~ ^(-?[0-9]+),(-?[0-9]+)\ ([0-9]+)x([0-9]+)$ 
 fi
 
 clear_stale
+if $pause; then
+    mkdir -p "$RUN_DIR"
+    exec 9>"$LOCK_FILE"
+    flock -w 2 9 || die "another pause is still running"
+    pause_recording
+    exit
+fi
 if active; then
     stop_recording
     exit 0

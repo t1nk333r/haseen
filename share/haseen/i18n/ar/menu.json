@@ -695,6 +695,9 @@
   "trigger.capture.screenrecord": {
     "label": "تسجيل الشاشة"
   },
+  "trigger.capture.screenrecord-pause": {
+    "label": "إيقاف تسجيل الشاشة مؤقتًا أو استئنافه"
+  },
   "trigger.capture.screenrecord-stop": {
     "label": "إيقاف تسجيل الشاشة"
   },
