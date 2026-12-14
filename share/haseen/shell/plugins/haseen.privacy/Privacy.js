@@ -89,6 +89,12 @@ function classify(groups, ignore) {
     };
 }
 
+// Instant replay's ring (plan 294): while its buffer holds the screen and
+// no recording shows the red dot, unless the screen's marks are off.
+function showsReplayRing(replay, recording, showScreen) {
+    return replay === true && recording !== true && showScreen !== false;
+}
+
 // One line from geoclue-watch.sh (gdbus monitor output) -> true / false, or
 // null when the line says nothing about GeoClue's InUse.
 function parseGeoclue(line) {

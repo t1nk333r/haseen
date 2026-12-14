@@ -138,8 +138,9 @@ between parts. The engineering record is `plans/`, indexed by
     plan 105): SUPER + GRAVE console, SUPER + CTRL + ALT + F full-screen
     desktop, SUPER + CTRL + ALT + C screenshot, SUPER + SHIFT + CTRL + arrows
     window to monitor. ALT + SHIFT + PRINT pauses or resumes a screen
-    recording (owner, 2026-12-14, plan 291), and SUPER + ALT + PRINT opens
-    the recent captures panel (plan 293). Per-monitor workspaces on SUPER + 1..0 are off until
+    recording (owner, 2026-12-14, plan 291), SUPER + ALT + PRINT opens
+    the recent captures panel (plan 293), and CTRL + ALT + PRINT saves the
+    instant replay (plan 294). Per-monitor workspaces on SUPER + 1..0 are off until
     `haseen toggle monitor-workspaces on` (plan 105). PRINT opens
     haseen.capture's toolbar while that plugin is on, and is Omasnap's (or
     laqta's, plan 202) screenshot otherwise (owner, 2026-11-02, "bind the printscreen button",
@@ -154,6 +155,10 @@ between parts. The engineering record is `plans/`, indexed by
     is not bound).
   - haseen.clipboard's preview pane is on by default (owner, 2026-10-08,
     plan 042): it shows only while the clipboard panel is open.
+  - `haseen toggle replay` (owner, 2026-12-14, plan 294): instant replay
+    keeps the last 60 s of the screen in memory while plugged in; off until
+    turned on, paused on battery and during a screen recording, a ring on
+    the privacy dot while it runs.
   - `haseen toggle automount` (owner, 2026-12-09, "Yes, as a follow-up",
     plan 261): udiskie automounts removable drives under /run/media; off
     until turned on, installs udiskie only then.

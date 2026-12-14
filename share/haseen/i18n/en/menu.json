@@ -695,6 +695,9 @@
   "trigger.capture.recent": {
     "label": "Recent Captures"
   },
+  "trigger.capture.replay-save": {
+    "label": "Save Instant Replay"
+  },
   "trigger.capture.screenrecord": {
     "label": "Screenrecord"
   },
@@ -849,6 +852,10 @@
   },
   "trigger.toggle.one-window-ratio": {
     "label": "1-Window Ratio"
+  },
+  "trigger.toggle.replay": {
+    "description": "keep the last minute of the screen to save on CTRL + ALT + PRINT",
+    "label": "Instant Replay"
   },
   "trigger.toggle.screensaver": {
     "label": "Screensaver"

@@ -83,6 +83,10 @@ assert_eq "privacy, media's bar label, workspaces, calendar never poll (no Timer
 assert_eq "flags come from qs.Haseen Flags, never an own watcher" "" \
     "$(grep -rn 'flags/' "${dirs[@]}" --include='*.qml' || true)"
 assert_contains "privacy red dot reads Flags.recording" "$(cat "$PLUGINS/haseen.privacy/Widget.qml")" "Flags.recording"
+assert_contains "and the ring reads Flags.replay (plan 294)" "$(cat "$PLUGINS/haseen.privacy/Widget.qml")" "Privacy.showsReplayRing(Flags.replay, Flags.recording, settings.showScreen)"
+assert_contains "a click on the ring saves the replay" "$(cat "$PLUGINS/haseen.privacy/Widget.qml")" '["haseen", "capture", "replay", "save"]'
+assert_contains "Flags watches the replay flag" "$(cat "$HASEEN_PATH/shell/Haseen/Flags.qml")" 'name: "replay"'
+
 assert_contains "clock click toggles the calendar panel in its own shell" "$(cat "$PLUGINS/haseen.clock/Widget.qml")" \
     '["qs", "ipc", "--pid", String(Quickshell.processId), "call", "panel", "toggle", calendar]'
 # By pid, not by config path: `qs -p` reaches the newest instance of the
@@ -177,6 +181,9 @@ Window {
         eq("geoclue owner lost", false, P.parseGeoclue("The name org.freedesktop.GeoClue2 does not have an owner"));
         eq("geoclue unavailable", false, P.parseGeoclue("unavailable"));
         eq("geoclue noise", null, P.parseGeoclue("The name org.freedesktop.GeoClue2 is owned by :1.5"));
+        // Plan 294: instant replay's ring, not over a recording's red dot.
+        eq("replay ring", [true, false, false, false, true], [P.showsReplayRing(true, false, true), P.showsReplayRing(true, true, true),
+            P.showsReplayRing(true, false, false), P.showsReplayRing(false, false, true), P.showsReplayRing(true, false, undefined)]);
 
         // Workspaces (Omarchy): 1..5 persistent + existing up to 10.
         eq("persistent only", [1, 2, 3, 4, 5], W.workspaceIds([], 5, "eDP-1", false));
@@ -253,7 +260,7 @@ if [[ -x $QML ]]; then
     while read -r line; do
         assert_eq "js: ${line#*UNIT-FAIL }" "" "fail"
     done < <(grep 'UNIT-FAIL' <<<"$units" || true)
-    assert_eq "js unit count" "66" "$(grep -c 'UNIT-PASS' <<<"$units")"
+    assert_eq "js unit count" "67" "$(grep -c 'UNIT-PASS' <<<"$units")"
 else
     _fail "qml runner missing: $QML"
 fi

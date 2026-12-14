@@ -191,6 +191,8 @@ supervise() {
         released=true
         alive "$cam_pid" && kill "$cam_pid" 2>/dev/null
         rm -f "$FLAG" "$PID_FILE" "$GSR_PID_FILE"
+        # Instant replay starts again if this recording stopped it (plan 294).
+        "$(dirname "$SELF")/haseen-capture-replay" resume >/dev/null 2>&1 || true
     }
     trap release EXIT
     trap 'alive "$gsr_pid" && kill -INT "$gsr_pid"' INT TERM HUP
@@ -202,6 +204,10 @@ supervise() {
         cam_pid=$!
         sleep 0.6 # let the overlay map before frames are captured
     fi
+
+    # Instant replay stops while this records, so the screen is not encoded
+    # twice (plan 294); release() starts it again.
+    "$(dirname "$SELF")/haseen-capture-replay" hold >/dev/null 2>&1 || true
 
     # Without job control bash starts background jobs with SIGINT ignored,
     # and the recorder must see SIGINT to finalize the file.
@@ -233,20 +239,22 @@ supervise() {
 # PipeWire makes as the capture opens is too loud for a fade alone. The video
 # is copied; only the sound is encoded again, at the recorder's AAC default,
 # 160 kb/s. The finalized copy replaces the file only when ffmpeg succeeds,
-# so a failure keeps the recording as the recorder wrote it. The copy is a
+# so a failure keeps the recording as the recorder wrote it. A replay
+# (MUTE=no) keeps its first 400 ms: the capture opened long before them. The copy is a
 # hidden file beside it, renamed over it at the end: a synced folder (the
 # Nextcloud client skips hidden files by default) or a watcher on the folder
 # never sees it half written.
 finalize() {
-    local file=$1 tmp audio base
+    local file=$1 mute=${2:-yes} tmp audio base
     have ffmpeg && have ffprobe || return 0
     base="$(basename -- "$file")"
     tmp="$(dirname -- "$file")/.${base%.*}.finalizing.${base##*.}"
     audio="$(ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 "$file" 2>/dev/null || true)"
     local args=(-hide_banner -loglevel error -nostdin -y -i "$file" -map 0 -c copy -movflags +faststart)
-    [[ $audio == *audio* ]] &&
+    [[ $audio == *audio* && $mute == yes ]] &&
         args+=(-c:a aac -b:a 160k -af "volume=enable='lt(t,0.4)':volume=0,afade=t=in:st=0.4:d=0.05")
-    if nice -n 10 ffmpeg "${args[@]}" "$tmp" </dev/null && [[ -s $tmp ]]; then
+    # Quiet: a failure keeps the file, and --replay-saved prints only its path.
+    if nice -n 10 ffmpeg "${args[@]}" "$tmp" </dev/null 2>/dev/null && [[ -s $tmp ]]; then
         mv -f "$tmp" "$file"
     else
         rm -f "$tmp"
@@ -330,6 +338,26 @@ if [[ ${1:-} == --supervise ]]; then
     exit
 fi
 
+# --replay-saved FILE — instant replay's clip, which `haseen capture replay
+# save` hands over (plan 294): into the recordings folder as
+# screenrecording-DATE-replay.mp4, the index to the front, and the saved
+# notice. It moves under a hidden name until it is done, so a synced or
+# watched folder never sees it half written (plan 291).
+if [[ ${1:-} == --replay-saved ]]; then
+    (($# == 2)) && [[ -s $2 ]] || die "--replay-saved takes the saved clip"
+    "$(dirname "$SELF")/haseen-capture-recent" remember screenrecord >/dev/null 2>&1 || true
+    dir="$(videos_dir)"
+    mkdir -p "$dir"
+    dest="$dir/screenrecording-$(date +%Y-%m-%d_%H-%M-%S)-replay.mp4"
+    hidden="$dir/.$(basename -- "$dest")"
+    mv -f -- "$2" "$hidden"
+    finalize "$hidden" no
+    mv -f -- "$hidden" "$dest"
+    notify_saved "$dest" "$(i18n "Replay saved")" "${dest/#"$HOME"/\~} · $(details "$dest")"
+    printf '%s\n' "$dest"
+    exit 0
+fi
+
 parse_common_flags "$@"
 set -- "${REST[@]}"
 fullscreen=false window=false geometry="" desktop=false mic=false webcam=false webcam_dev="" stop_only=false pause=false
@@ -395,10 +423,12 @@ fi
 target=()
 if $fullscreen; then
     if $DRY_RUN; then
-        target=(-w focused)
+        target=(-w '<focused monitor>')
     else
-        mon="$(hyprctl monitors -j | jq -r '.[] | select(.focused) | .name')"
-        target=(-w "${mon:-focused}")
+        mon="$(hyprctl monitors -j 2>/dev/null | jq -r '.[] | select(.focused) | .name' 2>/dev/null || true)"
+        # gpu-screen-recorder's "focused" is X11's and needs -s; without
+        # Hyprland's answer the first monitor is recorded (plan 294).
+        target=(-w "${mon:-screen}")
     fi
 else
     if [[ -z $geometry ]]; then

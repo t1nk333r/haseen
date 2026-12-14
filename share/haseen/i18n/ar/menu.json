@@ -695,6 +695,9 @@
   "trigger.capture.recent": {
     "label": "الالتقاطات الأخيرة"
   },
+  "trigger.capture.replay-save": {
+    "label": "حفظ الإعادة الفورية"
+  },
   "trigger.capture.screenrecord": {
     "label": "تسجيل الشاشة"
   },
@@ -849,6 +852,10 @@
   },
   "trigger.toggle.one-window-ratio": {
     "label": "نسبة النافذة الواحدة"
+  },
+  "trigger.toggle.replay": {
+    "description": "احتفظ بآخر دقيقة من الشاشة لحفظها بـ CTRL + ALT + PRINT",
+    "label": "الإعادة الفورية"
   },
   "trigger.toggle.screensaver": {
     "label": "شاشة التوقف"
