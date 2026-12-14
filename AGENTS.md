@@ -72,6 +72,8 @@ between parts. The engineering record is `plans/`, indexed by
     - also: the Your computer panel, haseen.computer (owner, 2026-11-12,
       plan 162), and its service, which keeps the panel's 90 s history in
       the background (owner, 2026-11-13, plan 165);
+    - also: the recent captures panel, haseen.captures (owner,
+      2026-12-14, plan 293), opened on demand;
     - the desktop itself, never optional: launcher, menu, notifications,
       session, background.
   - Installed with the shell layer (owner, 2026-10-07, plan 073): the Helium
@@ -136,7 +138,8 @@ between parts. The engineering record is `plans/`, indexed by
     plan 105): SUPER + GRAVE console, SUPER + CTRL + ALT + F full-screen
     desktop, SUPER + CTRL + ALT + C screenshot, SUPER + SHIFT + CTRL + arrows
     window to monitor. ALT + SHIFT + PRINT pauses or resumes a screen
-    recording (owner, 2026-12-14, plan 291). Per-monitor workspaces on SUPER + 1..0 are off until
+    recording (owner, 2026-12-14, plan 291), and SUPER + ALT + PRINT opens
+    the recent captures panel (plan 293). Per-monitor workspaces on SUPER + 1..0 are off until
     `haseen toggle monitor-workspaces on` (plan 105). PRINT opens
     haseen.capture's toolbar while that plugin is on, and is Omasnap's (or
     laqta's, plan 202) screenshot otherwise (owner, 2026-11-02, "bind the printscreen button",

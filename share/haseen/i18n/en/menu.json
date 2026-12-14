@@ -692,6 +692,9 @@
   "trigger.capture.qr": {
     "label": "QR Code"
   },
+  "trigger.capture.recent": {
+    "label": "Recent Captures"
+  },
   "trigger.capture.screenrecord": {
     "label": "Screenrecord"
   },

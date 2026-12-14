@@ -67,6 +67,7 @@
   "trigger.capture.screenshot": {"icon":"","label":"Screenshot","action":"haseen capture screenshot"},
   "trigger.capture.screenrecord-stop": {"icon":"","label":"Stop Screenrecording","when":"haseen-flag recording","action":"haseen capture screenrecord --stop"},
   "trigger.capture.screenrecord-pause": {"icon":"","label":"Pause or Resume Screenrecording","when":"haseen-flag recording","action":"haseen capture screenrecord --pause"},
+  "trigger.capture.recent": {"icon":"","label":"Recent Captures","when":"! jq -e '.plugins[\"haseen.captures\"].enabled == false' \"${XDG_CONFIG_HOME:-$HOME/.config}/haseen/shell.json\" >/dev/null 2>&1","action":"haseen shell ipc panel toggle haseen.captures"},
   "trigger.capture.screenrecord": {"icon":"","label":"Screenrecord","when":"! haseen-flag recording"},
   "trigger.capture.screenrecord.no-audio": {"icon":"","label":"With no audio","action":"haseen capture screenrecord"},
   "trigger.capture.screenrecord.desktop-audio": {"icon":"","label":"With desktop audio","action":"haseen capture screenrecord --desktop-audio"},

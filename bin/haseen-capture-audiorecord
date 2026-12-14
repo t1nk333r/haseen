@@ -208,6 +208,9 @@ ogg) codec=(-c:a libvorbis -q:a 5) ;;
 esac
 
 clear_stale
+# The folder setting this capture runs with, for the recent captures panel,
+# which runs where Hyprland's env is not set (plan 293).
+$DRY_RUN || "$(dirname "$SELF")/haseen-capture-recent" remember audiorecord >/dev/null 2>&1 || true
 if active; then
     stop_recording
     exit 0

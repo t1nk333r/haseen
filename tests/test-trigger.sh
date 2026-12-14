@@ -120,7 +120,7 @@ assert_status "reminder needs minutes >= 1" 2 "$STATUS"
 for c in capture-screenshot capture-screenrecord capture-text capture-qr capture-color reminder-set reminder-show \
     reminder-clear toggle-bar toggle-gaps toggle-animations toggle-workspace-layout toggle-one-window-ratio \
     hardware-laptop-display hardware-mirror-display hardware-touchpad hardware-touchscreen hardware-hybrid-gpu \
-    share-clipboard share-file share-folder share-receive test-network test-disk transcode capture-gif; do
+    share-clipboard share-file share-folder share-receive test-network test-disk transcode capture-gif capture-recent; do
     capture "$REPO/bin/haseen-$c" --help
     assert_status "$c --help" 0 "$STATUS"
     assert_contains "$c has a summary" "$(<"$REPO/bin/haseen-$c")" "# haseen:summary "
@@ -436,6 +436,120 @@ stub ffmpeg 'for a; do out=$a; done; echo gif >"$out"'
 : >"$CALLS"
 capture haseen capture gif "$HOME/v/clip.mp4" --no-notify --output "$HOME/v/out.gif"
 assert_eq "--no-notify: the path, and no notice" "0|$HOME/v/out.gif|" "$STATUS|$OUTPUT|$(<"$CALLS")"
+
+# --- recent captures (plan 293) -----------------------------------------------
+trig_sandbox trigger-recent
+stub xdg-user-dir 'case $1 in PICTURES) echo "$HOME/Pics" ;; VIDEOS) echo "$HOME/Vids" ;; MUSIC) echo "$HOME" ;; esac'
+mkdir -p "$HOME/Pics" "$HOME/Vids" "$HOME/Music"
+# touch_at FILE MINUTES-AGO — a capture with that age.
+touch_at() { printf 'x%.0s' $(seq 1 "${3:-10}") >"$1"; touch -d "@$(($(date +%s) - $2 * 60))" "$1"; }
+touch_at "$HOME/Pics/screenshot-a.png" 50
+touch_at "$HOME/Pics/holiday.jpg" 1
+touch_at "$HOME/Pics/.screenshot-hidden.png" 1
+touch_at "$HOME/Vids/screenrecording-b.mp4" 40 2500
+touch_at "$HOME/Vids/screenrecording-b.gif" 30
+touch_at "$HOME/Music/audiorecording-c.opus" 20
+touch_at "$HOME/Pics/screenshot-d.jpg" 10
+capture haseen capture recent
+assert_status "recent lists" 0 "$STATUS"
+assert_eq "captures only, newest first, from the XDG folders (Music where XDG names \$HOME)" \
+    "$HOME/Pics/screenshot-d.jpg
+$HOME/Music/audiorecording-c.opus
+$HOME/Vids/screenrecording-b.gif
+$HOME/Vids/screenrecording-b.mp4
+$HOME/Pics/screenshot-a.png" "$OUTPUT"
+capture haseen capture recent --limit 2
+assert_eq "--limit keeps the newest" 2 "$(wc -l <<<"$OUTPUT")"
+capture haseen capture recent --limit 0
+assert_status "--limit refuses 0" 1 "$STATUS"
+# --json: kinds, sizes, a still for the video (ffmpeg writes its last argument).
+stub ffmpeg 'echo "ffmpeg $*" >>"$CALLS"; for a; do out=$a; done; echo still >"$out"'
+capture haseen capture recent --json --thumbs
+assert_eq "json: kinds newest first" "image audio gif video image" "$(jq -r '[.items[].kind] | join(" ")' <<<"$OUTPUT")"
+assert_eq "json: name, size and a whole-second time" "screenrecording-b.mp4|2500|true" \
+    "$(jq -r '.items[3] | "\(.name)|\(.size)|\(.mtime == (.mtime | floor))"' <<<"$OUTPUT")"
+assert_eq "json: a picture and a GIF are their own thumbnail, a sound has none" \
+    "$HOME/Pics/screenshot-d.jpg||$HOME/Vids/screenrecording-b.gif" "$(jq -r '[.items[0].thumb, .items[1].thumb, .items[2].thumb] | join("|")' <<<"$OUTPUT")"
+vthumb="$(jq -r '.items[3].thumb' <<<"$OUTPUT")"
+assert_contains "json: a video's still is cached" "$vthumb" "$HOME/.cache/haseen/capture-thumbs/"
+assert_eq "json: and is there" "still" "$(cat "$vthumb" 2>/dev/null)"
+assert_contains "json: the still is half a second in, at most 320 px wide" "$(<"$CALLS")" "-ss 0.5 -i $HOME/Vids/screenrecording-b.mp4 -frames:v 1 -vf scale='min(320,iw)':-2"
+: >"$CALLS"
+capture haseen capture recent --json --thumbs
+assert_eq "json: a cached still is not made again" "" "$(<"$CALLS")"
+assert_eq "json: Omacut where it is installed" "false" "$(jq -r .omacut <<<"$OUTPUT")"
+stub omacut 'exit 0'
+capture haseen capture recent --json
+assert_eq "json: Omacut found" "true" "$(jq -r .omacut <<<"$OUTPUT")"
+assert_eq "json: no --thumbs, no still" "" "$(jq -r '.items[3].thumb' <<<"$OUTPUT")"
+# A folder with date tokens: this month and the last.
+this="$HOME/Shots/$(date +%Y-%m)" last="$HOME/Shots/$(date -d "$(date +%Y-%m-01) -1 day" +%Y-%m)"
+mkdir -p "$this" "$last" "$HOME/Shots/2001-01"
+touch_at "$this/screenshot-now.png" 5
+touch_at "$last/screenshot-then.png" 60
+touch_at "$HOME/Shots/2001-01/screenshot-old.png" 70
+capture env HASEEN_SCREENSHOT_DIR="$HOME/Shots/%Y-%m" haseen capture recent
+assert_contains "a dated folder: this month" "$OUTPUT" "$this/screenshot-now.png"
+assert_contains "and the last" "$OUTPUT" "$last/screenshot-then.png"
+assert_not_contains "and no other" "$OUTPUT" "screenshot-old.png"
+assert_not_contains "the variable replaces the XDG folder" "$OUTPUT" "$HOME/Pics/"
+# remember: the shell has no HASEEN_SCREENSHOT_DIR; a capture records it.
+record="$HOME/.local/state/haseen/capture/folders"
+capture env HASEEN_SCREENSHOT_DIR="$HOME/Shots/%Y-%m" haseen capture recent remember screenshot --dry-run
+assert_eq "remember: a dry run records nothing" "DRYRUN: record screenshot=$HOME/Shots/%Y-%m in $record|no" \
+    "$OUTPUT|$([[ -e $record ]] && echo yes || echo no)"
+env HASEEN_SCREENSHOT_DIR="$HOME/Shots/%Y-%m" haseen capture recent remember screenshot
+capture haseen capture recent
+assert_contains "remember: the list reads the recorded folder" "$OUTPUT" "$this/screenshot-now.png"
+assert_not_contains "remember: in place of the XDG one" "$OUTPUT" "$HOME/Pics/"
+# A capture the toolbar starts runs without it and records the XDG folder;
+# both are read.
+haseen capture recent remember screenshot
+capture haseen capture recent
+assert_contains "remember: an empty setting adds the XDG folder" "$OUTPUT" "$HOME/Pics/screenshot-d.jpg"
+assert_contains "remember: and keeps the dated one" "$OUTPUT" "$this/screenshot-now.png"
+for d in x y z; do env HASEEN_SCREENSHOT_DIR="$HOME/$d" haseen capture recent remember screenshot; done
+assert_eq "remember: the last three of a kind, newest first" "screenshot=$HOME/z
+screenshot=$HOME/y
+screenshot=$HOME/x" "$(<"$record")"
+capture haseen capture recent remember sideways
+assert_status "remember refuses an unknown kind" 1 "$STATUS"
+rm -f "$record"
+# The capture commands record their setting, and a dry run does not.
+capture env HASEEN_SCREENRECORD_DIR="$HOME/Vids2" haseen capture screenrecord --stop
+assert_eq "screenrecord records its folder setting" "screenrecord=$HOME/Vids2" "$(cat "$record" 2>/dev/null)"
+rm -f "$record"
+capture env HASEEN_SCREENRECORD_DIR="$HOME/Vids2" haseen capture screenrecord --fullscreen --dry-run
+assert_eq "a dry run records nothing" no "$([[ -e $record ]] && echo yes || echo no)"
+assert_contains "screenshot records it too" "$(cat "$REPO/bin/haseen-capture-screenshot")" 'haseen-capture-recent" remember screenshot'
+assert_contains "and the sound recorder" "$(cat "$REPO/bin/haseen-capture-audiorecord")" 'haseen-capture-recent" remember audiorecord'
+# copy: a picture as itself, anything else as the file.
+mkdir -p "$HOME/My Pics"
+touch_at "$HOME/My Pics/screenrecording-e.mp4" 1
+capture haseen capture recent copy "$HOME/Pics/screenshot-d.jpg" --dry-run
+assert_eq "copy: a JPEG as image/jpeg" "DRYRUN: wl-copy --type image/jpeg < $HOME/Pics/screenshot-d.jpg" "$OUTPUT"
+capture haseen capture recent copy "$HOME/My Pics/screenrecording-e.mp4" --dry-run
+assert_eq "copy: a video as a percent-encoded file URI" \
+    "DRYRUN: wl-copy --type text/uri-list <<< file://${HOME// /%20}/My%20Pics/screenrecording-e.mp4" "$OUTPUT"
+capture haseen capture recent copy "$HOME/Pics/screenshot-a.png"
+assert_contains "copy: a PNG reaches wl-copy with its type" "$(<"$CALLS")" "wl-copy --type image/png: xxxxxxxxxx"
+capture haseen capture recent folder "$HOME/Pics/screenshot-a.png" --dry-run
+assert_eq "folder: opens the folder" "DRYRUN: setsid -f xdg-open $HOME/Pics" "$OUTPUT"
+# trash: gio's, and only a capture.
+stub gio 'echo "gio $*" >>"$CALLS"'
+capture haseen capture recent trash "$HOME/Pics/screenshot-a.png" --dry-run
+assert_dry_pure "trash dry run" "$OUTPUT"
+assert_contains "trash: a dry run plans gio trash" "$OUTPUT" "DRYRUN: gio trash -- $HOME/Pics/screenshot-a.png"
+: >"$CALLS"
+capture haseen capture recent trash "$HOME/Pics/screenshot-a.png"
+assert_eq "trash: gio trash moves it" "0|gio trash -- $HOME/Pics/screenshot-a.png" "$STATUS|$(<"$CALLS")"
+for bad in "$HOME/Pics/holiday.jpg" "$HOME/Pics/none.png" "$HOME/.bashrc"; do
+    : >"$CALLS"
+    capture haseen capture recent trash "$bad"
+    assert_eq "trash refuses $(basename "$bad")" "1|" "$STATUS|$(<"$CALLS")"
+done
+capture haseen capture recent copy "$HOME/Pics/holiday.jpg"
+assert_status "copy refuses a file that is not a capture" 1 "$STATUS"
 
 # --- reminders ---------------------------------------------------------------
 trig_sandbox trigger-reminder

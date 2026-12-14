@@ -1,0 +1,276 @@
+#!/usr/bin/env bash
+# haseen:summary List recent screenshots and recordings, and copy, show or trash one
+# haseen:args [list] [--limit N] [--json] [--thumbs] | copy FILE | folder FILE | trash FILE | remember screenshot|screenrecord|audiorecord [--dry-run]
+#
+# The recent captures panel, haseen.captures, reads this (plan 293). It lists
+# the files haseen's captures name (screenshot-*, screenrecording-*,
+# audiorecording-*, and the GIFs made from recordings) from the folders they
+# go to, newest first, so laqta's and Omasnap's saves are there too and the
+# other pictures of a shared ~/Pictures are not. A folder with date(1) tokens
+# (HASEEN_SCREENSHOT_DIR=~/Pictures/%Y-%m, plan 253) is read for this month
+# and the last.
+#
+# Those variables are often set in Hyprland's config (hl.env), which the keys
+# see and the shell, a systemd user unit, does not. So each capture command
+# records the setting it ran with (`remember`), and the list reads every
+# setting recorded: the last three of each kind, since a capture the shell
+# starts (the toolbar) runs without the variable and saves elsewhere.
+set -Eeuo pipefail
+
+SELF="$(readlink -f "$0")"
+# shellcheck source=../share/haseen/lib/common.sh
+source "${HASEEN_PATH:-$(dirname "$SELF")/../share/haseen}/lib/common.sh"
+
+usage() {
+    cat <<EOF
+Usage: haseen capture recent [list] [--limit N] [--json] [--thumbs]
+       haseen capture recent copy FILE      a picture as itself, anything else as a file
+       haseen capture recent folder FILE    open the folder that holds it
+       haseen capture recent trash FILE     move it to the trash (gio trash)
+
+Lists screenshots, screen recordings, their GIFs and sound recordings,
+newest first (--limit, default 48). --json prints one object with "items"
+and whether Omacut is installed; --thumbs adds a still for each video,
+cached under \$XDG_CACHE_HOME/haseen/capture-thumbs.
+
+Folders: \$HASEEN_SCREENSHOT_DIR, \$HASEEN_SCREENRECORD_DIR and
+\$HASEEN_AUDIORECORD_DIR, and the last three each kind of capture ran with;
+the XDG pictures, videos and music folders where one ran without a setting,
+or none is known.
+EOF
+}
+
+RECORD="$HASEEN_USER_STATE/capture/folders"
+THUMBS="${XDG_CACHE_HOME:-$HOME/.cache}/haseen/capture-thumbs"
+NAMES='^(screenshot|screenrecording|audiorecording)-[^/]*[.](png|jpe?g|webp|ppm|mp4|mkv|webm|gif|mp3|opus|flac|wav|m4a|ogg)$'
+
+# var_for KIND — the variable that sets KIND's folder.
+var_for() {
+    case $1 in
+    screenshot) echo HASEEN_SCREENSHOT_DIR ;;
+    screenrecord) echo HASEEN_SCREENRECORD_DIR ;;
+    audiorecord) echo HASEEN_AUDIORECORD_DIR ;;
+    *) return 1 ;;
+    esac
+}
+
+# recorded KIND — the settings the last captures of KIND ran with, newest
+# first, one a line ("" for the XDG folder); nothing when none recorded one.
+recorded() {
+    [[ -r $RECORD ]] || return 0
+    sed -n "s/^$1=//p" "$RECORD" 2>/dev/null
+}
+
+# folders KIND — the folders to read: each setting's this month and last
+# month when it has date tokens, else the setting; the XDG folder for an
+# empty setting, or when there is none.
+folders() {
+    local kind=$1 var setting xdg=false
+    local settings=()
+    var="$(var_for "$kind")"
+    [[ -z ${!var:-} ]] || settings+=("${!var}")
+    mapfile -t -O "${#settings[@]}" settings < <(recorded "$kind")
+    ((${#settings[@]})) || xdg=true
+    for setting in "${settings[@]}"; do
+        if [[ -z $setting ]]; then
+            xdg=true
+            continue
+        fi
+        setting=${setting/#\~/$HOME}
+        if [[ $setting == *%* ]]; then
+            date +"$setting"
+            date -d "$(date +%Y-%m-01) -1 day" +"$setting"
+        else
+            printf '%s\n' "$setting"
+        fi
+    done
+    $xdg || return 0
+    # As the capture commands choose: never $HOME itself, which xdg-user-dir
+    # prints when the folder is not configured.
+    local fallback d
+    case $kind in
+    screenshot) xdg=PICTURES fallback=Pictures ;;
+    screenrecord) xdg=VIDEOS fallback=Videos ;;
+    audiorecord) xdg=MUSIC fallback=Music ;;
+    esac
+    d="$(xdg-user-dir "$xdg" 2>/dev/null || true)"
+    [[ -n $d && $d != "$HOME" ]] || d="$HOME/$fallback"
+    printf '%s\n' "$d"
+}
+
+kind_of() {
+    case ${1,,} in
+    *.png | *.jpg | *.jpeg | *.webp | *.ppm) echo image ;;
+    *.gif) echo gif ;;
+    *.mp4 | *.mkv | *.webm) echo video ;;
+    *) echo audio ;;
+    esac
+}
+
+# thumb FILE MTIME — a still of a video, made once per file and change.
+thumb() {
+    local key out
+    key="$(printf '%s:%s' "$1" "$2" | md5sum | cut -c1-32)"
+    out="$THUMBS/$key.jpg"
+    if [[ ! -s $out ]] && have ffmpeg; then
+        mkdir -p "$THUMBS"
+        nice -n 10 ffmpeg -hide_banner -loglevel error -nostdin -y -ss 0.5 -i "$1" -frames:v 1 \
+            -vf "scale='min(320,iw)':-2" -q:v 5 "$out.tmp.jpg" </dev/null 2>/dev/null || true
+        # A clip shorter than half a second has no frame there.
+        [[ -s $out.tmp.jpg ]] || nice -n 10 ffmpeg -hide_banner -loglevel error -nostdin -y -i "$1" -frames:v 1 \
+            -vf "scale='min(320,iw)':-2" -q:v 5 "$out.tmp.jpg" </dev/null 2>/dev/null || true
+        [[ -s $out.tmp.jpg ]] && mv -f "$out.tmp.jpg" "$out"
+        rm -f "$out.tmp.jpg"
+    fi
+    [[ -s $out ]] && printf '%s\n' "$out"
+}
+
+list() {
+    local limit=48 json=false thumbs=false
+    while (($#)); do
+        case $1 in
+        --limit)
+            (($# > 1)) || { usage >&2; exit 2; }
+            limit=$2
+            shift
+            ;;
+        --limit=*) limit=${1#*=} ;;
+        --json) json=true ;;
+        --thumbs) thumbs=true ;;
+        *) usage >&2; exit 2 ;;
+        esac
+        shift
+    done
+    [[ $limit =~ ^[1-9][0-9]*$ ]] || die "--limit takes a count: $limit"
+
+    local -A seen=()
+    local dirs=() kind d
+    for kind in screenshot screenrecord audiorecord; do
+        while IFS= read -r d; do
+            [[ -n $d && -z ${seen[$d]:-} ]] || continue
+            seen[$d]=1
+            dirs+=("$d")
+        done < <(folders "$kind")
+    done
+
+    # mtime, size, path: newest first, then the limit. Names with a tab or
+    # a newline are not haseen's and are left out.
+    local rows=()
+    if ((${#dirs[@]})); then
+        mapfile -t rows < <(
+            for d in "${dirs[@]}"; do
+                [[ -d $d ]] || continue
+                find "$d" -maxdepth 1 -type f -printf '%T@\t%s\t%p\n' 2>/dev/null
+            done | awk -F '\t' -v re="$NAMES" 'NF == 3 { n = $3; sub(/.*\//, "", n); if (n ~ re) print }' |
+                sort -t $'\t' -k1,1 -rn | head -n "$limit"
+        )
+    fi
+
+    if ! $json; then
+        local r
+        for r in "${rows[@]}"; do printf '%s\n' "${r##*$'\t'}"; done
+        return 0
+    fi
+    $thumbs && find "$THUMBS" -maxdepth 1 -name '*.jpg' -mtime +30 -delete 2>/dev/null || true
+    local r mtime size path k t omacut=false
+    have omacut && omacut=true
+    for r in "${rows[@]}"; do
+        IFS=$'\t' read -r mtime size path <<<"$r"
+        mtime=${mtime%.*}
+        k="$(kind_of "$path")"
+        t=""
+        case $k in
+        image | gif) t=$path ;;
+        video) ! $thumbs || t="$(thumb "$path" "$mtime" || true)" ;;
+        esac
+        printf '%s\t%s\t%s\t%s\t%s\n' "$path" "$k" "$mtime" "$size" "$t"
+    done | jq -R -s -c --argjson omacut "$omacut" '{omacut: $omacut, items: [split("\n")[] | select(length > 0) | split("\t") |
+        {path: .[0], name: (.[0] | sub(".*/"; "")), kind: .[1], mtime: (.[2] | tonumber), size: (.[3] | tonumber), thumb: .[4]}]}'
+}
+
+# capture_file FILE — FILE exists and has a capture's name: the verbs act on
+# nothing else, whoever asks.
+capture_file() {
+    [[ -f $1 ]] || die "no such file: $1"
+    [[ $(basename -- "$1") =~ $NAMES ]] || die "not a capture's name: $1"
+}
+
+parse_common_flags "$@"
+set -- "${REST[@]}"
+# The verb is optional: options alone mean list.
+verb=list
+if (($#)) && [[ $1 != -* ]]; then
+    verb=$1
+    shift
+fi
+
+case $verb in
+list) list "$@" ;;
+copy)
+    (($# == 1)) || { usage >&2; exit 2; }
+    capture_file "$1"
+    file="$(readlink -f -- "$1")"
+    case $(kind_of "$file") in
+    image)
+        ext=${file##*.}
+        ext=${ext,,}
+        [[ $ext != jpg ]] || ext=jpeg
+        [[ $ext != ppm ]] || ext=x-portable-pixmap
+        if $DRY_RUN; then
+            echo "DRYRUN: wl-copy --type image/$ext < $file"
+        else
+            wl-copy --type "image/$ext" <"$file"
+        fi
+        ;;
+    *)
+        # A video, a GIF or a sound goes as the file, as a file manager
+        # copies it: a text/uri-list with its percent-encoded path.
+        uri="file://$(jq -rn --arg p "$file" '$p | split("/") | map(@uri) | join("/")')"
+        if $DRY_RUN; then
+            echo "DRYRUN: wl-copy --type text/uri-list <<< $uri"
+        else
+            printf '%s\r\n' "$uri" | wl-copy --type text/uri-list
+        fi
+        ;;
+    esac
+    ;;
+folder)
+    (($# == 1)) || { usage >&2; exit 2; }
+    capture_file "$1"
+    dir="$(dirname -- "$(readlink -f -- "$1")")"
+    if $DRY_RUN; then
+        echo "DRYRUN: setsid -f xdg-open $dir"
+    else
+        setsid -f xdg-open "$dir" </dev/null >/dev/null 2>&1
+    fi
+    ;;
+trash)
+    (($# == 1)) || { usage >&2; exit 2; }
+    capture_file "$1"
+    require_cmds gio
+    run gio trash -- "$1"
+    ;;
+remember)
+    (($# == 1)) || { usage >&2; exit 2; }
+    var="$(var_for "$1")" || die "remember takes screenshot, screenrecord or audiorecord: $1"
+    line="$1=${!var:-}"
+    [[ $line != *$'\n'* ]] || die "a folder setting cannot hold a newline"
+    # Written only when it changed: a capture costs one read.
+    [[ $(grep -m1 "^$1=" "$RECORD" 2>/dev/null) != "$line" ]] || exit 0
+    if $DRY_RUN; then
+        echo "DRYRUN: record $line in $RECORD"
+        exit 0
+    fi
+    # This one first, then the kind's two before it that differ from it,
+    # then the other kinds.
+    mkdir -p "$(dirname "$RECORD")"
+    {
+        printf '%s\n' "$line"
+        grep "^$1=" "$RECORD" 2>/dev/null | grep -vxF -- "$line" | head -n 2 || true
+        grep -v "^$1=" "$RECORD" 2>/dev/null || true
+    } >"$RECORD.tmp"
+    mv -f "$RECORD.tmp" "$RECORD"
+    ;;
+-h | --help | help) usage ;;
+*) usage >&2; exit 2 ;;
+esac
