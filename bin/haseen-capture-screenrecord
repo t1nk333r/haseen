@@ -62,21 +62,48 @@ LOCK_FILE="$RUN_DIR/lock"
 WEBCAM_ID=haseen-webcam
 
 notify() { have notify-send && notify-send -a haseen "$@" || true; }
-# notify_saved FILE [OPTIONS] HEADLINE BODY: a "saved" notice with an Open
-# button that hands FILE to xdg-open, as Omarchy 4.6's (plan 241). `haseen
-# notification send` waits on the button, so it runs beside this script with
-# its output closed: the stop, which waits for the supervisor to end, never
-# waits on the notice.
+# notify_saved FILE [OPTIONS] HEADLINE BODY: a "saved" notice with buttons,
+# as Omarchy 4.6's (plan 241): Open hands FILE to xdg-open, Trim to Omacut
+# where it is installed (the desktop layer installs it), and GIF to `haseen
+# capture gif` (plan 292). `haseen notification send` waits on the buttons,
+# so it runs beside this script with its output closed: the stop, which
+# waits for the supervisor to end, never waits on the notice.
 notify_saved() {
     local file=$1
     shift
     have notify-send || return 0
+    # Each button starts its program in a session of its own: the notice
+    # runs under `timeout`, which would otherwise end an Omacut window or a
+    # GIF still being made once its 120 s are up.
+    local buttons=(--action "$(i18n "Open")" setsid -f xdg-open)
+    have omacut && buttons+=(--action "$(i18n "Trim")" setsid -f omacut)
+    buttons+=(--action "$(i18n "GIF")" setsid -f "$(dirname "$SELF")/haseen-capture-gif")
     # Its own session, not a background job: a job starts with SIGINT
     # ignored, so the helper could not close its notify-send, and a toast
     # whose close never comes (held under quiet, a shell reload) would keep
     # both alive. The timeout bounds that wait; the notice is in history.
-    setsid -f timeout 120 "$(dirname "$SELF")/haseen-notification-send" --action-label "$(i18n "Open")" "$@" \
-        --exec xdg-open "$file" </dev/null >/dev/null 2>&1
+    setsid -f timeout 120 "$(dirname "$SELF")/haseen-notification-send" "$@" \
+        "${buttons[@]}" --with "$file" </dev/null >/dev/null 2>&1
+}
+
+# details FILE — "1:07 · 12.4 MB", the length (ffprobe, when it is there) and
+# the size, as Omarchy 4.6's notice says them.
+details() {
+    local secs="" bytes
+    have ffprobe && secs="$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$1" 2>/dev/null || true)"
+    bytes="$(stat -c %s -- "$1" 2>/dev/null)" || bytes=0
+    awk -v s="$secs" -v b="$bytes" 'BEGIN {
+        out = ""
+        if (s ~ /^[0-9.]+$/) {
+            t = int(s + 0.5)
+            if (t >= 3600) out = sprintf("%d:%02d:%02d", t / 3600, (t % 3600) / 60, t % 60)
+            else out = sprintf("%d:%02d", t / 60, t % 60)
+            out = out " · "
+        }
+        if (b >= 1e6) out = out sprintf("%.1f MB", b / 1e6)
+        else out = out sprintf("%d KB", (b + 999) / 1e3)
+        print out
+    }'
 }
 
 # videos_dir — $HASEEN_SCREENRECORD_DIR, its date(1) tokens ("%Y-%m")
@@ -195,7 +222,7 @@ supervise() {
     release
     if [[ -s $file ]]; then
         finalize "$file"
-        notify_saved "$file" "$(i18n "Screen recording saved")" "${file/#"$HOME"/\~}"
+        notify_saved "$file" "$(i18n "Screen recording saved")" "${file/#"$HOME"/\~} · $(details "$file")"
     else
         notify -u critical "$(i18n "Screen recording failed")" "$(i18n "gpu-screen-recorder exited (%1)" "$rc")"
     fi

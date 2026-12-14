@@ -84,6 +84,8 @@ between parts. The engineering record is `plans/`, indexed by
     Code (`claude-code`, Chaotic-AUR; skipped where a `claude` of the user's
     own is on PATH) and T3 Code (`t3code-bin`, `[omarchy]` only). Claude is
     the default agent when the user has none; a default they chose stays.
+  - Installed with the desktop layer (owner, 2026-12-14, plan 292): Omacut
+    (`omacut`, `[omarchy]` only), for the saved screen recording's Trim button.
   - Installed with the desktop layer: the default file handlers `yazi`,
     `imv`, `mpv`, `papers` and `xdg-terminal-exec` (owner, 2026-10-08;
     confirmed 2026-10-13, plan 037), and the capture tools `omasnap` (from

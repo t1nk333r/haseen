@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+# haseen:summary Make a GIF of a video (a screen recording) next to it, with ffmpeg
+# haseen:args FILE [--width PX] [--fps N] [--start TIME] [--end TIME] [--output PATH] [--no-notify] [--dry-run]
+#
+# The saved recording's GIF button runs this (plan 292). One ffmpeg pass
+# builds a palette from the clip and maps the clip onto it, the method
+# https://blog.pkh.me/p/21-high-quality-gif-with-ffmpeg.html describes:
+# stats_mode=diff weighs what moves, Bayer dithering keeps its pattern from
+# crawling between frames and compresses better than error diffusion, and
+# diff_mode=rectangle redraws only the part of a frame that changed. The
+# whole clip is made, however long: nothing is cut without saying so.
+set -Eeuo pipefail
+
+SELF="$(readlink -f "$0")"
+# shellcheck source=../share/haseen/lib/common.sh
+source "${HASEEN_PATH:-$(dirname "$SELF")/../share/haseen}/lib/common.sh"
+# shellcheck source=../share/haseen/lib/i18n.sh
+source "$HASEEN_PATH/lib/i18n.sh"
+
+usage() {
+    cat <<EOF
+Usage: haseen capture gif FILE [options]
+
+Makes FILE.gif next to FILE (FILE-1.gif and so on when that exists).
+
+Options:
+  --width PX       at most this wide, never wider than the video (default 960)
+  --fps N          frames a second (default 15)
+  --start TIME     start here: seconds (12.5) or [HH:]MM:SS
+  --end TIME       end here
+  --output PATH    write the GIF here instead
+  --no-notify      no notices: print the GIF's path only
+  --dry-run        print the plan
+
+Width matters most for the size; halve it for a smaller file.
+EOF
+}
+
+notify_on=true
+note() { $notify_on && have notify-send && "$(dirname "$SELF")/haseen-notification-send" "$@" || true; }
+
+# human_size FILE — "840 KB", "4.2 MB": decimal units, as upload limits use.
+human_size() {
+    local bytes
+    bytes="$(stat -c %s -- "$1" 2>/dev/null)" || bytes=0
+    awk -v b="$bytes" 'BEGIN {
+        if (b >= 1e6) printf "%.1f MB\n", b / 1e6
+        else printf "%d KB\n", (b + 999) / 1e3
+    }'
+}
+
+time_ok() { [[ $1 =~ ^[0-9]+(\.[0-9]+)?$ || $1 =~ ^([0-9]+:)?[0-5]?[0-9]:[0-5][0-9](\.[0-9]+)?$ ]]; }
+
+parse_common_flags "$@"
+set -- "${REST[@]}"
+file="" width=960 fps=15 start="" end="" output=""
+while (($#)); do
+    case "$1" in
+    --width | --fps | --start | --end | --output)
+        (($# > 1)) || { usage >&2; exit 2; }
+        declare "${1#--}=$2"
+        shift
+        ;;
+    --width=* | --fps=* | --start=* | --end=* | --output=*)
+        opt=${1%%=*}
+        declare "${opt#--}=${1#*=}"
+        ;;
+    --no-notify) notify_on=false ;;
+    -*) usage >&2; exit 2 ;;
+    *)
+        [[ -z $file ]] || { usage >&2; exit 2; }
+        file=$1
+        ;;
+    esac
+    shift
+done
+[[ -n $file ]] || { usage >&2; exit 2; }
+[[ $width =~ ^[1-9][0-9]*$ ]] || die "--width takes pixels: $width"
+[[ $fps =~ ^[1-9][0-9]?$ ]] || die "--fps takes 1 to 99: $fps"
+[[ -z $start ]] || time_ok "$start" || die "--start takes seconds or [HH:]MM:SS: $start"
+[[ -z $end ]] || time_ok "$end" || die "--end takes seconds or [HH:]MM:SS: $end"
+[[ -f $file ]] || die "no such video: $file"
+
+if [[ -z $output ]]; then
+    output="${file%.*}.gif"
+    n=1
+    while [[ -e $output ]]; do
+        output="${file%.*}-$n.gif"
+        n=$((n + 1))
+    done
+fi
+[[ $output == *.gif ]] || die "--output must end in .gif: $output"
+
+range=()
+[[ -z $start ]] || range+=(-ss "$start")
+[[ -z $end ]] || range+=(-to "$end")
+graph="[0:v]fps=$fps,scale='min($width,iw)':-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle"
+# The GIF is written beside its final name, hidden, and renamed over it at the
+# end, so a synced or watched folder never sees it half written (plan 291).
+tmp="$(dirname -- "$output")/.$(basename -- "$output").making"
+args=(-hide_banner -loglevel error -nostdin -y "${range[@]}" -i "$file" -filter_complex "$graph" -an -loop 0 -f gif "$tmp")
+
+if $DRY_RUN; then
+    echo "DRYRUN: ffmpeg ${args[*]}"
+    echo "DRYRUN: mv $tmp $output"
+    exit 0
+fi
+require_cmds ffmpeg
+
+shown="${output/#"$HOME"/\~}"
+id=""
+if $notify_on && have notify-send; then
+    id="$("$(dirname "$SELF")/haseen-notification-send" -p "$(i18n "Making a GIF")" "$shown" 2>/dev/null || true)"
+fi
+replace=()
+[[ $id =~ ^[0-9]+$ ]] && replace=(-r "$id")
+
+if ! nice -n 10 ffmpeg "${args[@]}" </dev/null || [[ ! -s $tmp ]]; then
+    rm -f "$tmp"
+    note "${replace[@]}" -u critical "$(i18n "GIF failed")" "$(i18n "ffmpeg could not make %1" "$shown")"
+    die "ffmpeg could not make $output"
+fi
+mv -f "$tmp" "$output"
+printf '%s\n' "$output"
+# The saved notice waits on its Open button beside this command, in its own
+# session, as the recorder's does (plan 241).
+if $notify_on && have notify-send; then
+    setsid -f timeout 120 "$(dirname "$SELF")/haseen-notification-send" "${replace[@]}" \
+        "$(i18n "GIF saved")" "$shown · $(human_size "$output")" \
+        --action "$(i18n "Open")" setsid -f xdg-open --with "$output" </dev/null >/dev/null 2>&1
+fi

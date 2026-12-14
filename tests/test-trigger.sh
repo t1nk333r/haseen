@@ -120,7 +120,7 @@ assert_status "reminder needs minutes >= 1" 2 "$STATUS"
 for c in capture-screenshot capture-screenrecord capture-text capture-qr capture-color reminder-set reminder-show \
     reminder-clear toggle-bar toggle-gaps toggle-animations toggle-workspace-layout toggle-one-window-ratio \
     hardware-laptop-display hardware-mirror-display hardware-touchpad hardware-touchscreen hardware-hybrid-gpu \
-    share-clipboard share-file share-folder share-receive test-network test-disk transcode; do
+    share-clipboard share-file share-folder share-receive test-network test-disk transcode capture-gif; do
     capture "$REPO/bin/haseen-$c" --help
     assert_status "$c --help" 0 "$STATUS"
     assert_contains "$c has a summary" "$(<"$REPO/bin/haseen-$c")" "# haseen:summary "
@@ -193,9 +193,11 @@ assert_status "capture-toolbar --help" 0 "$STATUS"
 trig_sandbox trigger-record
 # A notification server that shows every notice and has the button of one
 # with an action clicked (plan 241), and an xdg-open that records the file.
+# The button clicked is $HOME/answer's (plan 292), a0 (the first) without it.
 stub notify-send 'echo "notify-send $*" >>"$CALLS"
-case " $* " in *" -A "*) echo 7; echo exec ;; esac'
+case " $* " in *" -A exec="*) echo 7; echo exec ;; *" -A "*) echo 7; cat "$HOME/answer" 2>/dev/null || echo a0 ;; esac'
 stub xdg-open 'echo "xdg-open $*" >>"$CALLS"'
+stub omacut 'echo "omacut $*" >>"$CALLS"'
 # Fake gpu-screen-recorder: creates its -o file, finalizes on SIGINT, and
 # says when SIGUSR2 pauses or resumes it (plan 291).
 stub gpu-screen-recorder 'echo "gsr $*" >>"$CALLS"
@@ -236,8 +238,10 @@ assert_contains "the start notice says how to stop" "$(<"$CALLS")" \
     "notify-send -a haseen Screen recording started Stop it as you started it: PRINT then Space, ALT + PRINT, or the controller's Guide button"
 saved_shown() { grep -q "Screen recording saved" "$CALLS"; }
 wait_for saved_shown || true
-assert_contains "the saved notice has an Open button" "$(<"$CALLS")" \
-    "notify-send -a haseen -p -A exec=Open -- Screen recording saved ~/VIDEOS/screenrecording-"
+# Plan 292: Open, Trim (Omacut is installed) and GIF, and the size.
+assert_contains "the saved notice has Open, Trim and GIF buttons" "$(<"$CALLS")" \
+    "notify-send -a haseen -p -A a0=Open -A a1=Trim -A a2=GIF -- Screen recording saved ~/VIDEOS/screenrecording-"
+assert_contains "and says the recording's size" "$(grep 'Screen recording saved' "$CALLS")" ".mp4 · 1 KB"
 opened() { grep -q "^xdg-open" "$CALLS"; }
 wait_for opened || true
 assert_eq "clicking it opens the video" "xdg-open $(echo "$HOME"/VIDEOS/screenrecording-*.mp4)" "$(grep "^xdg-open" "$CALLS")"
@@ -254,6 +258,32 @@ assert_status "--stop with nothing running" 1 "$STATUS"
 capture haseen capture screenrecord --pause
 assert_status "--pause with nothing running" 1 "$STATUS"
 assert_contains "--pause with nothing running says so" "$OUTPUT" "Not recording"
+
+# The other buttons (plan 292): Trim hands the file to Omacut, GIF makes one.
+for button in a1 a2; do
+    rm -f "$HOME"/VIDEOS/*
+    : >"$CALLS"
+    echo "$button" >"$HOME/answer"
+    haseen capture screenrecord --geometry "0,0 100x100" >/dev/null 2>&1
+    haseen capture screenrecord >/dev/null 2>&1
+    case $button in
+    a1)
+        trimmed() { grep -q '^omacut' "$CALLS"; }
+        wait_for trimmed || true
+        assert_eq "Trim hands the video to Omacut" "omacut $(echo "$HOME"/VIDEOS/screenrecording-*.mp4)" "$(grep '^omacut' "$CALLS")"
+        ;;
+    a2)
+        gif_made() { compgen -G "$HOME/VIDEOS/screenrecording-*.gif" >/dev/null; }
+        wait_for gif_made || true
+        assert_eq "GIF makes one next to the video" "$(echo "$HOME"/VIDEOS/screenrecording-*.mp4 | sed 's/\.mp4$/.gif/')" \
+            "$(compgen -G "$HOME/VIDEOS/screenrecording-*.gif" || true)"
+        gif_saved() { grep -q 'GIF saved' "$CALLS"; }
+        wait_for gif_saved || true
+        assert_contains "and says so with its size" "$(grep 'GIF saved' "$CALLS")" ".gif · 1 KB"
+        ;;
+    esac
+done
+rm -f "$HOME/answer"
 
 # --- pause and resume (plan 291) ----------------------------------------------
 rm -f "$HOME"/VIDEOS/*.mp4
@@ -366,6 +396,46 @@ assert_contains "no focused window: says why on stderr" "$OUTPUT" "no focused wi
 assert_contains "no focused window: and in a notice" "$(<"$CALLS")" "notify-send -a haseen -u critical No window to capture Focus a window first"
 assert_not_contains "no focused window: nothing recorded" "$(<"$CALLS")" "gsr "
 assert_eq "no focused window: no flag" no "$([[ -e $FLAG ]] && echo yes || echo no)"
+
+# --- GIF (plan 292) -------------------------------------------------------------
+trig_sandbox trigger-gif
+stub ffmpeg 'echo "STUB-CALLED: ffmpeg $*" >&2; exit 97'
+mkdir -p "$HOME/v"
+printf 'video\n' >"$HOME/v/clip.mp4"
+capture haseen capture gif "$HOME/v/clip.mp4" --dry-run
+assert_status "gif dry run" 0 "$STATUS"
+assert_dry_pure "gif dry run" "$OUTPUT"
+assert_contains "one pass: a palette from what moves, Bayer dithering, changed rectangles only" "$OUTPUT" \
+    "-i $HOME/v/clip.mp4 -filter_complex [0:v]fps=15,scale='min(960,iw)':-1:flags=lanczos,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=5:diff_mode=rectangle -an -loop 0 -f gif $HOME/v/.clip.gif.making"
+assert_contains "renamed into place at the end" "$OUTPUT" "DRYRUN: mv $HOME/v/.clip.gif.making $HOME/v/clip.gif"
+capture haseen capture gif "$HOME/v/clip.mp4" --dry-run --width 480 --fps 10 --start 1.5 --end 0:04
+assert_contains "width, frame rate and range, the range before the input" "$OUTPUT" \
+    "-ss 1.5 -to 0:04 -i $HOME/v/clip.mp4 -filter_complex [0:v]fps=10,scale='min(480,iw)':-1"
+touch "$HOME/v/clip.gif"
+capture haseen capture gif "$HOME/v/clip.mp4" --dry-run
+assert_contains "an existing GIF is kept: the next name" "$OUTPUT" "DRYRUN: mv $HOME/v/.clip-1.gif.making $HOME/v/clip-1.gif"
+for bad in "--width 0" "--fps 200" "--start soon" "--end 1:2:3:4" "--output x.png"; do
+    # shellcheck disable=SC2086 # the option and its value, two words
+    capture haseen capture gif "$HOME/v/clip.mp4" $bad --dry-run
+    assert_status "gif refuses $bad" 1 "$STATUS"
+done
+capture haseen capture gif "$HOME/v/none.mp4" --dry-run
+assert_status "gif refuses a missing video" 1 "$STATUS"
+capture haseen capture gif
+assert_status "gif needs a video" 2 "$STATUS"
+# A failing ffmpeg: a notice says so and nothing is left behind.
+stub notify-send 'echo "notify-send $*" >>"$CALLS"; case " $* " in *" -p "*) echo 9 ;; esac'
+stub ffmpeg 'for a; do out=$a; done; echo partial >"$out"; exit 1'
+capture haseen capture gif "$HOME/v/clip.mp4"
+assert_status "a failed GIF fails" 1 "$STATUS"
+assert_contains "a notice shows while it is made" "$(<"$CALLS")" "notify-send -a haseen -p -- Making a GIF ~/v/clip-1.gif"
+assert_contains "and becomes the failure" "$(<"$CALLS")" "notify-send -a haseen -u critical -r 9 -- GIF failed ffmpeg could not make ~/v/clip-1.gif"
+assert_eq "no GIF and no partial file" "" "$(compgen -G "$HOME/v/*clip-1*" || true)"
+# --no-notify prints the path only.
+stub ffmpeg 'for a; do out=$a; done; echo gif >"$out"'
+: >"$CALLS"
+capture haseen capture gif "$HOME/v/clip.mp4" --no-notify --output "$HOME/v/out.gif"
+assert_eq "--no-notify: the path, and no notice" "0|$HOME/v/out.gif|" "$STATUS|$OUTPUT|$(<"$CALLS")"
 
 # --- reminders ---------------------------------------------------------------
 trig_sandbox trigger-reminder
