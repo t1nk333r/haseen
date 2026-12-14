@@ -85,7 +85,7 @@ HASEEN_SCREENSHOT_DIR='/tmp/$(touch pwned)%%' check_dry "a folder is never evalu
     'DRYRUN: grim -g 1,2 30x40 /tmp/$(touch pwned)%/screenshot-' haseen capture screenshot --geometry "1,2 30x40"
 HASEEN_SCREENRECORD_DIR="$SANDBOX/plain" check_dry "a folder without tokens is unchanged" \
     "-o $SANDBOX/plain/screenrecording-" haseen capture screenrecord --fullscreen
-check_dry "screenrecord fullscreen" "-w focused" haseen capture screenrecord --fullscreen
+check_dry "screenrecord fullscreen" "-w <focused monitor>" haseen capture screenrecord --fullscreen
 check_dry "screenrecord window" "-w 300x200+10+20 -c mp4" haseen capture screenrecord --window
 check_dry "text" "tesseract stdin stdout --oem 1 --psm 6 -l ara+eng -c preserve_interword_spaces=1 | wl-copy" haseen capture text --geometry "0,0 10x10"
 check_dry "qr" "zbarimg -q --raw -Sdisable -Sqrcode.enable - | wl-copy --sensitive" haseen capture qr
@@ -120,7 +120,7 @@ assert_status "reminder needs minutes >= 1" 2 "$STATUS"
 for c in capture-screenshot capture-screenrecord capture-text capture-qr capture-color reminder-set reminder-show \
     reminder-clear toggle-bar toggle-gaps toggle-animations toggle-workspace-layout toggle-one-window-ratio \
     hardware-laptop-display hardware-mirror-display hardware-touchpad hardware-touchscreen hardware-hybrid-gpu \
-    share-clipboard share-file share-folder share-receive test-network test-disk transcode capture-gif capture-recent; do
+    share-clipboard share-file share-folder share-receive test-network test-disk transcode capture-gif capture-recent capture-replay toggle-replay; do
     capture "$REPO/bin/haseen-$c" --help
     assert_status "$c --help" 0 "$STATUS"
     assert_contains "$c has a summary" "$(<"$REPO/bin/haseen-$c")" "# haseen:summary "
@@ -550,6 +550,142 @@ for bad in "$HOME/Pics/holiday.jpg" "$HOME/Pics/none.png" "$HOME/.bashrc"; do
 done
 capture haseen capture recent copy "$HOME/Pics/holiday.jpg"
 assert_status "copy refuses a file that is not a capture" 1 "$STATUS"
+
+# --- instant replay (plan 294) ------------------------------------------------
+trig_sandbox trigger-replay
+WANTS_DIR="$XDG_CONFIG_HOME/systemd/user/graphical-session.target.wants"
+RFLAG="$HOME/.local/state/haseen/flags/replay"
+RDIR="$XDG_RUNTIME_DIR/haseen-replay"
+stub systemctl 'echo "systemctl $*" >>"$CALLS"'
+capture haseen toggle replay status
+assert_eq "replay is off by default" "0|off" "$STATUS|$OUTPUT"
+capture haseen toggle replay on --dry-run
+assert_eq "on enables the unit" "DRYRUN: systemctl --user enable --now haseen-replay.service" "$OUTPUT"
+capture haseen toggle replay off --dry-run
+assert_eq "off disables it" "DRYRUN: systemctl --user disable --now haseen-replay.service" "$OUTPUT"
+stub gsr-cli 'exit 0'
+capture haseen toggle replay on
+assert_contains "on: the unit and a notice that names the key" "$(<"$CALLS")" "systemctl --user enable --now haseen-replay.service
+notify-send -a haseen -u low -- Instant replay on CTRL + ALT + PRINT saves the last minute"
+assert_contains "the unit runs the buffer" "$(cat "$HASEEN_PATH/systemd/user/haseen-replay.service")" "ExecStart=haseen capture replay run"
+# Off: save says so and offers to turn it on.
+stub notify-send 'echo "notify-send $*" >>"$CALLS"; case " $* " in *" -A "*) echo 7 ;; esac'
+stub gsr-cli 'echo "gsr-cli $*" >>"$CALLS"; case $3 in status) [ -e "$HOME/gsr-up" ] ;; save-replay) cp "$HOME/clip.mp4" "$HOME/Replay_x.mp4"; echo "$HOME/Replay_x.mp4" ;; esac'
+: >"$CALLS"
+capture haseen capture replay save
+assert_eq "save while off fails" "1" "$STATUS"
+notice_sent() { grep -q "Instant replay is off" "$CALLS"; }
+wait_for notice_sent || true
+assert_contains "and offers to turn it on" "$(<"$CALLS")" "notify-send -a haseen -p -A a0=Turn on -- Instant replay is off"
+capture haseen capture replay status
+assert_eq "status: off" "off" "$OUTPUT"
+mkdir -p "$WANTS_DIR"
+ln -sf /dev/null "$WANTS_DIR/haseen-replay.service"
+capture haseen capture replay status
+assert_eq "status: on but not running is paused" "paused" "$OUTPUT"
+: >"$CALLS"
+capture haseen capture replay save
+assert_eq "save while paused fails, saying why" "1|notify-send -a haseen -u low Instant replay is paused It runs while the computer is plugged in and nothing else records the screen" \
+    "$STATUS|$(grep '^notify-send' "$CALLS")"
+# Running: a socket the recorder answers on.
+mkdir -p "$RDIR"
+python3 -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$RDIR/gsr.sock"
+touch "$HOME/gsr-up"
+capture haseen capture replay status
+assert_eq "status: on" "on" "$OUTPUT"
+capture haseen capture replay save 30 --dry-run
+assert_dry_pure "replay save dry run" "$OUTPUT"
+assert_contains "save asks the recorder for those seconds" "$OUTPUT" "DRYRUN: gsr-cli -ipc $RDIR/gsr.sock save-replay 30"
+capture haseen capture replay save soon
+assert_status "save refuses a time that is not whole seconds" 1 "$STATUS"
+printf 'clip\n' >"$HOME/clip.mp4"
+: >"$CALLS"
+capture env HASEEN_SCREENRECORD_DIR="$HOME/Vids/%Y-%m" haseen capture replay save
+assert_status "save" 0 "$STATUS"
+saved="$HOME/Vids/$(date +%Y-%m)/$(basename "$OUTPUT")"
+assert_eq "the clip lands in the recordings folder as a replay" "$saved" "$OUTPUT"
+assert_contains "named as one" "$OUTPUT" "-replay.mp4"
+assert_eq "and is the recorder's clip" "clip" "$(cat "$saved" 2>/dev/null)"
+assert_eq "nothing is left beside it" "no" "$([[ -e $HOME/Replay_x.mp4 ]] || compgen -G "$HOME/Vids/*/.*" >/dev/null && echo yes || echo no)"
+replay_saved() { grep -q "Replay saved" "$CALLS"; }
+wait_for replay_saved || true
+assert_contains "the saved notice, with its buttons" "$(<"$CALLS")" "-A a0=Open -A a1=GIF -- Replay saved ~/Vids/$(date +%Y-%m)/screenrecording-"
+assert_eq "the folder is recorded for the recent captures panel" "screenrecord=$HOME/Vids/%Y-%m" \
+    "$(grep '^screenrecord=' "$HOME/.local/state/haseen/capture/folders")"
+# hold and resume, for the screen recorder.
+: >"$CALLS"
+capture haseen capture replay hold
+assert_eq "hold stops the running buffer" "systemctl --user stop haseen-replay.service" "$(grep '^systemctl' "$CALLS")"
+assert_eq "and remembers it did" yes "$([[ -e $RDIR/held ]] && echo yes)"
+: >"$CALLS"
+capture haseen capture replay resume
+assert_eq "resume starts it again" "systemctl --user start haseen-replay.service|no" "$(grep '^systemctl' "$CALLS")|$([[ -e $RDIR/held ]] && echo yes || echo no)"
+: >"$CALLS"
+capture haseen capture replay resume
+assert_eq "a second resume does nothing" "" "$(grep '^systemctl' "$CALLS" || true)"
+touch "$RDIR/held"
+rm -f "$WANTS_DIR/haseen-replay.service"
+capture haseen capture replay resume
+assert_eq "resume after the toggle went off starts nothing" "|no" "$(grep '^systemctl' "$CALLS" || true)|$([[ -e $RDIR/held ]] && echo yes || echo no)"
+assert_contains "the screen recorder holds it" "$(cat "$REPO/bin/haseen-capture-screenrecord")" 'haseen-capture-replay" hold'
+assert_contains "and resumes it as it releases" "$(sed -n '/release() {/,/^    }/p' "$REPO/bin/haseen-capture-screenrecord")" 'haseen-capture-replay" resume'
+rm -f "$RDIR/gsr.sock" "$HOME/gsr-up"
+
+# The service's loop: the buffer while plugged in, nothing on battery. A
+# fixture power supply, a fake recorder and udev events written to a file.
+SYSR="$SANDBOX/sysroot"
+mkdir -p "$SYSR/sys/class/power_supply/AC" "$SYSR/sys/class/power_supply/hidpp_battery_0"
+echo Mains >"$SYSR/sys/class/power_supply/AC/type"
+echo 1 >"$SYSR/sys/class/power_supply/AC/online"
+echo Battery >"$SYSR/sys/class/power_supply/hidpp_battery_0/type"
+: >"$HOME/udev"
+stub udevadm 'exec tail -n0 -f "$HOME/udev"'
+stub gpu-screen-recorder 'echo "gsr $*" >>"$CALLS"; trap "echo gsr-int >>\"\$CALLS\"; exit 0" INT; while :; do sleep 0.1; done'
+: >"$CALLS"
+# Default dispositions, as systemd starts it: a background job here would
+# start with SIGINT ignored, which a script cannot undo for the recorder.
+env --default-signal=INT env --default-signal=INT HASEEN_SYSROOT="$SYSR" haseen capture replay run >"$SANDBOX/replay.log" 2>&1 &
+loop=$!
+has_rflag() { [[ -e $RFLAG ]]; }
+no_rflag() { [[ ! -e $RFLAG ]]; }
+wait_for has_rflag || true
+assert_eq "plugged in: the buffer runs and the flag holds its length" "60" "$(cat "$RFLAG" 2>/dev/null)"
+assert_contains "the focused monitor, 60 s in memory at a constant 15 Mb/s, the desktop's sound" "$(grep '^gsr' "$CALLS")" \
+    "gsr -w eDP-1 -c mp4 -k auto -f 60 -fm cfr -fallback-cpu-encoding yes -r 60 -replay-storage ram -bm cbr -q 15000 -a default_output -ac aac -o $RDIR/out -ipc $RDIR/gsr.sock"
+echo 0 >"$SYSR/sys/class/power_supply/AC/online"
+echo "UDEV change power_supply" >>"$HOME/udev"
+wait_for no_rflag || true
+assert_eq "unplugged: the flag goes" no "$([[ -e $RFLAG ]] && echo yes || echo no)"
+stopped() { grep -q gsr-int "$CALLS"; }
+wait_for stopped || true
+assert_contains "and the recorder is stopped" "$(<"$CALLS")" "gsr-int"
+told() { grep -q "Instant replay paused" "$CALLS"; }
+wait_for told || true
+assert_contains "one notice says so" "$(<"$CALLS")" "notify-send -a haseen -u low Instant replay paused It runs again when the computer is plugged in"
+echo "UDEV change power_supply" >>"$HOME/udev"
+sleep 0.5
+assert_eq "another event on battery: still one notice" 1 "$(grep -c 'Instant replay paused' "$CALLS")"
+echo 1 >"$SYSR/sys/class/power_supply/AC/online"
+echo "UDEV change power_supply" >>"$HOME/udev"
+wait_for has_rflag || true
+assert_eq "plugged in again: the buffer runs" yes "$([[ -e $RFLAG ]] && echo yes)"
+assert_contains "and a notice says so" "$(<"$CALLS")" "notify-send -a haseen -u low Instant replay is on again CTRL + ALT + PRINT saves the last minute"
+assert_eq "a second recorder, not a third" 2 "$(grep -c '^gsr -w' "$CALLS")"
+kill -TERM "$loop"
+wait "$loop" 2>/dev/null || true
+assert_eq "stopping the service removes the flag" no "$([[ -e $RFLAG ]] && echo yes || echo no)"
+sleep 0.3
+assert_eq "and leaves no recorder or udev listener" "" \
+    "$(ps -eo args= | grep -E "^(/bin/sh $SANDBOX/stubs/gpu-screen-recorder|tail -n0 -f $HOME/udev)" || true)"
+# A desktop: no mains supply at all counts as plugged in.
+rm -rf "$SYSR/sys/class/power_supply/AC"
+: >"$CALLS"
+HASEEN_SYSROOT="$SYSR" haseen capture replay run >"$SANDBOX/replay.log" 2>&1 &
+loop=$!
+wait_for has_rflag || true
+assert_eq "a desktop with only a mouse's battery runs it" yes "$([[ -e $RFLAG ]] && echo yes)"
+kill -TERM "$loop"
+wait "$loop" 2>/dev/null || true
 
 # --- reminders ---------------------------------------------------------------
 trig_sandbox trigger-reminder

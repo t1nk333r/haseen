@@ -1,0 +1,20 @@
+# haseen-replay.service: instant replay keeps the last minute of the screen
+# in memory while the computer is plugged in. Off by default; `haseen toggle
+# replay on` enables this unit (owner, 2026-12-14, plan 294). It stops on
+# battery and while a screen recording runs; CTRL + ALT + PRINT saves the
+# minute (`haseen capture replay save`).
+[Unit]
+Description=haseen instant replay (gpu-screen-recorder replay buffer)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=exec
+# Bare name: systemd searches /usr/local/bin and /usr/bin.
+ExecStart=haseen capture replay run
+Restart=on-failure
+RestartSec=5
+Slice=app-graphical.slice
+
+[Install]
+WantedBy=graphical-session.target

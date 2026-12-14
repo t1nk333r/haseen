@@ -36,6 +36,9 @@ Singleton {
     // epoch (plan 150); "" when off or written by an older recorder.
     readonly property string recordingStart: recordingFile.on ? recordingFile.value : ""
     readonly property string audioRecordingStart: audioRecordingFile.on ? audioRecordingFile.value : ""
+    // Instant replay's buffer holds the screen (plan 294): the privacy
+    // dot's ring. Its first line is the buffer's length in seconds.
+    readonly property bool replay: replayFile.on
     // The screen recording's second line while it is paused: "paused EPOCH"
     // (plan 291); "" while it records.
     readonly property string recordingPause: recordingFile.on ? recordingFile.detail : ""
@@ -120,6 +123,10 @@ Singleton {
     FlagFile {
         id: audioRecordingFile
         name: "audio-recording"
+    }
+    FlagFile {
+        id: replayFile
+        name: "replay"
     }
     FlagFile {
         id: gesturesFile

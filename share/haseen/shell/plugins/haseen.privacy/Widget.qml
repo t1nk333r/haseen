@@ -95,6 +95,17 @@ Item {
                 usedBy: I18n.mark("Screen: %1"),
                 apps: screenApps
             });
+        // Instant replay (plan 294): a ring in the screen's red, so the
+        // buffer is never quiet; a click saves the minute.
+        if (Privacy.showsReplayRing(Flags.replay, Flags.recording, settings.showScreen))
+            out.push({
+                color: Theme.urgent,
+                ring: true,
+                name: "Replay",
+                inUse: I18n.mark("Instant replay keeps the last minute"),
+                usedBy: "",
+                apps: []
+            });
         if (settings.showLocation !== false && locationInUse)
             out.push({
                 color: Theme.accent,
@@ -114,6 +125,8 @@ Item {
         });
         if (Flags.recording && settings.showScreen !== false)
             lines.push(translate(I18n.mark("Click the red dot to stop recording"), ""));
+        else if (Privacy.showsReplayRing(Flags.replay, Flags.recording, settings.showScreen))
+            lines.push(translate(I18n.mark("Click the ring to save it"), ""));
         return lines.join("\n");
     }
     readonly property string summary: _summary((key, arg) => key.replace("%1", () => arg))
@@ -151,6 +164,7 @@ Item {
                 usage: root.usage,
                 location: root.locationInUse,
                 recording: Flags.recording,
+                replay: Flags.replay,
                 tooltip: root.summary
             });
         }
@@ -192,14 +206,16 @@ Item {
                 width: root.dotSize
                 height: root.dotSize
                 radius: width / 2
-                color: modelData.color
+                color: modelData.ring ? "transparent" : modelData.color
+                border.color: modelData.color
+                border.width: modelData.ring ? Math.max(1, Math.round(width / 4)) : 0
 
                 MouseArea {
                     anchors.fill: parent
                     anchors.margins: -Math.round(Theme.gap / 2)
-                    enabled: modelData.name === "Screen" && Flags.recording
+                    enabled: (modelData.name === "Screen" && Flags.recording) || modelData.name === "Replay"
                     cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                    onClicked: Quickshell.execDetached(["haseen", "capture", "screenrecord", "--stop"])
+                    onClicked: Quickshell.execDetached(modelData.name === "Replay" ? ["haseen", "capture", "replay", "save"] : ["haseen", "capture", "screenrecord", "--stop"])
                 }
             }
         }
