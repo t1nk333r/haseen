@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # haseen:summary Lock, suspend, hibernate, log out, reboot or shut down
-# haseen:args <lock|suspend|hibernate|logout|reboot|shutdown> [--available] [--dry-run]
+# haseen:args <lock|suspend|hibernate|logout|reboot|shutdown> [--available] [--firmware-setup|--boot-loader-entry=ID] [--dry-run]
 set -Eeuo pipefail
 # shellcheck source=../share/haseen/lib/hibernate.sh
 source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/hibernate.sh"
@@ -11,6 +11,7 @@ usage() {
     cat <<EOF
 Usage: haseen system <lock|suspend|hibernate|logout|reboot|shutdown> [--dry-run]
        haseen system hibernate --available
+       haseen system reboot [--firmware-setup | --boot-loader-entry=ID]
 
 lock      the shell's lock screen (IPC lock lock), else loginctl lock-session
           (no shell, or no plugin in it provides the lock)
@@ -18,7 +19,8 @@ suspend   systemctl suspend
 hibernate systemctl hibernate; --available exits 0 only when hibernation is
           set up (same check as haseen hibernation status)
 logout    ends the uwsm session (uwsm stop), else Hyprland's exit dispatcher
-reboot    systemctl reboot
+reboot    systemctl reboot; --firmware-setup and --boot-loader-entry=ID
+          pass on to it, for the next boot only (haseen boot into)
 shutdown  systemctl poweroff
 
 logout, reboot and shutdown first ask every window to close and wait, at most
@@ -91,9 +93,14 @@ follow_now() {
 parse_common_flags "$@"
 available=false
 action=""
+# systemctl reboot's one-shot flags: logind sets them for an active session
+# and the next boot consumes them (plan 302).
+once=()
 for a in "${REST[@]}"; do
     case "$a" in
     --available) available=true ;;
+    --firmware-setup) once=(--firmware-setup) ;;
+    --boot-loader-entry=?*) once=("$a") ;;
     lock | suspend | hibernate | logout | reboot | shutdown)
         [[ -z $action ]] || {
             usage >&2
@@ -111,6 +118,10 @@ done
     usage >&2
     exit 2
 }
+if ((${#once[@]} > 0)) && [[ $action != reboot ]]; then
+    usage >&2
+    exit 2
+fi
 if $available; then
     [[ $action == hibernate ]] || {
         usage >&2
@@ -149,7 +160,7 @@ logout)
 reboot)
     follow_now
     close_apps
-    run systemctl reboot
+    run systemctl reboot "${once[@]+"${once[@]}"}"
     ;;
 shutdown)
     follow_now

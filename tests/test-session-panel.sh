@@ -1,12 +1,14 @@
 # shellcheck shell=bash
-# haseen:covers share/haseen/shell/plugins/haseen.session/**
+# haseen:covers share/haseen/shell/plugins/haseen.session/** bin/haseen-boot-into
 # Run through tests/run.sh: it sources tests/lib.sh, whose sandbox moves HOME
 # off the live machine. Run directly, the fixtures land in the real ~/.config.
 [[ -v TESTS_RUN ]] || { echo "run it as: tests/run.sh ${BASH_SOURCE[0]}" >&2; return 2 2>/dev/null || exit 2; }
 # The haseen.session panel in the real Quickshell engine (plan 197):
 #   - Log out, Suspend, Reboot and Shut down run `haseen system`, which closes
 #     the apps first and brings the boot splash up to date, as the menu does;
-#     a boot entry's row reboots through it too, after pkexec's BootNext;
+#     a boot entry's row runs `haseen boot into`, which reboots through it;
+#   - Reboot into… (plan 302) opens a page of entries, each of which asks
+#     again before it reboots, even with settings.confirm off;
 #   - settings.bootEntries takes the boolean and a JSON list from a
 #     hand-edited shell.json, and the text the Settings panel saves for its
 #     declared string type ("false", "0000, kali").
@@ -89,9 +91,24 @@ ShellRoot {
             for (const name of Object.keys(probe.panels))
                 boot[name] = probe.panels[name].bootActions.map(a => a.id.slice(5));
             const p = probe.panels.unset;
+            const main = p.actions.map(a => a.id);
+            // Reboot into…: the page, an entry armed by its first press, the
+            // way back, and the second press that reboots.
+            p.run("into");
+            const page = p.actions.map(a => a.id);
+            const intoText = p.rowText(p.actions[1], false);
+            p.run("into:efi:0002");
+            const armed = p.armed;
+            const armedText = p.rowText(p.actions[2], true);
+            p.run("back");
+            const back = p.page;
+            p.run("into");
+            p.run("into:efi:0002");
+            p.run("into:efi:0002");
+            p.setPage("main");
             for (const id of ["lock", "logout", "suspend", "reboot", "poweroff", "boot:0000"])
                 p.run(id);
-            console.warn("RESULT " + JSON.stringify({ boot: boot }));
+            console.warn("RESULT " + JSON.stringify({ boot: boot, main: main, page: page, intoText: intoText, armed: armed, armedText: armedText, back: back }));
             quit.start();
         }
     }
@@ -112,6 +129,8 @@ QML
     ARGV="$(cat "$LOG" 2>/dev/null || true)"
     b() { jq -c ".boot.$1" <<<"${RESULT:-null}"; }
 
+    cli="$HASEEN_PATH/../../bin/haseen"
+
     # --- which boot entries show ---------------------------------------------
     assert_eq "unset is auto: every other active entry" '["0000","0002","0011"]' "$(b unset)"
     assert_eq "\"auto\": every other active entry" '["0000","0002","0011"]' "$(b auto)"
@@ -121,17 +140,29 @@ QML
     assert_eq "one id as text shows that entry" '["0000"]' "$(b oneId)"
     assert_eq "a comma-separated id and label show those entries" '["0002","0011"]' "$(b idAndLabel)"
     assert_eq "a JSON list still works" '["0000"]' "$(b jsonList)"
-    assert_eq "hidden entries read no firmware: five lists of eight panels" "5" "$(grep -cx efibootmgr <<<"$ARGV")"
+    assert_eq "each panel reads the firmware once, for Reboot into… too" "8" "$(grep -cx efibootmgr <<<"$ARGV")"
+
+    # --- Reboot into… ----------------------------------------------------------
+    r() { jq -c ".$1" <<<"${RESULT:-null}"; }
+    assert_eq "Reboot into… sits after Reboot, the pinned rows last" \
+        '["lock","logout","suspend","reboot","into","poweroff","boot:0000","boot:0002","boot:0011"]' "$(r main)"
+    assert_eq "its page: Back, then every other active EFI entry" \
+        '["back","into:efi:0000","into:efi:0002","into:efi:0011"]' "$(r page)"
+    assert_eq "an entry shows its own name" '"Windows Boot Manager"' "$(r intoText)"
+    assert_eq "the first press arms it, confirm off or not" '"into:efi:0002"' "$(r armed)"
+    assert_eq "the armed row asks" '"Reboot into kali? Press again"' "$(r armedText)"
+    assert_eq "Back returns to the first page" '"main"' "$(r back)"
+    assert_contains "the second press runs haseen boot into, with the label it read" "$ARGV" \
+        "|--|$cli|boot|into|efi:0002|--label|kali|--yes"
 
     # --- the rows run haseen system ------------------------------------------
-    cli="$HASEEN_PATH/../../bin/haseen"
     for verb in logout suspend reboot shutdown; do
         assert_contains "$verb runs haseen system $verb in its own scope" "$ARGV" \
             "systemd-run|--user|--scope|--slice=app-graphical.slice|--collect|--quiet|--unit=app-haseen-haseen-"
         assert_contains "$verb: the argv is haseen system $verb" "$ARGV" "|--|$cli|system|$verb"
     done
-    assert_contains "a boot entry sets BootNext through pkexec, then reboots through haseen system" "$ARGV" \
-        "|--|bash|-c|pkexec \"\${@:2}\" && exec \"\$1\" system reboot|haseen-session|$cli|$cli-boot-next|0000|--label|Windows Boot Manager|--yes"
+    assert_contains "a pinned boot entry runs haseen boot into, with its label" "$ARGV" \
+        "|--|$cli|boot|into|efi:0000|--label|Windows Boot Manager|--yes"
     assert_contains "lock without a lock role falls back to loginctl" "$ARGV" "loginctl|lock-session"
     assert_not_contains "no row calls systemctl itself" "$ARGV" "systemctl|"
     assert_not_contains "no row calls Hyprland's exit dispatcher" "$ARGV" "hyprctl|"

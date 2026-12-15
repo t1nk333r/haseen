@@ -1,0 +1,5 @@
+CachyOS.linux-cachyos
+CachyOS.linux-cachyos-lts
+CachyOS.Snapshots.42-----2026-12-11-06-09-01.linux-cachyos
+CachyOS.Snapshots.41-----2026-12-11-06-08-46.linux-cachyos
+Windows 11

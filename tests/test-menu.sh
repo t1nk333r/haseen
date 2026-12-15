@@ -313,7 +313,8 @@ assert_not_contains "facts: never Omarchy" "$OUTPUT" "Omarchy"
 
 # --- haseen system ---------------------------------------------------------------
 # The System menu is Omarchy's, row for row, each on a haseen command, plus
-# haseen's Screen off and Screen on after Lock (plan 084).
+# haseen's Screen off and Screen on after Lock (plan 084) and Reboot Into…
+# after Reboot, a submenu its provider fills (plan 302).
 assert_eq "system menu: Omarchy's rows, in order, and the screen rows" \
     "system.screensaver=haseen screensaver --force
 system.lock=haseen system lock
@@ -323,8 +324,11 @@ system.suspend=haseen system suspend
 system.hibernate=haseen system hibernate
 system.logout=haseen system logout
 system.reboot=haseen system reboot
+system.reboot-into=provider reboot-into
 system.shutdown=haseen system shutdown" \
-    "$(jq -r 'to_entries[] | select(.key | startswith("system.")) | "\(.key)=\(.value.action)"' <<<"$JSON")"
+    "$(jq -r 'to_entries[] | select(.key | startswith("system.")) | "\(.key)=\(.value.action // "provider \(.value.provider)")"' <<<"$JSON")"
+assert_eq "system menu: Reboot Into… shows only where there is something to start" "haseen boot into --available" \
+    "$(jq -r '."system.reboot-into".when' <<<"$JSON")"
 assert_eq "system menu: hibernate shows only once it is set up" "haseen system hibernate --available" \
     "$(jq -r '."system.hibernate".when' <<<"$JSON")"
 
@@ -356,7 +360,7 @@ while IFS= read -r action; do
     capture env HASEEN_SYSROOT="$ROOT" $action --dry-run
     assert_status "system menu: $action" 0 "$STATUS"
     assert_dry_pure "system menu: $action" "$OUTPUT"
-done < <(jq -r 'to_entries[] | select(.key | startswith("system.")) | .value.action' <<<"$JSON")
+done < <(jq -r 'to_entries[] | select(.key | startswith("system.")) | .value.action // empty' <<<"$JSON")
 capture env HASEEN_SYSROOT="$ROOT" haseen system hibernate --dry-run
 assert_eq "hibernate is systemctl hibernate" "DRYRUN: systemctl hibernate" "$OUTPUT"
 capture haseen system shutdown --dry-run

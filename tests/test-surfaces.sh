@@ -215,10 +215,11 @@ assert_eq "lock uses the system login PAM service by default" "login" \
     "$(jq -r '.settings.pamConfig.default' "$PLUGINS/haseen.lock/manifest.json")"
 assert_contains "session lock starts unlocked" "$(cat "$PLUGINS/haseen.lock/Service.qml")" "locked: false"
 session="$(cat "$PLUGINS/haseen.session/Panel.qml")"
-# Power actions go through `haseen system` (plan 197); test-session-panel.sh
-# presses each row in the engine.
+# Power actions go through `haseen system` (plan 197), boot entries through
+# `haseen boot into` (plan 302); test-session-panel.sh presses each row in the
+# engine.
 assert_contains "session falls back to loginctl lock-session" "$session" '"loginctl", "lock-session"'
-for cmd in 'Apps.launch([root.cli, "system", verb])' 'exec "$1" system reboot'; do
+for cmd in 'Apps.launch([root.cli, "system", verb])' 'Apps.launch([root.cli, "boot", "into", action.entry'; do
     assert_contains "session runs $cmd" "$session" "$cmd"
 done
 assert_not_contains "session never calls systemctl itself" "$session" '"systemctl"'

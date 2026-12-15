@@ -14,9 +14,9 @@
   //   parent    puts the entry under another id than its dotted prefix
   //   provider  fills the submenu when entered: apps, fonts,
   //             plugins-enable, plugins-disable, plugins-remove,
-  //             catalog-install, catalog-remove, and security-tools,
-  //             security-services, security-local (only while
-  //             haseen.security is enabled)
+  //             catalog-install, catalog-remove, reboot-into, and
+  //             security-tools, security-services, security-local (only
+  //             while haseen.security is enabled)
   //   when      bash guard; the row shows only once it succeeds
   //   checked   bash guard; appends ✓ when it succeeds
   //   disabled  bash guard; row stays listed, dim and unselectable
@@ -357,5 +357,6 @@
   "system.hibernate": {"icon":"󰤁","label":"Hibernate","when":"haseen system hibernate --available","action":"haseen system hibernate"},
   "system.logout": {"icon":"󰍃","label":"Logout","action":"haseen system logout"},
   "system.reboot": {"icon":"󰜉","label":"Reboot","action":"haseen system reboot"},
+  "system.reboot-into": {"icon":"󰜉","label":"Reboot Into…","aliases":["reboot-into","boot-into"],"description":"firmware setup or another system, for the next boot only","when":"haseen boot into --available","provider":"reboot-into"},
   "system.shutdown": {"icon":"󰐥","label":"Shutdown","action":"haseen system shutdown"},
 }

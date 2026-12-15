@@ -76,6 +76,10 @@ between parts. The engineering record is `plans/`, indexed by
       the background (owner, 2026-11-13, plan 165);
     - also: the recent captures panel, haseen.captures (owner,
       2026-12-14, plan 293), opened on demand;
+    - also: Reboot into… in the session panel and the menu's System
+      (`haseen boot into`: firmware setup, EFI entries, the boot loader's
+      one-shot entries, for the next boot only; owner, 2026-12-16,
+      "This week" lane, plan 302);
     - the desktop itself, never optional: launcher, menu, notifications,
       session, background.
   - Installed with the shell layer (owner, 2026-10-07, plan 073): the Helium

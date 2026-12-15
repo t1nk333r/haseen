@@ -1,0 +1,313 @@
+#!/usr/bin/env bash
+# haseen:summary Reboot once into firmware setup, another OS or a boot menu entry
+# haseen:args [--list [--all] | --json | --available | <entry> [--label TEXT]] [--dry-run] [--yes]
+#
+# The session panel's and the menu's "Reboot into…" (plan 302). One list of
+# what the next boot can start, each for that boot only:
+#
+#   firmware      the firmware's setup screen, where it reports the UEFI
+#                 OsIndications bit for it: systemctl reboot --firmware-setup
+#   efi:XXXX      an EFI boot entry (Windows Boot Manager, another disk), from
+#                 haseen boot list: efibootmgr --bootnext XXXX as root
+#   loader:ID     an entry of the running boot loader, where it implements
+#                 the Boot Loader Interface's one-shot entry (systemd-boot;
+#                 Limine where it reports it, as 12.11.3 does):
+#                 systemctl reboot --boot-loader-entry=ID
+#
+# Loader entries come from `bootctl list` where it can read the ESP (root, or
+# a readable /boot) and otherwise from the LoaderEntries EFI variable the boot
+# loader writes, which any user can read. A loader without the one-shot
+# feature (LoaderFeatures bit 3) offers its whole boot manager as an EFI entry
+# only.
+#
+# Nothing stays armed for a later boot: when the reboot does not start
+# (canceled at its polkit prompt, refused by an inhibitor, failed) the one-shot
+# is cleared again, BootNext with efibootmgr --delete-bootnext.
+set -Eeuo pipefail
+
+# shellcheck source=../share/haseen/lib/common.sh
+source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
+
+usage() {
+    cat <<EOF
+Usage: haseen boot into [--list [--all]] [--dry-run]
+       haseen boot into --json | --available
+       haseen boot into <entry> [--label TEXT] [--dry-run] [--yes]
+
+Reboots once into firmware setup, an EFI boot entry or an entry of the boot
+loader. The choice holds for the next boot only; the boot order is untouched.
+
+  --list         what can be chosen (the default); firmware menus, removable
+                 slots and boot loader snapshot entries only with --all
+  --json         {"status","loader","oneShot","firmware","entries":[{"id",
+                 "kind","label","noise","snapshot"}]}; status is ready,
+                 noEfi or error
+  --available    exit 0 when --list would show something
+  <entry>        firmware, efi:XXXX, loader:ID, a bare XXXX, or a label
+  --label TEXT   refuse the entry if its label is no longer TEXT
+  --yes          reboot without asking
+
+The EFI write runs through pkexec. A reboot that does not start clears what
+was set, so a later reboot is not sent somewhere else.
+
+Exit codes: 0 done, 1 error, 2 usage, 3 not started in UEFI mode.
+EOF
+}
+
+# The Boot Loader Interface's vendor GUID and the UEFI global one.
+LOADER_GUID=4a67b082-0a4c-41cf-b6c7-440b29bb8c4f
+GLOBAL_GUID=8be4df61-93ca-11d2-aa0d-00e098032b8c
+LOGIN1=(org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager)
+# Firmware menus and removable slots are EFI entries too, and noise in a
+# reboot menu: the session panel's rule (plan 029), case-blind as it was
+# there, and also behind the "UEFI: " many firmwares put first.
+NOISE='^(UEFI:?[[:space:]]+)?(USB|PXE|IDER|ATA\b|ATAPI|CD/DVD|Setup|Boot Menu|Diagnostic|Network|Startup|Rescue|MEBx)'
+
+mode=list
+all=false
+wanted=""
+expect_label=""
+REST=()
+args=("$@")
+for ((i = 0; i < ${#args[@]}; i++)); do
+    case "${args[i]}" in
+    --list) mode=list ;;
+    --all) all=true ;;
+    --json) mode=json ;;
+    --available) mode=available ;;
+    --label) expect_label="${args[++i]:-}" ;;
+    *) REST+=("${args[i]}") ;;
+    esac
+done
+parse_common_flags "${REST[@]+"${REST[@]}"}"
+case ${#REST[@]} in
+0) ;;
+1)
+    [[ ${REST[0]} != -* ]] || {
+        usage >&2
+        exit 2
+    }
+    wanted="${REST[0]}"
+    mode=boot
+    ;;
+*)
+    usage >&2
+    exit 2
+    ;;
+esac
+
+efivar() { # NAME-GUID -> the variable's file, where it exists
+    local f
+    f="$(sysroot_path "/sys/firmware/efi/efivars/$1")"
+    [[ -r $f ]] && printf '%s\n' "$f"
+}
+
+# efivar_byte NAME-GUID -> the value's first byte (after the 4 attribute
+# bytes), as a number; empty where the variable is missing.
+efivar_byte() {
+    local f
+    f="$(efivar "$1")" || return 0
+    od -An -tu1 -j4 -N1 -- "$f" | tr -d ' '
+}
+
+# efivar_strings NAME-GUID -> the UTF-16LE, NUL-separated strings of a
+# variable, one per line (LoaderEntries, LoaderEntrySelected, LoaderInfo).
+efivar_strings() {
+    local f
+    f="$(efivar "$1")" || return 0
+    tail -c +5 -- "$f" | iconv -f UTF-16LE -t UTF-8 2>/dev/null | tr '\0' '\n' | sed '/^$/d'
+}
+
+[[ -d $(sysroot_path /sys/firmware/efi) ]] || {
+    case "$mode" in
+    json) jq -nc '{status: "noEfi", error: "this system was not started in UEFI mode", loader: "", oneShot: false, firmware: false, entries: []}' ;;
+    available) ;;
+    *) echo "not started in UEFI mode" >&2 ;;
+    esac
+    exit 3
+}
+
+# --- what the next boot can start ---------------------------------------------
+# One TSV row per entry: id, kind, label, noise, snapshot.
+rows=""
+add_row() { rows+="$1"$'\t'"$2"$'\t'"$3"$'\t'"$4"$'\t'"$5"$'\n'; }
+
+firmware=false
+osind="$(efivar_byte "OsIndicationsSupported-$GLOBAL_GUID")"
+if [[ -n $osind ]] && ((osind & 1)); then
+    firmware=true
+    add_row firmware firmware "Firmware setup" false false
+fi
+
+# EFI entries: haseen boot list, by path (the panel's PATH may lack a checkout
+# install). Its states other than ready leave this kind out, nothing else.
+efi_error=""
+here="$(dirname "$(readlink -f "$0")")"
+if efi="$("$here/haseen-boot-list" --json 2>/dev/null)"; then
+    while IFS=$'\t' read -r id label; do
+        [[ -n $id ]] || continue
+        noise=false
+        shopt -s nocasematch
+        [[ $label =~ $NOISE ]] && noise=true
+        shopt -u nocasematch
+        add_row "efi:$id" efi "$label" "$noise" false
+    done < <(jq -r '.currentId as $c | .entries[] | select(.id != $c) | [.id, .label] | @tsv' <<<"$efi")
+else
+    efi_error="$(jq -r '.error // empty' <<<"$efi" 2>/dev/null || true)"
+fi
+
+# Loader entries, where the running loader takes a one-shot entry: bit 3 of
+# LoaderFeatures (EFI_LOADER_FEATURE_ENTRY_ONESHOT, systemd's
+# src/fundamental/efivars-fundamental.h).
+loader="$(efivar_strings "LoaderInfo-$LOADER_GUID" | head -1)"
+features="$(efivar_byte "LoaderFeatures-$LOADER_GUID")"
+one_shot=false
+[[ -n $features ]] && ((features & 8)) && one_shot=true
+if $one_shot; then
+    selected="$(efivar_strings "LoaderEntrySelected-$LOADER_GUID" | head -1)"
+    # limine-snapper-sync files its snapshots under a "Snapshots" directory,
+    # which Limine's ids keep as a path segment (CachyOS.Snapshots.42-…).
+    is_snapshot() { [[ $1 == *.Snapshots.* || $1 == Snapshots.* ]] && echo true || echo false; }
+    listing=""
+    if have bootctl && listing="$(bootctl list --no-pager --json=short 2>/dev/null)" &&
+        jq -e 'type == "array"' >/dev/null 2>&1 <<<"$listing"; then
+        # systemd-boot's own menu items (reboot, power off, firmware, shell)
+        # and entries the loader did not report are not worth a one-shot.
+        while IFS=$'\t' read -r id label; do
+            [[ -n $id && $id != "$selected" ]] || continue
+            add_row "loader:$id" loader "$label" false "$(is_snapshot "$id")"
+        done < <(jq -r '.[] | select(.isReported != false)
+                 | select(.id | test("^auto-(reboot|poweroff|efi-)") | not)
+                 | [.id, (.showTitle // .title // .id)] | @tsv' <<<"$listing")
+    else
+        while IFS= read -r id; do
+            [[ -n $id && $id != "$selected" ]] || continue
+            [[ $id =~ ^auto-(reboot|poweroff|efi-) ]] && continue
+            add_row "loader:$id" loader "$id" false "$(is_snapshot "$id")"
+        done < <(efivar_strings "LoaderEntries-$LOADER_GUID")
+    fi
+fi
+
+json="$(printf '%s' "$rows" | jq -R -s -c --arg loader "$loader" --arg efiError "$efi_error" \
+    --argjson oneShot "$one_shot" --argjson firmware "$firmware" \
+    'split("\n") | map(select(length > 0) | split("\t")
+       | {id: .[0], kind: .[1], label: .[2], noise: (.[3] == "true"), snapshot: (.[4] == "true")})
+     | {status: "ready", loader: $loader, oneShot: $oneShot, firmware: $firmware,
+        efiError: $efiError, entries: .}')"
+shown='.entries[] | select($all or ((.noise or .snapshot) | not))'
+
+case "$mode" in
+json)
+    printf '%s\n' "$json"
+    exit 0
+    ;;
+available)
+    jq -e --argjson all false "[$shown] | length > 0" >/dev/null <<<"$json"
+    exit
+    ;;
+list)
+    out="$(jq -r --argjson all "$all" "$shown | [.id, .label] | @tsv" <<<"$json")"
+    if [[ -z $out ]]; then
+        echo "nothing to reboot into${efi_error:+ ($efi_error)}" >&2
+        exit 0
+    fi
+    while IFS=$'\t' read -r id label; do
+        printf '%-28s %s\n' "$id" "$label"
+    done <<<"$out"
+    [[ -n $loader ]] && ! $one_shot && info "$loader takes no one-shot entry; its menu is reachable only as a whole EFI entry"
+    exit 0
+    ;;
+esac
+
+# --- reboot into one ----------------------------------------------------------
+pick() { jq -r --arg id "$1" '.entries[] | select(.id == $id) | [.id, .kind, .label] | @tsv' <<<"$json"; }
+case "$wanted" in
+firmware | efi:* | loader:*) entry="$(pick "$wanted")" ;;
+*)
+    if [[ $wanted =~ ^[0-9A-Fa-f]{4}$ ]]; then
+        entry="$(pick "efi:${wanted^^}")"
+    else
+        entry="$(jq -r --arg l "$wanted" '[.entries[] | select(.label | ascii_downcase == ($l | ascii_downcase))]
+            | if length == 1 then .[0] | [.id, .kind, .label] | @tsv
+              elif length > 1 then "ambiguous\t" + (map(.id) | join(" ")) else empty end' <<<"$json")"
+        [[ $entry != ambiguous$'\t'* ]] ||
+            die "several entries are labeled '$wanted'; use the id: ${entry#ambiguous$'\t'}"
+    fi
+    ;;
+esac
+[[ -n $entry ]] || die "nothing to reboot into named '$wanted' (haseen boot into --list --all)"
+IFS=$'\t' read -r id kind label <<<"$entry"
+if [[ -n $expect_label && $expect_label != "$label" ]]; then
+    die "$id is now '$label', not '$expect_label'; the entries changed (haseen boot into --list)"
+fi
+
+confirm "Reboot into '$label' now?" || exit 1
+
+# fail MESSAGE — die, and say so on the desktop too: the panel and the menu
+# start this with no terminal to read it in.
+fail() {
+    if ! $DRY_RUN && [[ ! -t 2 ]] && have notify-send; then
+        notify-send -a haseen -u critical -- "Reboot into $label" "$1" 2>/dev/null || true
+    fi
+    die "$1"
+}
+
+# undo — clear what the reboot was to consume. Run only when the reboot did
+# not start, and never once the system is going down: a shutdown already
+# stopping this command must keep the one-shot it was given.
+undo() {
+    local sink=/dev/null
+    $DRY_RUN && sink=/dev/stdout
+    if ! $DRY_RUN && have systemctl &&
+        [[ $(systemctl is-system-running 2>/dev/null || true) == stopping ]]; then
+        return 0
+    fi
+    case "$kind" in
+    efi) run_polkit efibootmgr --delete-bootnext >"$sink" || warn "BootNext is still set; clear it with: sudo efibootmgr --delete-bootnext" ;;
+    loader) run busctl call "${LOGIN1[@]}" SetRebootToBootLoaderEntry s "" || warn "the one-shot boot loader entry is still set; clear it with: sudo bootctl set-oneshot ''" ;;
+    firmware) run busctl call "${LOGIN1[@]}" SetRebootToFirmwareSetup b false || warn "firmware setup is still set for the next boot; clear it with: sudo bootctl reboot-to-firmware false" ;;
+    esac
+}
+
+# A reboot logind will refuse outright (another session's inhibitor without
+# the right to override it) is refused here, before anything is set.
+if ! $DRY_RUN && have busctl; then
+    can="$(busctl call "${LOGIN1[@]}" CanReboot 2>/dev/null || true)"
+    [[ $can != 's "no"' && $can != 's "na"' ]] || fail "this session may not reboot the machine now (logind: ${can#s })"
+fi
+
+# haseen system reboot, by path: it closes the apps first and brings the boot
+# splash up to date, as the plain Reboot does, then runs systemctl reboot
+# with the one-shot flag, which logind sets for an active session itself.
+reboot=("$here/haseen" system reboot)
+$DRY_RUN && reboot+=(--dry-run)
+case "$kind" in
+firmware) reboot+=(--firmware-setup) ;;
+loader) reboot+=("--boot-loader-entry=${id#loader:}") ;;
+efi)
+    if $DRY_RUN; then
+        run_polkit efibootmgr --bootnext "${id#efi:}"
+    else
+        run_polkit efibootmgr --bootnext "${id#efi:}" >/dev/null || fail "BootNext was not set; nothing changed"
+    fi
+    ;;
+esac
+
+if $DRY_RUN; then
+    "${reboot[@]}"
+    echo "if the reboot does not start:"
+    undo
+    exit 0
+fi
+
+# A Ctrl+C or a hangup while the reboot starts must not skip the undo: the
+# signal only notes itself, and the reboot's status and it decide.
+interrupted=false
+trap 'interrupted=true' INT TERM HUP
+status=0
+"${reboot[@]}" || status=$?
+trap - INT TERM HUP
+if ((status != 0)) || $interrupted; then
+    undo
+    fail "the reboot did not start; nothing stays set for the next boot"
+fi

@@ -674,6 +674,10 @@
   "system.reboot": {
     "label": "Reboot"
   },
+  "system.reboot-into": {
+    "description": "firmware setup or another system, for the next boot only",
+    "label": "Reboot Into…"
+  },
   "system.screen-off": {
     "description": "until the next key or pointer motion",
     "label": "Screen Off"

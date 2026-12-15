@@ -1,0 +1,8 @@
+BootCurrent: 0001
+Timeout: 2 seconds
+BootOrder: 0001,0000,0003,0004,0010
+Boot0000* Windows Boot Manager	HD(1,GPT,5240f4f3,0x800,0x32000)/\EFI\Microsoft\Boot\bootmgfw.efi
+Boot0001* Limine	HD(1,GPT,b0ab8fe1,0x800,0x400000)/\EFI\limine\limine_x64.efi
+Boot0003* Fedora	HD(1,GPT,c1d2e3f4,0x800,0x100000)/\EFI\fedora\shimx64.efi
+Boot0004* UEFI: USB SanDisk 1.00	PciRoot(0x0)/Pci(0x14,0x0)/USB(16,0)
+Boot0010  Setup	FvFile(721c8b66)
