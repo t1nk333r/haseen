@@ -18,6 +18,9 @@ Column {
         return entry && entry.id === root.pluginId ? entry.instance : null;
     }
     readonly property var items: service ? service.history.slice().reverse() : []
+    // Held while the screen is shared or recorded (plan 300): quiet as DND is.
+    readonly property bool held: service !== null && service.sharingHold
+    readonly property bool quiet: service !== null && service.silencedNow
 
     // As wide as a popup, scaled with the font, less what PanelSurface adds
     // around it, as its sibling panels are sized (plan 234).
@@ -31,7 +34,7 @@ Column {
         Text {
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
-            text: root.service && root.service.dnd ? I18n.tr("Notifications (do not disturb)") : I18n.tr("Notifications")
+            text: root.service && root.service.dnd ? I18n.tr("Notifications (do not disturb)") : !root.held ? I18n.tr("Notifications") : root.service.sharingHoldReason === "recording" ? I18n.tr("Notifications held while recording the screen") : I18n.tr("Notifications held while sharing the screen")
             color: Theme.accent
             font.family: Theme.fontFamily
             font.pixelSize: Theme.font.title
@@ -47,8 +50,8 @@ Column {
             BarButton {
                 height: parent.height
                 color: Theme.foreground
-                glyph: root.service && root.service.dnd ? "\uf1f6" : "\uf0f3"
-                highlighted: root.service !== null && root.service.dnd
+                glyph: root.quiet ? "\uf1f6" : "\uf0f3"
+                highlighted: root.quiet
                 onClicked: root.service.toggleDnd()
             }
 

@@ -34,6 +34,11 @@
       "type": "integer",
       "default": 380,
       "description": "Popup width in px at the theme's base font size, scaled with the font"
+    },
+    "holdWhileSharing": {
+      "type": "boolean",
+      "default": true,
+      "description": "Hold notifications while the screen is shared or recorded: no popups, kept in history, critical ones as Do Not Disturb lets them; Do Not Disturb itself is left as it was"
     }
   },
   "permissions": [

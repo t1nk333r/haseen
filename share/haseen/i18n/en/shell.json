@@ -949,6 +949,8 @@
   "Notifications": "Notifications",
   "Notifications (do not disturb)": "Notifications (do not disturb)",
   "Notifications enabled": "Notifications enabled",
+  "Notifications held while recording the screen": "Notifications held while recording the screen",
+  "Notifications held while sharing the screen": "Notifications held while sharing the screen",
   "Notifications snoozed": "Notifications snoozed",
   "Notify on download fail": "Notify on download fail",
   "Notify on grab": "Notify on grab",

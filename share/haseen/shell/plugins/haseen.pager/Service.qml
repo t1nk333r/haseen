@@ -20,7 +20,6 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Services.Notifications
-import Quickshell.Services.Pipewire
 import Quickshell.Wayland
 import qs.Haseen
 
@@ -57,6 +56,7 @@ Scope {
     property bool showCountdown: false
     property string avoidFullscreen: "off"  // off | all | steam
     property bool offerSnoozeWhenSharing: true
+    property bool holdWhileSharing: true
     property bool fetchIcons: false
     property bool allowDefaultActionOnCardClick: false
     property int clipboardTimeout: 60
@@ -102,6 +102,7 @@ Scope {
         const avoid = String(_setting("avoidFullscreen", "off"));
         avoidFullscreen = avoid === "all" || avoid === "steam" ? avoid : "off";
         offerSnoozeWhenSharing = _setting("offerSnoozeWhenSharing", true) !== false;
+        holdWhileSharing = _setting("holdWhileSharing", true) !== false;
         setFetchRemoteIcons(_setting("fetchRemoteIcons", false) === true);
         allowDefaultActionOnCardClick = _setting("allowDefaultActionOnCardClick", false) === true;
         const life = Number(_setting("clipboardTimeout", 60));
@@ -151,8 +152,14 @@ Scope {
         clearRecent();
     }
 
+    // The DND key acts on what the bell shows: while a share holds
+    // notifications, it lets them through instead of turning DND on under
+    // the hold (plan 300).
     function toggleDnd(): void {
-        setDoNotDisturb(!doNotDisturb);
+        if (sharingHold && !doNotDisturb)
+            releaseSharingHold();
+        else
+            setDoNotDisturb(!doNotDisturb);
     }
 
     // Omarchy 4.6's notification keys (plan 244): `notifications act` and
@@ -194,40 +201,42 @@ Scope {
 
     // ------------------------------------------------------------- sharing
     //
-    // The Hyprland portal names all its PipeWire video streams alike. Observe
-    // their lifetime, not compositor frame activity, which also includes
-    // screenshots and VNC and has no startup snapshot.
-    readonly property var sharingCandidates: {
-        if (!offerSnoozeWhenSharing)
-            return [];
-        const nodes = Pipewire.nodes.values;
-        const out = [];
-        for (let i = 0; i < nodes.length && out.length < 64; i++)
-            if (nodes[i].type === PwNodeType.VideoSource)
-                out.push(nodes[i]);
-        return out;
+    // Portal screen shares, counted by qs.Haseen ScreenShareWatch (PipeWire
+    // events, no polling); nothing is bound while neither the offer nor the
+    // hold wants them.
+    ScreenShareWatch {
+        id: shares
+
+        watching: service.offerSnoozeWhenSharing || service.holdWhileSharing
     }
 
-    PwObjectTracker {
-        objects: service.sharingCandidates
+    readonly property int sharingStreams: shares.streams
+    readonly property bool sharingActive: shares.active
+
+    // Held while the screen is shared or recorded (plan 300): a quiet of its
+    // own beside DND that never writes the `dnd` flag, so DND is exactly what
+    // it was when the share ends. Delivery treats it as DND (silencedNow).
+    ShareHold {
+        id: shareHold
+
+        enabled: service.holdWhileSharing
+        sharing: service.sharingActive
+        recording: Flags.recording
+        dnd: service.doNotDisturb
     }
 
-    readonly property int sharingStreams: {
-        if (!Pipewire.ready)
-            return 0;
-        let count = 0;
-        for (const node of sharingCandidates) {
-            if (!node.ready)
-                continue;
-            const props = node.properties;
-            if (props["media.class"] === "Video/Source" && String(props["media.name"] || "").indexOf("xdph-streaming-") === 0)
-                count++;
-        }
-        return count;
+    readonly property bool sharingHold: shareHold.holding
+    // "sharing" or "recording" while held, for the bell's reason; "" otherwise.
+    readonly property string sharingHoldReason: shareHold.reason
+    readonly property bool silencedNow: doNotDisturb || sharingHold
+
+    function releaseSharingHold(): void {
+        shareHold.letThrough();
     }
-    readonly property bool sharingActive: sharingStreams > 0
+
     property bool sharingOfferHandled: false
-    readonly property bool sharingOfferPending: offerSnoozeWhenSharing && sharingActive && !sharingOfferHandled && !doNotDisturb && !globalSnoozeUntil
+    // The hold already keeps the share clean: no offer on top of it.
+    readonly property bool sharingOfferPending: offerSnoozeWhenSharing && sharingActive && !sharingOfferHandled && !silencedNow && !globalSnoozeUntil
 
     onSharingActiveChanged: sharingOfferHandled = sharingActive && (doNotDisturb || globalSnoozeUntil > 0)
     onGlobalSnoozeUntilChanged: {
@@ -599,7 +608,7 @@ Scope {
     function rememberRecent(row) {
         const key = String(row.key);
         const rows = [];
-        if (!doNotDisturb && !globalSnoozeUntil && !snoozedUntil(row.groupKey)) {
+        if (!silencedNow && !globalSnoozeUntil && !snoozedUntil(row.groupKey)) {
             // Source matching uses a digest, so a sender-supplied code in a raw
             // group label is not retained.
             const sourceKey = Qt.md5(String(row.groupKey || ""));
@@ -644,7 +653,7 @@ Scope {
     function recentForPanel(limit) {
         snoozeRevision;
         recentRevision;
-        if (doNotDisturb || globalSnoozeUntil)
+        if (silencedNow || globalSnoozeUntil)
             return [];
         const excluded = Object.create(null);
         for (const s of liveSnoozes())
@@ -1442,8 +1451,9 @@ Scope {
         }
 
         // Silenced or snoozed still means recorded: it goes straight to
-        // history. A sharing offer never changes delivery.
-        let muted = doNotDisturb ? "silenced" : (globalSnoozeUntil || snoozedUntil(row.groupKey)) ? "snoozed" : "";
+        // history. A sharing offer never changes delivery; a share's hold
+        // (plan 300) silences exactly as DND does, critical and codes aside.
+        let muted = silencedNow ? "silenced" : (globalSnoozeUntil || snoozedUntil(row.groupKey)) ? "snoozed" : "";
         if (muted && codesBypassQuiet && String(row.code || ""))
             muted = "";
         if (muted && notification.urgency !== NotificationUrgency.Critical) {
@@ -2223,6 +2233,9 @@ Scope {
                 sharingStreams: service.sharingStreams,
                 sharingOfferPending: service.sharingOfferPending,
                 offerSnoozeWhenSharing: service.offerSnoozeWhenSharing,
+                holdWhileSharing: service.holdWhileSharing,
+                sharingHold: service.sharingHold,
+                sharingHoldReason: service.sharingHoldReason,
                 globalSnoozeUntil: service.globalSnoozeUntil,
                 codesBypassQuiet: service.codesBypassQuiet,
                 displayMode: service.displayMode,

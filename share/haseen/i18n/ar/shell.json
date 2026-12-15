@@ -1077,6 +1077,8 @@
   "Notifications": "الإشعارات",
   "Notifications (do not disturb)": "الإشعارات (عدم الإزعاج)",
   "Notifications enabled": "الإشعارات مُفعّلة",
+  "Notifications held while recording the screen": "الإشعارات محتجزة أثناء تسجيل الشاشة",
+  "Notifications held while sharing the screen": "الإشعارات محتجزة أثناء مشاركة الشاشة",
   "Notifications snoozed": "الإشعارات مؤجَّلة",
   "Notify on download fail": "إشعار عند فشل التنزيل",
   "Notify on grab": "إشعار عند الجلب",
