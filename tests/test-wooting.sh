@@ -147,7 +147,7 @@ else
     ipc 'wooting_socket' -u WOOTINGD_SOCKET XDG_RUNTIME_DIR=/run/user/9
     assert_eq "XDG_RUNTIME_DIR is the fallback" "/run/user/9/wootingd.sock" "$WOUT"
     ipc 'wooting_socket' -u WOOTINGD_SOCKET -u XDG_RUNTIME_DIR
-    assert_eq "the last resort is /tmp/wootingd-UID.sock" "/tmp/wootingd-$(id -u).sock" "$WOUT"
+    assert_eq "the last resort is systemd's runtime directory, never /tmp" "/run/user/$(id -u)/wootingd.sock" "$WOUT"
     ipc 'wooting_socket_present && echo yes || echo no' WOOTINGD_SOCKET="$SANDBOX/none.sock"
     assert_eq "no socket, not present" "no" "$WOUT"
     before=$(find "$SANDBOX" -maxdepth 1 | sort)

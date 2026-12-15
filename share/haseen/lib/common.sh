@@ -355,6 +355,14 @@ EOF
 # mode (install -d would chmod it: /etc/sudoers.d is 0750, plan 185).
 # Dry-run prints the content indented so the plan shows exactly what would
 # land.
+#
+# The new content is never readable under a wider mode than MODE (plan 296):
+# before tee writes, a root shell under umask 077 (whatever umask the caller
+# or sudo's policy would give) creates a missing DEST empty and 0600, or sets
+# one that exists to MODE; root sees it even in a directory this user cannot
+# list (/etc/sudoers.d). tee then writes into that file, which keeps its
+# mode, and DEST gets MODE. A sudoers drop-in (0440) or a 0600 record was
+# briefly 0644 before. The shell reads no stdin: the content is tee's.
 write_root_file() {
     local dest="$1" mode="${2:-0644}"
     if $DRY_RUN; then
@@ -362,6 +370,8 @@ write_root_file() {
         sed 's/^/    | /'
     else
         [[ -d $(dirname "$dest") ]] || _as_root install -d -m 0755 "$(dirname "$dest")"
+        # shellcheck disable=SC2016  # expanded by the root shell
+        _as_root sh -c 'umask 077 && if [ -e "$1" ]; then chmod "$2" "$1"; else : >"$1"; fi' sh "$dest" "$mode" </dev/null
         _as_root tee "$dest" >/dev/null
         _as_root chmod "$mode" "$dest"
     fi

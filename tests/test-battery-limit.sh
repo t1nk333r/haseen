@@ -3,6 +3,8 @@
 # haseen:covers share/haseen/layers/base/lib.sh share/haseen/lib/terminal.sh
 # haseen:covers share/haseen/systemd/system-sleep/haseen-charge-limit
 # haseen:covers share/haseen/systemd/system/haseen-charge-limit.service
+# haseen:covers share/haseen/lib/root-hooks.sh
+# haseen:covers share/haseen/migrations/1797370488-root-hooks-by-path.sh
 # Run through tests/run.sh: it sources tests/lib.sh, whose sandbox moves HOME
 # off the live machine. Run directly, the fixtures land in the real ~/.config.
 [[ -v TESTS_RUN ]] || { echo "run it as: tests/run.sh ${BASH_SOURCE[0]}" >&2; return 2 2>/dev/null || exit 2; }
@@ -12,8 +14,46 @@
 # hardware; sudo runs the command for real inside the sandbox and logs it.
 sandbox battery-limit
 export HASEEN_INLINE=1
-HOOK="$HASEEN_PATH/systemd/system-sleep/haseen-charge-limit"
+HOOK_SRC="$HASEEN_PATH/systemd/system-sleep/haseen-charge-limit"
 UNIT_FILE="$HASEEN_PATH/systemd/system/haseen-charge-limit.service"
+# The router root runs, by absolute path (plan 296): this tree's, links
+# resolved, as haseen_router names it.
+ROUTER="$(readlink -f "$REPO/bin")/haseen"
+# The sleep hook as the setup installs it.
+HOOK="$SANDBOX/haseen-charge-limit"
+sed "s|@HASEEN_BIN@|$ROUTER|" "$HOOK_SRC" >"$HOOK"
+chmod +x "$HOOK"
+
+# root_stat on|off — stat(1) answers root_node_stat (lib/common.sh) as if
+# root owned every file, modes kept (tests/test-omarchy-guard.sh does the
+# same): the ownership decisions run where user namespaces do not.
+REAL_STAT="$(command -v stat)"
+root_stat() {
+    if [[ $1 == off ]]; then
+        rm -f "$SANDBOX/stubs/stat"
+        return 0
+    fi
+    stub stat "$(sed "s|@STAT@|$REAL_STAT|g" <<'EOF'
+if [ "$1" = --printf ] && [ "$2" = '%u %a %F\t%n\0' ]; then
+    shift 2
+    exec @STAT@ --printf '0 %a %F\t%n\0' "$@"
+fi
+exec @STAT@ "$@"
+EOF
+)"
+}
+# plant_tree — this tree's router, the battery commands and what they source
+# at their own paths in the sysroot, nothing there writable by group or
+# others: with root_stat on, an installed tree only root can change.
+plant_tree() {
+    local t="$HASEEN_SYSROOT${ROUTER%/bin/haseen}"
+    mkdir -p "$t/bin" "$t/share/haseen/lib" "$t/share/haseen/layers/base"
+    cp "$REPO/bin/haseen" "$REPO/bin/haseen-battery-limit" "$REPO/bin/haseen-battery-sleep" "$t/bin/"
+    cp "$HASEEN_PATH/VERSION" "$t/share/haseen/"
+    cp -R "$HASEEN_PATH/lib/"* "$t/share/haseen/lib/"
+    cp "$HASEEN_PATH/layers/base/lib.sh" "$t/share/haseen/layers/base/"
+    chmod -R go-w "$HASEEN_SYSROOT"
+}
 
 # laptop NAME START END — a ThinkPad-like BAT0 holding START-END.
 laptop() {
@@ -137,17 +177,76 @@ real_sudo
 capture haseen setup battery-limit status
 assert_contains "off by default: not installed" "$OUTPUT" "installed: no"
 assert_contains "off by default: not enabled" "$OUTPUT" "enabled:   no"
+# Root runs this haseen at boot, resume and a power change: never from a
+# checkout its owner can edit (plan 296). This one is not in the sysroot.
+capture haseen setup battery-limit on --dry-run --yes
+assert_status "from a checkout the setup is refused" 1 "$STATUS"
+assert_contains "saying it must be an installed tree" "$OUTPUT" "must come from an installed haseen only root can change"
+assert_not_contains "and planning nothing" "$OUTPUT" "DRYRUN:"
+plant_tree
+root_stat on
 capture haseen setup battery-limit on --dry-run
 assert_status "setup dry-run succeeds" 0 "$STATUS"
-assert_contains "it installs the unit" "$OUTPUT" "DRYRUN: sudo install -Dm0644 $UNIT_FILE /etc/systemd/system/haseen-charge-limit.service"
-assert_contains "it installs the sleep hook" "$OUTPUT" "DRYRUN: sudo install -Dm0755 $HOOK /usr/lib/systemd/system-sleep/haseen-charge-limit"
+assert_dry_pure "setup battery-limit on" "$OUTPUT"
+assert_contains "it installs the unit" "$OUTPUT" "DRYRUN: write /etc/systemd/system/haseen-charge-limit.service (mode 0644):"
+assert_contains "whose start runs this haseen by path" "$OUTPUT" "    | ExecStart=$ROUTER battery limit restore"
+assert_contains "and so does its stop" "$OUTPUT" "    | ExecStop=$ROUTER battery limit save"
+assert_contains "it installs the sleep hook" "$OUTPUT" "DRYRUN: write /usr/lib/systemd/system-sleep/haseen-charge-limit (mode 0755):"
+assert_contains "which runs this haseen by path" "$OUTPUT" "exec $ROUTER battery limit restore"
+assert_contains "and the udev rule" "$OUTPUT" "DRYRUN: write /etc/udev/rules.d/90-haseen-charge-limit.rules (mode 0644):"
+assert_contains "which does too" "$OUTPUT" "PATH=/usr/bin:/bin $ROUTER battery limit rearm"
+assert_eq "nothing root runs looks haseen up on PATH" "" \
+    "$(grep -E '^    \| [^#]' <<<"$OUTPUT" | grep -E '(^|[ =|])haseen battery' || true)"
 assert_contains "it records the current window" "$OUTPUT" "DRYRUN: write $HASEEN_SYSROOT/etc/haseen/charge-limit"
 assert_contains "it enables the unit" "$OUTPUT" "DRYRUN: sudo systemctl enable --now haseen-charge-limit.service"
 assert_eq "setup dry-run ran no sudo" "" "$(cat "$SANDBOX/sudo.log")"
+# Anything on the way root does not own alone is refused, and named.
+lib_real="${ROUTER%/bin/haseen}/share/haseen/layers/base/lib.sh"
+chmod g+w "$HASEEN_SYSROOT$lib_real"
+capture haseen setup battery-limit on --dry-run --yes
+assert_status "a library the command sources that its group can write is refused" 1 "$STATUS"
+assert_contains "and named" "$OUTPUT" "$lib_real is writable by its group or by others"
+chmod g-w "$HASEEN_SYSROOT$lib_real"
+
+# --- refresh: an install from before plan 296 gets the path --------------------
+mkdir -p "$HASEEN_SYSROOT/etc/systemd/system/multi-user.target.wants" "$HASEEN_SYSROOT/usr/lib/systemd/system-sleep" \
+    "$HASEEN_SYSROOT/etc/udev/rules.d"
+printf 'ExecStart=/usr/bin/env haseen battery limit restore\n' >"$HASEEN_SYSROOT/etc/systemd/system/haseen-charge-limit.service"
+touch "$HASEEN_SYSROOT/etc/systemd/system/multi-user.target.wants/haseen-charge-limit.service"
+sed "s|@HASEEN_BIN@|$ROUTER|" "$HOOK_SRC" >"$HASEEN_SYSROOT/usr/lib/systemd/system-sleep/haseen-charge-limit"
+real_sudo
+capture haseen setup battery-limit refresh --dry-run
+assert_status "refresh dry-run succeeds" 0 "$STATUS"
+assert_contains "it rewrites the stale unit" "$OUTPUT" "DRYRUN: write /etc/systemd/system/haseen-charge-limit.service (mode 0644):"
+assert_not_contains "but not a current hook" "$OUTPUT" "write /usr/lib/systemd/system-sleep/haseen-charge-limit"
+assert_not_contains "nor a rule that is not installed" "$OUTPUT" "90-haseen-charge-limit.rules"
+assert_contains "and reloads systemd" "$OUTPUT" "DRYRUN: sudo systemctl daemon-reload"
+assert_not_contains "enabling nothing" "$OUTPUT" "systemctl enable"
+assert_eq "refresh dry-run ran no sudo" "" "$(cat "$SANDBOX/sudo.log")"
+capture haseen setup battery-limit on --dry-run --yes
+assert_not_contains "a stale install is not 'already on'" "$OUTPUT" "already on"
+# The migration does the same on an upgraded machine, for both setups.
+mkdir -p "$HASEEN_SYSROOT/usr/lib/systemd/system-sleep"
+printf '#!/bin/sh\nexec haseen battery sleep record "$1" "$2"\n' >"$HASEEN_SYSROOT/usr/lib/systemd/system-sleep/haseen-sleep-stats"
+MIGRATION="$HASEEN_PATH/migrations/1797370488-root-hooks-by-path.sh"
+capture env DRY_RUN=true HASEEN_MIGRATION=1797370488-root-hooks-by-path bash -Eeuo pipefail -c 'source "$1"' _ "$MIGRATION"
+assert_status "the migration's dry run succeeds" 0 "$STATUS"
+assert_dry_pure "root hooks migration" "$OUTPUT"
+assert_contains "it rewrites the stale unit" "$OUTPUT" "    | ExecStart=$ROUTER battery limit restore"
+assert_contains "and the stale sleep stats hook" "$OUTPUT" "DRYRUN: write /usr/lib/systemd/system-sleep/haseen-sleep-stats (mode 0755):"
+assert_eq "the migration's dry run ran no sudo" "" "$(cat "$SANDBOX/sudo.log")"
+rm -f "$HASEEN_SYSROOT/usr/lib/systemd/system-sleep/haseen-sleep-stats"
+root_stat off
+capture haseen setup battery-limit refresh --dry-run
+assert_status "refresh from a tree root may not run still succeeds" 0 "$STATUS"
+assert_contains "and says what to do" "$OUTPUT" "turn the restore off (haseen setup battery-limit off)"
+assert_not_contains "writing nothing" "$OUTPUT" "DRYRUN:"
+rm -rf "$HASEEN_SYSROOT/etc/systemd/system/multi-user.target.wants" "$HASEEN_SYSROOT/etc/systemd/system/haseen-charge-limit.service" \
+    "$HASEEN_SYSROOT/usr/lib/systemd/system-sleep/haseen-charge-limit"
 
 unit="$(cat "$UNIT_FILE")"
-assert_contains "the unit restores at start" "$unit" "ExecStart=/usr/bin/env haseen battery limit restore"
-assert_contains "the unit records at stop" "$unit" "ExecStop=/usr/bin/env haseen battery limit save"
+assert_contains "the unit restores at start" "$unit" "ExecStart=@HASEEN_BIN@ battery limit restore"
+assert_contains "the unit records at stop" "$unit" "ExecStop=@HASEEN_BIN@ battery limit save"
 assert_contains "the unit is a lasting oneshot" "$unit" "RemainAfterExit=yes"
 
 mkdir -p "$HASEEN_SYSROOT/etc/systemd/system/multi-user.target.wants"

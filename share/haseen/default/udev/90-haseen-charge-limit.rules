@@ -8,6 +8,7 @@
 # only while /etc/haseen/charge-once marks such a charge as under way, so the
 # rest of the time no power_supply change runs anything. Omarchy 4.6 re-arms
 # from its shell, which would need the password here; udev runs the command
-# as root.
-ACTION=="change", SUBSYSTEM=="power_supply", TEST=="/etc/haseen/charge-once", ATTR{type}=="Mains|USB", ATTR{online}=="0", RUN+="/usr/bin/env HOME=/root PATH=/usr/local/bin:/usr/bin:/bin haseen battery limit rearm"
-ACTION=="change", SUBSYSTEM=="power_supply", TEST=="/etc/haseen/charge-once", ATTR{type}=="Battery", ATTR{status}=="Full|Not charging", RUN+="/usr/bin/env HOME=/root PATH=/usr/local/bin:/usr/bin:/bin haseen battery limit rearm"
+# as root, so the setup writes in the absolute path of a haseen only root can
+# change, never one looked up on PATH (plan 296).
+ACTION=="change", SUBSYSTEM=="power_supply", TEST=="/etc/haseen/charge-once", ATTR{type}=="Mains|USB", ATTR{online}=="0", RUN+="/usr/bin/env HOME=/root PATH=/usr/bin:/bin @HASEEN_BIN@ battery limit rearm"
+ACTION=="change", SUBSYSTEM=="power_supply", TEST=="/etc/haseen/charge-once", ATTR{type}=="Battery", ATTR{status}=="Full|Not charging", RUN+="/usr/bin/env HOME=/root PATH=/usr/bin:/bin @HASEEN_BIN@ battery limit rearm"

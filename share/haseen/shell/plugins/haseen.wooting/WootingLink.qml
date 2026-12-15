@@ -35,7 +35,7 @@ Item {
     // What to say while there is no live connection; "" once there is one.
     readonly property string hint: Model.linkHint(linkState)
     // Same resolution as wootingd (core/wootingd/src/main.rs socket_path) and
-    // share/haseen/lib/wooting.sh, including the uid-suffixed /tmp fallback.
+    // share/haseen/lib/wooting.sh: never a name in /tmp (plan 296).
     readonly property string socketPath: {
         const explicit = Quickshell.env("WOOTINGD_SOCKET");
         if (explicit)
@@ -43,7 +43,7 @@ Item {
         const runtime = Quickshell.env("XDG_RUNTIME_DIR");
         if (runtime)
             return runtime + "/wootingd.sock";
-        return "/tmp/wootingd-" + (Quickshell.env("UID") || Quickshell.env("EUID") || "") + ".sock";
+        return "/run/user/" + (Quickshell.env("UID") || Quickshell.env("EUID") || "") + "/wootingd.sock";
     }
 
     // One JSON line from the daemon. A line, not a parsed object: a JS

@@ -21,11 +21,48 @@
 
 PLUGIN="$HASEEN_PATH/shell/plugins/haseen.battery"
 RULE_SRC="$HASEEN_PATH/default/udev/90-haseen-charge-limit.rules"
-SLEEP_HOOK="$HASEEN_PATH/systemd/system-sleep/haseen-sleep-stats"
+SLEEP_HOOK_SRC="$HASEEN_PATH/systemd/system-sleep/haseen-sleep-stats"
 SHIM="$HASEEN_PATH/omarchy/bin/omarchy-battery-limit"
+# The router root runs, by absolute path (plan 296), as haseen_router names it.
+ROUTER="$(readlink -f "$REPO/bin")/haseen"
 
 sandbox omarchy46-battery
 export HASEEN_INLINE=1
+# The sleep hook as the setup installs it.
+SLEEP_HOOK="$SANDBOX/haseen-sleep-stats"
+sed "s|@HASEEN_BIN@|$ROUTER|" "$SLEEP_HOOK_SRC" >"$SLEEP_HOOK"
+chmod +x "$SLEEP_HOOK"
+
+# root_stat on|off — stat(1) answers root_node_stat (lib/common.sh) as if
+# root owned every file, modes kept (tests/test-omarchy-guard.sh does the
+# same); plant_tree — this tree's router, the battery commands and what they
+# source at their own paths in the sysroot, nothing writable by group or
+# others. Together: an installed tree only root can change, which the
+# setups need before they let root run it (plan 296).
+REAL_STAT="$(command -v stat)"
+root_stat() {
+    if [[ $1 == off ]]; then
+        rm -f "$SANDBOX/stubs/stat"
+        return 0
+    fi
+    stub stat "$(sed "s|@STAT@|$REAL_STAT|g" <<'EOF'
+if [ "$1" = --printf ] && [ "$2" = '%u %a %F\t%n\0' ]; then
+    shift 2
+    exec @STAT@ --printf '0 %a %F\t%n\0' "$@"
+fi
+exec @STAT@ "$@"
+EOF
+)"
+}
+plant_tree() {
+    local t="$HASEEN_SYSROOT${ROUTER%/bin/haseen}"
+    mkdir -p "$t/bin" "$t/share/haseen/lib" "$t/share/haseen/layers/base"
+    cp "$REPO/bin/haseen" "$REPO/bin/haseen-battery-limit" "$REPO/bin/haseen-battery-sleep" "$t/bin/"
+    cp "$HASEEN_PATH/VERSION" "$t/share/haseen/"
+    cp -R "$HASEEN_PATH/lib/"* "$t/share/haseen/lib/"
+    cp "$HASEEN_PATH/layers/base/lib.sh" "$t/share/haseen/layers/base/"
+    chmod -R go-w "$HASEEN_SYSROOT"
+}
 
 # laptop NAME START END [STATUS CAPACITY ONLINE] — a ThinkPad-like BAT0
 # holding START-END, and a mains supply.
@@ -172,11 +209,14 @@ rule="$(cat "$RULE_SRC")"
 assert_contains "the rule watches a charger going offline" "$rule" 'ATTR{type}=="Mains|USB", ATTR{online}=="0"'
 assert_contains "and a battery reporting full" "$rule" 'ATTR{status}=="Full|Not charging"'
 assert_eq "both only while a charge once is marked" 2 "$(grep -c 'TEST=="/etc/haseen/charge-once"' "$RULE_SRC")"
-assert_eq "both run rearm as root, by absolute path" 2 "$(grep -c 'RUN+="/usr/bin/env HOME=/root PATH=/usr/local/bin:/usr/bin:/bin haseen battery limit rearm"' "$RULE_SRC")"
+assert_eq "both run rearm as root, haseen by the absolute path the setup fills in" 2 "$(grep -c 'RUN+="/usr/bin/env HOME=/root PATH=/usr/bin:/bin @HASEEN_BIN@ battery limit rearm"' "$RULE_SRC")"
 laptop setup 75 80
+plant_tree
+root_stat on
 real_sudo
 capture haseen setup battery-limit on --dry-run
-assert_contains "setup installs the rule" "$OUTPUT" "DRYRUN: sudo install -Dm0644 $RULE_SRC /etc/udev/rules.d/90-haseen-charge-limit.rules"
+assert_contains "setup installs the rule" "$OUTPUT" "DRYRUN: write /etc/udev/rules.d/90-haseen-charge-limit.rules (mode 0644):"
+assert_contains "naming this haseen by path" "$OUTPUT" "PATH=/usr/bin:/bin $ROUTER battery limit rearm\""
 assert_contains "and reloads udev" "$OUTPUT" "DRYRUN: sudo udevadm control --reload"
 assert_eq "setup dry-run ran no sudo" "" "$(cat "$SANDBOX/sudo.log")"
 # An install from before plan 213: the unit and hook, enabled, no rule.
@@ -214,6 +254,7 @@ rm -f "$HASEEN_SYSROOT/etc/systemd/system/multi-user.target.wants/haseen-charge-
     "$HASEEN_SYSROOT/etc/systemd/system/haseen-charge-limit.service"
 capture haseen setup battery-limit off --dry-run --yes
 assert_contains "a lone leftover hook is still removed" "$OUTPUT" "DRYRUN: sudo rm -f"
+root_stat off
 
 # --- haseen battery status: health, and #19046 ---------------------------------
 laptop health 75 80 Charging 50 1
@@ -315,12 +356,37 @@ assert_contains "charge-based: energy at the design voltage" "$(cat "$RUN/sleep-
 real_sudo
 capture haseen setup sleep-stats status
 assert_contains "sleep stats are off by default" "$OUTPUT" "installed: no"
+# Root runs this haseen around each sleep: never from a checkout (plan 296).
 capture haseen setup sleep-stats on --dry-run --yes
-assert_contains "on installs the hook" "$OUTPUT" "DRYRUN: sudo install -Dm0755 $SLEEP_HOOK /usr/lib/systemd/system-sleep/haseen-sleep-stats"
+assert_status "from a checkout sleep stats are refused" 1 "$STATUS"
+assert_contains "saying it must be an installed tree" "$OUTPUT" "must come from an installed haseen only root can change"
+assert_not_contains "and planning nothing" "$OUTPUT" "DRYRUN:"
+plant_tree
+root_stat on
+capture haseen setup sleep-stats on --dry-run --yes
+assert_contains "on installs the hook" "$OUTPUT" "DRYRUN: write /usr/lib/systemd/system-sleep/haseen-sleep-stats (mode 0755):"
+assert_contains "which runs this haseen by path" "$OUTPUT" "exec $ROUTER battery sleep record"
+chmod g+w "$HASEEN_SYSROOT${ROUTER}-battery-sleep"
+capture haseen setup sleep-stats on --dry-run --yes
+assert_status "a command its group can write is refused" 1 "$STATUS"
+assert_contains "and named" "$OUTPUT" "${ROUTER}-battery-sleep is writable by its group or by others"
+chmod g-w "$HASEEN_SYSROOT${ROUTER}-battery-sleep"
 mkdir -p "$HASEEN_SYSROOT/usr/lib/systemd/system-sleep"
-touch "$HASEEN_SYSROOT/usr/lib/systemd/system-sleep/haseen-sleep-stats"
+cp "$SLEEP_HOOK" "$HASEEN_SYSROOT/usr/lib/systemd/system-sleep/haseen-sleep-stats"
 capture haseen setup sleep-stats on --dry-run --yes
 assert_contains "on twice is a no-op" "$OUTPUT" "already on"
+capture haseen setup sleep-stats refresh --dry-run
+assert_eq "refresh leaves a current hook alone" "" "$OUTPUT"
+# A hook from before plan 296 looked haseen up on PATH.
+printf '#!/bin/sh\nexec haseen battery sleep record "$1" "$2"\n' >"$HASEEN_SYSROOT/usr/lib/systemd/system-sleep/haseen-sleep-stats"
+capture haseen setup sleep-stats refresh --dry-run
+assert_contains "refresh rewrites an older hook" "$OUTPUT" "DRYRUN: write /usr/lib/systemd/system-sleep/haseen-sleep-stats (mode 0755):"
+assert_contains "with the path" "$OUTPUT" "exec $ROUTER battery sleep record"
+root_stat off
+capture haseen setup sleep-stats refresh --dry-run
+assert_status "from a tree root may not run, refresh still succeeds" 0 "$STATUS"
+assert_contains "saying what to do" "$OUTPUT" "turn the hook off (haseen setup sleep-stats off)"
+assert_not_contains "and writing nothing" "$OUTPUT" "DRYRUN:"
 capture haseen setup sleep-stats off --dry-run --yes
 assert_contains "off removes the hook and the records" "$OUTPUT" \
     "DRYRUN: sudo rm -f /usr/lib/systemd/system-sleep/haseen-sleep-stats /run/haseen/sleep-pre /run/haseen/last-sleep"

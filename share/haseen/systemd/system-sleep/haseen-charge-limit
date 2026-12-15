@@ -2,6 +2,8 @@
 # haseen system-sleep hook (plan 060), installed by `haseen setup battery-limit
 # on`: after a resume or a thaw from hibernation, put the recorded charge limit
 # back (a drained battery can come back at 0-100%). systemd-sleep runs it as
-# root with "pre"/"post" and the sleep action.
+# root with "pre"/"post" and the sleep action. The setup writes in the
+# absolute path of a haseen only root can change, never one looked up on PATH
+# (plan 296).
 [ "$1" = post ] || exit 0
-HOME=${HOME:-/root} PATH=${PATH:+$PATH:}/usr/local/bin:/usr/bin exec haseen battery limit restore
+HOME=${HOME:-/root} PATH=${PATH:-/usr/bin:/bin} exec @HASEEN_BIN@ battery limit restore

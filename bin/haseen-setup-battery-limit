@@ -8,6 +8,8 @@ source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/com
 source "$HASEEN_PATH/lib/terminal.sh"
 # shellcheck source=../share/haseen/layers/base/lib.sh
 source "$HASEEN_PATH/layers/base/lib.sh"
+# shellcheck source=../share/haseen/lib/root-hooks.sh
+source "$HASEEN_PATH/lib/root-hooks.sh"
 
 UNIT=haseen-charge-limit.service
 UNIT_DEST=/etc/systemd/system/$UNIT
@@ -18,6 +20,9 @@ HOOK_SRC="$HASEEN_PATH/systemd/system-sleep/haseen-charge-limit"
 # unplugged.
 RULE_DEST=/etc/udev/rules.d/90-haseen-charge-limit.rules
 RULE_SRC="$HASEEN_PATH/default/udev/90-haseen-charge-limit.rules"
+# What root runs from all three: the router, haseen-battery-limit and what it
+# sources (lib/, layers/base/lib.sh). Plan 296.
+HOOK_ROUTE=(battery-limit lib layers/base)
 
 usage() {
     cat <<EOF
@@ -35,7 +40,9 @@ Usage: haseen setup battery-limit [on|off|status] [--dry-run] [--yes]
           battery keeps its current window and the record stays.
   status  installed, enabled and the limit (default).
 
-Off by default. Set the limit with 'haseen battery limit set END'.
+Off by default. Set the limit with 'haseen battery limit set END'. The
+three run this haseen as root, so 'on' needs an installed haseen only root
+can change (./install.sh), not a checkout.
 EOF
 }
 
@@ -53,6 +60,23 @@ any_installed() {
     [[ -e $(sysroot_path "$UNIT_DEST") || -e $(sysroot_path "$HOOK_DEST") || -e $(sysroot_path "$RULE_DEST") ]]
 }
 
+# current — all three hold what this tree renders: its router by absolute
+# path (an install from before plan 296 ran `haseen` from PATH).
+current() {
+    root_hook_current "$UNIT_SRC" "$UNIT_DEST" &&
+        root_hook_current "$HOOK_SRC" "$HOOK_DEST" &&
+        root_hook_current "$RULE_SRC" "$RULE_DEST"
+}
+
+# require_trusted — dies unless root may run this tree's haseen at boot,
+# resume and a power change (root_hook_trusted): from a checkout, its owner's
+# next edit would run as root.
+require_trusted() {
+    local why
+    why="$(root_hook_trusted "${HOOK_ROUTE[@]}")" ||
+        die "the restore runs haseen as root, so it must come from an installed haseen only root can change: $why (install haseen as root with ./install.sh, then run its haseen setup battery-limit on)"
+}
+
 status() {
     local inst=no enabled=no
     installed && inst=yes
@@ -63,14 +87,15 @@ status() {
 
 on() {
     has_thresholds || die "no battery with charge_control thresholds here: nothing to keep"
-    if installed && unit_enabled "$UNIT"; then
+    if installed && current && unit_enabled "$UNIT"; then
         info "battery limit restore is already on"
         return 0
     fi
+    require_trusted
     confirm "Restore the battery charge limit at boot and after resume?" || exit 1
-    install_root_file "$UNIT_SRC" "$UNIT_DEST" 0644
-    install_root_file "$HOOK_SRC" "$HOOK_DEST" 0755
-    install_root_file "$RULE_SRC" "$RULE_DEST" 0644
+    root_hook_install "$UNIT_SRC" "$UNIT_DEST" 0644
+    root_hook_install "$HOOK_SRC" "$HOOK_DEST" 0755
+    root_hook_install "$RULE_SRC" "$RULE_DEST" 0644
     # Record what the battery holds now, so the first boot restores it.
     local save=(save)
     $DRY_RUN && save+=(--dry-run)
@@ -79,6 +104,29 @@ on() {
     run_root udevadm control --reload
     run_root systemctl enable --now "$UNIT"
     info "battery limit restore on: set it with 'haseen battery limit set END'"
+}
+
+# refresh — rewrite what is installed of the three where it is not what this
+# tree renders, enabling nothing new; run by the plan 296 migration. From a
+# tree root may not run, it says what to do and changes nothing.
+refresh() {
+    local why src dest mode changed=false
+    any_installed || return 0
+    ! current || return 0
+    if ! why="$(root_hook_trusted "${HOOK_ROUTE[@]}")"; then
+        warn "the battery limit restore runs haseen as root, but $why: install haseen as root (./install.sh) and run its haseen setup battery-limit on, or turn the restore off (haseen setup battery-limit off)"
+        return 0
+    fi
+    while read -r src dest mode; do
+        [[ -e $(sysroot_path "$dest") ]] || continue
+        root_hook_current "$src" "$dest" && continue
+        root_hook_install "$src" "$dest" "$mode"
+        changed=true
+    done < <(printf '%s %s %s\n' "$UNIT_SRC" "$UNIT_DEST" 0644 "$HOOK_SRC" "$HOOK_DEST" 0755 "$RULE_SRC" "$RULE_DEST" 0644)
+    $changed || return 0
+    run_root systemctl daemon-reload
+    run_root udevadm control --reload
+    info "battery limit restore: runs $(haseen_router) by its path now"
 }
 
 off() {
@@ -121,6 +169,10 @@ on | off)
     in_floating_terminal "$@"
     require_not_root
     "$verb"
+    ;;
+refresh)
+    require_not_root
+    refresh
     ;;
 *)
     usage >&2
