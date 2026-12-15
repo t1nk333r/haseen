@@ -18,6 +18,8 @@ name (haseen hook install layer-applied SCRIPT).
 EOF
 }
 
+# The command line as given, for the log's header (plan 297).
+argv=("$@")
 layers=()
 layer_args=()
 while (($# > 0)); do
@@ -48,14 +50,33 @@ for n in "${order[@]}"; do
         info "layer $n already applied; skipping (re-apply explicitly to refresh)"
         continue
     fi
+    args=()
+    [[ $n != "$last" ]] || args=("${layer_args[@]}")
+    # The run keeps a log (plan 297; under install.sh it writes into the
+    # install's) from the first layer that gets past its precheck: a refusal
+    # (the layer's arguments, this machine) or a layer that steps aside is no
+    # run, and leaves nothing on disk. The precheck runs again in the apply,
+    # whose output this one's would only repeat.
+    if [[ ${logging:-} != 1 ]]; then
+        set +e
+        out="$(layer_run_precheck "$n" "${args[@]}" 2>&1)"
+        rc=$?
+        set -e
+        if ((rc != 0)); then
+            [[ -z $out ]] || printf '%s\n' "$out" >&2
+            if ((rc == LAYER_SKIPPED)); then
+                info "layer $n skipped"
+                continue
+            fi
+            exit "$rc"
+        fi
+        start_logging layer "${argv[@]}"
+        logging=1
+    fi
     # Not `|| rc=$?`: inside an `||` bash ignores errexit, and a failing
     # step would no longer stop its layer.
     set +e
-    if [[ $n == "$last" ]]; then
-        layer_run_apply "$n" "${layer_args[@]}"
-    else
-        layer_run_apply "$n"
-    fi
+    layer_run_apply "$n" "${args[@]}"
     rc=$?
     set -e
     # A layer that stepped aside (its precheck said so) is not applied: no

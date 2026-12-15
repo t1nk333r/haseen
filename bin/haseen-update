@@ -47,7 +47,8 @@ Usage: haseen update [all|system|firmware] [--dry-run] [--yes]
              With Secure Boot on and sbctl keys, signs fwupd's EFI helper so
              UEFI capsule updates still boot.
 
-Started without a terminal (menu), it opens a floating one.
+Started without a terminal (menu), it opens a floating one. Each run keeps a
+log, and a failed one names it: haseen logs show update.
 EOF
 }
 
@@ -59,6 +60,10 @@ parse_common_flags "$@"
 }
 require_not_root
 what="${REST[0]:-all}"
+# Every update keeps a log (plan 297): a failed one, started from the update
+# notice's button, names it on its way out. The second stage of `all` (an exec
+# of this command, same PID) writes on into the first stage's log.
+start_logging update "$@"
 
 # The update opens on haseen's name: the selected mark's terminal logo (the
 # one `haseen about` and the screensaver show) when a person watches the
@@ -67,7 +72,7 @@ what="${REST[0]:-all}"
 banner() {
     local logo
     logo="$(branding_file logo)"
-    if [[ -t 1 && -r $logo ]] && ! $DRY_RUN; then
+    if stdout_is_terminal && [[ -r $logo ]] && ! $DRY_RUN; then
         cat "$logo"
         echo
     fi

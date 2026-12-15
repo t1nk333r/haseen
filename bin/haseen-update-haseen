@@ -52,6 +52,8 @@ opens a floating one first.
 EOF
 }
 
+# The command line as given, for the log's header (plan 297).
+argv=("$@")
 # --check is a report: it opens no terminal.
 open_terminal=true
 for a in "$@"; do
@@ -97,6 +99,9 @@ while (($#)); do
 done
 require_not_root
 require_cmds git
+# A report keeps no log; an install does (plan 297), unless `haseen update`
+# started this one and logs already.
+$check || start_logging update "${argv[@]}"
 
 prefix="$(self_update_prefix "$want_prefix")"
 installed_commit="$(install_stamp_get "$prefix" commit || true)"
