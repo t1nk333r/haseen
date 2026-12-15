@@ -489,9 +489,12 @@ record, and a second context replaces the first against the same record. The
 flag `context` holds the active name (absent = normal) and is read through
 `Flags.context`; only the command writes it. Game also writes
 `toggles/hypr/context-game.lua` and applies it live, and restores the
-animations, blur and shadow values it read with `hyprctl getoption`. The
-optional game watcher is the `haseen.indicators` service, listed only by
-`haseen context auto-game on|set`.
+animations, blur, shadow and VRR values it read with `hyprctl getoption`; it
+also sets the performance power profile and scx_loader's Gaming mode and
+puts back what it changed (plan 298). The game watcher is the
+`haseen.indicators` service, a default service: a Steam or gamescope window
+opening enters game, the last one closing leaves it, and `haseen context
+auto-game off` empties its patterns and unlists it.
 
 Workspaces (plan 105): `toggles/hypr/workspace-layout-<id>.lua` calls
 `haseen.workspace_mode({ workspace, mode })` (`default/hypr/workspace-modes.lua`),

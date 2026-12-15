@@ -76,6 +76,16 @@ between parts. The engineering record is `plans/`, indexed by
       the background (owner, 2026-11-13, plan 165);
     - also: the recent captures panel, haseen.captures (owner,
       2026-12-14, plan 293), opened on demand;
+    - also: the game profile (owner, 2026-12-16, "This week" lane,
+      plan 298): `haseen context game` sets `misc.vrr = 3` and
+      `cursor.no_break_fs_vrr = 2` live, the performance power profile and,
+      where scx_loader runs a scheduler, its Gaming mode, and restores each
+      recorded value on leaving; haseen.indicators' service (a default
+      service) enters game when a `steam_app_*` or `gamescope` window opens
+      and leaves when the last closes (`gameClasses`, `haseen context
+      auto-game off`); a manual `haseen context game off` during a game
+      stays off until another game starts. Tearing is not approved:
+      `allow_tearing` stays as it is;
     - also: Reboot into… in the session panel and the menu's System
       (`haseen boot into`: firmware setup, EFI entries, the boot loader's
       one-shot entries, for the next boot only; owner, 2026-12-16,

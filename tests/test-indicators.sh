@@ -55,8 +55,22 @@ Item {
         out("context-cells", ["focus", "game", "present"].map(c => [L.cell("Context", true, c).glyph.codePointAt(0).toString(16), L.cell("Context", true, c).tooltip]));
         const pats = L.gamePatterns(["steam_app_[0-9]+", "bad(", "", 3]);
         out("game-patterns", [pats.length, L.gamePatterns(undefined).length]);
-        out("is-game", [L.isGame(pats, "steam_app_570", 2), L.isGame(pats, "steam_app_570", 3), L.isGame(pats, "steam_app_570", 1),
-            L.isGame(pats, "steam_app_570", 0), L.isGame(pats, "xsteam_app_570", 2), L.isGame([], "steam_app_570", 2)]);
+        out("is-game", [L.isGameClass(pats, "steam_app_570"), L.isGameClass(pats, "xsteam_app_570"), L.isGameClass(pats, "steam_app_570x"),
+            L.isGameClass(pats, ""), L.isGameClass([], "steam_app_570")]);
+        const def = L.gamePatterns(["steam_app_[0-9]+", "gamescope"]);
+        out("scan-none", L.scanGames(def, [{ address: "0xA1", "class": "foot" }]));
+        out("scan-games", L.scanGames(def, [{ address: "0xA1", "class": "foot" }, { address: "0xB2", "class": "steam_app_570" },
+            { address: "0xC3", "class": "gamescope" }, { address: "0xD4", "class": "steam_app_570" }]));
+        let g = {};
+        const ev = [];
+        for (const e of [["openwindow", "a1,1,foot,Terminal"], ["openwindow", "b2,1,steam_app_570,Dota 2, the game"],
+                ["openwindow", "b2,1,steam_app_570,again"], ["openwindow", "c3,2,gamescope,"], ["activewindow", "gamescope,"],
+                ["closewindow", "a1"], ["closewindow", "b2"], ["closewindow", "c3"], ["closewindow", "c3"], ["openwindow", "bad"]]) {
+            const r = L.gameEvent(def, g, e[0], e[1]);
+            g = r.games;
+            ev.push(r.command);
+        }
+        out("events", ev);
         Qt.quit();
     }
 }
@@ -84,7 +98,12 @@ assert_eq "a name that is no context shows nothing" \
 assert_eq "each context has its glyph and names itself" \
     '[["f08c9","Focus context: back to normal"],["f0297","Game context: back to normal"],["f0428","Present context: back to normal"]]' "$(r context-cells)"
 assert_eq "game classes: patterns that do not compile, empty or not strings are dropped" "[1,0]" "$(r game-patterns)"
-assert_eq "a game is a matching class in real fullscreen, matched whole" "[true,true,false,false,false,false]" "$(r is-game)"
+assert_eq "a game is a matching class, matched whole" "[true,false,false,false,false]" "$(r is-game)"
+assert_eq "scan: no game window open leaves an automatic game" '{"games":{},"command":["normal","--auto"]}' "$(r scan-none)"
+assert_eq "scan: the game windows open now, each class named once" \
+    '{"games":{"b2":"steam_app_570","c3":"gamescope","d4":"steam_app_570"},"command":["game","--auto","--class","gamescope","--class","steam_app_570"]}' "$(r scan-games)"
+assert_eq "events: a game opening enters, the last closing leaves, nothing else runs" \
+    '[null,["game","--auto","--class","steam_app_570"],null,["game","--auto","--class","gamescope"],null,null,null,["normal","--auto"],null,null]' "$(r events)"
 
 # A click must flip the flag the entry shows: run each command for real
 # (screen recording only as a dry run; it would start the recorder).

@@ -747,7 +747,7 @@
     "label": "Context"
   },
   "trigger.context.auto-game": {
-    "label": "Game for Fullscreen Steam Games"
+    "label": "Game While a Game Runs"
   },
   "trigger.context.focus": {
     "label": "Focus"

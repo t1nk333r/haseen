@@ -3,13 +3,15 @@ import Quickshell
 import Quickshell.Hyprland
 import "Indicators.js" as Logic
 
-// The game context's watcher (plan 062), off by default: it runs only while
-// settings.gameClasses lists a pattern (`haseen context auto-game on|set`,
-// which also lists this service). While a fullscreen window whose class
-// matches has focus, it enters the game context; when that window loses
-// focus or fullscreen, it leaves. Both go through `haseen context … --auto`,
-// which never replaces a context picked by hand and leaves only a game it
-// entered itself. Hyprland events drive it; nothing is polled.
+// The game context's watcher (plans 062 and 298), on by default: it runs
+// while settings.gameClasses lists a pattern (Steam games and gamescope
+// unless the user changed them; `haseen context auto-game off` empties it).
+// When a window whose class matches opens, it enters the game context; when
+// the last one closes, it leaves. Both go through `haseen context … --auto`,
+// which never replaces a context picked by hand, leaves only a game it
+// entered itself, and stays off after a game left by hand until another game
+// starts. Hyprland's socket2 events (openwindow, closewindow) drive it;
+// nothing is polled.
 Scope {
     id: root
 
@@ -20,31 +22,44 @@ Scope {
 
     readonly property var patterns: Logic.gamePatterns(settings.gameClasses)
     readonly property bool watching: patterns.length > 0
-    // A matching fullscreen window has focus.
-    property bool gameFocused: false
-    property bool _decided: false
+    // address → class of the game windows open now.
+    property var games: ({})
+    // Events wait until the first scan has placed the windows already open.
+    property bool _scanned: false
 
-    function evaluate(): void {
-        if (!watching) {
-            gameFocused = false;
-            return;
-        }
-        const w = Hyprland.activeToplevel;
-        const ipc = w && w.lastIpcObject ? w.lastIpcObject : {};
-        let appClass = String(ipc["class"] || "");
-        if (appClass === "" && w && w.wayland)
-            appClass = String(w.wayland.appId || "");
-        const game = Logic.isGame(patterns, appClass, ipc.fullscreen);
-        // The first answer after a shell restart: a game this watcher entered
-        // before may have closed meanwhile (normal --auto leaves only that).
-        if (!_decided && !game)
-            Quickshell.execDetached(["haseen", "context", "normal", "--auto"]);
-        _decided = true;
-        gameFocused = game;
+    function run(command: var): void {
+        if (command)
+            Quickshell.execDetached(["haseen", "context"].concat(command));
     }
 
-    onGameFocusedChanged: Quickshell.execDetached(["haseen", "context", gameFocused ? "game" : "normal", "--auto"])
+    // The windows open now, once at start (a game may already run, or one
+    // this watcher entered may have closed while the shell was down).
+    function scan(): void {
+        if (!watching) {
+            games = {};
+            _scanned = false;
+            return;
+        }
+        const list = Hyprland.toplevels ? Hyprland.toplevels.values : [];
+        const windows = [];
+        for (const w of list) {
+            const ipc = w.lastIpcObject || {};
+            let appClass = String(ipc["class"] || "");
+            if (appClass === "" && w.wayland)
+                appClass = String(w.wayland.appId || "");
+            windows.push({
+                address: String(ipc.address || w.address || ""),
+                "class": appClass
+            });
+        }
+        const r = Logic.scanGames(patterns, windows);
+        games = r.games;
+        _scanned = true;
+        run(r.command);
+    }
+
     onWatchingChanged: refresh.restart()
+    onPatternsChanged: refresh.restart()
     Component.onCompleted: {
         if (watching)
             refresh.restart();
@@ -55,19 +70,16 @@ Scope {
         enabled: root.watching
 
         function onRawEvent(event: var): void {
-            switch (event.name) {
-            case "fullscreen":
-            case "activewindowv2":
-            case "closewindow":
-            case "workspacev2":
-            case "focusedmonv2":
-                refresh.restart();
-            }
+            if (!root._scanned || (event.name !== "openwindow" && event.name !== "closewindow"))
+                return;
+            const r = Logic.gameEvent(root.patterns, root.games, event.name, event.data);
+            root.games = r.games;
+            root.run(r.command);
         }
     }
 
-    // A game going fullscreen sends a burst of events: refresh the windows
-    // once, then decide when the IPC answer has landed (as haseen.pager does).
+    // Refresh the windows once, then scan when the IPC answer has landed (as
+    // haseen.pager does).
     // haseen:ui-timeout
     Timer {
         id: refresh
@@ -75,6 +87,10 @@ Scope {
         interval: 100
         repeat: false
         onTriggered: {
+            if (!root.watching) {
+                root.scan();
+                return;
+            }
             Hyprland.refreshToplevels();
             settle.restart();
         }
@@ -86,6 +102,6 @@ Scope {
 
         interval: 250
         repeat: false
-        onTriggered: root.evaluate()
+        onTriggered: root.scan()
     }
 }
