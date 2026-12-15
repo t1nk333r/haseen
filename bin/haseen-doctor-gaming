@@ -1,0 +1,298 @@
+#!/usr/bin/env bash
+# haseen:summary Check this machine's readiness for gaming: display, graphics, tools, kernel, anti-cheat
+# haseen:args [--json]
+#
+# Plan 299. Read-only: every check reads files through sysroot_path or asks a
+# read-only tool (hyprctl, vulkaninfo), and prints one pass, warn or fail line,
+# with a one-line fix under each one that is not a pass. The anti-cheat part
+# is advice only: it never fails the run.
+set -Eeuo pipefail
+# shellcheck source=../share/haseen/lib/layers.sh
+source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/layers.sh"
+# shellcheck source=../share/haseen/layers/secureboot/secureboot.sh
+source "$HASEEN_PATH/layers/secureboot/secureboot.sh"
+
+usage() {
+    cat <<'EOF'
+Usage: haseen doctor gaming [--json]
+
+Read-only. Checks what games need from this machine and prints one line per
+check, pass, warn or fail, with a one-line fix under each one that is not a
+pass:
+
+  display    VRR (misc.vrr, and whether a monitor can do it or runs it), and
+             each monitor's refresh rate against the highest it offers at
+             its resolution
+  graphics   the GPU and its Vulkan driver (vulkaninfo --summary)
+  tools      gamemode against ananicy-cpp, MangoHud, gamescope, Steam
+  kernel     ntsync, loaded or available
+  shader     MESA_SHADER_CACHE_MAX_SIZE
+  anticheat  Easy Anti-Cheat v2 readiness: Secure Boot and whose keys, TPM
+             2.0, IOMMU, kernel lockdown (advice only, never a failure)
+
+--json prints the same checks as one JSON array of
+{section, check, status, detail, fix}.
+
+Exit: 0 when nothing failed, 1 otherwise.
+EOF
+}
+
+parse_common_flags "$@"
+JSON=false
+for a in "${REST[@]}"; do
+    case $a in
+    --json) JSON=true ;;
+    *) usage >&2; exit 2 ;;
+    esac
+done
+
+RESULTS=()
+FAILED=false
+# check SECTION CHECK STATUS DETAIL [FIX] — one result.
+check() {
+    local section=$1 name=$2 status=$3 detail=$4 fix=${5:-}
+    [[ $status == fail ]] && FAILED=true
+    RESULTS+=("$(jq -nc --arg s "$section" --arg c "$name" --arg st "$status" --arg d "$detail" --arg f "$fix" \
+        '{section: $s, check: $c, status: $st, detail: $d, fix: $f}')")
+}
+
+preflight_distro
+preflight_firmware
+preflight_gpu
+
+# --- display ------------------------------------------------------------------
+hypr_monitors=""
+hypr_vrr=""
+if have hyprctl; then
+    hypr_monitors=$(hyprctl monitors -j 2>/dev/null) || hypr_monitors=""
+    jq -e 'type == "array"' <<<"$hypr_monitors" >/dev/null 2>&1 || hypr_monitors=""
+    hypr_vrr=$(hyprctl getoption misc:vrr -j 2>/dev/null | jq -r '.int // empty' 2>/dev/null) || hypr_vrr=""
+fi
+if [[ -z $hypr_monitors ]]; then
+    check display hyprland warn "no Hyprland session answered; the display checks were skipped" \
+        "run it from inside the Hyprland session"
+else
+    capable=$(jq -r '[.[] | select(.hardwareDetails.vrrCapable == true) | .name] | join(" ")' <<<"$hypr_monitors")
+    active=$(jq -r '[.[] | select(.vrr == true) | .name] | join(" ")' <<<"$hypr_monitors")
+    case $hypr_vrr in
+    1 | 2 | 3)
+        if [[ -n $active ]]; then
+            check display vrr pass "misc.vrr = $hypr_vrr; adaptive sync is on now for $active"
+        elif [[ -n $capable ]]; then
+            check display vrr pass "misc.vrr = $hypr_vrr; $capable can do adaptive sync$([[ $hypr_vrr != 1 ]] && echo ', on for a fullscreen game')"
+        else
+            check display vrr warn "misc.vrr = $hypr_vrr, but no monitor reports adaptive sync" \
+                "turn FreeSync/G-Sync/Adaptive-Sync on in the monitor's own menu, then reconnect it"
+        fi
+        ;;
+    0)
+        if [[ -n $capable ]]; then
+            check display vrr warn "misc.vrr = 0 while $capable can do adaptive sync" \
+                "haseen context game turns VRR on for games; or set misc.vrr = 3 in ~/.config/hypr/local.lua"
+        else
+            check display vrr warn "misc.vrr = 0 and no monitor reports adaptive sync" \
+                "turn FreeSync/G-Sync/Adaptive-Sync on in the monitor's own menu, then set misc.vrr = 3"
+        fi
+        ;;
+    *) check display vrr warn "Hyprland did not report misc.vrr" "hyprctl getoption misc:vrr shows it" ;;
+    esac
+    # Each monitor against the highest refresh rate it offers at the
+    # resolution it runs ("2560x1440@164.96Hz").
+    while IFS=$'\t' read -r name res now best; do
+        [[ -n $name ]] || continue
+        if [[ -z $best ]]; then
+            check display "refresh $name" pass "$res at ${now} Hz (no other mode listed)"
+        elif awk -v n="$now" -v b="$best" 'BEGIN { exit !(n + 0.5 >= b) }'; then
+            check display "refresh $name" pass "$res at ${now} Hz, its highest"
+        else
+            check display "refresh $name" warn "$res at ${now} Hz; it can do ${best} Hz" \
+                "haseen hardware monitor set $name --mode ${res}@${best} (or the Monitors panel)"
+        fi
+    done < <(jq -r '.[] | select(.disabled != true)
+        | "\(.width)x\(.height)" as $res
+        | [.name, $res, (.refreshRate * 100 | round / 100 | tostring),
+           ([.availableModes[]? | select(startswith($res + "@")) | ltrimstr($res + "@") | rtrimstr("Hz") | tonumber] | max // "" | tostring)]
+        | @tsv' <<<"$hypr_monitors")
+fi
+
+# --- graphics -----------------------------------------------------------------
+gpus=${GPU_VENDORS:-}
+if [[ -z $gpus ]]; then
+    check graphics gpu fail "no AMD, Intel or NVIDIA display device found" "check the GPU is seated and its driver loads (lspci -k)"
+else
+    check graphics gpu pass "$gpus"
+fi
+if have vulkaninfo; then
+    summary=$(vulkaninfo --summary 2>/dev/null) || summary=""
+    drivers=$(sed -n 's/^[[:space:]]*driverID[[:space:]]*=[[:space:]]*DRIVER_ID_//p' <<<"$summary" | sort -u | paste -sd' ')
+    devices=$(sed -n 's/^[[:space:]]*deviceName[[:space:]]*=[[:space:]]*//p' <<<"$summary" | paste -sd',' | sed 's/,/, /g')
+    hw=$(sed -n 's/^[[:space:]]*deviceType[[:space:]]*=[[:space:]]*PHYSICAL_DEVICE_TYPE_//p' <<<"$summary" | grep -vc '^CPU$' || true)
+    if [[ -z $drivers ]]; then
+        check graphics vulkan fail "vulkaninfo found no Vulkan device" \
+            "install the Vulkan driver: vulkan-radeon (AMD), vulkan-intel (Intel) or nvidia-utils (NVIDIA)"
+    elif ((hw == 0)); then
+        check graphics vulkan fail "only a software Vulkan device ($devices)" \
+            "install the Vulkan driver: vulkan-radeon (AMD), vulkan-intel (Intel) or nvidia-utils (NVIDIA)"
+    elif [[ " $gpus " == *" amd "* && " $drivers " == *" AMD_OPEN_SOURCE "* ]] ||
+        [[ " $gpus " == *" amd "* && " $drivers " == *" AMD_PROPRIETARY "* ]]; then
+        check graphics vulkan warn "AMDVLK or AMD's own driver is installed ($drivers); games run best on RADV" \
+            "remove amdvlk (and lib32-amdvlk) so RADV (vulkan-radeon) is used"
+    elif [[ " $gpus " == *" amd "* && " $drivers " != *" MESA_RADV "* ]]; then
+        check graphics vulkan warn "no RADV for the AMD GPU ($drivers)" "install vulkan-radeon and lib32-vulkan-radeon"
+    else
+        check graphics vulkan pass "$drivers: $devices"
+    fi
+else
+    check graphics vulkan warn "vulkaninfo is not installed; the Vulkan driver was not checked" "install vulkan-tools"
+fi
+
+# --- tools --------------------------------------------------------------------
+installed() { # PACKAGE… — any of them installed.
+    local p
+    for p in "$@"; do pkg_installed "$p" && return 0; done
+    return 1
+}
+flatpak_app() { # APP-ID — installed system-wide or for this user.
+    [[ -d $(sysroot_path "/var/lib/flatpak/app/$1") || -d ${XDG_DATA_HOME:-$HOME/.local/share}/flatpak/app/$1 ]]
+}
+unit_enabled() { # UNIT — enabled through a wants link, read from the tree.
+    compgen -G "$(sysroot_path /etc/systemd/system)/*.wants/$1" >/dev/null
+}
+gamemode=false ananicy=false
+installed gamemode && gamemode=true
+unit_enabled ananicy-cpp.service && ananicy=true
+if $gamemode && $ananicy; then
+    check tools gamemode warn "gamemode and ananicy-cpp are both active; both renice games and fight over it" \
+        "keep one: sudo systemctl disable --now ananicy-cpp, or remove gamemode"
+elif $gamemode; then
+    check tools gamemode pass "gamemode (gamemoderun %command%)"
+elif $ananicy; then
+    check tools gamemode pass "ananicy-cpp sets game priorities (gamemode is not installed, which is fine)"
+else
+    check tools gamemode warn "neither gamemode nor ananicy-cpp" "install gamemode and lib32-gamemode"
+fi
+if installed mangohud; then
+    check tools mangohud pass "MangoHud (mangohud %command%)"
+else
+    check tools mangohud warn "MangoHud is not installed" "install mangohud and lib32-mangohud"
+fi
+if installed gamescope; then
+    check tools gamescope pass "gamescope"
+else
+    check tools gamescope warn "gamescope is not installed" "install gamescope"
+fi
+if installed steam steam-native-runtime; then
+    check tools steam pass "Steam (package)"
+elif flatpak_app com.valvesoftware.Steam; then
+    check tools steam pass "Steam (Flathub)"
+else
+    check tools steam warn "Steam is not installed" "haseen layer apply gaming, or install steam"
+fi
+
+# --- kernel -------------------------------------------------------------------
+release=""
+if [[ -r $(sysroot_path /proc/sys/kernel/osrelease) ]]; then
+    release=$(<"$(sysroot_path /proc/sys/kernel/osrelease)")
+fi
+if [[ -d $(sysroot_path /sys/module/ntsync) ]]; then
+    check kernel ntsync pass "ntsync is loaded (Wine and Proton's NT sync)"
+elif [[ -n $release ]] && compgen -G "$(sysroot_path "/usr/lib/modules/$release")/kernel/drivers/misc/ntsync.ko*" >/dev/null; then
+    check kernel ntsync warn "ntsync is available in $release but not loaded" \
+        "echo ntsync | sudo tee /etc/modules-load.d/ntsync.conf, then sudo modprobe ntsync"
+elif [[ -n $release ]] && grep -qs '/ntsync.ko' "$(sysroot_path "/usr/lib/modules/$release/modules.builtin")"; then
+    check kernel ntsync pass "ntsync is built into $release"
+else
+    check kernel ntsync warn "kernel ${release:-?} has no ntsync" "boot a kernel from 6.14 on (linux-cachyos, linux)"
+fi
+
+# --- shader cache -------------------------------------------------------------
+cache_set() {
+    [[ -n ${MESA_SHADER_CACHE_MAX_SIZE:-} ]] && { echo "this session: $MESA_SHADER_CACHE_MAX_SIZE"; return 0; }
+    local f v
+    for f in "$(sysroot_path /etc/environment)" "$(sysroot_path /etc/environment.d)"/*.conf \
+        "${XDG_CONFIG_HOME:-$HOME/.config}"/environment.d/*.conf "${XDG_CONFIG_HOME:-$HOME/.config}"/uwsm/env*; do
+        [[ -f $f ]] || continue
+        v=$(sed -n 's/^[[:space:]]*\(export[[:space:]]\+\)\?MESA_SHADER_CACHE_MAX_SIZE=["'\'']\?\([^"'\'']*\).*/\2/p' "$f" | tail -n1)
+        [[ -n $v ]] && { echo "${f#"$HASEEN_SYSROOT"}: $v"; return 0; }
+    done
+    return 1
+}
+if [[ $gpus == nvidia ]]; then
+    check shader cache pass "NVIDIA keeps its own shader cache (not Mesa)"
+elif where=$(cache_set); then
+    check shader cache pass "MESA_SHADER_CACHE_MAX_SIZE set ($where)"
+else
+    check shader cache warn "MESA_SHADER_CACHE_MAX_SIZE is not set; Mesa keeps 1 GB of compiled shaders and evicts the rest" \
+        "add MESA_SHADER_CACHE_MAX_SIZE=12G to ~/.config/environment.d/gaming.conf and log in again"
+fi
+
+# --- anti-cheat (EAC v2): advice only -------------------------------------------
+eac_note="Easy Anti-Cheat v2 checks that Secure Boot runs on a key Epic trusts; keys you enrolled yourself (sbctl, haseen secureboot) do not pass"
+if [[ $HASEEN_DISTRO == cachyos ]]; then
+    eac_note+="; on CachyOS, linux-cachyos-eac is the kernel CachyOS builds for EAC v2, and eac-status, where installed, reports what EAC would see"
+fi
+case $SECUREBOOT_STATE in
+enabled)
+    if sb_keys_exist; then
+        check anticheat secureboot warn "Secure Boot is on with self-enrolled keys (sbctl). $eac_note" \
+            "for EAC v2 games, boot with the vendor's keys (firmware: restore factory keys) and a Microsoft-signed shim"
+    else
+        check anticheat secureboot pass "Secure Boot is on with the vendor's keys. $eac_note"
+    fi
+    ;;
+setup)
+    check anticheat secureboot warn "Secure Boot is in Setup Mode (no keys enrolled). $eac_note" \
+        "firmware: restore factory keys, then turn Secure Boot on"
+    ;;
+disabled)
+    check anticheat secureboot warn "Secure Boot is off. $eac_note" \
+        "firmware: turn Secure Boot on with the vendor's keys (haseen secureboot status shows the chain)"
+    ;;
+*)
+    check anticheat secureboot warn "Secure Boot state unknown (${FIRMWARE:-?} firmware). $eac_note" \
+        "boot in UEFI mode; haseen secureboot status shows the rest"
+    ;;
+esac
+tpm=""
+if [[ -r $(sysroot_path /sys/class/tpm/tpm0/tpm_version_major) ]]; then
+    tpm=$(<"$(sysroot_path /sys/class/tpm/tpm0/tpm_version_major)")
+fi
+if [[ $tpm == 2 ]]; then
+    check anticheat tpm pass "TPM 2.0"
+elif [[ -n $tpm ]]; then
+    check anticheat tpm warn "TPM $tpm.x, not 2.0" "firmware: switch the TPM to 2.0 (fTPM/PTT)"
+else
+    check anticheat tpm warn "no TPM found" "firmware: turn the TPM on (AMD fTPM, Intel PTT)"
+fi
+if compgen -G "$(sysroot_path /sys/class/iommu)/*" >/dev/null; then
+    check anticheat iommu pass "IOMMU is on"
+else
+    check anticheat iommu warn "IOMMU is off" "firmware: turn on AMD-Vi / IOMMU or Intel VT-d"
+fi
+lockdown=""
+if [[ -r $(sysroot_path /sys/kernel/security/lockdown) ]]; then
+    lockdown=$(sed -n 's/.*\[\([a-z]*\)\].*/\1/p' "$(sysroot_path /sys/kernel/security/lockdown)")
+fi
+case $lockdown in
+integrity | confidentiality) check anticheat lockdown pass "kernel lockdown: $lockdown" ;;
+none) check anticheat lockdown warn "kernel lockdown is off" "add lockdown=integrity to the kernel command line (Secure Boot alone turns it on in many kernels)" ;;
+*) check anticheat lockdown warn "kernel lockdown is not reported" "a kernel with CONFIG_SECURITY_LOCKDOWN_LSM reports it" ;;
+esac
+
+# --- report -------------------------------------------------------------------
+if $JSON; then
+    printf '%s\n' "${RESULTS[@]}" | jq -s .
+else
+    section=""
+    for r in "${RESULTS[@]}"; do
+        IFS=$'\t' read -r s c st d f < <(jq -r '[.section, .check, .status, .detail, .fix] | @tsv' <<<"$r")
+        if [[ $s != "$section" ]]; then
+            [[ -z $section ]] || echo
+            echo "$s"
+            section=$s
+        fi
+        printf '  %-4s  %-14s %s\n' "$st" "$c" "$d"
+        [[ $st == pass || -z $f ]] || printf '  %-4s  %-14s fix: %s\n' "" "" "$f"
+    done
+fi
+! $FAILED
