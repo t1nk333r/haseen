@@ -164,6 +164,10 @@ between parts. The engineering record is `plans/`, indexed by
   - `haseen toggle automount` (owner, 2026-12-09, "Yes, as a follow-up",
     plan 261): udiskie automounts removable drives under /run/media; off
     until turned on, installs udiskie only then.
+  - Notifications held while the screen is shared or recorded (owner,
+    2026-12-16, "This week" lane, plan 300): on by default in haseen.pager
+    and haseen.notifications (`holdWhileSharing`); the DND bell names the
+    reason, and the `dnd` flag is never written by the hold.
   - A new built-in plugin is off until the owner adds it to this list.
   - Third-party plugins (Omarchy, DMS, any other) are never bundled and never
     added to haseen's defaults. The owner installs them with

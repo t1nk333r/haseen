@@ -26,6 +26,9 @@ Column {
     }
 
     readonly property bool silenced: Flags.dnd
+    // Held while the screen is shared or recorded (plan 300).
+    readonly property bool held: service ? service.sharingHold : false
+    readonly property string heldReason: service ? service.sharingHoldReason : ""
     readonly property int snoozeRevision: service ? service.snoozeRevision : 0
     readonly property int heldRevision: service ? service.heldRevision : 0
     readonly property int historyRevision: service ? service.historyRevision : 0
@@ -39,7 +42,7 @@ Column {
     }
     readonly property bool globalSnoozed: globalUntil > 0
     readonly property bool codesLetThrough: service ? service.codesBypassQuiet : true
-    readonly property bool quiet: silenced || globalSnoozed
+    readonly property bool quiet: silenced || globalSnoozed || held
     readonly property bool hasState: quiet || snoozed.length > 0
     readonly property bool sharingOfferPending: service ? service.sharingOfferPending : false
     readonly property var recent: {
@@ -116,6 +119,8 @@ Column {
         }
         if (silenced)
             return tr(I18n.mark("Do Not Disturb on"), "");
+        if (held)
+            return tr(heldReason === "recording" ? I18n.mark("Notifications held while recording the screen") : I18n.mark("Notifications held while sharing the screen"), "");
         if (snoozed.length > 0) {
             if (shown)
                 return I18n.tn("%1 source snoozed", "%1 sources snoozed", snoozed.length);
@@ -139,8 +144,10 @@ Column {
     // every reason they were off.
     function letEverythingThrough() {
         Flags.set("dnd", false);
-        if (service)
+        if (service) {
             service.unsnooze(service.globalKey);
+            service.releaseSharingHold();
+        }
     }
 
     // The card width (240-800, scaled with the font), less what PanelSurface
@@ -163,6 +170,7 @@ Column {
             return JSON.stringify({
                 line: root.stateLine,
                 silenced: root.silenced,
+                held: root.held,
                 globalSnoozed: root.globalSnoozed,
                 sharingOfferPending: root.sharingOfferPending,
                 sources: root.sources.map(s => s.label + "=" + s.held.length),
@@ -215,8 +223,8 @@ Column {
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
             width: Theme.fontSize * 2
-            glyph: root.silenced ? root.bellOff : (root.globalSnoozed || root.snoozed.length > 0) ? root.bellSleep : root.bell
-            color: root.silenced ? Theme.urgent : (root.globalSnoozed || root.snoozed.length > 0) ? Theme.accent : Theme.foreground
+            glyph: (root.silenced || root.held) ? root.bellOff : (root.globalSnoozed || root.snoozed.length > 0) ? root.bellSleep : root.bell
+            color: (root.silenced || root.held) ? Theme.urgent : (root.globalSnoozed || root.snoozed.length > 0) ? Theme.accent : Theme.foreground
             opacity: root.hasState ? 1 : 0.6
             font.pixelSize: Theme.font.display
         }

@@ -16,3 +16,5 @@ singleton ClockSync 1.0 ClockSync.qml
 singleton SecurityRoute 1.0 SecurityRoute.qml
 singleton I18n 1.0 I18n.qml
 singleton Capture 1.0 Capture.qml
+ShareHold 1.0 ShareHold.qml
+ScreenShareWatch 1.0 ScreenShareWatch.qml

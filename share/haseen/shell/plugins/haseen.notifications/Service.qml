@@ -14,6 +14,8 @@ import qs.Haseen
 // Do-not-disturb keeps everything but critical out of the popups. Its state
 // is the `dnd` flag (qs.Haseen Flags), so `haseen toggle dnd`, the panel,
 // the bar indicator and `notifications toggleDnd` all agree.
+// While the screen is shared or recorded, notifications are held as under
+// DND (plan 300, the holdWhileSharing setting) without touching the flag.
 //
 // Only one process can own the D-Bus name. While another daemon (DMS,
 // omarchy-shell, mako) holds it, Quickshell logs the failure and this service
@@ -43,6 +45,32 @@ Scope {
     property var arrivals: ({})
 
     readonly property bool dnd: Flags.dnd
+    readonly property bool holdWhileSharing: settings.holdWhileSharing !== false
+
+    // Portal shares (PipeWire events) and haseen's own recording hold
+    // notifications; DND is left exactly as it was (plan 300).
+    ScreenShareWatch {
+        id: shares
+
+        watching: root.holdWhileSharing
+    }
+
+    ShareHold {
+        id: shareHold
+
+        enabled: root.holdWhileSharing
+        sharing: shares.active
+        recording: Flags.recording
+        dnd: root.dnd
+    }
+
+    readonly property bool sharingHold: shareHold.holding
+    readonly property string sharingHoldReason: shareHold.reason
+    readonly property bool silencedNow: dnd || sharingHold
+
+    function releaseSharingHold(): void {
+        shareHold.letThrough();
+    }
     readonly property bool atBottom: Config.barPosition === "bottom"
     readonly property bool atLeft: Config.barPosition === "left"
     // Notification objects shown as popups, newest first.
@@ -75,12 +103,17 @@ Scope {
         return (typeof v === "number" && isFinite(v) && v >= min) ? Math.round(v) : fallback;
     }
 
+    // While a share holds notifications the DND key lets them through, as
+    // the bell shows quiet either way (plan 300).
     function toggleDnd(): void {
-        Flags.set("dnd", !dnd);
+        if (sharingHold && !dnd)
+            releaseSharingHold();
+        else
+            Flags.set("dnd", !dnd);
     }
 
-    onDndChanged: {
-        if (dnd)
+    onSilencedNowChanged: {
+        if (silencedNow)
             popups = popups.filter(n => n.urgency === NotificationUrgency.Critical);
     }
 
@@ -173,7 +206,7 @@ Scope {
                 root.arrivals = seen;
                 n.closed.connect(() => root._forget(n));
                 Qt.callLater(root._trimHistory);
-                if (root.dnd && n.urgency !== NotificationUrgency.Critical) {
+                if (root.silencedNow && n.urgency !== NotificationUrgency.Critical) {
                     if (n.transient)
                         n.expire();
                     return;

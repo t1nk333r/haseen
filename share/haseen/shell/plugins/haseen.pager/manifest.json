@@ -113,7 +113,12 @@
     "offerSnoozeWhenSharing": {
       "type": "boolean",
       "default": true,
-      "description": "Offer a timed snooze when portal screen sharing starts (nothing is muted automatically)"
+      "description": "Offer a timed snooze when portal screen sharing starts and nothing holds notifications already (nothing is muted automatically by the offer)"
+    },
+    "holdWhileSharing": {
+      "type": "boolean",
+      "default": true,
+      "description": "Hold notifications while the screen is shared or recorded: no popups, kept in history, critical ones as Do Not Disturb lets them; Do Not Disturb itself is left as it was"
     },
     "fetchRemoteIcons": {
       "type": "boolean",

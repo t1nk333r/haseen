@@ -8,8 +8,10 @@ import qs.Haseen.Widgets
 //
 // It takes a slot only while something is being kept from you - Do Not
 // Disturb, everything snoozed, one source snoozed, notifications held back
-// unread (their count sits beside the bell) - or while a detected screen
-// share is waiting for a snooze decision (`alwaysShow` keeps it). A bell that
+// unread (their count sits beside the bell), notifications held while the
+// screen is shared or recorded (plan 300; the bell-off, with the reason on
+// hover) - or while a detected screen share is waiting for a snooze decision
+// (`alwaysShow` keeps it). A bell that
 // is always there, always showing nothing, is clutter.
 //
 // Left click opens the panel; right click silences, or lets everything back
@@ -30,6 +32,10 @@ BarButton {
         return entry && entry.id === root.pluginId ? entry.instance : null;
     }
     readonly property bool silenced: Flags.dnd
+    // A share or a recording holds notifications (plan 300): shown as DND is,
+    // with the reason in the tooltip; DND itself is untouched.
+    readonly property bool held: service ? service.sharingHold : false
+    readonly property string heldReason: service ? service.sharingHoldReason : ""
     readonly property int snoozeRevision: service ? service.snoozeRevision : 0
     readonly property bool globalSnoozed: {
         snoozeRevision;
@@ -39,7 +45,7 @@ BarButton {
         snoozeRevision;
         return service ? service.snoozeCount : 0;
     }
-    readonly property bool quiet: silenced || globalSnoozed
+    readonly property bool quiet: silenced || globalSnoozed || held
     readonly property bool hasState: quiet || snoozedSources > 0
     readonly property bool sharingOfferPending: service ? service.sharingOfferPending : false
     readonly property int recentCount: {
@@ -57,6 +63,8 @@ BarButton {
         const lines = [];
         if (sharingOfferPending)
             lines.push(I18n.tr("Snooze notifications?"));
+        if (held)
+            lines.push(heldReason === "recording" ? I18n.tr("Notifications held while recording the screen") : I18n.tr("Notifications held while sharing the screen"));
         if (silenced)
             lines.push(I18n.tr("Do Not Disturb on"));
         else if (globalSnoozed)
@@ -75,7 +83,7 @@ BarButton {
     // silenced and snoozed apart, in the bar's color; a sharing offer waits
     // on an answer and takes the bar's active color, as Omarchy colors a
     // state that wants attention (plan 220).
-    glyph: sharingOfferPending ? "\u{f1483}" : silenced ? "\u{f009b}" : (globalSnoozed || snoozedSources > 0) ? "\u{f00a0}" : "\u{f009a}"
+    glyph: sharingOfferPending ? "\u{f1483}" : (silenced || held) ? "\u{f009b}" : (globalSnoozed || snoozedSources > 0) ? "\u{f00a0}" : "\u{f009a}"
     color: sharingOfferPending ? Theme.bar.active : Theme.barForeground
     text: heldCount > 0 ? String(heldCount) : ""
     // The resting bell is dim only while Recent and Held Back are empty.
@@ -85,8 +93,10 @@ BarButton {
         if (button === Qt.RightButton && !sharingOfferPending) {
             if (quiet) {
                 Flags.set("dnd", false);
-                if (service)
+                if (service) {
                     service.unsnooze(service.globalKey);
+                    service.releaseSharingHold();
+                }
             } else {
                 Flags.set("dnd", true);
             }
