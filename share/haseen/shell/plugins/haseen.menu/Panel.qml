@@ -811,6 +811,14 @@ Item {
                             action: "haseen config plugin remove " + Model.shellQuote(f[0])
                         }))
             },
+            // System › Reboot Into… (plan 302): one submenu per entry the
+            // next boot can start, whose one row reboots into it, so the
+            // choice is confirmed in the menu itself. Snapshots and firmware
+            // slots stay out (haseen boot into --list --all has them).
+            "reboot-into": {
+                script: "haseen boot into --json 2>/dev/null",
+                parse: (id, text) => rebootIntoRows(id, text)
+            },
             "catalog-install": {
                 script: "cat \"$HASEEN_PATH/default/catalog.json\"; printf '\\n\\036\\n'; haseen install app --installed 2>/dev/null",
                 parse: (id, text) => catalog(id, text, "install")
@@ -833,6 +841,43 @@ Item {
                 r.id += "-";
             seen[r.id] = true;
             out.push(r);
+        }
+        return out;
+    }
+
+    function rebootIntoRows(menuId: string, text: string): var {
+        let listing = null;
+        try {
+            listing = JSON.parse(text);
+        } catch (e) {
+            return [];
+        }
+        if (!listing || listing.status !== "ready")
+            return [];
+        const glyphs = {
+            firmware: "\uf2db",
+            efi: "\uf0a0",
+            loader: "\uf2f9"
+        };
+        const out = [];
+        for (const entry of listing.entries || []) {
+            if (entry.noise || entry.snapshot)
+                continue;
+            const name = entry.kind === "firmware" ? I18n.tr("Firmware setup") : entry.label;
+            const sub = Model.providerRow(menuId, entry.id, {
+                label: name,
+                icon: glyphs[entry.kind] || "\uf2f9"
+            });
+            // Two ids can slug alike (CachyOS.linux, CachyOS-linux).
+            while (out.some(r => r.id === sub.id))
+                sub.id += "-";
+            sub.title = I18n.tr("Reboot into %1?", name);
+            out.push(sub);
+            out.push(Model.providerRow(sub.id, "now", {
+                label: I18n.tr("Reboot into %1 now", name),
+                icon: "\uf2f9",
+                action: "haseen boot into " + Model.shellQuote(entry.id) + " --label " + Model.shellQuote(entry.label) + " --yes"
+            }));
         }
         return out;
     }

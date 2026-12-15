@@ -16,10 +16,17 @@ import qs.Haseen.Widgets
 // to date before a reboot or shutdown (plan 177). The panel called systemctl
 // and Hyprland's exit dispatcher itself until plan 197, and skipped both.
 //
-// Another installed OS (Windows) is one more row: `haseen boot list` reads the
-// firmware's entries, and the row sets BootNext through pkexec and reboots
-// through `haseen system`, so it starts once without touching the boot order
-// or Secure Boot.
+// Reboot into… (plan 302) opens a second list in the panel: firmware setup,
+// the firmware's other EFI entries, and the boot loader's own entries where
+// it takes a one-shot entry, as `haseen boot into --json` reads them. An entry
+// always asks again before it reboots, whatever settings.confirm says. The
+// row is missing where that list is empty (no UEFI, nothing to start).
+//
+// Another installed OS (Windows) can also be a row of its own
+// (settings.bootEntries, plan 029). Every one of them runs `haseen boot
+// into`: it sets the next boot only (BootNext through pkexec, or logind's
+// one-shot flags), reboots through `haseen system`, and clears what it set
+// when the reboot does not start, so nothing waits for a later boot.
 Column {
     id: root
 
@@ -30,10 +37,6 @@ Column {
 
     readonly property bool confirm: settings.confirm !== false
     readonly property string cli: Paths.haseenPath + "/../../bin/haseen"
-    // Firmware menus and removable slots are entries too, and they are noise in
-    // a power menu. settings.bootEntries decides what shows: "auto" (the
-    // default) drops them by label, a list of ids or labels shows exactly those.
-    readonly property var bootNoise: /^(USB|PXE|IDER|ATA\b|ATAPI|CD\/DVD|Setup|Boot Menu|Diagnostic|Network|Startup|Rescue|MEBx)/i
     // settings.bootEntries as the panel reads it: null for "auto", [] for
     // none, else the lowercased ids and labels to show. The manifest types it
     // a string, so the Settings panel saves `false` and `0000, Windows` as
@@ -61,7 +64,24 @@ Column {
         return text.split(",").map(w => w.trim()).filter(w => w !== "");
     }
     property var bootActions: []
-    readonly property var actions: baseActions.concat(bootActions)
+    // The Reboot into… page's entries, and which list the panel shows.
+    property var intoEntries: []
+    property string page: "main"
+    readonly property var intoRow: intoEntries.length > 0 ? [
+        {
+            id: "into",
+            label: I18n.mark("Reboot into…"),
+            glyph: "\uf2f9",
+            destructive: false
+        }
+    ] : []
+    readonly property var backRow: ({
+            id: "back",
+            label: I18n.mark("Back"),
+            glyph: "\uf060",
+            destructive: false
+        })
+    readonly property var actions: page === "into" ? [backRow].concat(intoEntries) : baseActions.slice(0, 4).concat(intoRow, baseActions.slice(4), bootActions)
     // label and confirm (the armed row's line) are English, translated where
     // the row shows them; %1 is a boot entry's own label (plan 109).
     readonly property var baseActions: [
@@ -100,11 +120,11 @@ Column {
         }
     ]
 
-    // Entries the firmware can start, read once while the panel is open.
+    // What the next boot can start, read once while the panel is open.
     Process {
         id: bootList
-        running: root.bootWanted === null || root.bootWanted.length > 0
-        command: [root.cli + "-boot-list", "--json"]
+        running: true
+        command: [root.cli + "-boot-into", "--json"]
         stdout: StdioCollector {
             onStreamFinished: {
                 let listing = {};
@@ -115,15 +135,39 @@ Column {
                 }
                 if (listing.status !== "ready")
                     return;
+                const entries = listing.entries || [];
+                const glyphs = {
+                    firmware: "\uf2db",
+                    efi: "\uf0a0",
+                    loader: "\uf2f9"
+                };
+                // Snapshots (limine-snapper-sync) and firmware slots stay off
+                // the page; `haseen boot into --list --all` reaches them.
+                root.intoEntries = entries.filter(entry => !entry.noise && !entry.snapshot).map(entry => ({
+                    id: "into:" + entry.id,
+                    entry: entry.id,
+                    confirm: I18n.mark("Reboot into %1? Press again"),
+                    bootLabel: entry.label,
+                    firmware: entry.kind === "firmware",
+                    plain: true,
+                    glyph: glyphs[entry.kind] || "\uf2f9",
+                    destructive: true,
+                    alwaysConfirm: true
+                }));
                 const wanted = root.bootWanted;
-                root.bootActions = (listing.entries || []).filter(entry => {
-                    if (entry.id === listing.currentId)
+                if (wanted !== null && wanted.length === 0)
+                    return;
+                // EFI ids are "efi:XXXX"; settings.bootEntries names XXXX.
+                root.bootActions = entries.filter(entry => {
+                    if (entry.kind !== "efi")
                         return false;
+                    const efiId = entry.id.slice(4).toLowerCase();
                     if (wanted)
-                        return wanted.indexOf(entry.id.toLowerCase()) >= 0 || wanted.indexOf(entry.label.toLowerCase()) >= 0;
-                    return !root.bootNoise.test(entry.label);
+                        return wanted.indexOf(efiId) >= 0 || wanted.indexOf(entry.label.toLowerCase()) >= 0;
+                    return !entry.noise;
                 }).map(entry => ({
-                    id: "boot:" + entry.id,
+                    id: "boot:" + entry.id.slice(4),
+                    entry: entry.id,
                     label: I18n.mark("Reboot into %1"),
                     confirm: I18n.mark("Reboot into %1? Press again"),
                     bootLabel: entry.label,
@@ -144,22 +188,42 @@ Column {
             win.closeRequested();
     }
 
+    // A row's line. A boot entry on the Reboot into… page shows its own name,
+    // untranslated; firmware setup is the one name of haseen's, translated.
+    function rowText(row: var, isArmed: bool): string {
+        const name = row.firmware ? I18n.tr("Firmware setup") : (row.bootLabel || "");
+        if (isArmed)
+            return I18n.tr(row.confirm, name);
+        return row.plain ? name : I18n.tr(row.label, name);
+    }
+
+    function setPage(name: string): void {
+        page = name;
+        current = 0;
+        armed = "";
+    }
+
     function run(id: string): void {
-        if (confirm && armed !== id && actions.find(a => a.id === id).destructive) {
+        if (id === "into" || id === "back") {
+            setPage(id === "into" ? "into" : "main");
+            return;
+        }
+        const action = actions.find(a => a.id === id);
+        if ((confirm || action.alwaysConfirm) && armed !== id && action.destructive) {
             armed = id;
             return;
         }
         armed = "";
         close();
-        if (id.startsWith("boot:")) {
-            const entry = actions.find(a => a.id === id);
-            // pkexec authenticates the BootNext write; the reboot that follows
-            // is the user's own, `haseen system reboot` through logind, and
-            // only once the firmware took it. Detached in its own scope, as
-            // the menu runs `haseen system`: close() frees this panel, and a
-            // Process it owned would die with it before the reboot. The id
-            // and label stay argv ("$1", "${@:2}"), never part of the script.
-            Apps.launch(["bash", "-c", 'pkexec "${@:2}" && exec "$1" system reboot', "haseen-session", root.cli, root.cli + "-boot-next", id.slice(5), "--label", entry.bootLabel, "--yes"]);
+        if (action.entry) {
+            // `haseen boot into` sets the next boot only, through pkexec or
+            // logind, then reboots through `haseen system reboot`, and clears
+            // what it set when the reboot does not start. --label refuses an
+            // entry the firmware renumbered since the panel read it. Detached
+            // in its own scope, as the menu runs `haseen system`: close()
+            // frees this panel, and a Process it owned would die with it
+            // before the reboot.
+            Apps.launch([root.cli, "boot", "into", action.entry, "--label", action.bootLabel, "--yes"]);
             return;
         }
         if (id === "lock") {
@@ -193,6 +257,16 @@ Column {
     Keys.onBacktabPressed: shift(-1)
     Keys.onReturnPressed: run(actions[current].id)
     Keys.onEnterPressed: run(actions[current].id)
+    // Escape on the Reboot into… page goes back; on the first page it closes
+    // the panel, as before.
+    Keys.onEscapePressed: event => {
+        if (page !== "into") {
+            event.accepted = false;
+            return;
+        }
+        setPage("main");
+        event.accepted = true;
+    }
 
     Component.onCompleted: forceActiveFocus()
 
@@ -214,7 +288,8 @@ Column {
         function state(): string {
             return JSON.stringify({
                 current: root.actions[root.current].id,
-                armed: root.armed
+                armed: root.armed,
+                page: root.page
             });
         }
     }
@@ -235,7 +310,7 @@ Column {
             leftAlign: true
             verticalPadding: Theme.spacing.controlPaddingY + Theme.space(2)
             iconText: modelData.glyph
-            text: I18n.tr(isArmed ? modelData.confirm : modelData.label, modelData.bootLabel || "")
+            text: root.rowText(modelData, isArmed)
             foreground: isArmed ? Theme.urgent : Theme.foreground
             hasCursor: root.current === index
             onHovered: on => {

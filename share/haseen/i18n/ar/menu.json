@@ -674,6 +674,10 @@
   "system.reboot": {
     "label": "إعادة التشغيل"
   },
+  "system.reboot-into": {
+    "description": "إعدادات البرنامج الثابت أو نظام آخر، للإقلاع التالي فقط",
+    "label": "إعادة التشغيل إلى…"
+  },
   "system.screen-off": {
     "description": "حتى الضغطة أو حركة المؤشر التالية",
     "label": "إطفاء الشاشة"
