@@ -1,0 +1,337 @@
+#!/usr/bin/env bash
+# haseen:summary List the hosts in ~/.ssh/config (the launcher's /ssh)
+# haseen:args [--json] [--resolve ALIAS...] [--dry-run]
+#
+# The launcher's SSH host provider, haseen.ssh, reads this (plan 301). It
+# lists the concrete Host aliases of ~/.ssh/config and of the files its
+# Include lines name, globs expanded relative to ~/.ssh as ssh does. A
+# pattern (`*`, `?`, `!`) is never a host. HostName and User come from the
+# alias's own Host blocks; `--resolve` asks `ssh -G` for the few rows the
+# launcher shows, so a `Host *` default or a `%h` token is right too.
+#
+# Nothing in the config runs: this reads it as text. `ssh -G` evaluates
+# `Match exec`, which does run a command, so a config with a `Match exec`
+# anywhere (the user's files or /etc/ssh/ssh_config and its includes) is
+# never given to `ssh -G`, and its rows keep the values written in the file.
+# ProxyCommand and the other commands only run when ssh connects.
+#
+# The parse is cached in $XDG_CACHE_HOME/haseen/ssh-hosts.json with the
+# mtime, inode and size of every file it read and of every folder a glob was
+# expanded in, so the config is read again only when one of them changed;
+# the `ssh -G` answers live in the same cache and go with it.
+set -Eeuo pipefail
+# shellcheck source=../share/haseen/lib/common.sh
+source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
+
+usage() {
+    cat <<EOF
+Usage: haseen ssh hosts [--json] [--dry-run]
+       haseen ssh hosts --resolve ALIAS... [--dry-run]
+
+Lists the Host aliases in ~/.ssh/config and the files it includes, with the
+HostName and User written for each. Wildcard patterns are left out.
+
+  --json       one object: exists, matchExec, localUser, hosts
+               [{alias, hostname, user}] and recent (haseen ssh open's list,
+               newest first)
+  --resolve    print {alias: {hostname, user}} from \`ssh -G\` for listed
+               aliases only, cached until the config changes; {} when a
+               \`Match exec\` line would make \`ssh -G\` run a command
+  --dry-run    read and print, but write no cache
+EOF
+}
+
+# Globbing, sorting and the byte-wise tokenizer below behave the same in
+# every locale, as ssh's glob(3) does.
+export LC_ALL=C
+
+SSH_DIR="$HOME/.ssh"
+CONFIG="$SSH_DIR/config"
+CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/haseen/ssh-hosts.json"
+RECENT="$HASEEN_USER_STATE/ssh-recent"
+# ssh's own limit on nested Include (readconf.c READCONF_MAX_DEPTH).
+MAX_DEPTH=16
+
+json=false
+resolve=false
+aliases=()
+while (($# > 0)); do
+    case "$1" in
+    --json) json=true ;;
+    --resolve) resolve=true ;;
+    --dry-run) DRY_RUN=true ;;
+    -h | --help)
+        usage
+        exit 0
+        ;;
+    --)
+        shift
+        aliases+=("$@")
+        break
+        ;;
+    -*) die "unknown option: $1 (see haseen ssh hosts --help)" ;;
+    *) aliases+=("$1") ;;
+    esac
+    shift
+done
+if ! $resolve && ((${#aliases[@]} > 0)); then
+    die "haseen ssh hosts takes aliases only with --resolve"
+fi
+
+# --- the parse ---------------------------------------------------------------
+
+HOSTS=()             # aliases, in the order the config first names them
+declare -A SEEN=()   # alias -> 1
+declare -A H_NAME=() # alias -> HostName, the first one written
+declare -A H_USER=() # alias -> User, the first one written
+CURRENT=()           # the concrete aliases of the Host block being read
+COLLECT=true         # false while reading the system config: no hosts there
+MATCH_EXEC=false
+STAMPED=()           # every path the parse depended on, in order
+
+# stamp PATH — what PATH looks like now: mtime to the nanosecond, inode
+# (an editor's rename-over) and size; "-" when it is missing.
+stamp() {
+    stat -c '%.9Y %i %s' -- "$1" 2>/dev/null || echo -
+}
+
+stamp_add() { STAMPED+=("$1"); }
+
+# stamp_of PATH... — one line per path; the cache is valid while it matches.
+stamp_of() {
+    local p
+    for p in "$@"; do
+        printf '%s %s\n' "$p" "$(stamp "$p")"
+    done
+}
+
+# tokenize TEXT — TOKENS: TEXT's arguments, split on blanks, a double-quoted
+# argument kept whole (quotes dropped), and an unquoted argument that starts
+# with `#` ending the line, as ssh's argv_split does.
+tokenize() {
+    local s="$1" c tok="" quoted=false have=false i
+    TOKENS=()
+    for ((i = 0; i < ${#s}; i++)); do
+        c="${s:i:1}"
+        if $quoted; then
+            if [[ $c == '"' ]]; then quoted=false; else tok+="$c"; fi
+            continue
+        fi
+        case "$c" in
+        '"')
+            quoted=true
+            have=true
+            ;;
+        ' ' | $'\t' | $'\r')
+            if $have; then
+                TOKENS+=("$tok")
+                tok=""
+                have=false
+            fi
+            ;;
+        '#')
+            $have || break
+            tok+="$c"
+            ;;
+        *)
+            tok+="$c"
+            have=true
+            ;;
+        esac
+    done
+    if $have; then TOKENS+=("$tok"); fi
+    return 0
+}
+
+# concrete PATTERN — true for an alias the launcher can list: no wildcard or
+# negation, no blank or control character, and not an option to ssh.
+concrete() {
+    [[ -n $1 && $1 != -* && $1 != *[*?!]* && $1 != *[[:space:][:cntrl:]]* ]]
+}
+
+host_line() {
+    local p
+    CURRENT=()
+    $COLLECT || return 0
+    for p in "$@"; do
+        concrete "$p" || continue
+        CURRENT+=("$p")
+        if [[ -z ${SEEN[$p]:-} ]]; then
+            SEEN[$p]=1
+            HOSTS+=("$p")
+        fi
+    done
+}
+
+# first_value MAP VALUE — VALUE for each alias of the block that has none
+# yet: ssh uses the first value it reads for a keyword.
+first_value() {
+    local -n map="$1"
+    local value="${2//[[:cntrl:]]/}" a
+    [[ -n $value ]] || return 0
+    for a in "${CURRENT[@]}"; do
+        [[ -n ${map[$a]:-} ]] || map[$a]="$value"
+    done
+}
+
+# include PATTERN BASE DEPTH — every file PATTERN names, relative to BASE
+# (~/.ssh for the user's config, /etc/ssh for the system one), sorted.
+include() {
+    local pattern="$1" base="$2" depth="$3" f
+    local -a matches=() saved=("${CURRENT[@]}")
+    case "$pattern" in
+    \~/*) pattern="$HOME/${pattern#\~/}" ;;
+    /*) ;;
+    *) pattern="$base/$pattern" ;;
+    esac
+    # A token (%d, ${VAR}) is ssh's to expand; the list does not guess.
+    [[ $pattern != *%* && $pattern != *'${'* ]] || return 0
+    # A file added to a globbed folder changes that folder's mtime.
+    [[ $pattern != *[*?[]* ]] || stamp_add "$(dirname -- "$pattern")"
+    local IFS=
+    shopt -s nullglob
+    # shellcheck disable=SC2206  # the glob is the point; IFS= stops splitting
+    matches=($pattern)
+    shopt -u nullglob
+    unset IFS
+    for f in "${matches[@]}"; do
+        parse_file "$f" "$base" $((depth + 1))
+        # The included file's Host lines end at its end (readconf.c keeps
+        # the including block's state).
+        CURRENT=("${saved[@]}")
+    done
+}
+
+# parse_file FILE BASE DEPTH
+parse_file() {
+    local file="$1" base="$2" depth="$3" line kw rest t
+    ((depth <= MAX_DEPTH)) || return 0
+    stamp_add "$file"
+    [[ -f $file && -r $file ]] || return 0
+    while IFS= read -r line || [[ -n $line ]]; do
+        [[ $line =~ ^[[:space:]]*([A-Za-z]+)[[:space:]]*(=[[:space:]]*|[[:space:]]+)(.*)$ ]] || continue
+        kw="${BASH_REMATCH[1],,}"
+        rest="${BASH_REMATCH[3]}"
+        case "$kw" in
+        host | match | hostname | user | include) ;;
+        *) continue ;;
+        esac
+        tokenize "$rest"
+        ((${#TOKENS[@]} > 0)) || continue
+        case "$kw" in
+        host) host_line "${TOKENS[@]}" ;;
+        match)
+            CURRENT=()
+            for t in "${TOKENS[@]}"; do
+                [[ ${t,,} != exec && ${t,,} != '!exec' ]] || MATCH_EXEC=true
+            done
+            ;;
+        hostname) first_value H_NAME "${TOKENS[0]}" ;;
+        user) first_value H_USER "${TOKENS[0]}" ;;
+        include)
+            for t in "${TOKENS[@]}"; do
+                include "$t" "$base" "$depth"
+            done
+            ;;
+        esac
+    done <"$file"
+}
+
+# parse — the cache object for the config as it is now.
+parse() {
+    local system a
+    system="$(sysroot_path /etc/ssh/ssh_config)"
+    parse_file "$CONFIG" "$SSH_DIR" 1
+    # Only for `Match exec`: `ssh -G` reads the system config too.
+    COLLECT=false
+    CURRENT=()
+    parse_file "$system" "$(dirname -- "$system")" 1
+    {
+        for a in "${HOSTS[@]}"; do
+            printf '%s\t%s\t%s\n' "$a" "${H_NAME[$a]:-}" "${H_USER[$a]:-}"
+        done
+    } | jq -Rn \
+        --argjson matchExec "$MATCH_EXEC" \
+        --argjson exists "$([[ -f $CONFIG ]] && echo true || echo false)" \
+        --arg stamp "$(stamp_of "${STAMPED[@]}")" \
+        --args '{version: 1, exists: $exists, matchExec: $matchExec, stamp: $stamp,
+                 files: $ARGS.positional, resolved: {},
+                 hosts: [inputs | split("\t") | {alias: .[0], hostname: .[1], user: .[2]}]}' \
+        "${STAMPED[@]}"
+}
+
+save_cache() {
+    $DRY_RUN && return 0
+    # The cache is a convenience: a full disk leaves the answer right.
+    replace_user_file "$CACHE" <<<"$1" || warn "could not write $CACHE"
+}
+
+# load — DATA: the cached parse while every file it read is unchanged, a
+# new one (saved) otherwise.
+load() {
+    local files=()
+    if [[ -r $CACHE ]] && DATA="$(jq -ce 'select(.version == 1)' "$CACHE" 2>/dev/null)"; then
+        mapfile -t files < <(jq -r '.files[]' <<<"$DATA")
+        if ((${#files[@]} > 0)) && [[ $(stamp_of "${files[@]}") == "$(jq -r .stamp <<<"$DATA")" ]]; then
+            return 0
+        fi
+    fi
+    DATA="$(parse)"
+    save_cache "$DATA"
+}
+
+# resolved ALIAS — {"hostname", "user"} from `ssh -G`, or nothing.
+resolved() {
+    local out
+    have ssh || return 0
+    out="$(timeout 3 ssh -G -- "$1" </dev/null 2>/dev/null)" || return 0
+    awk '$1 == "hostname" && h == "" { h = $2 } $1 == "user" && u == "" { u = $2 }
+         END { if (h != "" || u != "") printf "%s\t%s\n", h, u }' <<<"$out" |
+        jq -Rc 'split("\t") | {hostname: .[0], user: .[1]}'
+}
+
+load
+
+if $resolve; then
+    if [[ $(jq -r .matchExec <<<"$DATA") == true ]]; then
+        echo '{}'
+        exit 0
+    fi
+    changed=false
+    for a in "${aliases[@]}"; do
+        # Only an alias the config lists ever reaches ssh.
+        jq -e --arg a "$a" 'any(.hosts[]; .alias == $a)' <<<"$DATA" >/dev/null || continue
+        jq -e --arg a "$a" '.resolved | has($a)' <<<"$DATA" >/dev/null && continue
+        r="$(resolved "$a")"
+        [[ -n $r ]] || r=null
+        DATA="$(jq -c --arg a "$a" --argjson r "$r" '.resolved[$a] = $r' <<<"$DATA")"
+        changed=true
+    done
+    if $changed; then save_cache "$DATA"; fi
+    jq -c --args '.resolved as $r | reduce $ARGS.positional[] as $a ({};
+        if $r[$a] then .[$a] = $r[$a] else . end)' "${aliases[@]}" <<<"$DATA"
+    exit 0
+fi
+
+recent=()
+if [[ -r $RECENT ]]; then
+    mapfile -t recent <"$RECENT"
+fi
+
+if $json; then
+    jq -c --arg user "$(id -un 2>/dev/null || true)" --args \
+        '{exists, matchExec, localUser: $user, hosts,
+          recent: [$ARGS.positional[] | select(. != "")]}' "${recent[@]}" <<<"$DATA"
+    exit 0
+fi
+
+if [[ $(jq -r .exists <<<"$DATA") != true ]]; then
+    echo "No ~/.ssh/config."
+    exit 0
+fi
+jq -r '.hosts[] | [.alias, (if .hostname == "" and .user == "" then ""
+        else (if .user != "" then .user + "@" else "" end) + (if .hostname != "" then .hostname else .alias end) end)]
+    | @tsv' <<<"$DATA" |
+    while IFS=$'\t' read -r a where; do
+        printf '  %-24s %s\n' "$a" "$where"
+    done

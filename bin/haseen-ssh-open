@@ -1,0 +1,148 @@
+#!/usr/bin/env bash
+# haseen:summary Connect to an SSH host, in a herdr or tmux session named after it
+# haseen:args [--dry-run] [--] <alias>
+#
+# The launcher's /ssh rows run this in haseen's terminal (`haseen terminal
+# run`, plan 301). With herdr or tmux as the multiplexer setting
+# (~/.config/haseen/mux, plan 044) the connection gets a session of its own,
+# named after the host; otherwise it is a plain `ssh` in the window.
+#
+# The alias is only ever an argument: ssh, tmux and herdr get it in their
+# argv, and herdr's pane gets it in its environment while the line typed
+# into its shell is a constant. No shell ever reads it as code.
+set -Eeuo pipefail
+# shellcheck source=../share/haseen/lib/common.sh
+source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
+
+usage() {
+    cat <<EOF
+Usage: haseen ssh open [--dry-run] [--] <alias>
+
+Runs \`ssh -- <alias>\` here. When ~/.config/haseen/mux says herdr or tmux
+and it is installed, the connection opens in it instead:
+
+  tmux    a session named after the host (\`tmux new-session -A\`: the same
+          host again attaches the session it already has)
+  herdr   a workspace labeled with the host in herdr's session, which
+          starts in the background if it is not running, then attached
+
+The host goes first in the launcher's recent list
+(\$XDG_STATE_HOME/haseen/ssh-recent, the last $RECENT_MAX).
+EOF
+}
+
+RECENT="$HASEEN_USER_STATE/ssh-recent"
+RECENT_MAX=8
+MUX_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/haseen/mux"
+# What herdr's pane types: constant, so the alias never meets a shell. It
+# reads the same in bash, zsh and fish.
+# shellcheck disable=SC2016  # expanded by the pane's shell, from its env
+HERDR_LINE='exec ssh -- "$HASEEN_SSH_HOST"'
+
+alias_=""
+while (($# > 0)); do
+    case "$1" in
+    --dry-run) DRY_RUN=true ;;
+    -h | --help)
+        usage
+        exit 0
+        ;;
+    --)
+        shift
+        break
+        ;;
+    -*) die "unknown option: $1 (see haseen ssh open --help)" ;;
+    *) break ;;
+    esac
+    shift
+done
+(($# == 1)) || {
+    usage >&2
+    exit 2
+}
+alias_="$1"
+# The checks haseen ssh hosts lists by: a blank or control character is no
+# alias ssh_config can name, and a leading `-` would read as an option.
+[[ -n $alias_ && $alias_ != -* && $alias_ != *[[:space:][:cntrl:]]* ]] ||
+    die "not a host alias: $(printf '%q' "$alias_")"
+
+# mux — the multiplexer setting, when it names one that is installed.
+mux() {
+    local choice=""
+    [[ -r $MUX_FILE ]] && read -r choice <"$MUX_FILE"
+    case "$choice" in
+    herdr | tmux) have "$choice" && echo "$choice" ;;
+    esac
+    return 0
+}
+
+remember() {
+    local -a old=()
+    local line kept=1
+    [[ -r $RECENT ]] && mapfile -t old <"$RECENT"
+    {
+        printf '%s\n' "$alias_"
+        for line in "${old[@]}"; do
+            [[ -n $line && $line != "$alias_" ]] || continue
+            ((kept < RECENT_MAX)) || break
+            printf '%s\n' "$line"
+            kept=$((kept + 1))
+        done
+    } | replace_user_file "$RECENT" || warn "could not write $RECENT"
+}
+
+run() {
+    if $DRY_RUN; then
+        echo "DRYRUN: $(printf '%q ' "$@")"
+        return 0
+    fi
+    "$@"
+}
+
+herdr_up() { herdr workspace list >/dev/null 2>&1; }
+
+herdr_open() {
+    local i out pane
+    if ! herdr_up; then
+        if $DRY_RUN; then
+            echo "DRYRUN: setsid -f herdr server"
+        else
+            setsid -f herdr server </dev/null >/dev/null 2>&1 || die "herdr's server did not start"
+            # Its socket, once: a bounded wait at start, not a poll.
+            for ((i = 0; i < 50; i++)); do
+                herdr_up && break
+                sleep 0.1
+            done
+            herdr_up || die "herdr's server did not answer"
+        fi
+    fi
+    if $DRY_RUN; then
+        run herdr workspace create --label "$alias_" --env "HASEEN_SSH_HOST=$alias_" --focus
+        run herdr pane run '<pane>' "$HERDR_LINE"
+        run herdr
+        return 0
+    fi
+    out="$(herdr workspace create --label "$alias_" --env "HASEEN_SSH_HOST=$alias_" --focus)" ||
+        die "herdr could not open a workspace for $alias_"
+    pane="$(jq -r '.result.root_pane.pane_id // empty' <<<"$out")"
+    [[ -n $pane ]] || die "herdr named no pane for the new workspace"
+    herdr pane run "$pane" "$HERDR_LINE" >/dev/null
+    exec herdr
+}
+
+remember
+case "$(mux)" in
+tmux)
+    # tmux runs a command of several arguments itself, without a shell. It
+    # turns `.` and `:` in a session name into `_`; done here, so -A finds
+    # the session again.
+    name="${alias_//[.:]/_}"
+    $DRY_RUN && run tmux new-session -A -s "$name" ssh -- "$alias_" && exit 0
+    exec tmux new-session -A -s "$name" ssh -- "$alias_"
+    ;;
+herdr) herdr_open ;;
+*)
+    $DRY_RUN && run ssh -- "$alias_" && exit 0
+    exec ssh -- "$alias_"
+    ;;
+esac

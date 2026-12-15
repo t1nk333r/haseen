@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "haseen.ssh",
+  "name": "SSH hosts",
+  "version": "1.0.0",
+  "description": "Type /ssh in the launcher to list the hosts in ~/.ssh/config; Enter connects in your terminal (a herdr or tmux session named after the host), Shift+Enter copies ssh <alias>",
+  "kinds": ["launcher-provider"],
+  "entry": {
+    "launcher-provider": "Provider.qml"
+  },
+  "settings": {},
+  "permissions": ["exec", "files:read"]
+}

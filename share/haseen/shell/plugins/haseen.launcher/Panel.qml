@@ -10,11 +10,12 @@ import "Fuzzy.js" as Fuzzy
 // (or Tab) to move, PageUp/PageDown six rows as the menu does, Enter to
 // launch, Escape to clear the query and then close. Input that starts with
 // an enabled launcher-provider's prefix is sent to that provider's query()
-// instead; a provider with no prefix is asked beside the apps on every
+// instead, the longest prefix winning (`/ssh` over `/`, plan 301); a provider with no prefix is asked beside the apps on every
 // non-empty query (plan 132), so a word the owner types finds it without a
 // prefix. Providers are created when the launcher opens and destroyed with
 // it, so they cost nothing while closed; their prefixes are listed at the
-// end of the empty query line (plan 081).
+// end of the empty query line (plan 081). Shift + Enter runs a row's second
+// action where its provider gave one (`altExec`, plan 301), else its first.
 // Opened by `haseen shell ipc launcher toggle` (the `launcher` role).
 //
 // Look (plans 117, 223): Omarchy's menu card, shell/plugins/menu/Menu.qml,
@@ -69,17 +70,23 @@ Item {
         return p.prefix + " " + (rec && rec.name ? rec.name : p.pluginId);
     }).join("    ")
 
-    // [{ title, subtitle, icon, glyph, run }]: `glyph` is drawn in the icon
-    // column when `icon` is empty or does not resolve in the icon theme, so
-    // no row shows a blank cell. A provider's hint or error row has no
+    // [{ title, subtitle, icon, glyph, run, alt }]: `glyph` is drawn in the
+    // icon column when `icon` is empty or does not resolve in the icon theme,
+    // so no row shows a blank cell. A provider's hint or error row has no
     // `exec`, so its `run` is null and Enter on it keeps the launcher open
-    // with the query (plan 232).
+    // with the query (plan 232); `alt` is the row's `altExec`, for Shift +
+    // Enter, or null.
     readonly property var results: {
         const text = query;
+        // The longest prefix the input starts with: `/ssh` (haseen.ssh) is
+        // not a `/` command query (plan 301).
+        let owner = null;
         for (const p of providers) {
-            if (typeof p.prefix === "string" && p.prefix !== "" && text.startsWith(p.prefix))
-                return providerRows(p, text.slice(p.prefix.length));
+            if (typeof p.prefix === "string" && p.prefix !== "" && text.startsWith(p.prefix) && (!owner || p.prefix.length > owner.prefix.length))
+                owner = p;
         }
+        if (owner)
+            return providerRows(owner, text.slice(owner.prefix.length));
         const q = text.trim().toLowerCase();
         const apps = DesktopEntries.applications.values.filter(e => !e.noDisplay);
         let ranked;
@@ -96,7 +103,8 @@ Item {
                     subtitle: e.genericName || e.comment || "",
                     icon: e.icon,
                     glyph: "\u{f003b}",
-                    run: () => Apps.launchEntry(e)
+                    run: () => Apps.launchEntry(e),
+                    alt: null
                 }));
         // A provider with no prefix is searched beside the apps (plan 132):
         // typing `account` finds the agent accounts, and the owner never has
@@ -148,7 +156,8 @@ Item {
                         subtitle: String(r.subtitle || ""),
                         icon: String(r.icon || ""),
                         glyph: String(r.glyph || ""),
-                        run: typeof r.exec === "function" ? r.exec : null
+                        run: typeof r.exec === "function" ? r.exec : null,
+                        alt: typeof r.altExec === "function" ? r.altExec : null
                     }));
         } catch (e) {
             Plugins.warnOnce("launcher-provider:" + provider.pluginId, "launcher provider " + provider.pluginId + " failed: " + e);
@@ -175,6 +184,17 @@ Item {
         if (!row || !row.run)
             return false;
         row.run();
+        close();
+        return true;
+    }
+
+    // Shift + Enter: the row's second action (a copy, plan 301). A row
+    // without one runs its first, as Shift + Enter always did.
+    function launchAlt(index: int): bool {
+        const row = results[index];
+        if (!row || !row.alt)
+            return launch(index);
+        row.alt();
         close();
         return true;
     }
@@ -251,6 +271,8 @@ Item {
             shift(-6);
         } else if (k === Qt.Key_PageDown) {
             shift(6);
+        } else if ((k === Qt.Key_Return || k === Qt.Key_Enter) && (event.modifiers & Qt.ShiftModifier)) {
+            launchAlt(list.currentIndex);
         } else if (k === Qt.Key_Return || k === Qt.Key_Enter) {
             launch(list.currentIndex);
         } else if (k === Qt.Key_U && event.modifiers === Qt.ControlModifier) {
@@ -318,6 +340,10 @@ Item {
 
         function accept(): void {
             root.launch(list.currentIndex);
+        }
+
+        function acceptAlt(): void {
+            root.launchAlt(list.currentIndex);
         }
 
         function state(): string {
