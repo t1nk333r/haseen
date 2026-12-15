@@ -69,6 +69,8 @@ between parts. The engineering record is `plans/`, indexed by
       plan 183);
     - also: the launcher's agent accounts, no prefix: type `account` (owner,
       2026-10-26, plan 132);
+    - also: the launcher's SSH hosts, haseen.ssh: type `/ssh` (owner,
+      2026-12-16, "This week" lane, plan 301);
     - also: the Your computer panel, haseen.computer (owner, 2026-11-12,
       plan 162), and its service, which keeps the panel's 90 s history in
       the background (owner, 2026-11-13, plan 165);

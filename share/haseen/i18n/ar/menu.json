@@ -442,6 +442,16 @@
   "setup.launcher.emoji.on": {
     "label": "تشغيل"
   },
+  "setup.launcher.ssh": {
+    "description": "المضيفات في ~/.ssh/config",
+    "label": "/ssh مضيفات SSH"
+  },
+  "setup.launcher.ssh.off": {
+    "label": "إيقاف"
+  },
+  "setup.launcher.ssh.on": {
+    "label": "تشغيل"
+  },
   "setup.launcher.web": {
     "description": "فتح بحث في المتصفح",
     "label": "? البحث في الويب"

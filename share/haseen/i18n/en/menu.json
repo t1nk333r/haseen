@@ -442,6 +442,16 @@
   "setup.launcher.emoji.on": {
     "label": "On"
   },
+  "setup.launcher.ssh": {
+    "description": "the hosts in ~/.ssh/config",
+    "label": "/ssh SSH Hosts"
+  },
+  "setup.launcher.ssh.off": {
+    "label": "Off"
+  },
+  "setup.launcher.ssh.on": {
+    "label": "On"
+  },
   "setup.launcher.web": {
     "description": "open a search in the browser",
     "label": "? Web Search"

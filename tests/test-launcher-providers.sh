@@ -536,8 +536,8 @@ QML
     RESULT="$(sed -n 's/^.*RESULT //p' <<<"$OUTPUT" | head -1)"
     ARGV="$(cat "$LOG" 2>/dev/null || true)"
     r() { jq -c "$1" <<<"${RESULT:-null}"; }
-    assert_eq "the five providers load, the accounts one with no prefix" \
-        '["haseen.accounts=","haseen.calculator==","haseen.clipboard=>","haseen.commands=/","haseen.emojisearch=:","haseen.websearch=?","haseen.windows=@"]' "$(r .providers)"
+    assert_eq "the providers load, the accounts one with no prefix" \
+        '["haseen.accounts=","haseen.calculator==","haseen.clipboard=>","haseen.commands=/","haseen.emojisearch=:","haseen.ssh=/ssh","haseen.websearch=?","haseen.windows=@"]' "$(r .providers)"
     for want in "@ Windows" ": Emoji search" "/ Commands" "? Web search"; do
         assert_contains "the empty launcher lists the prefix $want" "$(r .help)" "$want"
     done
