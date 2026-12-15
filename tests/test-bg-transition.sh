@@ -411,7 +411,7 @@ ShellRoot {
 QML
     svc_run() {
         local run
-        run="$(mktemp -d "$SANDBOX/run.XXXXXX")"
+        run="$(mktemp -d "$SANDBOX_RUN/r.XXXXXX")"
         chmod 700 "$run"
         setsid env XDG_RUNTIME_DIR="$run" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND="${BACKEND:-software}" \
             QT_NO_XDG_DESKTOP_PORTAL=1 FX="$1" MODE="${2:-skips}" timeout -k 5 30 "$QS_BIN" -p "$qsh" >"$SANDBOX/svc.out" 2>&1 &
@@ -544,7 +544,7 @@ ShellRoot {
 QML
     covers_run() {
         local run
-        run="$(mktemp -d "$SANDBOX/run.XXXXXX")"
+        run="$(mktemp -d "$SANDBOX_RUN/r.XXXXXX")"
         chmod 700 "$run"
         setsid env XDG_RUNTIME_DIR="$run" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND="${BACKEND:-software}" \
             QT_NO_XDG_DESKTOP_PORTAL=1 timeout -k 5 30 "$QS_BIN" -p "$qsc" >"$SANDBOX/covers.out" 2>&1 &

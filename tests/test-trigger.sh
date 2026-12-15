@@ -17,7 +17,7 @@
 # fails like any stub on a mutation.
 trig_sandbox() {
     sandbox "$1"
-    export XDG_RUNTIME_DIR="$SANDBOX/run" HASEEN_INLINE=1
+    export XDG_RUNTIME_DIR="$SANDBOX_RUN" HASEEN_INLINE=1
     mkdir -p "$XDG_RUNTIME_DIR"
     CALLS="$SANDBOX/calls"
     : >"$CALLS"

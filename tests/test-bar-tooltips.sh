@@ -31,8 +31,8 @@ fi
 sandbox bar-tooltips
 shell="$SANDBOX/shell"
 flags="$XDG_STATE_HOME/haseen/flags"
-mkdir -p "$shell" "$SANDBOX/run" "$flags"
-chmod 700 "$SANDBOX/run"
+mkdir -p "$shell" "$SANDBOX_RUN" "$flags"
+chmod 700 "$SANDBOX_RUN"
 for module in Haseen Compat Ui Commons plugins; do
     ln -sfn "$HASEEN_PATH/shell/$module" "$shell/$module"
 done
@@ -163,7 +163,7 @@ ShellRoot {
     }
 }
 QML
-capture env XDG_RUNTIME_DIR="$SANDBOX/run" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
+capture env XDG_RUNTIME_DIR="$SANDBOX_RUN" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
     timeout 60 dbus-run-session --config-file="$REPO/tools/smoke-session.conf" -- "$QS_BIN" -p "$shell"
 result="$(sed -n 's/^.*RESULT //p' <<<"$OUTPUT" | tail -n 1)"
 [[ -n $result ]] || result="$(jq -cn --arg o "$OUTPUT" '{error: ("no result: " + $o)}')"

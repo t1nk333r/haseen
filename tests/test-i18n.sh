@@ -307,7 +307,7 @@ ShellRoot {
 }
 QML
     stub notify-send 'exit 0'
-    run="$(mktemp -d "$SANDBOX/run.XXXXXX")"
+    run="$(mktemp -d "$SANDBOX_RUN/r.XXXXXX")"
     chmod 700 "$run"
     # A German session: English keeps main's names (Qt.formatDateTime is
     # English, Qt.locale() the session's); Arabic ignores LANG.

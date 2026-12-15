@@ -337,7 +337,7 @@ QML
 # battery joins the subtitle.
 panel_run() {
     local run
-    run="$(mktemp -d "$SANDBOX/run.XXXXXX")"
+    run="$(mktemp -d "$SANDBOX_RUN/r.XXXXXX")"
     chmod 700 "$run"
     setsid env XDG_RUNTIME_DIR="$run" HASEEN_PATH="$hp" HASEEN_SYSROOT="$root" \
         DBUS_SYSTEM_BUS_ADDRESS=unix:path=/nonexistent QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' \
@@ -521,7 +521,7 @@ ShellRoot {
     }
 }
 QML
-run="$(mktemp -d "$SANDBOX/run.XXXXXX")"
+run="$(mktemp -d "$SANDBOX_RUN/r.XXXXXX")"
 chmod 700 "$run"
 setsid env XDG_RUNTIME_DIR="$run" HASEEN_PATH="$hp" HASEEN_SYSROOT="$root" \
     DBUS_SYSTEM_BUS_ADDRESS=unix:path=/nonexistent QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' \

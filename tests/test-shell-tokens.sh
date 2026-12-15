@@ -131,7 +131,7 @@ token_sandbox() {
     sandbox "$1"
     stub pgrep 'exit 1'
     unset HYPRLAND_INSTANCE_SIGNATURE HASEEN_THEME_HEADLESS
-    export HASEEN_THEME_FETCH=0 XDG_RUNTIME_DIR="$SANDBOX/run"
+    export HASEEN_THEME_FETCH=0 XDG_RUNTIME_DIR="$SANDBOX_RUN"
     mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
     SJ="$HOME/.local/state/haseen/current/theme/shell.json"
 }

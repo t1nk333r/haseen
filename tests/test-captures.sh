@@ -108,7 +108,7 @@ if [[ ! -x $QS_BIN ]] || ! command -v dbus-run-session >/dev/null; then
     return 0
 fi
 sandbox captures-engine
-export XDG_RUNTIME_DIR="$SANDBOX/run"
+export XDG_RUNTIME_DIR="$SANDBOX_RUN"
 mkdir -p "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME/haseen" "$HOME/Shots"
 chmod 700 "$XDG_RUNTIME_DIR"
 CALLS="$SANDBOX/calls"

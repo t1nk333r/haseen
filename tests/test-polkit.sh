@@ -20,8 +20,8 @@ unset HYPRLAND_INSTANCE_SIGNATURE WAYLAND_DISPLAY
 
 if [[ -x $QS_BIN ]]; then
     sandbox polkit-qml
-    mkdir -p "$SANDBOX/run" "$SANDBOX/harness"
-    chmod 700 "$SANDBOX/run"
+    mkdir -p "$SANDBOX_RUN" "$SANDBOX/harness"
+    chmod 700 "$SANDBOX_RUN"
     harness="$SANDBOX/harness"
     for module in Haseen Compat Ui Commons plugins; do
         ln -sfn "$HASEEN_PATH/shell/$module" "$harness/$module"
@@ -237,7 +237,7 @@ ShellRoot {
     }
 }
 QML
-    capture env XDG_RUNTIME_DIR="$SANDBOX/run" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
+    capture env XDG_RUNTIME_DIR="$SANDBOX_RUN" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
         timeout 120 dbus-run-session --config-file="$REPO/tools/smoke-session.conf" -- "$QS_BIN" -p "$harness"
     RESULT="$(sed -n 's/^.*RESULT //p' <<<"$OUTPUT" | tail -n 1)"
     [[ -n $RESULT ]] || RESULT='{"error":"no result"}'

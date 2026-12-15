@@ -25,8 +25,8 @@ if [[ ! -x $QS_BIN ]]; then
 else
     sandbox menu-radius
     harness="$SANDBOX/shell"
-    mkdir -p "$harness" "$SANDBOX/run" "$XDG_CONFIG_HOME/haseen"
-    chmod 700 "$SANDBOX/run"
+    mkdir -p "$harness" "$SANDBOX_RUN" "$XDG_CONFIG_HOME/haseen"
+    chmod 700 "$SANDBOX_RUN"
     stub qs 'exit 0'
     for module in Haseen Compat Ui Commons plugins; do
         ln -s "$HASEEN_PATH/shell/$module" "$harness/$module"
@@ -86,7 +86,7 @@ ShellRoot {
     }
 }
 QML
-    capture env HASEEN_PATH="$HASEEN_PATH" XDG_RUNTIME_DIR="$SANDBOX/run" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' \
+    capture env HASEEN_PATH="$HASEEN_PATH" XDG_RUNTIME_DIR="$SANDBOX_RUN" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' \
         QT_QUICK_BACKEND=software timeout 30 "$QS_BIN" -p "$harness"
     result="$(sed -n 's/^.*RESULT //p' <<<"$OUTPUT" | tail -n1)"
     [[ -n $result ]] || _fail "the menu harness produced no result" "$OUTPUT"

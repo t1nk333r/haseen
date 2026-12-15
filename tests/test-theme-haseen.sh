@@ -24,7 +24,7 @@ haseen_sandbox() {
     sandbox "$1"
     stub pgrep 'exit 1'
     unset HYPRLAND_INSTANCE_SIGNATURE DBUS_SESSION_BUS_ADDRESS
-    export HASEEN_THEME_HEADLESS=1 HASEEN_THEME_FETCH=0 XDG_RUNTIME_DIR="$SANDBOX/run"
+    export HASEEN_THEME_HEADLESS=1 HASEEN_THEME_FETCH=0 XDG_RUNTIME_DIR="$SANDBOX_RUN"
     export HASEEN_SYSROOT="$FIXTURES/cachyos-grub-plain"
     CUR="$HOME/.local/state/haseen/current"
     BGS="$HOME/.config/haseen/backgrounds"
@@ -120,12 +120,12 @@ else
 fi
 if command -v Hyprland >/dev/null; then
     # Hyprland refuses an animation speed above 100: the theme must never ask.
-    mkdir -p "$SANDBOX/verify" "$SANDBOX/run"
-    chmod 700 "$SANDBOX/run"
+    mkdir -p "$SANDBOX/verify" "$SANDBOX_RUN"
+    chmod 700 "$SANDBOX_RUN"
     for seconds in 36 10; do
         wipe_toml "s/^border_wipe_seconds = .*/border_wipe_seconds = $seconds/"
         printf 'dofile("%s")\n' "$CUR/theme/hyprland.lua" >"$SANDBOX/verify/wipe-$seconds.lua"
-        capture env XDG_RUNTIME_DIR="$SANDBOX/run" timeout 30 Hyprland --verify-config -c "$SANDBOX/verify/wipe-$seconds.lua"
+        capture env XDG_RUNTIME_DIR="$SANDBOX_RUN" timeout 30 Hyprland --verify-config -c "$SANDBOX/verify/wipe-$seconds.lua"
         assert_contains "Hyprland accepts the theme at $seconds s a turn" "$OUTPUT" "config ok"
     done
 else

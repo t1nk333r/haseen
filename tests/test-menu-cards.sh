@@ -78,8 +78,8 @@ if [[ ! -x $QS_BIN ]]; then
 fi
 sandbox menu-cards
 state="$HOME/.local/state/haseen/current/theme"
-mkdir -p "$state" "$XDG_CONFIG_HOME/haseen" "$SANDBOX/run"
-chmod 700 "$SANDBOX/run"
+mkdir -p "$state" "$XDG_CONFIG_HOME/haseen" "$SANDBOX_RUN"
+chmod 700 "$SANDBOX_RUN"
 jq -n '{mode: "dark", background: "#101010", foreground: "#d0d0d0", accent: "#3366ff", urgent: "#cc3333", fontSize: 12, radius: 6,
     shellValues: {"menu.border": "#ff0000 #00ff00 45deg"}}' >"$state/shell.json"
 # Settings plan 223 removed, as an older shell.json may still set them.
@@ -325,7 +325,7 @@ ShellRoot {
     }
 }
 QML
-setsid env HOME="$HOME" BAD_EMOJIS="$SANDBOX/bad-emojis.json" XDG_RUNTIME_DIR="$SANDBOX/run" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software \
+setsid env HOME="$HOME" BAD_EMOJIS="$SANDBOX/bad-emojis.json" XDG_RUNTIME_DIR="$SANDBOX_RUN" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software \
     QT_NO_XDG_DESKTOP_PORTAL=1 timeout -k 5 90 "$QS_BIN" -p "$harness" >"$SANDBOX/cards.out" 2>&1 &
 group=$!
 STATUS=0

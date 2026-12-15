@@ -94,7 +94,7 @@ elif [[ ! -f $HELPER ]]; then
     assert_eq "the ScreenSaver helper exists" "present" "missing"
 else
     sandbox o46-inhibit
-    XDG_RUNTIME_DIR="$SANDBOX/run"
+    XDG_RUNTIME_DIR="$SANDBOX_RUN"
     export XDG_RUNTIME_DIR
     driver="$SANDBOX/driver.py"
     cat >"$driver" <<'PY'

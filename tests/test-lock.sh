@@ -49,7 +49,7 @@ lock_harness() {
     printf '%s\n' "$2" >"$harness/shell.qml"
     # A loaded CI runner once took over 30 s to answer one PAM round (plan
     # 217), so the harnesses wait on a condition with a long ceiling.
-    capture env XDG_RUNTIME_DIR="$SANDBOX/run" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
+    capture env XDG_RUNTIME_DIR="$SANDBOX_RUN" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
         timeout 150 dbus-run-session --config-file="$REPO/tools/smoke-session.conf" -- "$QS_BIN" -p "$harness"
     RESULT="$(sed -n 's/^.*RESULT //p' <<<"$OUTPUT" | tail -n 1)"
     [[ -n $RESULT ]] || RESULT='{"error":"no result"}'
@@ -57,9 +57,18 @@ lock_harness() {
 
 if [[ -x $QS_BIN && -e /usr/lib/security/pam_permit.so ]]; then
     sandbox lock-qml
-    mkdir -p "$SANDBOX/run" "$SANDBOX/pam"
-    chmod 700 "$SANDBOX/run"
+    mkdir -p "$SANDBOX_RUN" "$SANDBOX/pam"
+    chmod 700 "$SANDBOX_RUN"
     PAM="$SANDBOX/pam"
+    # libpam reads `other` as the default for every service in the directory.
+    # Without it each conversation logged "no default config other" through
+    # syslog from inside Quickshell's PAM child. That child is forked from the
+    # multithreaded shell and never execs, and syslog's timestamp takes
+    # glibc's tzset lock: when another shell thread held it at the fork, the
+    # child waited on it forever. 18 of 3000 conversations hung that way, and
+    # CI's run 49118396288 failed the wiring checks below with "no answer
+    # from PAM"; with this file none of 3000 did (plan 295).
+    printf '%s required pam_deny.so\n' auth account password session >"$PAM/other"
     printf 'auth required pam_permit.so\naccount required pam_permit.so\n' | tee "$PAM/pw-permit" >"$PAM/fp-permit"
     printf 'auth required pam_deny.so\naccount required pam_permit.so\n' | tee "$PAM/pw-deny" >"$PAM/fp-deny"
     # A conversation that never answers: pam_exec waits on a command that
@@ -314,7 +323,7 @@ ShellRoot {
     }
 }
 QML
-        capture env XDG_RUNTIME_DIR="$SANDBOX/run" HYPRLAND_INSTANCE_SIGNATURE=this-instance QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
+        capture env XDG_RUNTIME_DIR="$SANDBOX_RUN" HYPRLAND_INSTANCE_SIGNATURE=this-instance QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
             timeout 60 dbus-run-session --config-file="$REPO/tools/smoke-session.conf" -- "$QS_BIN" -p "$harness"
         RESULT="$(sed -n 's/^.*RESULT //p' <<<"$OUTPUT" | tail -n 1)"
     }

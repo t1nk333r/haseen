@@ -133,7 +133,7 @@ make_root() {
     # play NAME SCRIPT [rootless] — the daemon on its own socket over a fresh
     # fixture; leaves the masked transcript in $SANDBOX/NAME.
     play() {
-        local name="$1" script="$2" root sock="$SANDBOX/play.sock" pid i
+        local name="$1" script="$2" root sock="$SANDBOX_RUN/play.sock" pid i
         make_root
         root="$case_dir/root"
         [[ ${3:-} != rootless ]] || root="$case_dir/empty"
@@ -161,7 +161,7 @@ make_root() {
     # subscribe's group when the wait names it with "and" (plan 199): the
     # border wipe's events come from another thread than its reply, and
     # under load the reply landed in the next group, sorted after an event.
-    late_sock="$SANDBOX/late.sock"
+    late_sock="$SANDBOX_RUN/late.sock"
     printf '%s\n' '{"send": "{\"id\":1,\"method\":\"subscribe\"}"}' \
         '{"wait": "event", "n": 2, "and": "reply"}' \
         '{"send": "{\"id\":2,\"method\":\"status\"}"}' '{"wait": "reply"}' >"$SANDBOX/late.script"
@@ -230,14 +230,14 @@ flags_of() { # BIN — what each invocation prints, the binary's path masked
     printf '== long: %s\n%s\n' "$STATUS" "$(head -1 <<<"$OUTPUT")"
     rm -rf "${long%/s.sock}"
 }
-flags_of "$binary" | sed -e "s#$SANDBOX#SANDBOX#g" -e "s/^$VERSION\$/VERSION/" >"$SANDBOX/flags"
+flags_of "$binary" | sed -e "s#$SANDBOX_RUN#SANDBOX/run#g" -e "s#$SANDBOX#SANDBOX#g" -e "s/^$VERSION\$/VERSION/" >"$SANDBOX/flags"
 assert_eq "flags, usage and exit codes match the Go daemon's" "" "$(diff "$GOLDEN/flags.out" "$SANDBOX/flags" || true)"
 
 # --- the wire protocol over a real socket -------------------------------------
 if ! command -v socat >/dev/null; then
     echo "  skip: socat missing; the socket protocol is not exercised" >&2
 else
-    export XDG_RUNTIME_DIR="$SANDBOX/run"
+    export XDG_RUNTIME_DIR="$SANDBOX_RUN"
     mkdir -p "$XDG_RUNTIME_DIR"
     chmod 700 "$XDG_RUNTIME_DIR"
     socket="$XDG_RUNTIME_DIR/haseen/sidecar.sock"
@@ -366,7 +366,7 @@ else
     for tool in /usr/bin/*; do
         [[ ${tool##*/} == socat ]] || ln -s "$tool" "$nosocat/${tool##*/}"
     done
-    export XDG_RUNTIME_DIR="$SANDBOX/run-nosocat"
+    export XDG_RUNTIME_DIR="$SANDBOX_RUN-nosocat"
     mkdir -p "$XDG_RUNTIME_DIR" "$SANDBOX/state-nosocat"
     chmod 700 "$XDG_RUNTIME_DIR"
     socket="$XDG_RUNTIME_DIR/haseen/sidecar.sock"

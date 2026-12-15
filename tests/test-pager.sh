@@ -220,8 +220,8 @@ QS_BIN=${QS_BIN:-/usr/bin/qs}
 if [[ -x $QS_BIN ]]; then
     sandbox pager-toast
     harness="$SANDBOX/toast"
-    mkdir -p "$harness" "$SANDBOX/run"
-    chmod 700 "$SANDBOX/run"
+    mkdir -p "$harness" "$SANDBOX_RUN"
+    chmod 700 "$SANDBOX_RUN"
     for module in Haseen Compat Ui Commons plugins; do
         ln -sfn "$HASEEN_PATH/shell/$module" "$harness/$module"
     done
@@ -316,7 +316,7 @@ ShellRoot {
     }
 }
 QML
-    capture env XDG_RUNTIME_DIR="$SANDBOX/run" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
+    capture env XDG_RUNTIME_DIR="$SANDBOX_RUN" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
         timeout 60 dbus-run-session --config-file="$REPO/tools/smoke-session.conf" -- "$QS_BIN" -p "$harness"
     result="$(sed -n 's/^.*RESULT //p' <<<"$OUTPUT" | tail -n 1)"
     [[ -n $result ]] || result='{"error":"no result"}'

@@ -29,7 +29,7 @@ for dir in "$HASEEN_PATH"/themes/*/; do
     sandbox "menu-view-$t"
     stub pgrep 'exit 1'
     unset HYPRLAND_INSTANCE_SIGNATURE DBUS_SESSION_BUS_ADDRESS HASEEN_THEME_HEADLESS
-    export HASEEN_THEME_FETCH=0 XDG_RUNTIME_DIR="$SANDBOX/run"
+    export HASEEN_THEME_FETCH=0 XDG_RUNTIME_DIR="$SANDBOX_RUN"
     capture haseen theme set "$t"
     assert_status "render $t" 0 "$STATUS"
     tokens+="$(jq -c --arg t "$t" '{t: $t, background, surface, foreground, selection}' "$HOME/.local/state/haseen/current/theme/shell.json"),"

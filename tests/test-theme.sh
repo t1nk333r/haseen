@@ -27,7 +27,7 @@ theme_sandbox() {
     unset HYPRLAND_INSTANCE_SIGNATURE DBUS_SESSION_BUS_ADDRESS HASEEN_THEME_HEADLESS
     # No detached image fetch racing the tree comparisons (test-themes2.sh
     # covers it), and a runtime dir without the developer's running units.
-    export HASEEN_THEME_FETCH=0 XDG_RUNTIME_DIR="$SANDBOX/run"
+    export HASEEN_THEME_FETCH=0 XDG_RUNTIME_DIR="$SANDBOX_RUN"
     CUR="$HOME/.local/state/haseen/current"
 }
 
@@ -97,9 +97,9 @@ window_rounding() { window_option decoration.rounding; }
 # rule haseen and the theme set is one Hyprland 0.56 knows.
 hypr_verify() {
     command -v Hyprland >/dev/null || return 0
-    mkdir -p "$SANDBOX/run"
-    chmod 700 "$SANDBOX/run"
-    capture env XDG_RUNTIME_DIR="$SANDBOX/run" timeout 30 Hyprland --verify-config -c "$HASEEN_PATH/default/hypr/user/hyprland.lua"
+    mkdir -p "$SANDBOX_RUN"
+    chmod 700 "$SANDBOX_RUN"
+    capture env XDG_RUNTIME_DIR="$SANDBOX_RUN" timeout 30 Hyprland --verify-config -c "$HASEEN_PATH/default/hypr/user/hyprland.lua"
     assert_contains "$1: Hyprland accepts the config" "$OUTPUT" "config ok"
     assert_not_contains "$1: every file loads" "$OUTPUT" "failed to load"
 }
