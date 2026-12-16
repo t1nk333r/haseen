@@ -113,6 +113,11 @@ assert_contains "the migrations" "$OUTPUT" "[*] haseen migrations"
 assert_contains "the AUR, cold" "$OUTPUT" "DRYRUN: paru --sudo sudo --nosudoloop -Sua"
 assert_eq "a dry run calls nothing" "" "$(calls)"
 assert_eq "and clones nothing" "" "$(ls -A "$data" 2>/dev/null)"
+# Run logs (plan 297): a dry run says it keeps none, once, and keeps none.
+logs="$XDG_STATE_HOME/haseen/logs"
+assert_contains "a dry run keeps no log" "$OUTPUT" "[*] dry run: no log is kept (a real run logs to $logs/update-<time>.log)"
+assert_eq "it says so once, for both stages" 1 "$(grep -c 'no log is kept' <<<"$OUTPUT")"
+assert_eq "and writes none" "" "$(ls -A "$logs" 2>/dev/null)"
 
 # --- the update ------------------------------------------------------------------
 CHECKUPDATES_OUT="mesa 1-1 -> 1-2" HASEEN_SUDO_WARM_INTERVAL=1 FLATPAK_SLEEP=2 PARU_SLEEP=3 capture hu --yes
@@ -138,6 +143,16 @@ assert_eq "the steps run in order" \
     "$order"
 assert_contains "the units are read again before the restart" "$(calls)" "systemctl --user daemon-reload"
 assert_contains "it ends saying so" "$OUTPUT" "[*] haseen update: done"
+# One log for the whole update: the stage after the exec and the inline
+# `haseen update haseen` (and its install.sh) write into the first stage's.
+log="$(find "$logs" -maxdepth 1 -type f -name 'update-*.log')"
+assert_eq "the update keeps one log" 1 "$(grep -c . <<<"$log")"
+assert_eq "latest-update.log is it" "$(basename "$log")" "$(readlink "$logs/latest-update.log")"
+assert_eq "mode 0600" 600 "$(stat -c %a "$log")"
+assert_contains "the terminal is told where" "$OUTPUT" "[*] log: $log"
+assert_contains "it holds the first stage" "$(cat "$log")" "haseen     1 new commit(s)"
+assert_contains "haseen's install" "$(cat "$log")" "install: --yes --prefix $prefix --tree-only"
+assert_contains "and the second stage, to the end" "$(cat "$log")" "[*] haseen update: done"
 
 : >"$LOG"
 capture hu --yes
@@ -182,6 +197,9 @@ capture env SUDO_FAIL=1 PATH="$REAL_PATH" HASEEN_INLINE=1 XDG_DATA_HOME="$data" 
     HASEEN_UPDATE_PREFIX="$prefix" haseen update --yes
 assert_status "a refused sudo stops the update" 1 "$STATUS"
 assert_contains "it says nothing was changed" "$OUTPUT" "sudo did not authorize the update; nothing was changed"
+assert_contains "a failed update names its log" "$OUTPUT" \
+    "Error: haseen update failed (exit 1). Its log: $logs/$(readlink "$logs/latest-update.log")"
+assert_contains "which has the error" "$(cat "$logs/latest-update.log")" "sudo did not authorize the update"
 assert_not_contains "and nothing is installed" "$(calls)" "install:"
 assert_not_contains "or upgraded" "$(calls)" "pacman -Syu"
 

@@ -67,6 +67,8 @@ Usage: ./install.sh [--dry-run] [--yes] [--prefix DIR] [--layers a,b,c] [--pick]
 EOF
 }
 
+# The command line as given, for the log's header (plan 297).
+argv=("$@")
 while (($# > 0)); do
     case "$1" in
     --dry-run) DRY_RUN=true ;;
@@ -345,6 +347,7 @@ esac
 
 if $UNINSTALL; then
     confirm "Remove the haseen tree from $PREFIX?" || exit 1
+    start_logging install "${argv[@]}"
     uninstall_tree
     exit 0
 fi
@@ -362,6 +365,10 @@ selection="${LAYERS[*]}"
 [[ -z $VAPT_GROUPS ]] || selection+="${selection:+; }vapt groups=$VAPT_GROUPS"
 confirm "Install haseen into $PREFIX and apply: $selection${PICK_SETUP[*]:+, then setup: ${PICK_SETUP[*]}}?" || exit 1
 if $PICKED; then picker_save; fi
+# The run keeps a log from here (plan 297): the picker above draws on the
+# terminal and stays out of it. The layers, migrations and seeds below write
+# into the same log.
+start_logging install "${argv[@]}"
 install_tree
 if $TREE_ONLY; then
     stamp_install tree

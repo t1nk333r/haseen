@@ -1,0 +1,117 @@
+#!/usr/bin/env bash
+# haseen:summary List the logs of recent updates, installs and layer runs, or show one
+# haseen:args [list|show|path] [KIND|NAME]
+#
+# Plan 297. `haseen update`, install.sh and `haseen layer apply|remove` keep a
+# log of each run under $HASEEN_USER_STATE/logs/ (start_logging in
+# lib/common.sh); this reads them. It only reads: nothing here changes or
+# removes a log.
+set -Eeuo pipefail
+# shellcheck source=../share/haseen/lib/common.sh
+source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
+
+usage() {
+    cat <<EOF
+Usage: haseen logs [list] [KIND]
+       haseen logs show [KIND|NAME] [--no-pager]
+       haseen logs path [KIND|NAME]
+
+Each run of haseen update, install.sh and haseen layer apply|remove keeps a
+log in $(log_dir)/, named KIND-TIME.log (KIND is update,
+install or layer); the newest $HASEEN_LOG_KEEP of each kind are kept, and
+latest-KIND.log is the newest. A dry run keeps none.
+
+  list   (default) the logs, newest first: time, kind, size and path
+  show   print the newest log, or the newest of KIND, or the one NAMEd (as
+         list prints it); at a terminal it opens in \$PAGER (less)
+  path   print the path of that log, for another tool
+
+  --no-pager  show prints, even at a terminal
+EOF
+}
+
+no_pager=false
+args=()
+for a in "$@"; do
+    case "$a" in
+    -h | --help)
+        usage
+        exit 0
+        ;;
+    --no-pager) no_pager=true ;;
+    -*)
+        usage >&2
+        exit 2
+        ;;
+    *) args+=("$a") ;;
+    esac
+done
+verb=list
+if ((${#args[@]} > 0)) && [[ ${args[0]} =~ ^(list|show|path)$ ]]; then
+    verb="${args[0]}"
+    args=("${args[@]:1}")
+fi
+((${#args[@]} <= 1)) || {
+    usage >&2
+    exit 2
+}
+want="${args[0]:-}"
+dir="$(log_dir)"
+LOG_RE='^([a-z]+)-([0-9]{8}T[0-9]{6})(-([0-9]+))?\.log$'
+
+# logs [KIND] — "time seq kind name" for every kept log (of KIND), newest
+# first. The time is the one in the name: when the run started.
+logs() {
+    local f name
+    for f in "$dir"/*.log; do
+        name="${f##*/}"
+        [[ -f $f && ! -L $f && $name =~ $LOG_RE ]] || continue
+        [[ -z ${1:-} || ${BASH_REMATCH[1]} == "$1" ]] || continue
+        printf '%s %04d %s %s\n' "${BASH_REMATCH[2]}" "$((10#${BASH_REMATCH[4]:-1}))" "${BASH_REMATCH[1]}" "$name"
+    done | LC_ALL=C sort -r
+}
+
+# pick — the path of the log WANT names: a log's name, a kind's newest, or
+# the newest of all.
+pick() {
+    local name
+    if [[ -z $want ]]; then
+        name="$(logs | head -n1 | cut -d' ' -f4)"
+    elif [[ $want =~ ^[a-z]+$ ]]; then
+        name="$(logs "$want" | head -n1 | cut -d' ' -f4)"
+    else
+        # A name as list prints it, or its full path in the log folder; never
+        # a file elsewhere.
+        name="${want##*/}"
+        [[ $want != */* || ${want%/*} -ef $dir ]] || die "not a haseen log: $want (see: haseen logs)"
+        [[ $name =~ $LOG_RE && -f $dir/$name && ! -L $dir/$name ]] || die "no such log: $want (see: haseen logs)"
+    fi
+    [[ -n $name ]] || die "no ${want:+$want }logs yet (they are kept in $dir)"
+    printf '%s/%s\n' "$dir" "$name"
+}
+
+case "$verb" in
+list)
+    rows="$(logs "$want")"
+    if [[ -z $rows ]]; then
+        echo "no ${want:+$want }logs yet (they are kept in $dir)"
+        exit 0
+    fi
+    while read -r stamp _ kind name; do
+        size="$(du -h -- "$dir/$name" 2>/dev/null | cut -f1)"
+        printf '%s-%s-%s %s:%s:%s  %-7s %6s  %s\n' "${stamp:0:4}" "${stamp:4:2}" "${stamp:6:2}" \
+            "${stamp:9:2}" "${stamp:11:2}" "${stamp:13:2}" "$kind" "${size:-?}" "$dir/$name"
+    done <<<"$rows"
+    ;;
+path) pick ;;
+show)
+    file="$(pick)"
+    if ! $no_pager && [[ -t 1 ]]; then
+        read -r -a pager <<<"${PAGER:-less}"
+        if ((${#pager[@]} > 0)) && have "${pager[0]}"; then
+            exec "${pager[@]}" -- "$file"
+        fi
+    fi
+    cat -- "$file"
+    ;;
+esac

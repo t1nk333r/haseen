@@ -176,6 +176,34 @@ layer_run_function() {
     )
 }
 
+# _layer_distro_gate NAME — inside a layer subshell: die unless the layer
+# supports this distro.
+_layer_distro_gate() {
+    local d
+    for d in "${LAYER_DISTROS[@]}"; do
+        [[ $d == "$HASEEN_DISTRO" ]] && return 0
+    done
+    die "layer $1 does not support distro '$HASEEN_DISTRO' (supports: ${LAYER_DISTROS[*]})"
+}
+
+# layer_run_precheck NAME [ARGS...] — the distro gate and the layer's precheck
+# alone, changing nothing: 0 when layer_run_apply would get past them,
+# LAYER_SKIPPED when the layer steps aside, any other status when it refuses
+# (its arguments, this machine). `haseen layer apply` asks this before its log
+# starts, so a refusal keeps no log (plan 297); layer_run_apply checks again.
+layer_run_precheck() {
+    local name="$1"
+    shift
+    (
+        set -e
+        _layer_env "$name"
+        _layer_distro_gate "$name"
+        if declare -F layer_precheck >/dev/null; then
+            layer_precheck "$@"
+        fi
+    )
+}
+
 # layer_run_apply NAME [ARGS...] — distro gate, packages, layer_apply, marker.
 layer_run_apply() {
     local name="$1"
@@ -185,11 +213,7 @@ layer_run_apply() {
         # (an `||` would make bash ignore it in here for good): on again.
         set -e
         _layer_env "$name"
-        local d ok=false
-        for d in "${LAYER_DISTROS[@]}"; do
-            [[ $d == "$HASEEN_DISTRO" ]] && ok=true
-        done
-        $ok || die "layer $name does not support distro '$HASEEN_DISTRO' (supports: ${LAYER_DISTROS[*]})"
+        _layer_distro_gate "$name"
         info "layer $name: $LAYER_SUMMARY"
         if declare -F layer_precheck >/dev/null; then
             layer_precheck "$@"

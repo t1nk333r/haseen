@@ -7,6 +7,8 @@ source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/lay
 
 usage() { echo "Usage: haseen layer remove <layer> [--dry-run] [--yes] [-- ARGS]"; }
 
+# The command line as given, for the log's header (plan 297).
+argv=("$@")
 name=""
 layer_args=()
 while (($# > 0)); do
@@ -32,4 +34,7 @@ for other in $(layer_names); do
     fi
 done
 confirm "Remove layer $name?" || exit 1
+# The run keeps a log from here (plan 297): a refused or declined removal is
+# no run and keeps none.
+start_logging layer "${argv[@]}"
 layer_run_remove "$name" "${layer_args[@]}"

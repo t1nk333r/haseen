@@ -545,11 +545,145 @@ sudo_keep_warm_stop() {
     HASEEN_SUDO_WARM_PID=""
 }
 
+# --- run logs (plan 297) ---------------------------------------------------------
+#
+# start_logging KIND [ARGS...] — keep this run's output in a file of its own as
+# well as on the terminal: $HASEEN_USER_STATE/logs/KIND-YYYYmmddTHHMMSS.log
+# (local time; a second run in the same second gets -2), mode 0600 in a 0700
+# directory, the newest HASEEN_LOG_KEEP of each KIND kept, and
+# logs/latest-KIND.log pointing at it. KIND is one lowercase word (update,
+# install, layer); ARGS, the command's own, go into the file's header. The
+# terminal gets the output as it was; the file gets it through log_redact.
+#
+# A command that another one started while it logs (install.sh under `haseen
+# update haseen`, the layers under install.sh) writes into that log: its output
+# already reaches the tee. The process that opened the log ends it, also after
+# an exec, which keeps the PID (`haseen update`'s second stage): on a failure
+# it names the file, then it lets the tee finish, so the floating terminal's
+# "[failed]" line comes last. It sets the EXIT trap; a caller that needs one of
+# its own must chain _log_end.
+#
+# A dry run keeps no log and prints one note for the whole run. A log that
+# cannot be opened is a warning: logging never stops the command.
+HASEEN_LOG_KEEP=20
+
+log_dir() { printf '%s/logs\n' "$HASEEN_USER_STATE"; }
+
+# log_redact — stdin to stdout, line by line and unbuffered, with what looks
+# like a credential masked: a URL's user:password@, Authorization headers and
+# bearer tokens, NAME_TOKEN=/password=/secret=/api_key= values, "token":
+# fields, --password/--token/--*-key flag values, and the shapes of GitHub,
+# GitLab, Slack and sk- API keys. Nothing haseen prints should carry one;
+# this is for the output of the tools it runs.
+log_redact() {
+    LC_ALL=C sed -u -E \
+        -e 's#([A-Za-z][A-Za-z0-9+.-]*://)[^/@[:space:]]+@#\1***@#g' \
+        -e 's/(^|[^A-Za-z0-9_-])(["'"'"']?(authorization|proxy-authorization|token|password|passwd|secret|api[_-]?key|access[_-]?key|private[_-]?key)["'"'"']?[[:space:]]*:[[:space:]]*)[^[:space:]].*$/\1\2***/Ig' \
+        -e 's/(^|[^A-Za-z0-9_])([A-Za-z0-9_]*(token|password|passwd|secret|api_?key|access_?key)=)[^[:space:]&]+/\1\2***/Ig' \
+        -e 's/(^|[^A-Za-z0-9_])(bearer|basic)[[:space:]]+[A-Za-z0-9._~+\/=-]{8,}/\1\2 ***/Ig' \
+        -e 's/(--[A-Za-z0-9-]*(token|password|passwd|secret|key))([= ])[^-[:space:]][^[:space:]]*/\1\3***/Ig' \
+        -e 's/(gh[pousr]_|github_pat_|glpat-|xox[abprs]-|sk-)[A-Za-z0-9_-]{16,}/\1***/g'
+}
+
 start_logging() {
-    local log="$1"
-    mkdir -p "$(dirname "$log")"
-    exec > >(tee -a "$log") 2>&1
-    info "log: $log"
+    local kind="$1" dir file stamp n=1 head
+    shift
+    [[ $kind =~ ^[a-z]+$ ]] || die "start_logging: not a log kind: '$kind'"
+    dir="$(log_dir)"
+    if $DRY_RUN; then
+        if [[ -z ${HASEEN_LOG_NOTED:-} && -z ${HASEEN_LOG_FILE:-} ]]; then
+            # Not a DRYRUN: line, which stands for a step a run would take.
+            info "dry run: no log is kept (a real run logs to $dir/$kind-<time>.log)"
+            export HASEEN_LOG_NOTED=1
+        fi
+        return 0
+    fi
+    if [[ -n ${HASEEN_LOG_FILE:-} && -f $HASEEN_LOG_FILE ]]; then
+        # Its output goes to that log already. The opener, after an exec,
+        # takes back the trap the exec dropped.
+        if [[ ${HASEEN_LOG_OWNER:-} == "$$" ]]; then
+            trap '_log_end $?' EXIT
+        fi
+        return 0
+    fi
+    if [[ -L $dir ]] || ! (umask 077 && mkdir -p -- "$dir") 2>/dev/null || ! chmod 700 -- "$dir" 2>/dev/null; then
+        warn "this run keeps no log: $dir cannot be used"
+        return 0
+    fi
+    stamp="$(date +%Y%m%dT%H%M%S)"
+    file="$dir/$kind-$stamp.log"
+    # noclobber makes the create exclusive: an existing name, or a link left
+    # in its place, is never written through.
+    while ! (set -o noclobber && umask 077 && : >"$file") 2>/dev/null; do
+        if ((++n > 50)); then
+            warn "this run keeps no log: $dir/$kind-$stamp.log is taken"
+            return 0
+        fi
+        file="$dir/$kind-$stamp-$n.log"
+    done
+    chmod 600 -- "$file"
+    head="${0##*/}"
+    (($# == 0)) || head+="$(printf ' %q' "$@")"
+    {
+        printf '# haseen %s log, started %s\n' "$kind" "$(date -Iseconds)"
+        printf '# haseen %s from %s\n' "$(cat "$HASEEN_PATH/VERSION" 2>/dev/null || echo unknown)" "$HASEEN_PATH"
+        printf '# command: %s\n' "$head"
+    } | log_redact >>"$file"
+    _log_prune "$dir" "$kind" "${file##*/}"
+    ln -sfn -- "${file##*/}" "$dir/latest-$kind.log" 2>/dev/null ||
+        warn "logs/latest-$kind.log could not be pointed at this run's log"
+    # Decided before the redirect, for output that only suits a terminal (the
+    # update's logo): from here stdout is the tee's pipe.
+    if [[ -t 1 ]]; then
+        export HASEEN_LOG_TERMINAL=1
+    fi
+    export HASEEN_LOG_FILE="$file" HASEEN_LOG_KIND="$kind" HASEEN_LOG_OWNER=$$
+    exec > >(tee >(log_redact >>"$file")) 2>&1
+    HASEEN_LOG_TEE=$!
+    export HASEEN_LOG_TEE
+    trap '_log_end $?' EXIT
+    info "log: $file"
+}
+
+# stdout_is_terminal — stdout is a terminal, or the tee of a run log that
+# writes to one.
+stdout_is_terminal() { [[ -t 1 || ${HASEEN_LOG_TERMINAL:-} == 1 ]]; }
+
+# _log_prune DIR KIND KEEP — remove all but the newest HASEEN_LOG_KEEP logs of
+# KIND, by the time in their names (a sequence suffix after it). KEEP, this
+# run's own, always stays: with a clock behind the logs kept, it would sort
+# oldest.
+_log_prune() {
+    local dir="$1" kind="$2" own="$3" f name seq runs=() drop
+    for f in "$dir/$kind"-*.log; do
+        name="${f##*/}"
+        [[ $name != "$own" ]] || continue
+        [[ -f $f && ! -L $f && $name =~ ^$kind-([0-9]{8}T[0-9]{6})(-([0-9]+))?\.log$ ]] || continue
+        seq="${BASH_REMATCH[3]:-1}"
+        runs+=("$(printf '%s %04d %s' "${BASH_REMATCH[1]}" "$((10#$seq))" "$name")")
+    done
+    ((${#runs[@]} >= HASEEN_LOG_KEEP)) || return 0
+    while read -r _ _ drop; do
+        rm -f -- "${dir:?}/$drop"
+    done < <(printf '%s\n' "${runs[@]}" | LC_ALL=C sort | head -n "$((${#runs[@]} - HASEEN_LOG_KEEP + 1))")
+}
+
+# _log_end STATUS — the EXIT trap of the process that opened the log.
+_log_end() {
+    local rc="$1" pid=${HASEEN_LOG_TEE:-} i
+    trap - EXIT
+    if ((rc != 0 && rc != 130)); then
+        printf 'Error: haseen %s failed (exit %s). Its log: %s\n' "${HASEEN_LOG_KIND:-run}" "$rc" "$HASEEN_LOG_FILE" >&2
+        printf '       Read it with: haseen logs show %s\n' "${HASEEN_LOG_KIND:-}" >&2
+    fi
+    # The tee ends once nothing writes to its pipe; wait for it (2 s at most:
+    # a child that kept the pipe open must not hold the exit).
+    exec >&- 2>&-
+    [[ $pid =~ ^[0-9]+$ ]] || return 0
+    for ((i = 0; i < 40; i++)); do
+        kill -0 "$pid" 2>/dev/null || break
+        sleep 0.05
+    done
 }
 
 # parse_common_flags "$@" — consumes --dry-run/--yes/-h and leaves the rest in
