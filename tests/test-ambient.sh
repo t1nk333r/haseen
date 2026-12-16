@@ -501,7 +501,7 @@ if [[ ! -x $QS_BIN ]]; then
     echo "  skip: Quickshell not installed; screensaver focus and notification card not exercised" >&2
 else
     sandbox ambient-engine
-    XDG_RUNTIME_DIR="$SANDBOX/run"
+    XDG_RUNTIME_DIR="$SANDBOX_RUN"
     mkdir -p "$XDG_RUNTIME_DIR"
     chmod 700 "$XDG_RUNTIME_DIR"
     export XDG_RUNTIME_DIR

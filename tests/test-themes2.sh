@@ -31,7 +31,7 @@ themes2_sandbox() {
     stub pkill 'echo "STUB-CALLED: pkill $*" >&2; exit 97'
     stub gsettings 'echo "STUB-CALLED: gsettings $*" >&2; exit 97'
     unset HYPRLAND_INSTANCE_SIGNATURE DBUS_SESSION_BUS_ADDRESS HASEEN_THEME_HEADLESS HASEEN_THEME_MIRROR HASEEN_USER_CACHE
-    export HASEEN_THEME_FETCH=0 XDG_RUNTIME_DIR="$SANDBOX/run"
+    export HASEEN_THEME_FETCH=0 XDG_RUNTIME_DIR="$SANDBOX_RUN"
     mkdir -p "$XDG_RUNTIME_DIR"
     CUR="$HOME/.local/state/haseen/current"
     CACHE="$HOME/.cache/haseen/themes"

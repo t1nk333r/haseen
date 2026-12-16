@@ -361,7 +361,7 @@ QML
         : >"$MODES"
         local run=${2:-} mask
         if [[ -z $run ]]; then
-            run="$(mktemp -d "$SANDBOX/run.XXXXXX")"
+            run="$(mktemp -d "$SANDBOX_RUN/r.XXXXXX")"
             chmod 700 "$run"
         fi
         mask="$(umask)"
@@ -461,7 +461,7 @@ gamma" "$(state 0 '"\(.preview.entry)|\(.preview.head)"')"
     # small image; its row and the pane would both decode it.
     elsewhere="$SANDBOX/elsewhere"
     mkdir -m 700 "$elsewhere"
-    run="$(mktemp -d "$SANDBOX/run.XXXXXX")"
+    run="$(mktemp -d "$SANDBOX_RUN/r.XXXXXX")"
     chmod 700 "$run"
     ln -s "$elsewhere" "$run/haseen-clipboard"
     clip_run '["wait","select:2"]' "$run"
@@ -470,14 +470,14 @@ gamma" "$(state 0 '"\(.preview.entry)|\(.preview.head)"')"
     assert_contains "cache: the pane says why" "$(state 1 .preview.notice)" "not a private directory"
     assert_eq "cache: the planted link is left alone" "$elsewhere" "$(readlink "$run/haseen-clipboard")"
 
-    run="$(mktemp -d "$SANDBOX/run.XXXXXX")"
+    run="$(mktemp -d "$SANDBOX_RUN/r.XXXXXX")"
     chmod 700 "$run"
     mkdir -m 755 "$run/haseen-clipboard"
     clip_run '["wait","select:2"]' "$run"
     assert_eq "cache: an existing cache dir open to others is refused" "decode 3" "$(decodes)"
     assert_eq "cache: its mode and contents are not touched" "755|" "$(stat -c %a "$run/haseen-clipboard")|$(ls -A "$run/haseen-clipboard")"
 
-    run="$(mktemp -d "$SANDBOX/run.XXXXXX")"
+    run="$(mktemp -d "$SANDBOX_RUN/r.XXXXXX")"
     chmod 755 "$run"
     clip_run '["wait","select:2"]' "$run"
     assert_eq "cache: a runtime dir open to others is refused" "decode 3" "$(decodes)"

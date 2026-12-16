@@ -24,7 +24,7 @@ nvim_sandbox() {
     sandbox "$1"
     stub pgrep 'exit 1'
     unset HYPRLAND_INSTANCE_SIGNATURE DBUS_SESSION_BUS_ADDRESS
-    export HASEEN_THEME_FETCH=0 XDG_RUNTIME_DIR="$SANDBOX/run" HASEEN_SYSROOT="$SANDBOX/root"
+    export HASEEN_THEME_FETCH=0 XDG_RUNTIME_DIR="$SANDBOX_RUN" HASEEN_SYSROOT="$SANDBOX/root"
     mkdir -p "$HASEEN_SYSROOT"
     NV="$XDG_CONFIG_HOME/nvim"
     P="$NV/lua/plugins"

@@ -80,7 +80,7 @@ fi
 # The shell side is stubbed: qs answers the IPC call the way Panel.qml does,
 # writing the choice and then one line to the caller's FIFO.
 sandbox menu-select
-export XDG_RUNTIME_DIR="$SANDBOX/run"
+export XDG_RUNTIME_DIR="$SANDBOX_RUN"
 mkdir -p "$XDG_RUNTIME_DIR"
 answer() {
     stub qs 'req="$7"

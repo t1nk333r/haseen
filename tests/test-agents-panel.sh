@@ -604,7 +604,7 @@ ShellRoot {
     }
 }
 QML
-    run="$(mktemp -d "$SANDBOX/run.XXXXXX")"
+    run="$(mktemp -d "$SANDBOX_RUN/r.XXXXXX")"
     chmod 700 "$run"
     setsid env XDG_RUNTIME_DIR="$run" HASEEN_SYSROOT="$root" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' \
         QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
@@ -700,7 +700,7 @@ ShellRoot {
     }
 }
 QML
-    run="$(mktemp -d "$SANDBOX/run.XXXXXX")"
+    run="$(mktemp -d "$SANDBOX_RUN/r.XXXXXX")"
     chmod 700 "$run"
     setsid env XDG_RUNTIME_DIR="$run" HASEEN_SYSROOT="$SANDBOX/sysroot" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' \
         QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
@@ -837,7 +837,7 @@ ShellRoot {
     }
 }
 QML
-    run="$(mktemp -d "$SANDBOX/run.XXXXXX")"
+    run="$(mktemp -d "$SANDBOX_RUN/r.XXXXXX")"
     chmod 700 "$run"
     setsid env XDG_RUNTIME_DIR="$run" HASEEN_SYSROOT="$root" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' \
         QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
@@ -970,7 +970,7 @@ ShellRoot {
     }
 }
 QML
-    run="$(mktemp -d "$SANDBOX/run.XXXXXX")"
+    run="$(mktemp -d "$SANDBOX_RUN/r.XXXXXX")"
     chmod 700 "$run"
     setsid env XDG_RUNTIME_DIR="$run" HASEEN_SYSROOT="$root" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' \
         QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \

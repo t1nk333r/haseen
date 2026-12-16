@@ -48,12 +48,20 @@ failed=0
 # fresh capture, unlinked once read: a straggler of one file keeps writing
 # into its own, never into the next file's results.
 result_file=""
-trap 'rm -f -- "$result_file"' EXIT
+# Each file's sandboxes keep their runtime dirs, where sockets live, in a
+# short directory of its own under /tmp, not under the checkout: a socket's
+# path may be at most 107 bytes (sun_path), and a deep worktree pushed qs's
+# IPC socket under tests/.out past it (plan 295). /tmp and not TMPDIR, which
+# may be a long disk-backed path. Removed once the file is done.
+short_dir=""
+trap 'rm -f -- "$result_file"; [[ -z $short_dir ]] || rm -rf -- "$short_dir"' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 for f in "${files[@]}"; do
     printf '%s\n' "${f##*/}"
     result_file="$(mktemp)"
+    short_dir="$(mktemp -d /tmp/h.XXXXXX)"
+    export HASEEN_TEST_SHORT="$short_dir"
     set +e
     (
         set -Eeuo pipefail
@@ -70,6 +78,8 @@ for f in "${files[@]}"; do
     result="$(<"$result_file")"
     rm -f -- "$result_file"
     result_file=""
+    rm -rf -- "$short_dir"
+    short_dir=""
     set -e
     printf '%s\n' "$result" | grep -v '^RESULT ' || true
     line="$(printf '%s\n' "$result" | grep '^RESULT ' || true)"

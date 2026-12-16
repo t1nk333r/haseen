@@ -54,8 +54,8 @@ SH
 chmod +x "$SANDBOX/fake-chat"
 wrapper="$(sed -n "s/.*\"bash\", \"-c\", '\(.*\)', \"haseen-ai-chat\".*/\1/p" "$AI_PLUGIN/Panel.qml")"
 assert_contains "wrapper extracted" "$wrapper" "mktemp"
-mkdir -p "$SANDBOX/run"
-capture env XDG_RUNTIME_DIR="$SANDBOX/run" bash -c "$wrapper" haseen-ai-chat "$SANDBOX/fake-chat" ai chat <<<'[{"role":"user","content":"hi"}]'
+mkdir -p "$SANDBOX_RUN"
+capture env XDG_RUNTIME_DIR="$SANDBOX_RUN" bash -c "$wrapper" haseen-ai-chat "$SANDBOX/fake-chat" ai chat <<<'[{"role":"user","content":"hi"}]'
 assert_contains "wrapper passes --messages-file /dev/fd/3" "$OUTPUT" "args:ai chat --messages-file /dev/fd/3"
 assert_contains "history readable on fd 3" "$OUTPUT" 'history:[{"role":"user","content":"hi"}]'
 assert_contains "temp file unlinked before chat runs" "$OUTPUT" "tmp-left:0"
@@ -207,7 +207,7 @@ ShellRoot {
     }
 }
 QML
-    run="$(mktemp -d "$SANDBOX/run.XXXXXX")"
+    run="$(mktemp -d "$SANDBOX_RUN/r.XXXXXX")"
     chmod 700 "$run"
     setsid env XDG_RUNTIME_DIR="$run" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' \
         QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \

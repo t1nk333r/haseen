@@ -68,7 +68,7 @@ capture "$DAEMON" --help
 assert_contains "the built daemon answers --help" "$OUTPUT" "usage: wootingd [doctor]"
 
 # --- lifecycle (ported from the original tests/daemon.test.sh) --------------------
-DSOCK="$SANDBOX/run/d.sock"
+DSOCK="$SANDBOX_RUN/d.sock"
 mkdir -p "$SANDBOX/sys" "$SANDBOX/dev" "$SANDBOX/state"
 daemon_env=(WOOTINGD_SOCKET="$DSOCK" WOOTING_SYSFS_HIDRAW="$SANDBOX/sys" WOOTING_DEV_DIR="$SANDBOX/dev" XDG_STATE_HOME="$SANDBOX/state")
 wait_for() {

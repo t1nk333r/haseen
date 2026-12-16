@@ -263,7 +263,7 @@ assert_eq "the listener grabs nothing (no EVIOCGRAB)" "0" "$(grep -c 'EVIOCGRAB\
 
 # --- haseen capture audiorecord ---------------------------------------------------
 sandbox capture-audiorecord
-export XDG_RUNTIME_DIR="$SANDBOX/run" HASEEN_INLINE=1
+export XDG_RUNTIME_DIR="$SANDBOX_RUN" HASEEN_INLINE=1
 mkdir -p "$XDG_RUNTIME_DIR"
 CALLS="$SANDBOX/calls"
 : >"$CALLS"
@@ -367,7 +367,7 @@ if [[ ! -x $QS_BIN ]] || ! command -v dbus-run-session >/dev/null; then
     return 0
 fi
 sandbox capture-engine
-export XDG_RUNTIME_DIR="$SANDBOX/run"
+export XDG_RUNTIME_DIR="$SANDBOX_RUN"
 mkdir -p "$XDG_RUNTIME_DIR" "$XDG_CONFIG_HOME/haseen"
 FLAGS="$HOME/.local/state/haseen/flags"
 mkdir -p "$FLAGS"

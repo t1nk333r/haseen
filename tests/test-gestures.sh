@@ -247,13 +247,13 @@ assert_eq "Model.js OMARCHY_46 matches lib/gestures.sh" \
 
 # --- the generated Lua is valid Hyprland config ------------------------------
 if command -v Hyprland >/dev/null; then
-    mkdir -p "$SANDBOX/verify" "$SANDBOX/run"
-    chmod 700 "$SANDBOX/run"
+    mkdir -p "$SANDBOX/verify" "$SANDBOX_RUN"
+    chmod 700 "$SANDBOX_RUN"
     for name in default changed omarchy; do
         lua_var="${name}_lua"
         printf '%s\n' "${!lua_var}" >"$SANDBOX/verify/$name.lua"
         printf 'dofile("%s")\n' "$SANDBOX/verify/$name.lua" >"$SANDBOX/verify/$name-main.lua"
-        capture env XDG_RUNTIME_DIR="$SANDBOX/run" timeout 30 Hyprland --verify-config -c "$SANDBOX/verify/$name-main.lua"
+        capture env XDG_RUNTIME_DIR="$SANDBOX_RUN" timeout 30 Hyprland --verify-config -c "$SANDBOX/verify/$name-main.lua"
         assert_contains "Hyprland accepts the $name mapping" "$OUTPUT" "config ok"
     done
 else
@@ -461,8 +461,8 @@ done
 if [[ -x $QS_BIN ]]; then
     sandbox gestures-qml
     harness="$SANDBOX/shell"
-    mkdir -p "$harness" "$SANDBOX/run"
-    chmod 700 "$SANDBOX/run"
+    mkdir -p "$harness" "$SANDBOX_RUN"
+    chmod 700 "$SANDBOX_RUN"
     # The widget opens its panel through `qs ipc`: record the call.
     stub qs "echo \"\$*\" >>\"$SANDBOX/qs.log\""
     stub notify-send "echo \"\$*\" >>\"$SANDBOX/notify.log\""
@@ -561,7 +561,7 @@ ShellRoot {
     }
 }
 QML
-    capture env SANDBOX="$SANDBOX" XDG_RUNTIME_DIR="$SANDBOX/run" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
+    capture env SANDBOX="$SANDBOX" XDG_RUNTIME_DIR="$SANDBOX_RUN" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
         timeout 40 dbus-run-session --config-file="$REPO/tools/smoke-session.conf" -- "$QS_BIN" -p "$harness"
     result="$(sed -n 's/^.*RESULT //p' <<<"$OUTPUT" | tail -n 1)"
     [[ -n $result ]] || result='{"error":"no result"}'
@@ -587,8 +587,8 @@ QML
     # rows take theirs. A real click through QtTest's TestEvent.
     sandbox gestures-switch
     harness="$SANDBOX/shell"
-    mkdir -p "$harness" "$SANDBOX/run"
-    chmod 700 "$SANDBOX/run"
+    mkdir -p "$harness" "$SANDBOX_RUN"
+    chmod 700 "$SANDBOX_RUN"
     for module in Haseen Compat Ui Commons plugins; do
         ln -s "$HASEEN_PATH/shell/$module" "$harness/$module"
     done
@@ -635,7 +635,7 @@ ShellRoot {
     }
 }
 QML
-    capture env XDG_RUNTIME_DIR="$SANDBOX/run" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
+    capture env XDG_RUNTIME_DIR="$SANDBOX_RUN" QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
         timeout 40 dbus-run-session --config-file="$REPO/tools/smoke-session.conf" -- "$QS_BIN" -p "$harness"
     result="$(sed -n 's/^.*RESULT //p' <<<"$OUTPUT" | tail -n 1)"
     [[ -n $result ]] || result='{"error":"no result"}'

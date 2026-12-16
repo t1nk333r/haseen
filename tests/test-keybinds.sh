@@ -857,8 +857,8 @@ if [[ ! -x $QS_BIN ]]; then
     return 0
 fi
 sandbox keybinds-sheet
-mkdir -p "$SANDBOX/run" "$XDG_CONFIG_HOME/haseen"
-chmod 700 "$SANDBOX/run"
+mkdir -p "$SANDBOX_RUN" "$XDG_CONFIG_HOME/haseen"
+chmod 700 "$SANDBOX_RUN"
 printf '#!/bin/sh\necho "Hyprland is not answering (hyprctl binds)" >&2\nexit 1\n' >"$SANDBOX/fake-haseen"
 chmod +x "$SANDBOX/fake-haseen"
 harness="$SANDBOX/shell"
@@ -935,7 +935,7 @@ ShellRoot {
     }
 }
 QML
-setsid env HOME="$HOME" HASEEN_PATH="$REPO/share/haseen" FAKE_HASEEN="$SANDBOX/fake-haseen" XDG_RUNTIME_DIR="$SANDBOX/run" \
+setsid env HOME="$HOME" HASEEN_PATH="$REPO/share/haseen" FAKE_HASEEN="$SANDBOX/fake-haseen" XDG_RUNTIME_DIR="$SANDBOX_RUN" \
     QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
     timeout -k 5 60 "$QS_BIN" -p "$harness" >"$SANDBOX/sheet.out" 2>&1 &
 group=$!
@@ -971,8 +971,8 @@ assert_eq "the sheet loads without a warning" "" "$(grep -E 'qml.*(TypeError|Ref
 # CLI is the fixture and two hooks hand the window and the Escape shortcut to
 # the probe. Everything else is the shipped file.
 sandbox keybinds-card
-mkdir -p "$SANDBOX/run" "$SANDBOX/shell/sheet"
-chmod 700 "$SANDBOX/run"
+mkdir -p "$SANDBOX_RUN" "$SANDBOX/shell/sheet"
+chmod 700 "$SANDBOX_RUN"
 harness="$SANDBOX/shell"
 for entry in "$REPO"/share/haseen/shell/*; do
     [[ $(basename "$entry") == shell.qml ]] || ln -s "$entry" "$harness/$(basename "$entry")"
@@ -1067,7 +1067,7 @@ ShellRoot {
     }
 }
 QML
-setsid env HOME="$HOME" HASEEN_PATH="$REPO/share/haseen" FAKE_HASEEN="$SANDBOX/fake-haseen" XDG_RUNTIME_DIR="$SANDBOX/run" \
+setsid env HOME="$HOME" HASEEN_PATH="$REPO/share/haseen" FAKE_HASEEN="$SANDBOX/fake-haseen" XDG_RUNTIME_DIR="$SANDBOX_RUN" \
     QT_QPA_PLATFORM=offscreen QT_QPA_PLATFORMTHEME='' QT_QUICK_BACKEND=software QT_NO_XDG_DESKTOP_PORTAL=1 \
     timeout -k 5 60 "$QS_BIN" -p "$harness" >"$SANDBOX/card.out" 2>&1 &
 group=$!

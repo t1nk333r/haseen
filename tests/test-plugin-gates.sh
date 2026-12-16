@@ -137,7 +137,7 @@ if [[ ! -x $QS_BIN ]]; then
 else
     sandbox plugin-gates-shell
     fixtures
-    XDG_RUNTIME_DIR="$SANDBOX/run"
+    XDG_RUNTIME_DIR="$SANDBOX_RUN"
     mkdir -p "$XDG_RUNTIME_DIR"
     chmod 700 "$XDG_RUNTIME_DIR"
     export XDG_RUNTIME_DIR

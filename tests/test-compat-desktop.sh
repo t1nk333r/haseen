@@ -13,7 +13,7 @@
 
 # --- ydotool shim: keys reach Hyprland's send_key_state, never uinput -------
 sandbox compat-desktop-ydotool
-XDG_RUNTIME_DIR="$SANDBOX/run"
+XDG_RUNTIME_DIR="$SANDBOX_RUN"
 mkdir -p "$XDG_RUNTIME_DIR"
 export XDG_RUNTIME_DIR HYPRLAND_INSTANCE_SIGNATURE=fixture-sig
 log="$SANDBOX/hyprctl.log"
@@ -112,7 +112,7 @@ if [[ ! -x $QS_BIN ]]; then
     echo "  skip: Quickshell not installed; DMS desktop scenario not run" >&2
 else
     sandbox compat-desktop
-    XDG_RUNTIME_DIR="$SANDBOX/run"
+    XDG_RUNTIME_DIR="$SANDBOX_RUN"
     mkdir -p "$XDG_RUNTIME_DIR"
     chmod 700 "$XDG_RUNTIME_DIR"
     export XDG_RUNTIME_DIR

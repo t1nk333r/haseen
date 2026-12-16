@@ -5,7 +5,8 @@
 # Every test runs hermetically:
 #   - HASEEN_SYSROOT points at a fixture tree (tests/fixtures/<name>), so no
 #     probe reads the live machine;
-#   - HOME and XDG_* point into a scratch dir under tests/.out;
+#   - HOME and XDG_* point into a scratch dir under tests/.out, except
+#     XDG_RUNTIME_DIR, which is short and under /tmp for its sockets;
 #   - PATH starts with a stub dir where every state-changing binary (sudo,
 #     pacman, sbctl, systemctl, …) prints STUB-CALLED and exits 97. Dry-run
 #     purity = the output of a --dry-run never contains STUB-CALLED.
@@ -30,7 +31,7 @@ STUBBED_CMDS=(sudo pkexec pacman paru yay makepkg sbctl systemctl limine
     quickshell dms flatpak curl wget git pkill gsettings secret-tool
     notify-send xdg-open systemd-run uwsm-app brightnessctl ddcutil tailscale)
 
-# sandbox NAME — fresh scratch HOME + stub PATH; sets SANDBOX.
+# sandbox NAME — fresh scratch HOME + stub PATH; sets SANDBOX and SANDBOX_RUN.
 sandbox() {
     SANDBOX="$OUT/$1"
     rm -rf "$SANDBOX"
@@ -53,13 +54,38 @@ sandbox() {
     # daemon. A dead bus address and no compositor sockets make any leak fail
     # inside the test instead.
     export DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent
-    export XDG_RUNTIME_DIR="$SANDBOX/run"
-    mkdir "$XDG_RUNTIME_DIR" && chmod 0700 "$XDG_RUNTIME_DIR"
+    # The runtime dir holds sockets (qs's IPC socket, a fake daemon's), and a
+    # socket's path may be at most 107 bytes: under a worktree's tests/.out,
+    # qs's run/quickshell/by-id/<id>/ipc.sock was 140 and qs could not start
+    # its IPC server (plan 295). tests/run.sh gives each file a short
+    # directory under /tmp (HASEEN_TEST_SHORT) and removes it afterward;
+    # SANDBOX_RUN is this sandbox's, and $SANDBOX/run links to it so files a
+    # test leaves there are still found under the sandbox. A test that names
+    # the runtime dir for a socket uses $SANDBOX_RUN, not $SANDBOX/run.
+    if [[ -n ${HASEEN_TEST_SHORT:-} && -d $HASEEN_TEST_SHORT ]]; then
+        SANDBOX_RUN="$HASEEN_TEST_SHORT/$1"
+        rm -rf "$SANDBOX_RUN"
+        mkdir -m 0700 "$SANDBOX_RUN"
+        ln -s "$SANDBOX_RUN" "$SANDBOX/run"
+    else
+        SANDBOX_RUN="$SANDBOX/run"
+        mkdir "$SANDBOX_RUN" && chmod 0700 "$SANDBOX_RUN"
+    fi
+    export XDG_RUNTIME_DIR="$SANDBOX_RUN"
     # A sandbox has no uwsm session; launch scenarios opt into one explicitly.
     unset WAYLAND_DISPLAY DISPLAY HYPRLAND_INSTANCE_SIGNATURE SWAYSOCK NIRI_SOCKET \
         UWSM_FINALIZE_VARNAMES UWSM_WAIT_VARNAMES
     # The session's platform theme (gtk3) needs a display and aborts without one.
     unset QT_QPA_PLATFORMTHEME
+    # The session's Qt platform and scene graph, as CI's runner has them
+    # (.github/workflows/ci.yml runs the suite with QT_QPA_PLATFORM=offscreen
+    # and no backend). A session that exports QT_QUICK_BACKEND=rhi made every
+    # bare qml/qmltestrunner window ask the offscreen platform for an OpenGL
+    # context, which it could not create: the three VAPT QML suites aborted
+    # with 19 failures that CI never saw (plan 295). A harness that wants a
+    # backend (QT_QUICK_BACKEND=software) still sets it itself.
+    export QT_QPA_PLATFORM=offscreen
+    unset QT_QUICK_BACKEND QSG_RHI_BACKEND QSG_RENDER_LOOP
     # Coding agents' credentials and config homes: a command under test (the
     # agent usage collectors, plan 093) must never reach the live account's.
     unset CLAUDE_CONFIG_DIR CODEX_HOME HERMES_HOME T3CODE_HOME

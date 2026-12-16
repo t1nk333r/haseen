@@ -295,13 +295,13 @@ else
     assert_contains "analog --follow starts with the analog event" "$WOUT" '"event":"analog"'
     assert_contains "analog --follow carries the keys" "$WOUT" '"code":26'
     assert_not_contains "no socat signal chatter" "$(cat "$SANDBOX/follow.err")" "exiting on signal"
-    python3 -I -c "import socket,sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])" "$SANDBOX/dead.sock"
+    python3 -I -c "import socket,sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])" "$SANDBOX_RUN/dead.sock"
     set +e
-    WOUT=$(WOOTINGD_SOCKET="$SANDBOX/dead.sock" haseen wooting analog --follow 2>&1)
+    WOUT=$(WOOTINGD_SOCKET="$SANDBOX_RUN/dead.sock" haseen wooting analog --follow 2>&1)
     STATUS=$?
     set -e
     assert_status "a dead socket is exit 3" 3 "$STATUS"
-    assert_contains "a dead socket is named" "$WOUT" "wooting: wootingd is not answering on $SANDBOX/dead.sock"
+    assert_contains "a dead socket is named" "$WOUT" "wooting: wootingd is not answering on $SANDBOX_RUN/dead.sock"
 
     fake_start cli6 --fn-map '{"3,3":73,"4,2":77,"2,4":1024}'
     wrun fn
