@@ -100,7 +100,7 @@
   "trigger.context.focus": {"icon":"󰣉","label":"Focus","checked":"[[ \"$(haseen context status)\" == focus ]]","action":"haseen context focus"},
   "trigger.context.game": {"icon":"󰊗","label":"Game","checked":"[[ \"$(haseen context status)\" == game ]]","action":"haseen context game"},
   "trigger.context.present": {"icon":"󰐨","label":"Present","checked":"[[ \"$(haseen context status)\" == present ]]","action":"haseen context present"},
-  "trigger.context.auto-game": {"icon":"󰺷","label":"Game for Fullscreen Steam Games","checked":"[[ \"$(haseen context auto-game)\" != off ]]","action":"haseen context auto-game toggle"},
+  "trigger.context.auto-game": {"icon":"󰺷","label":"Game While a Game Runs","checked":"[[ \"$(haseen context auto-game)\" != off ]]","action":"haseen context auto-game toggle"},
   "trigger.hardware": {"icon":"","label":"Hardware","aliases":["hardware","hw"]},
   "trigger.hardware.laptop-display": {"icon":"󰛧","label":"Laptop Display","when":"compgen -G '/sys/class/drm/card*-eDP-*'","action":"haseen hardware laptop-display"},
   "trigger.hardware.mirror-display": {"icon":"󰍹","label":"Mirror Display","when":"compgen -G '/sys/class/drm/card*-eDP-*'","action":"haseen hardware mirror-display"},

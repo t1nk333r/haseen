@@ -172,9 +172,10 @@ function flagOf(id) {
     return SPECS[id] ? SPECS[id].flag : "";
 }
 
-// The game context's watcher (Service.qml, plan 062). settings.gameClasses
-// lists JavaScript regular expressions, each matched against the whole window
-// class; one that does not compile is dropped. Empty = the watcher is off.
+// The game context's watcher (Service.qml, plans 062 and 298).
+// settings.gameClasses lists JavaScript regular expressions, each matched
+// against the whole window class; one that does not compile is dropped.
+// Empty = the watcher is off.
 function gamePatterns(list) {
     const out = [];
     if (!Array.isArray(list))
@@ -191,15 +192,76 @@ function gamePatterns(list) {
     return out;
 }
 
-// Is the focused window a game? Only a real fullscreen counts (Hyprland's
-// fullscreen mode bit 2; 1 is maximized), as haseen.pager decides it.
-function isGame(patterns, appClass, fullscreen) {
-    if ((Number(fullscreen) & 2) === 0)
-        return false;
+function isGameClass(patterns, appClass) {
     const cls = String(appClass || "");
+    if (cls === "")
+        return false;
     for (let i = 0; i < patterns.length; i++) {
         if (patterns[i].test(cls))
             return true;
     }
     return false;
+}
+
+// Hyprland names a window 0x55d4… in its JSON and 55d4… in socket2 events.
+function windowAddress(address) {
+    return String(address || "").replace(/^0x/i, "").toLowerCase();
+}
+
+function _classes(games) {
+    const seen = [];
+    for (const a in games) {
+        if (seen.indexOf(games[a]) < 0)
+            seen.push(games[a]);
+    }
+    return seen.sort();
+}
+
+// The game windows open now, from [{ address, class }]: { games, command },
+// games mapping address → class and command the `haseen context` arguments
+// that bring the context in line (game while any is open, else normal).
+function scanGames(patterns, windows) {
+    const games = {};
+    for (let i = 0; i < (windows || []).length; i++) {
+        const w = windows[i] || {};
+        const addr = windowAddress(w.address);
+        if (addr !== "" && isGameClass(patterns, w["class"]))
+            games[addr] = String(w["class"]);
+    }
+    const classes = _classes(games);
+    if (classes.length === 0)
+        return { games: games, command: ["normal", "--auto"] };
+    const command = ["game", "--auto"];
+    for (let i = 0; i < classes.length; i++)
+        command.push("--class", classes[i]);
+    return { games: games, command: command };
+}
+
+// One socket2 event against the open game windows. openwindow carries
+// ADDRESS,WORKSPACE,CLASS,TITLE; closewindow the address. A game window
+// opening names itself (game --auto --class CLASS), the last one closing
+// leaves (normal --auto); command is null for anything else.
+function gameEvent(patterns, games, name, data) {
+    const same = { games: games, command: null };
+    if (name === "openwindow") {
+        const parts = String(data || "").split(",");
+        if (parts.length < 3)
+            return same;
+        const addr = windowAddress(parts[0]);
+        const cls = parts[2];
+        if (addr === "" || games[addr] !== undefined || !isGameClass(patterns, cls))
+            return same;
+        const next = Object.assign({}, games);
+        next[addr] = cls;
+        return { games: next, command: ["game", "--auto", "--class", cls] };
+    }
+    if (name === "closewindow") {
+        const addr = windowAddress(data);
+        if (games[addr] === undefined)
+            return same;
+        const next = Object.assign({}, games);
+        delete next[addr];
+        return { games: next, command: Object.keys(next).length === 0 ? ["normal", "--auto"] : null };
+    }
+    return same;
 }

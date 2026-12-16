@@ -747,7 +747,7 @@
     "label": "السياق"
   },
   "trigger.context.auto-game": {
-    "label": "وضع اللعب لألعاب Steam بملء الشاشة"
+    "label": "وضع اللعب أثناء تشغيل لعبة"
   },
   "trigger.context.focus": {
     "label": "التركيز"
