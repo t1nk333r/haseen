@@ -22,16 +22,18 @@ HASEEN_WOOTING_SH=1
 # live daemon answers in microseconds; a wedged one must never hang a caller.
 WOOTING_IPC_TIMEOUT="${WOOTING_IPC_TIMEOUT:-2}"
 
-# wooting_socket — the daemon's socket path, resolved exactly as wootingd
-# resolves it (core/wootingd/src/main.rs socket_path): $WOOTINGD_SOCKET, else
-# $XDG_RUNTIME_DIR/wootingd.sock, else /tmp/wootingd-$UID.sock.
+# wooting_socket — the daemon's socket path, resolved as wootingd resolves it
+# (core/wootingd/src/main.rs socket_path): $WOOTINGD_SOCKET, else
+# $XDG_RUNTIME_DIR/wootingd.sock. Without either the daemon refuses to start
+# (plan 296), so the last resort is systemd's runtime directory for this
+# user, never a name in /tmp another user could take first.
 wooting_socket() {
     if [[ -n ${WOOTINGD_SOCKET:-} ]]; then
         printf '%s' "$WOOTINGD_SOCKET"
     elif [[ -n ${XDG_RUNTIME_DIR:-} ]]; then
         printf '%s' "$XDG_RUNTIME_DIR/wootingd.sock"
     else
-        printf '%s' "/tmp/wootingd-$(id -u).sock"
+        printf '%s' "/run/user/$(id -u)/wootingd.sock"
     fi
 }
 

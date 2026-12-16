@@ -55,12 +55,6 @@ the boot and resume restore. Off by default.
 EOF
 }
 
-# The unit and the sleep hook run this as root: the root helpers' sudo is then
-# a plain call (and the boot path does not depend on sudo's policy).
-if [[ $EUID -eq 0 ]]; then
-    sudo() { "$@"; }
-fi
-
 # BAT — the first battery whose controller takes an end threshold; empty
 # when there is none (a desktop, or a laptop without the driver support).
 BAT=""

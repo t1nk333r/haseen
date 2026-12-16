@@ -31,12 +31,6 @@ Usage: haseen battery sleep [status|record pre|post [ACTION]] [--dry-run]
 EOF
 }
 
-# The unit's hook runs this as root: the root helpers' sudo is then a plain
-# call.
-if [[ $EUID -eq 0 ]]; then
-    sudo() { "$@"; }
-fi
-
 supplies="$(sysroot_path /sys/class/power_supply)"
 
 int() { # FILE — an integer attribute, or failure

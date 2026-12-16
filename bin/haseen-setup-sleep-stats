@@ -10,9 +10,14 @@ set -Eeuo pipefail
 source "${HASEEN_PATH:-$(dirname "$(readlink -f "$0")")/../share/haseen}/lib/common.sh"
 # shellcheck source=../share/haseen/lib/terminal.sh
 source "$HASEEN_PATH/lib/terminal.sh"
+# shellcheck source=../share/haseen/lib/root-hooks.sh
+source "$HASEEN_PATH/lib/root-hooks.sh"
 
 HOOK_DEST=/usr/lib/systemd/system-sleep/haseen-sleep-stats
 HOOK_SRC="$HASEEN_PATH/systemd/system-sleep/haseen-sleep-stats"
+# What root runs from the hook: the router, haseen-battery-sleep and lib/.
+# Plan 296.
+HOOK_ROUTE=(battery-sleep lib)
 
 usage() {
     cat <<EOF
@@ -25,11 +30,21 @@ Usage: haseen setup sleep-stats [on|off|status] [--dry-run] [--yes]
   off     remove the hook and the last record.
   status  whether the hook is installed, and the last sleep (default).
 
-Off by default.
+Off by default. The hook runs this haseen as root, so 'on' needs an
+installed haseen only root can change (./install.sh), not a checkout.
 EOF
 }
 
 installed() { [[ -e $(sysroot_path "$HOOK_DEST") ]]; }
+
+# require_trusted — dies unless root may run this tree's haseen around each
+# sleep (root_hook_trusted): from a checkout, its owner's next edit would run
+# as root.
+require_trusted() {
+    local why
+    why="$(root_hook_trusted "${HOOK_ROUTE[@]}")" ||
+        die "the hook runs haseen as root, so it must come from an installed haseen only root can change: $why (install haseen as root with ./install.sh, then run its haseen setup sleep-stats on)"
+}
 
 status() {
     printf 'installed: %s\n' "$(installed && echo yes || echo no)"
@@ -37,13 +52,30 @@ status() {
 }
 
 on() {
-    if installed; then
+    if installed && root_hook_current "$HOOK_SRC" "$HOOK_DEST"; then
         info "sleep stats are already on"
         return 0
     fi
+    require_trusted
     confirm "Record the battery drain of each sleep?" || exit 1
-    install_root_file "$HOOK_SRC" "$HOOK_DEST" 0755
+    root_hook_install "$HOOK_SRC" "$HOOK_DEST" 0755
     info "sleep stats on: the power panel shows the next sleep on battery"
+}
+
+# refresh — rewrite an installed hook that is not what this tree renders (one
+# from before plan 296 ran `haseen` from PATH); run by the plan 296
+# migration. From a tree root may not run, it says what to do and changes
+# nothing.
+refresh() {
+    local why
+    installed || return 0
+    ! root_hook_current "$HOOK_SRC" "$HOOK_DEST" || return 0
+    if ! why="$(root_hook_trusted "${HOOK_ROUTE[@]}")"; then
+        warn "the sleep stats hook runs haseen as root, but $why: install haseen as root (./install.sh) and run its haseen setup sleep-stats on, or turn the hook off (haseen setup sleep-stats off)"
+        return 0
+    fi
+    root_hook_install "$HOOK_SRC" "$HOOK_DEST" 0755
+    info "sleep stats: the hook runs $(haseen_router) by its path now"
 }
 
 off() {
@@ -68,6 +100,10 @@ on | off)
     in_floating_terminal "$@"
     require_not_root
     "$verb"
+    ;;
+refresh)
+    require_not_root
+    refresh
     ;;
 *)
     usage >&2

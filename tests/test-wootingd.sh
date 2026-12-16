@@ -4,9 +4,10 @@
 # off the live machine. Run directly, the fixtures land in the real ~/.config.
 [[ -v TESTS_RUN ]] || { echo "run it as: tests/run.sh ${BASH_SOURCE[0]}" >&2; return 2 2>/dev/null || exit 2; }
 # wootingd, the Rust daemon vendored with haseen.wooting (plan 099): its own
-# 58 unit tests (`cargo test --locked`; plan 153 added 8, plan 199 one), the lifecycle the
+# 60 unit tests (`cargo test --locked`; plan 153 added 8, plan 199 one, plan 296 two), the lifecycle the
 # device-gated design needs (SIGTERM removes the socket, a second daemon is
-# refused and leaves the live owner's socket alone), and
+# refused and leaves the live owner's socket alone, the socket is 0600 and
+# never in a directory others can write; plan 296), and
 # tools/build-sidecar.sh building it outside the tree. Nothing here opens a hidraw node: the daemon runs against an empty
 # fixture /sys. Without cargo the file skips with a notice; under
 # HASEEN_REQUIRE_ENGINE=1 (CI, whose ARCH_PACKAGES carry rust) that is a failure.
@@ -48,7 +49,7 @@ export CARGO_HOME="$OUT/cargo-home" CARGO_TARGET_DIR="$OUT/wootingd-target"
 
 capture cargo test --locked --quiet --manifest-path "$CRATE/Cargo.toml"
 assert_status "cargo test --locked passes" 0 "$STATUS"
-assert_contains "the daemon's 58 unit tests ran" "$OUTPUT" "test result: ok. 58 passed; 0 failed"
+assert_contains "the daemon's 60 unit tests ran" "$OUTPUT" "test result: ok. 60 passed; 0 failed"
 assert_eq "the vendored crate has one dependency" '["parking_lot"]' \
     "$(sed -n '/^\[dependencies\]/,/^\[/p' "$CRATE/Cargo.toml" | sed -n 's/^\([a-z_-]*\) = .*/"\1"/p' | jq -sc .)"
 # The tracked files and nothing else: cargo wrote its target dir elsewhere.
@@ -83,6 +84,7 @@ wait_for() {
 env "${daemon_env[@]}" "$DAEMON" 2>"$SANDBOX/daemon.log" </dev/null >/dev/null &
 dpid=$!
 assert_eq "wootingd binds its socket" yes "$(wait_for test -S "$DSOCK" && echo yes || echo no)"
+assert_eq "the socket is its owner's alone" 600 "$(stat -c %a "$DSOCK")"
 if command -v socat >/dev/null; then
     reply=$(printf 'status\n' | socat -t2 -T2 - "UNIX-CONNECT:$DSOCK" 2>/dev/null | head -n 1)
     assert_contains "with no keyboard the daemon answers present:false" "$reply" '"present":false'
@@ -112,3 +114,21 @@ set -e
 assert_status "SIGINT is a clean exit" 0 "$rc"
 assert_eq "SIGINT removes the socket" no "$([[ -e $DSOCK ]] && echo yes || echo no)"
 assert_not_contains "an absent keyboard is not logged as a failure" "$(cat "$SANDBOX/daemon.log")" "open failed"
+
+# Plan 296: no socket in a shared directory, and none over a name another
+# owns or a file that is not a socket.
+capture env -u WOOTINGD_SOCKET -u XDG_RUNTIME_DIR WOOTING_SYSFS_HIDRAW="$SANDBOX/sys" WOOTING_DEV_DIR="$SANDBOX/dev" XDG_STATE_HOME="$SANDBOX/state" "$DAEMON"
+assert_status "without XDG_RUNTIME_DIR the daemon refuses to start" 1 "$STATUS"
+assert_contains "rather than fall back to /tmp" "$OUTPUT" "refusing a socket in a shared directory"
+mkdir -p "$SANDBOX_RUN/shared"
+chmod 1777 "$SANDBOX_RUN/shared"
+capture env WOOTINGD_SOCKET="$SANDBOX_RUN/shared/d.sock" WOOTING_SYSFS_HIDRAW="$SANDBOX/sys" WOOTING_DEV_DIR="$SANDBOX/dev" XDG_STATE_HOME="$SANDBOX/state" "$DAEMON"
+assert_status "a directory others can write is refused" 1 "$STATUS"
+assert_contains "and named" "$OUTPUT" "$SANDBOX_RUN/shared is writable by its group or by others"
+assert_eq "nothing was bound there" no "$([[ -e $SANDBOX_RUN/shared/d.sock ]] && echo yes || echo no)"
+: >"$DSOCK"
+capture env "${daemon_env[@]}" "$DAEMON"
+assert_status "a file that is not a socket is refused" 1 "$STATUS"
+assert_contains "and left in place" "$OUTPUT" "exists and is not a socket"
+assert_eq "the file stays" yes "$([[ -f $DSOCK ]] && echo yes || echo no)"
+rm -f "$DSOCK"

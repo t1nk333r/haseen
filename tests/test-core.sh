@@ -217,6 +217,26 @@ assert_eq "existing parent keeps its mode" 750 "$(stat -c %a "$SANDBOX/sudoers.d
 assert_eq "file gets its mode" 440 "$(stat -c %a "$SANDBOX/sudoers.d/90-test")"
 assert_eq "missing parents are created" y "$(cat "$SANDBOX/new/dir/file")"
 
+# --- write_root_file never leaves the content wider than MODE (plan 296) ------
+# It ran tee and then chmod, so a new sudoers drop-in sat 0644 under the
+# usual umask until the chmod. A sudo that logs DEST's mode just before each
+# chmod it runs shows what DEST held between the write and the final mode;
+# the caller's umask is the widest there is.
+sandbox write-root-race
+stub sudo 'if [ "$1" = chmod ]; then stat -c %a "$3" >>"$HOME/modes"; fi; exec "$@"'
+capture env DRY_RUN=false bash -c 'umask 000; source "$HASEEN_PATH/lib/common.sh"; printf "s\n" | write_root_file "$1" 0440' \
+    _ "$SANDBOX/sudoers"
+assert_status "write_root_file wrote a 0440 file" 0 "$STATUS"
+assert_eq "a new file is written 0600, then given its mode" "600 440 s" \
+    "$(paste -sd' ' "$HOME/modes") $(stat -c %a "$SANDBOX/sudoers") $(cat "$SANDBOX/sudoers")"
+: >"$HOME/modes"
+printf 'old\n' >"$SANDBOX/record"
+chmod 0644 "$SANDBOX/record"
+capture env DRY_RUN=false bash -c 'source "$HASEEN_PATH/lib/common.sh"; printf "secret\n" | write_root_file "$1" 0600' \
+    _ "$SANDBOX/record"
+assert_eq "an existing 0644 file is narrowed before the new content lands" "600 600 secret" \
+    "$(paste -sd' ' "$HOME/modes") $(stat -c %a "$SANDBOX/record") $(cat "$SANDBOX/record")"
+
 # --- aur: entries: official repo, then Chaotic-AUR, AUR last (owner) --------
 sandbox pkg-source
 fx="$SANDBOX/fx"

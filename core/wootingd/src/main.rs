@@ -37,7 +37,7 @@ use std::env;
 use std::ffi::{c_char, CString};
 use std::io::{BufRead, BufReader, Write};
 use std::os::unix::net::{UnixListener, UnixStream};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, OnceLock};
 
@@ -670,18 +670,52 @@ fn broadcast(subs: &Subs, line: &str) {
     guard.retain_mut(|(_, s)| write_line(s, line));
 }
 
-fn socket_path() -> PathBuf {
-    if let Some(explicit) = env::var_os("WOOTINGD_SOCKET") {
-        return PathBuf::from(explicit);
+/// `$WOOTINGD_SOCKET`, else `$XDG_RUNTIME_DIR/wootingd.sock`. There is no
+/// fallback in a shared directory (plan 296): a predictable
+/// `/tmp/wootingd-UID.sock` could be taken first by another user, whose
+/// socket the clients would then talk to.
+fn socket_path() -> Result<PathBuf, String> {
+    if let Some(explicit) = env::var_os("WOOTINGD_SOCKET").filter(|v| !v.is_empty()) {
+        return Ok(PathBuf::from(explicit));
     }
-    if let Some(dir) = env::var_os("XDG_RUNTIME_DIR") {
-        return PathBuf::from(dir).join("wootingd.sock");
+    if let Some(dir) = env::var_os("XDG_RUNTIME_DIR").filter(|v| !v.is_empty()) {
+        return Ok(PathBuf::from(dir).join("wootingd.sock"));
     }
-    PathBuf::from(format!("/tmp/wootingd-{}.sock", unsafe { getuid() }))
+    Err("neither WOOTINGD_SOCKET nor XDG_RUNTIME_DIR is set: refusing a socket in a shared directory".into())
+}
+
+/// The socket may live at `path` for the user `uid`: its directory is owned by
+/// that user or root and nobody else can write to it (no sticky /tmp, where
+/// anyone may plant the name first), and anything already at `path` is that
+/// user's own socket, the stale one a dead daemon left. Plan 296.
+fn check_socket_path(path: &Path, uid: u32) -> Result<(), String> {
+    use std::os::unix::fs::{FileTypeExt, MetadataExt};
+    let dir = match path.parent() {
+        Some(d) if !d.as_os_str().is_empty() => d,
+        _ => Path::new("."),
+    };
+    let meta = std::fs::metadata(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+    if !meta.is_dir() {
+        return Err(format!("{} is not a directory", dir.display()));
+    }
+    if meta.uid() != uid && meta.uid() != 0 {
+        return Err(format!("{} is owned by uid {}, not {uid}", dir.display(), meta.uid()));
+    }
+    if meta.mode() & 0o022 != 0 {
+        return Err(format!("{} is writable by its group or by others", dir.display()));
+    }
+    match std::fs::symlink_metadata(path) {
+        Ok(m) if m.uid() != uid => Err(format!("{} is owned by uid {}, not {uid}", path.display(), m.uid())),
+        Ok(m) if !m.file_type().is_socket() => Err(format!("{} exists and is not a socket", path.display())),
+        Ok(_) => Ok(()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(e) => Err(format!("{}: {e}", path.display())),
+    }
 }
 
 extern "C" {
     fn getuid() -> u32;
+    fn umask(mask: u32) -> u32;
     fn signal(sig: i32, handler: usize) -> usize;
     fn unlink(path: *const c_char) -> i32;
     fn _exit(code: i32) -> !;
@@ -937,7 +971,7 @@ fn main() {
         Some("doctor") => std::process::exit(doctor()),
         Some("--help") | Some("-h") => {
             println!("usage: wootingd [doctor]");
-            println!("  (no args)  run the daemon on $XDG_RUNTIME_DIR/wootingd.sock");
+            println!("  (no args)  run the daemon on $WOOTINGD_SOCKET, else $XDG_RUNTIME_DIR/wootingd.sock");
             println!("  doctor     one-shot device diagnostics");
             return;
         }
@@ -948,7 +982,17 @@ fn main() {
         None => {}
     }
 
-    let path = socket_path();
+    let path = match socket_path() {
+        Ok(p) => p,
+        Err(e) => {
+            log(&e);
+            std::process::exit(1);
+        }
+    };
+    if let Err(e) = check_socket_path(&path, unsafe { getuid() }) {
+        log(&format!("refusing the socket {}: {e}", path.display()));
+        std::process::exit(1);
+    }
 
     // Single-owner guard: only one process may usefully own the vendor
     // interface, so refuse to start beside a live daemon and clear a stale
@@ -964,7 +1008,13 @@ fn main() {
         }
     }
 
-    let listener = match UnixListener::bind(&path) {
+    // The socket is this user's alone from bind(2) on: created under umask
+    // 0177 (0600), then set to 0600 in case the file system ignores it, as
+    // the sidecar does (core/sidecar/src/server.rs). Plan 296.
+    let old_mask = unsafe { umask(0o177) };
+    let bound = UnixListener::bind(&path);
+    unsafe { umask(old_mask) };
+    let listener = match bound {
         Ok(l) => l,
         Err(e) => {
             log(&format!("cannot bind {}: {e}", path.display()));
@@ -972,6 +1022,14 @@ fn main() {
         }
     };
     remove_socket_on_terminate(&path);
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if let Err(e) = std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)) {
+            log(&format!("cannot chmod {}: {e}", path.display()));
+            let _ = std::fs::remove_file(&path);
+            std::process::exit(1);
+        }
+    }
     log(&format!("listening on {}", path.display()));
 
     let shared = Arc::new(Shared {
@@ -1122,5 +1180,59 @@ mod tests {
         s.continuous = None;
         assert_eq!(settings_summary(&s), "actuation 2.50 mm, Rapid Trigger on, Tachyon Mode on");
         assert_eq!(settings_summary(&proto::ProfileSettings::default()), "settings not decoded");
+    }
+
+    /// Plan 296: the socket goes only where its owner alone decides what is
+    /// there, and an existing name is reused only when it is that owner's
+    /// own (stale) socket.
+    #[test]
+    fn socket_path_is_private() {
+        use std::os::unix::fs::PermissionsExt;
+        let uid = unsafe { getuid() };
+        let dir = env::temp_dir().join(format!("wootingd-test-sock-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir(&dir).unwrap();
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).unwrap();
+        let sock = dir.join("wootingd.sock");
+
+        assert_eq!(check_socket_path(&sock, uid), Ok(()), "a private directory, nothing there yet");
+        let other = if uid == 1 { 2 } else { 1 };
+        assert!(check_socket_path(&sock, other).unwrap_err().contains("is owned by uid"));
+
+        let listener = UnixListener::bind(&sock).unwrap();
+        assert_eq!(check_socket_path(&sock, uid), Ok(()), "its own stale socket");
+        drop(listener);
+        std::fs::remove_file(&sock).unwrap();
+
+        std::fs::write(&sock, b"").unwrap();
+        assert!(check_socket_path(&sock, uid).unwrap_err().contains("is not a socket"));
+        std::fs::remove_file(&sock).unwrap();
+
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o1777)).unwrap();
+        assert!(
+            check_socket_path(&sock, uid).unwrap_err().contains("writable by its group or by others"),
+            "a sticky, world-writable directory such as /tmp"
+        );
+
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn socket_path_has_no_shared_fallback() {
+        let saved = (env::var_os("WOOTINGD_SOCKET"), env::var_os("XDG_RUNTIME_DIR"));
+        env::remove_var("WOOTINGD_SOCKET");
+        env::set_var("XDG_RUNTIME_DIR", "/run/user/9");
+        assert_eq!(socket_path(), Ok(PathBuf::from("/run/user/9/wootingd.sock")));
+        env::set_var("WOOTINGD_SOCKET", "/run/explicit.sock");
+        assert_eq!(socket_path(), Ok(PathBuf::from("/run/explicit.sock")));
+        env::remove_var("WOOTINGD_SOCKET");
+        env::remove_var("XDG_RUNTIME_DIR");
+        assert!(socket_path().unwrap_err().contains("refusing a socket in a shared directory"));
+        for (k, v) in [("WOOTINGD_SOCKET", saved.0), ("XDG_RUNTIME_DIR", saved.1)] {
+            match v {
+                Some(v) => env::set_var(k, v),
+                None => env::remove_var(k),
+            }
+        }
     }
 }

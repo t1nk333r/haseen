@@ -791,7 +791,9 @@ exit 0"
 recorder 0
 capture env HASEEN_SYSROOT="$root" HASEEN_TEST_STUBBED_SUDO=1 haseen setup boot-menu fast --yes
 assert_status "real run" 0 "$STATUS"
-steps="$(grep -v '^\(install -d\|chmod\)' "$SUDOLOG")"
+# Parents, modes and write_root_file's create-then-write step (plan 296) are
+# not steps of their own.
+steps="$(grep -v '^\(install -d\|chmod\|sh -c umask 077 \)' "$SUDOLOG")"
 assert_eq "real run: backup, record, edit, enroll, in that order" \
     "install -Dm0600 /boot/limine.conf /var/lib/haseen/boot-menu/limine.conf.@
 tee /var/lib/haseen/boot-menu/original
