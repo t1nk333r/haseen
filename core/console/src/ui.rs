@@ -1285,6 +1285,54 @@ fn mode_words(mode: &str) -> String {
     )
 }
 
+/// The Sharing page's firewall warning (plan 277): shown when no rule lets
+/// other machines reach Samba's port, or only some networks, with the rules
+/// for the port that match nothing any more. An open port, or a firewall
+/// the console does not read, shows nothing.
+fn firewall_note(st: &Value) -> String {
+    use crate::firewall::{judge, Verdict, PORT};
+    let j = judge(&st["firewall"], &st["net"]);
+    let fw = st["firewall"]["kind"].as_str().unwrap_or("The firewall");
+    let (tone, title, text) = match &j.verdict {
+        Verdict::Open => return String::new(),
+        Verdict::Closed => (
+            "warn",
+            "The firewall blocks Samba".to_string(),
+            format!(
+                "{fw} drops connections to Samba's port ({PORT}) from other machines, so no one else can reach these shares. This opens it, only to the networks ~/.config/haseen/firewall.toml lists when it has a [samba] section:"
+            ),
+        ),
+        Verdict::Scoped(scopes) => (
+            "info",
+            "Samba is open to some networks only".to_string(),
+            format!(
+                "{fw} lets other machines reach Samba's port ({PORT}) only {}. A machine anywhere else is refused. Where that is not what you meant, this opens it to the networks ~/.config/haseen/firewall.toml lists, or everywhere without one:",
+                scopes.join("; ")
+            ),
+        ),
+    };
+    let mut extra = String::new();
+    if !j.stale.is_empty() {
+        extra.push_str(&format!(
+            "<p>These rules for the port match nothing now: {}. <code>sudo ufw status numbered</code> lists them, and <code>sudo ufw delete</code> with a rule's number removes it.</p>",
+            escape(&j.stale.join("; "))
+        ));
+    }
+    if !j.refused.is_empty() {
+        extra.push_str(&format!(
+            "<p>ufw also refuses the port {}, and a refusing rule listed before an allowing one wins.</p>",
+            escape(&j.refused.join("; "))
+        ));
+    }
+    format!(
+        r#"<div class="banner {tone}">{}<div><strong>{}</strong><p>{}</p>{}{extra}</div></div>"#,
+        icon("alert"),
+        escape(&title),
+        escape(&text),
+        command("haseen setup firewall on samba"),
+    )
+}
+
 /// The Sharing page (plan 277): Samba's server, the console's shares,
 /// shares defined elsewhere, and Samba's users.
 pub fn samba(f: &Frame, st: Result<&Value, &str>) -> String {
@@ -1341,6 +1389,7 @@ pub fn samba(f: &Frame, st: Result<&Value, &str>) -> String {
             "A share lets guests in, but smb.conf's [global] does not map unknown users to the guest account. Add map to guest = Bad User there for guest shares to work.",
         ));
     }
+    notes.push_str(&firewall_note(st));
     let running = st["running"] == true;
     let at_boot = st["at_boot"] == true;
     let pill = |on: bool, yes: &str, no: &str| {
@@ -1563,7 +1612,7 @@ pub fn samba(f: &Frame, st: Result<&Value, &str>) -> String {
 <section class="card wide" id="share-form"><header class="card-head"><h2>{}<span data-form-title>Share a folder</span></h2></header>{share_form}</section>
 <section class="card wide"><header class="card-head"><h2>{}Samba users</h2></header>{user_rows}{user_form}</section>
 </div>
-<p class="hint">The firewall opens Samba's port only when asked: <code>haseen setup firewall on samba</code>. Samba never grants more than a folder's Unix permissions allow.</p>"#,
+<p class="hint">The firewall opens Samba's port only when asked: <code>haseen setup firewall on samba</code>, and this page warns while it is closed. Samba never grants more than a folder's Unix permissions allow.</p>"#,
         icon("server"),
         icon("gauge"),
         icon("folder"),
@@ -2328,6 +2377,28 @@ mod tests {
         f.read_only = true;
         let page = samba(&f, Ok(&st));
         assert!(!page.contains("data-form=") && !page.contains("samba-edit"));
+        assert!(
+            !page.contains("The firewall blocks Samba"),
+            "no firewall read, no warning"
+        );
+        let mut closed = st.clone();
+        closed["firewall"] = json!({ "kind": "ufw", "default_input": "DROP", "rules": [
+            { "action": "allow", "v6": false, "from": "", "to": "", "iface": "<Old>", "label": "" },
+        ] });
+        closed["net"] = json!({ "ifaces": ["lo", "eth0"], "addrs": ["127.0.0.1"] });
+        let page = samba(&f, Ok(&closed));
+        assert!(page.contains("The firewall blocks Samba"));
+        assert!(page.contains(r#"data-copy="haseen setup firewall on samba""#));
+        assert!(
+            page.contains("there is no interface &lt;Old&gt;"),
+            "stale rules named, escaped"
+        );
+        closed["net"]["ifaces"] = json!(["<Old>"]);
+        let page = samba(&f, Ok(&closed));
+        assert!(page.contains("open to some networks only") && page.contains("on &lt;Old&gt;"));
+        closed["firewall"]["rules"][0]["iface"] = json!("");
+        let page = samba(&f, Ok(&closed));
+        assert!(!page.contains("some networks only") && !page.contains("blocks Samba"));
         let page = samba(&f, Ok(&json!({ "installed": false })));
         assert!(page.contains("sudo pacman -S samba"));
         let mut bad = st.clone();

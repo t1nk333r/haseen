@@ -542,6 +542,7 @@ pub fn status(sys: &Sys) -> Value {
     if !installed {
         return v;
     }
+    v["firewall"] = crate::firewall::status(sys);
     match testparm(sys) {
         Ok(l) => {
             let mine: Vec<String> = shares
