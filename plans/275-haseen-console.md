@@ -6,7 +6,7 @@
 - **Effort**: L (this plan: design and Phase 0; Phases 1–5 are plans 276–280)
 - **Risk**: HIGH. A root helper driven from a browser. The design keeps it
   small: loopback only until the owner opens a door, identity from the
-  network (Tailscale whois, Pangolin's tunnel identity), a passkey for every
+  network (Tailscale whois, Drivetek Connect's tunnel identity), a passkey for every
   write, and a root helper that knows a fixed list of verbs and builds no
   shell strings.
 - **Depends on**: 001 (dry-run contract), 028 (migration ledger), 124 and 269
@@ -34,10 +34,10 @@
 - 2026-12-10: the command and layer are named `console` (`haseen console …`),
   because "panel" already means a shell panel in haseen.
 - 2026-12-10: a **default layer, listening on loopback only**. No network door
-  opens until `haseen console door tailscale|pangolin`. Installed is not the
+  opens until `haseen console door tailscale|drivetek-connect`. Installed is not the
   same as exposed. Phase 0 adds the layer to the default list in `CLAUDE.md`
   and `AGENTS.md`, the way plan 161 did for the background service.
-- 2026-12-10: the Pangolin door's name is `console-<host>.<edge domain>`, with
+- 2026-12-10: the Drivetek Connect door's name is `console-<host>.<edge domain>`, with
   the domain read from config.
 - 2026-12-11, decision 3: on the Tailscale door, a whois match (with the
   self-node check below) gives a **read-only** session with no passkey. Every
@@ -45,9 +45,9 @@
 - 2026-12-12, "dilever a polished app": build the console through to a
   finished, polished app, not more skeleton. Part 2 takes the narrow ES256
   verifier recommended in part 1's notes (below).
-- 2026-12-11, decision 6: the Pangolin door uses **one newt site connector
+- 2026-12-11, decision 6: the Drivetek Connect door uses **one newt site connector
   per machine**, installed as a system unit by `haseen console door
-  pangolin`, with the upstream on loopback.
+  drivetek-connect`, with the upstream on loopback.
 
 ## Why
 
@@ -75,7 +75,7 @@ allow-list of actions (never "run any command").
 ```mermaid
 flowchart LR
   B1[device on the tailnet] -->|"host's tailnet name, HTTPS"| W
-  B2[device with a Pangolin client] -->|"private HTTPS resource"| S
+  B2[device with a Drivetek Connect client] -->|"private HTTPS resource"| S
   subgraph host["each haseen machine"]
     S["newt site connector<br/>TLS ends here"] -->|"127.0.0.1 + Remote-* headers"| W
     W["haseen-console (unprivileged)<br/>Rust + htmx"]
@@ -113,7 +113,7 @@ flowchart TD
   T -- Tailscale --> W["LocalAPI whois"] --> SN{"node == this machine?"}
   SN -- yes --> X[403: a local process]
   SN -- no --> U{"user == claimed owner?"} -- yes --> RO[read-only session]
-  T -- Pangolin --> H{"loopback peer, Remote-User-Id == owner,<br/>X-Forwarded-For in the overlay?"} -- yes --> PK[passkey] --> RW[full session]
+  T -- Drivetek Connect --> H{"loopback peer, Remote-User-Id == owner,<br/>X-Forwarded-For in the overlay?"} -- yes --> PK[passkey] --> RW[full session]
   RO -->|any write| PK
 ```
 
@@ -121,12 +121,12 @@ flowchart TD
   claim` prints a 10-minute one-time code, and the loopback page asks for it.
   Requiring root stops another local user or process from claiming first.
   The owner enrolls a passkey (webauthn-rs) and links a Tailscale login and/or
-  a Pangolin user id. All of it is saved in `/etc/haseen/console/owner.json`
+  a Drivetek Connect user id. All of it is saved in `/etc/haseen/console/owner.json`
   (part 2 chose JSON: the crate already parses it, and TOML would be one more
   dependency).
   `sudo haseen console claim --reset` is the recovery path after a lost phone.
 - **A passkey per door.** WebAuthn binds a credential to its site name, so a
-  passkey made on `127.0.0.1` doesn't work on the tailnet name or the Pangolin
+  passkey made on `127.0.0.1` doesn't work on the tailnet name or the Drivetek Connect
   name. The claim's code also allows enrolling on the first visit through each
   door.
 - **Tailscale door.** Layer 1 is a tailnet grant, owner → machine on the
@@ -138,7 +138,7 @@ flowchart TD
   outside the tailnet. The door needs HTTPS, because passkeys and `__Host-`
   cookies need a secure context. Use `tailscale cert`, which needs HTTPS
   enabled on the tailnet (UNVERIFIED).
-- **Pangolin door.** It uses a private HTTPS resource granted to the owner's
+- **Drivetek Connect door.** It uses a private HTTPS resource granted to the owner's
   user only. It is never a public resource, so no Badger login page is on the
   internet. newt on the same machine terminates TLS and forwards to a listener
   bound to `127.0.0.1`, and the console refuses any peer that isn't loopback.
@@ -150,14 +150,14 @@ flowchart TD
   `X-Forwarded-For` must fall inside the organization's overlay range (from
   config). Optional: an nftables `meta skuid` rule so only newt's user can
   open the port. A device using browser DNS-over-HTTPS or a stale DNS cache
-  shows Pangolin's placeholder page instead of the console. That's a known
+  shows the server's placeholder page instead of the console. That's a known
   gotcha, not a fault.
 - **Sessions.** The cookie is a `__Host-` cookie with `SameSite=Strict`, a
   15-minute idle limit and a 12-hour maximum. Every request is checked for a
   CSRF token, `Sec-Fetch-Site` and an allowed Host (`127.0.0.1`, `localhost`
   and the two door names) to block DNS rebinding. A passkey step-up lasts
   5 minutes.
-- **Never** Cloudflare Tunnel, Tailscale Funnel or a public Pangolin resource.
+- **Never** Cloudflare Tunnel, Tailscale Funnel or a public Drivetek Connect resource.
 
 Pre-Phase-0 results (2026-12-10, a throwaway private resource in front of an
 echo server on loopback):
@@ -213,7 +213,7 @@ Deliverables:
   (root, sandboxed), with a 0660 socket;
 - the root-code claim, per-door passkey enrollment and `claim --reset`;
 - the front-door interface with the Tailscale door (whois, self-node check,
-  HTTPS) and the Pangolin door (loopback, owner id, overlay check, passkey);
+  HTTPS) and the Drivetek Connect door (loopback, owner id, overlay check, passkey);
 - `haseen console status`, `haseen console door …` (`--dry-run`) and the
   `haseen doctor` row;
 - the audit log, a read-only dashboard, and a rate limit with a lock after N
@@ -248,7 +248,7 @@ request each, so each security piece is reviewed on its own:
 | 1 | The skeleton: `core/console` with both binaries, the `console` layer, the three units, `haseen console status`, the build, release and CI wiring | done (#235) |
 | 2 | The claim (`sudo haseen console claim`), passkeys and sessions on the loopback door, and the app's pages | done (#239) |
 | 3 | The Tailscale door: identity, the self-node check, HTTPS | this change |
-| 4 | The Pangolin door: its own listener, owner id, overlay check, passkey at login | this change |
+| 4 | The Drivetek Connect door: its own listener, owner id, overlay check, passkey at login | this change |
 | 5 | The default layer (`DEFAULT_LAYERS`, `CLAUDE.md`, `AGENTS.md`), the migration and the lab acceptance in "Done when" | |
 
 ### Part 5: what is built (2026-12-12)
@@ -322,9 +322,9 @@ problem. Part 5's findings, each fixed here:
 - **One listener per door, and the listener decides the door** (part 2
   review). systemd passes every socket of `haseen-console.service` with its
   `FileDescriptorName`: `loopback` (127.0.0.1 and ::1), `tailscale`,
-  `pangolin` (`sys::systemd_fds`). A door's settings arrive in the same
+  `drivetek-connect` (`sys::systemd_fds`). A door's settings arrive in the same
   drop-in as its socket, as `HASEEN_CONSOLE_TAILSCALE_*` and
-  `HASEEN_CONSOLE_PANGOLIN_*`, checked again by the web half
+  `HASEEN_CONSOLE_DRIVETEK_CONNECT_*`, checked again by the web half
   (`src/doors.rs`); a door's socket without its settings stops the start.
   Each door has its own sign-in state, ceremonies and cookies: a session or
   a passkey of one door does nothing at another.
@@ -353,15 +353,15 @@ problem. Part 5's findings, each fixed here:
   change*; every change needs a passkey made for the tailnet name, added
   with a code from `sudo haseen console claim` at that address. Cookies there
   are `__Host-` and Secure.
-- **The Pangolin door** listens on its own loopback port, 127.0.0.1:8744,
+- **The Drivetek Connect door** listens on its own loopback port, 127.0.0.1:8744,
   for newt, apart from the loopback door's (part 2 review: the door must
   never come from a header). Any local user can reach that port and send any
   header, so this door always asks for a passkey; `Remote-User-Id` equal to
   the owner's id and a last `X-Forwarded-For` hop inside the overlay range
   (when one is given) only turn away what plainly is not the owner.
   Installing newt and the private resource is plan 280; until then the
-  command says what to create in Pangolin.
-- **`haseen console door`** lists the doors; `tailscale` and `pangolin` open
+  command says what to create in Drivetek Connect.
+- **`haseen console door`** lists the doors; `tailscale` and `drivetek-connect` open
   one (checks first: Tailscale running, MagicDNS, HTTPS certificates on the
   tailnet; a plain login or id; a full name), `--off` closes it, and removing
   the layer closes every door first. Every step is a `common.sh` helper and
@@ -380,7 +380,7 @@ problem. Part 5's findings, each fixed here:
   asked of LocalAPI per request: the web half needs no LocalAPI access, and
   a machine's tailnet addresses do not change; `haseen console door
   tailscale` again updates them.
-- **The Pangolin door keeps a TCP port**, not a unix socket: newt's targets
+- **The Drivetek Connect door keeps a TCP port**, not a unix socket: newt's targets
   are host and port. Its own port keeps the door told by the socket.
 - **Settings in the drop-in's environment**, not a file the web half reads:
   `/etc/haseen/console` is the root helper's (0700), and the socket and its
@@ -397,7 +397,7 @@ problem. Fixed here unless said otherwise:
 |---|---|---|---|
 | 1 | MEDIUM: the self-node check used the addresses recorded when the door opened; after the machine's tailnet address changed, a local process read the console (shown by running it) | every request also refuses each address on this machine's interfaces (`sys::local_addrs`, getifaddrs; unreadable: refused) | `doors::tests::the_tailscale_door_refuses_everything_else`, `sys::tests::this_machine_has_loopback` |
 | 2 | MEDIUM (design): the read-only view trusts every device Tailscale attributes to the owner, so another user or program on the owner's other machine reads it | **open, the owner's decision**: kept as decision 3 says; the choices are a passkey for reads too, a tailnet capability granted only to the owner's personal devices (`Tailscale-App-Capabilities`, which tailscaled also strips and sets), or an allow-list of devices | — |
-| 3 | LOW-MEDIUM: a claim code worked at every door, and a code typed at the Pangolin name passes the Pangolin server | a code works at the one door it was made for (`sudo haseen console claim --door tailscale`); a reset only on this machine; `door pangolin --off` asks that the resource go first | `owner::tests::a_code_works_at_its_own_door_and_a_reset_only_here`; the Tailscale door test refuses a loopback code |
+| 3 | LOW-MEDIUM: a claim code worked at every door, and a code typed at the Drivetek Connect name passes the Drivetek Connect server | a code works at the one door it was made for (`sudo haseen console claim --door tailscale`); a reset only on this machine; `door drivetek-connect --off` asks that the resource go first | `owner::tests::a_code_works_at_its_own_door_and_a_reset_only_here`; the Tailscale door test refuses a loopback code |
 | 4 | LOW: "sign out everywhere" signed out one door | every door's sessions, and the count across doors | — |
 | 5 | LOW: bash took names and ports Rust refuses, and a door's bad settings stopped the loopback door too | bash checks what `doors::check_host` checks; bad settings close that door only, and an unknown socket name is closed unanswered | `tests/test-console.sh` "--name …:0, :99999, :00443" |
 | 6 | LOW: one connection budget for all doors | each door its own | — |
@@ -548,7 +548,7 @@ Each finding is fixed in this change unless said otherwise:
 | 8 | LOW/NIT: root's temporary file had a predictable name and was opened without O_EXCL or O_NOFOLLOW | a random name, `create_new`, `O_NOFOLLOW` | `owner.rs` `write_atomic` |
 | 9 | NIT: the web half reads /proc's system files | kept, with the reason above | — |
 
-The reviewer's notes for the network doors: Pangolin needs a listener of
+The reviewer's notes for the network doors: Drivetek Connect needs a listener of
 its own, not the loopback one local users reach; the door must come from the
 listener, never from a header; and budgets must be per door.
 
@@ -618,7 +618,7 @@ fixed here:
 - **Port 8743 on loopback**, and the same port on every door. The plan
   named 8443, but on luna 8443 is already taken on the tailnet addresses
   (`ss -ltn`, 2026-12-12), where part 3's door must listen; 8743 is free
-  there and in no IANA entry (`/etc/services`). The Pangolin door's upstream
+  there and in no IANA entry (`/etc/services`). The Drivetek Connect door's upstream
   becomes `127.0.0.1:8743`.
 - **Not in the install picker** (`LAYER_PICKABLE=false`) until part 5: the
   picker numbers every pickable layer, and a half-built console should not
@@ -672,7 +672,7 @@ WebAuthn origin check must include the port.
 | 277 | Samba shares and users | `testparm` is clean and a share mounts from another machine |
 | 278 | Environment variables | each scope is checked in its own shell, session or service |
 | 279 | AI harnesses on CPA | each harness lists models through CPA in the lab VM, then on luna |
-| 280 | Pangolin door blueprint, migration, polish | an existing machine gets the console on `haseen migrate`, a new one on install |
+| 280 | Drivetek Connect door blueprint, migration, polish | an existing machine gets the console on `haseen migrate`, a new one on install |
 
 Ideas not yet planned:
 - Tailscale status and exit node;
@@ -723,7 +723,7 @@ in this repository.
 - OliveTin (allow-listed actions): https://github.com/OliveTin/OliveTin
 - Tailscale grants https://tailscale.com/kb/1324/grants; tsnet
   https://pkg.go.dev/tailscale.com/tsnet
-- Pangolin forwarded headers
+- The upstream server's forwarded headers
   https://docs.pangolin.net/manage/access-control/forwarded-headers; private
   HTTP resources https://docs.pangolin.net/manage/resources/private/private-http
 - OWASP session and CSRF cheat sheets: https://cheatsheetseries.owasp.org/

@@ -1,5 +1,5 @@
-# newt, Pangolin's site connector, as the console downloads it for the
-# Pangolin door (plan 289). The helper builds this into itself and fetches
+# newt, the upstream site connector (fosrl/newt), as the console downloads
+# it for the Drivetek Connect door (plan 289). The helper builds this into itself and fetches
 # https://github.com/fosrl/newt/releases/download/<version>/<file>, then
 # keeps the file only if its SHA-256 is the one below. These are the hashes
 # GitHub publishes for the release, the same ones the AUR's newt-bin pins.

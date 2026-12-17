@@ -89,7 +89,7 @@ assert_contains "doctor: applied" "$OUTPUT" "console=http://localhost:8743"
 doctor_line HASEEN_CONSOLE_BIN="$none/haseen-console"
 assert_contains "doctor: applied, but an update took the binaries" "$OUTPUT" "console=broken: applied, but its binaries are not built"
 rm -f "$root/var/lib/haseen/layers/console"
-migration="$(ls "$HASEEN_PATH"/migrations/*-console.sh)"
+migration="$(ls "$HASEEN_PATH"/migrations/*[0-9]-console.sh)"
 migrate_console() { capture env HASEEN_SYSROOT="$root" HASEEN_MIGRATION=console DRY_RUN=true "$@" bash -Eeuo pipefail -c 'source "$HASEEN_PATH/lib/common.sh"; source "$1"' _ "$migration"; }
 migrate_console
 assert_status "the migration leaves a machine without the desktop alone" 0 "$STATUS"
@@ -111,7 +111,7 @@ assert_not_contains "an applied console is left alone" "$OUTPUT" "DRYRUN"
 rm -f "$root/var/lib/haseen/layers/console" "$root/var/lib/haseen/layers/desktop"
 
 DRY_RUN=true console_layer apply
-UNIT_NAMES=(haseen-console-helper.socket haseen-console-helper.service haseen-console.socket haseen-console-v6.socket haseen-console.service haseen-console-recover.service haseen-console-pangolin.socket haseen-console-newt.service)
+UNIT_NAMES=(haseen-console-helper.socket haseen-console-helper.service haseen-console.socket haseen-console-v6.socket haseen-console.service haseen-console-recover.service haseen-console-drivetek-connect.socket haseen-console-newt.service)
 for u in "${UNIT_NAMES[@]}"; do
     assert_contains "writes $u" "$OUTPUT" "DRYRUN: write /etc/systemd/system/$u (mode 0644)"
 done
@@ -184,7 +184,7 @@ capture env HASEEN_SYSROOT="$root" haseen console claim --reset --dry-run
 assert_contains "--reset asks for a reset code" "$OUTPUT" "call claim.begin {\"reset\":true,\"door\":\"loopback\"}"
 capture env HASEEN_SYSROOT="$root" haseen console claim --door tailscale --dry-run
 assert_contains "--door names the code's one door" "$OUTPUT" "call claim.begin {\"reset\":false,\"door\":\"tailscale\"}"
-capture env HASEEN_SYSROOT="$root" haseen console claim --reset --door pangolin --dry-run
+capture env HASEEN_SYSROOT="$root" haseen console claim --reset --door drivetek-connect --dry-run
 assert_status "a reset only on this machine" 1 "$STATUS"
 assert_contains "and says so" "$OUTPUT" "works on this machine only"
 capture env HASEEN_SYSROOT="$root" haseen console claim --door lan --dry-run
@@ -289,41 +289,41 @@ assert_not_contains "and leaves tailscale serve alone" "$OUTPUT" "tailscale serv
 capture env HASEEN_SYSROOT="$root" haseen console door tailscale
 assert_status "a fixture tree only dry-runs" 1 "$STATUS"
 
-# The Pangolin door: the command asks the helper (plan 289), as the
+# The Drivetek Connect door: the command asks the helper (plan 289), as the
 # Overview does; a dry run shows the request, never the secret.
-door pangolin --name Console-Box.Example.org --user-id u_owner --overlay 10.90.128.0/24
-assert_status "the Pangolin door opens (dry run)" 0 "$STATUS"
-assert_contains "through the helper" "$OUTPUT" "door.pangolin.open -"
+door drivetek-connect --name Console-Box.Example.org --user-id u_owner --overlay 10.90.128.0/24
+assert_status "the Drivetek Connect door opens (dry run)" 0 "$STATUS"
+assert_contains "through the helper" "$OUTPUT" "door.drivetek-connect.open -"
 assert_contains "the name, lowercase" "$OUTPUT" '"name":"console-box.example.org"'
 assert_contains "the owner's user id" "$OUTPUT" '"user_id":"u_owner"'
 assert_contains "the overlay" "$OUTPUT" '"overlay":"10.90.128.0/24"'
 assert_not_contains "no connector asked" "$OUTPUT" '"connector"'
-door pangolin --name console-box.example.org
+door drivetek-connect --name console-box.example.org
 assert_status "no user id" 1 "$STATUS"
-door pangolin --name box --user-id u
+door drivetek-connect --name box --user-id u
 assert_status "a name without a domain" 1 "$STATUS"
 for bad in console-box.example.org:0 console-box.example.org:99999 console-box.example.org:00443; do
-    door pangolin --name "$bad" --user-id u
+    door drivetek-connect --name "$bad" --user-id u
     assert_status "--name $bad is refused, as the web half would" 1 "$STATUS"
 done
-door pangolin --name console-box.example.org --user-id u --overlay nope
+door drivetek-connect --name console-box.example.org --user-id u --overlay nope
 assert_status "an overlay that is not a range" 1 "$STATUS"
 # The connector (plans 280 and 289): its secret on standard input, never an
 # argument, and never printed.
-connector=(pangolin --name console-box.example.org --user-id u_owner --connector
-    --endpoint https://pangolin.example.org/ --site-id abc123 --grant owner@example.org)
+connector=(drivetek-connect --name console-box.example.org --user-id u_owner --connector
+    --endpoint https://connect.example.org/ --site-id abc123 --grant owner@example.org)
 door "${connector[@]}" <<<"s3cretSiteKey9"
 assert_status "the connector is asked for (dry run)" 0 "$STATUS"
 assert_contains "newt's download starts first, on its own" "$OUTPUT" "call door.newt.fetch"
 assert_contains "the site, the server without its slash, the grant" "$OUTPUT" \
-    '"connector":{"endpoint":"https://pangolin.example.org","site_id":"abc123","secret":"(withheld)","grant":"owner@example.org"}'
+    '"connector":{"endpoint":"https://connect.example.org","site_id":"abc123","secret":"(withheld)","grant":"owner@example.org"}'
 assert_not_contains "the secret is never printed" "$OUTPUT" "s3cretSiteKey9"
 assert_not_contains "nor in the helper's command line" "$OUTPUT" "secret\":\"s3"
 assert_not_contains "no AUR build any more" "$OUTPUT" "newt-bin"
 door "${connector[@]}" <<<"short"
 assert_status "a secret that is not one is refused" 1 "$STATUS"
-assert_not_contains "before the helper is asked" "$OUTPUT" "door.pangolin.open"
-for bad in "--endpoint http://pangolin.example.org" "--endpoint https://x/../y" "--site-id a-b" "--grant owner" '--grant a"b@example.org'; do
+assert_not_contains "before the helper is asked" "$OUTPUT" "door.drivetek-connect.open"
+for bad in "--endpoint http://connect.example.org" "--endpoint https://x/../y" "--site-id a-b" "--grant owner" '--grant a"b@example.org'; do
     read -r flag value <<<"$bad"
     door "${connector[@]}" "$flag" "$value" <<<"s3cretSiteKey9"
     assert_status "$bad is refused" 1 "$STATUS"
@@ -332,26 +332,26 @@ done
 mkdir -p "$root/etc/systemd/system/multi-user.target.wants"
 ln -s ../haseen-console-newt.service "$root/etc/systemd/system/multi-user.target.wants/"
 DRY_RUN=true console_layer apply
-assert_contains "an old connector is told to fetch newt's release" "$OUTPUT" "open the Pangolin door again from the console's Overview"
-door pangolin --off </dev/null
+assert_contains "an old connector is told to fetch newt's release" "$OUTPUT" "open the Drivetek Connect door again from the console's Overview"
+door drivetek-connect --off </dev/null
 assert_status "the connector goes with --off" 0 "$STATUS"
-assert_contains "the helper closes it" "$OUTPUT" "door.pangolin.close -"
-assert_not_contains "no prompt about the resource" "$OUTPUT" "Is the Pangolin resource removed?"
+assert_contains "the helper closes it" "$OUTPUT" "door.drivetek-connect.close -"
+assert_not_contains "no prompt about the resource" "$OUTPUT" "Is the Drivetek Connect resource removed?"
 capture env HASEEN_SYSROOT="$root" haseen console door
 assert_contains "the listing names the connector" "$OUTPUT" "newt is not in /var/lib/haseen-console-connector"
 DRY_RUN=true console_layer remove
 assert_contains "removing the layer removes the connector too" "$OUTPUT" "DRYRUN: sudo systemctl disable --now haseen-console-newt.service"
-assert_contains "and its credentials" "$OUTPUT" "DRYRUN: sudo rm -f /etc/haseen/console/newt.env /etc/haseen/console/pangolin-blueprint.yaml"
+assert_contains "and its credentials" "$OUTPUT" "DRYRUN: sudo rm -f /etc/haseen/console/newt.env /etc/haseen/console/drivetek-connect-blueprint.yaml"
 assert_contains "and Claude Code's CPA drop-in" "$OUTPUT" "DRYRUN: sudo rm -f /etc/claude-code/managed-settings.d/50-haseen-cpa.json"
 rm -f "$root/etc/systemd/system/multi-user.target.wants/haseen-console-newt.service"
-door pangolin --off </dev/null
+door drivetek-connect --off </dev/null
 assert_status "closing a door that is not open is fine" 0 "$STATUS"
-assert_contains "and says so" "$OUTPUT" "the Pangolin door is not open"
+assert_contains "and says so" "$OUTPUT" "the Drivetek Connect door is not open"
 unit="$(cat "$REPO/share/haseen/systemd/system/haseen-console-newt.service")"
 assert_contains "newt holds no capability" "$unit" $'\nCapabilityBoundingSet=\n'
 assert_contains "it runs the release the helper keeps" "$unit" $'\nExecStart=/var/lib/haseen-console-connector/newt\n'
 assert_contains "and only once it is there" "$unit" $'\nConditionPathIsExecutable=/var/lib/haseen-console-connector/newt\n'
-assert_contains "and reads its blueprint as a credential" "$unit" "LoadCredential=blueprint.yaml:/etc/haseen/console/pangolin-blueprint.yaml"
+assert_contains "and reads its blueprint as a credential" "$unit" "LoadCredential=blueprint.yaml:/etc/haseen/console/drivetek-connect-blueprint.yaml"
 door sideways
 assert_status "an unknown door is a usage error" 2 "$STATUS"
 
@@ -386,19 +386,75 @@ assert_dry_pure "remove" "$OUTPUT"
 assert_contains "stops and disables all four" "$OUTPUT" \
     "DRYRUN: sudo systemctl disable --now haseen-console-helper.socket haseen-console.socket haseen-console-v6.socket haseen-console-recover.service haseen-console-helper.service haseen-console.service"
 assert_contains "removes the units and the sysusers file" "$OUTPUT" \
-    "DRYRUN: sudo rm -f /etc/systemd/system/haseen-console-helper.socket /etc/systemd/system/haseen-console-helper.service /etc/systemd/system/haseen-console.socket /etc/systemd/system/haseen-console-v6.socket /etc/systemd/system/haseen-console.service /etc/systemd/system/haseen-console-recover.service /etc/systemd/system/haseen-console-pangolin.socket /etc/systemd/system/haseen-console-newt.service /etc/sysusers.d/haseen-console.conf /etc/systemd/system/service.d/10-haseen-console-env.conf /var/lib/haseen-console-connector/newt"
+    "DRYRUN: sudo rm -f /etc/systemd/system/haseen-console-helper.socket /etc/systemd/system/haseen-console-helper.service /etc/systemd/system/haseen-console.socket /etc/systemd/system/haseen-console-v6.socket /etc/systemd/system/haseen-console.service /etc/systemd/system/haseen-console-recover.service /etc/systemd/system/haseen-console-drivetek-connect.socket /etc/systemd/system/haseen-console-newt.service /etc/sysusers.d/haseen-console.conf /etc/systemd/system/service.d/10-haseen-console-env.conf /var/lib/haseen-console-connector/newt"
 assert_not_contains "and keeps the audit log" "$OUTPUT" "rm -rf"
 assert_contains "saying so" "$OUTPUT" "/var/lib/haseen-console (audit log)"
 
+# --- the door's old names (plan 303) ------------------------------------------------
+# A machine whose door was opened as "pangolin": the helper's drop-in under
+# the old names, the old socket enabled, and a connector. Applying moves it
+# all to the new names; the drop-in comes out as the helper writes it now
+# (drivetek_connect::tests::the_files_say_what_the_command_wrote holds the
+# same text).
+old_root="$SANDBOX/old-door"
+cp -a "$root" "$old_root"
+sd="$old_root/etc/systemd/system"
+mkdir -p "$sd/haseen-console.service.d" "$sd/sockets.target.wants" "$sd/multi-user.target.wants"
+printf '%s\n' "# Written by the haseen console's helper (plans 275 and 289): the Overview" \
+    '# or `haseen console door pangolin` closes the door and removes it.' \
+    '[Unit]' 'Wants=haseen-console-pangolin.socket' 'After=haseen-console-pangolin.socket' '' \
+    '[Service]' 'Sockets=haseen-console-pangolin.socket' \
+    'Environment="HASEEN_CONSOLE_PANGOLIN_HOST=console-luna.example.org"' \
+    'Environment="HASEEN_CONSOLE_PANGOLIN_USER_ID=u_123"' \
+    'Environment="HASEEN_CONSOLE_PANGOLIN_OVERLAY=10.90.128.0/24"' >"$sd/haseen-console.service.d/door-pangolin.conf"
+printf '[Socket]\nListenStream=127.0.0.1:8744\n' >"$sd/haseen-console-pangolin.socket"
+ln -s ../haseen-console-pangolin.socket "$sd/sockets.target.wants/"
+ln -s ../haseen-console-newt.service "$sd/multi-user.target.wants/"
+capture env HASEEN_SYSROOT="$old_root" DRY_RUN=true bash -c 'source "$HASEEN_PATH/lib/layers.sh"; layer_run_apply console'
+assert_status "the old door's apply succeeds (dry run)" 0 "$STATUS"
+assert_dry_pure "old door apply" "$OUTPUT"
+assert_contains "says what moves" "$OUTPUT" "the console's Pangolin door is called Drivetek Connect now (plan 303)"
+assert_contains "the drop-in under its new name, as the helper writes it now" "$OUTPUT" "DRYRUN: write /etc/systemd/system/haseen-console.service.d/door-drivetek-connect.conf (mode 0644):
+    | # Written by the haseen console's helper (plans 275 and 289): the Overview
+    | # or \`haseen console door drivetek-connect\` closes the door and removes it.
+    | [Unit]
+    | Wants=haseen-console-drivetek-connect.socket
+    | After=haseen-console-drivetek-connect.socket
+    | 
+    | [Service]
+    | Sockets=haseen-console-drivetek-connect.socket
+    | Environment=\"HASEEN_CONSOLE_DRIVETEK_CONNECT_HOST=console-luna.example.org\"
+    | Environment=\"HASEEN_CONSOLE_DRIVETEK_CONNECT_USER_ID=u_123\"
+    | Environment=\"HASEEN_CONSOLE_DRIVETEK_CONNECT_OVERLAY=10.90.128.0/24\""
+assert_contains "the old drop-in goes" "$OUTPUT" "DRYRUN: sudo rm -f /etc/systemd/system/haseen-console.service.d/door-pangolin.conf"
+assert_contains "the old socket stops" "$OUTPUT" "DRYRUN: sudo systemctl disable --now haseen-console-pangolin.socket"
+assert_contains "and its unit goes" "$OUTPUT" "DRYRUN: sudo rm -f /etc/systemd/system/haseen-console-pangolin.socket"
+assert_contains "the blueprint moves, if root finds it" "$OUTPUT" "DRYRUN: sudo mv -f -T /etc/haseen/console/pangolin-blueprint.yaml /etc/haseen/console/drivetek-connect-blueprint.yaml"
+assert_contains "the new socket starts" "$OUTPUT" "DRYRUN: sudo systemctl enable --now haseen-console-drivetek-connect.socket"
+assert_contains "and newt restarts onto the new path" "$OUTPUT" "DRYRUN: sudo systemctl try-restart haseen-console-newt.service"
+assert_contains "after the units are written" "$(sed -n '/write \/etc\/systemd\/system\/haseen-console-newt.service/,$p' <<<"$OUTPUT")" "enable --now haseen-console-drivetek-connect.socket"
+DRY_RUN=true console_layer apply
+assert_not_contains "a machine without the old names moves nothing" "$OUTPUT" "Pangolin"
+assert_not_contains "and starts no door" "$OUTPUT" "enable --now haseen-console-drivetek-connect.socket"
+capture env HASEEN_SYSROOT="$old_root" DRY_RUN=true bash -c 'source "$HASEEN_PATH/lib/layers.sh"; layer_run_remove console'
+assert_status "the old door's remove succeeds (dry run)" 0 "$STATUS"
+assert_contains "removing stops the old socket" "$OUTPUT" "DRYRUN: sudo systemctl disable --now haseen-console-pangolin.socket"
+assert_contains "and its drop-in" "$OUTPUT" "DRYRUN: sudo rm -f /etc/systemd/system/haseen-console.service.d/door-pangolin.conf"
+assert_contains "and the old blueprint" "$OUTPUT" "/etc/haseen/console/pangolin-blueprint.yaml"
+migration="$(compgen -G "$REPO/share/haseen/migrations/*-drivetek-connect-console.sh")"
+assert_contains "a migration applies the console again on update" "$(cat "$migration")" "layer_run_apply console"
+capture env HASEEN_SYSROOT="$old_root" HASEEN_MIGRATION=x DRY_RUN=true bash -Eeuo pipefail -c 'source "$HASEEN_PATH/lib/common.sh"; source "$1"' _ "$migration"
+assert_status "the migration runs (dry run)" 0 "$STATUS"
+
 # --- the units' fences (plan 275) ------------------------------------------------
 ts_socket="$(cat "$UNITS/haseen-console-tailscale.socket")"
-pg_socket="$(cat "$UNITS/haseen-console-pangolin.socket")"
+dc_socket="$(cat "$UNITS/haseen-console-drivetek-connect.socket")"
 for line in "ListenStream=/run/haseen-console/tailscale.sock" "SocketUser=root" "SocketGroup=root" "SocketMode=0600" \
     "FileDescriptorName=tailscale" "Service=haseen-console.service"; do
     assert_contains "tailscale socket: $line" "$ts_socket" $'\n'"$line"$'\n'
 done
-for line in "ListenStream=127.0.0.1:8744" "FileDescriptorName=pangolin" "Service=haseen-console.service" "IPAddressDeny=any"; do
-    assert_contains "pangolin socket: $line" "$pg_socket" $'\n'"$line"$'\n'
+for line in "ListenStream=127.0.0.1:8744" "FileDescriptorName=drivetek-connect" "Service=haseen-console.service" "IPAddressDeny=any"; do
+    assert_contains "drivetek-connect socket: $line" "$dc_socket" $'\n'"$line"$'\n'
 done
 helper_unit="$(cat "$UNITS/haseen-console-helper.service")"
 web_unit="$(cat "$UNITS/haseen-console.service")"
@@ -543,7 +599,7 @@ VERSION="$(cat "$HASEEN_PATH/VERSION")"
 capture env HASEEN_VERSION="$VERSION" cargo test --locked --quiet --manifest-path "$CRATE/Cargo.toml"
 assert_status "cargo test --locked passes" 0 "$STATUS"
 assert_not_contains "no failed Rust test" "$OUTPUT" "FAILED"
-assert_contains "the unit tests ran" "$OUTPUT" "test result: ok. 102 passed; 0 failed"
+assert_contains "the unit tests ran" "$OUTPUT" "test result: ok. 103 passed; 0 failed"
 assert_contains "the binaries' tests ran" "$OUTPUT" "test result: ok. 21 passed; 0 failed"
 if cargo clippy --version >/dev/null 2>&1; then
     capture cargo clippy --locked --quiet --all-targets --manifest-path "$CRATE/Cargo.toml" -- -D warnings

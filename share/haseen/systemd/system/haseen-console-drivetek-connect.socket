@@ -1,15 +1,15 @@
 [Unit]
-Description=haseen console: the Pangolin door's port
+Description=haseen console: the Drivetek Connect door's port
 # Installed by the console layer and enabled while the door is open (plans
 # 275, part 4, and 289). newt, the
-# Pangolin site connector, ends TLS and forwards the owner's private
+# Drivetek Connect site connector, ends TLS and forwards the owner's private
 # resource here: a loopback port apart from the loopback door's, so the door
 # is told by the socket, never by a header. Any local user can reach it too,
 # so this door always asks for a passkey.
 
 [Socket]
 ListenStream=127.0.0.1:8744
-FileDescriptorName=pangolin
+FileDescriptorName=drivetek-connect
 Service=haseen-console.service
 IPAddressAllow=localhost
 IPAddressDeny=any

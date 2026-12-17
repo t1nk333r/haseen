@@ -125,7 +125,7 @@ fn door_label(site: &DoorSite) -> &'static str {
     match site.door {
         crate::proto::Door::Loopback => "This machine",
         crate::proto::Door::Tailscale => "Tailscale",
-        crate::proto::Door::Pangolin => "Pangolin",
+        crate::proto::Door::DrivetekConnect => "Drivetek Connect",
     }
 }
 
@@ -244,7 +244,7 @@ pub struct Frame<'a> {
 #[derive(Debug, Clone, Default)]
 pub struct Doors {
     pub tailscale: Option<String>,
-    pub pangolin: Option<String>,
+    pub drivetek_connect: Option<String>,
 }
 
 fn nav(active: Page, class: &str) -> String {
@@ -508,7 +508,7 @@ fn describe(e: &Value) -> (&'static str, String, &'static str) {
     let door = match detail {
         "loopback" => " on this machine",
         "tailscale" => " over Tailscale",
-        "pangolin" => " over Pangolin",
+        "drivetek-connect" => " over Drivetek Connect",
         _ => "",
     };
     if !ok {
@@ -729,15 +729,15 @@ pub fn overview(
             ),
             row(
                 "door",
-                "Pangolin",
-                d.pangolin
+                "Drivetek Connect",
+                d.drivetek_connect
                     .as_deref()
                     .unwrap_or("a private resource, passkey always"),
-                d.pangolin.is_some(),
-                here(Door::Pangolin)
+                d.drivetek_connect.is_some(),
+                here(Door::DrivetekConnect)
             ),
-            if d.tailscale.is_none() && d.pangolin.is_none() {
-                "Network doors stay closed until the owner opens one: the Pangolin door below, or haseen console door."
+            if d.tailscale.is_none() && d.drivetek_connect.is_none() {
+                "Network doors stay closed until the owner opens one: the Drivetek Connect door below, or haseen console door."
             } else {
                 "Each door has its own passkeys: add one at each address you use."
             }
@@ -751,13 +751,13 @@ pub fn overview(
         }
         Err(why) => format!(r#"<p class="empty">{}</p>"#, escape(&why)),
     };
-    let pangolin = pangolin_card(f, door_status);
+    let drivetek_connect = drivetek_connect_card(f, door_status);
     let body = format!(
         r#"{stats}
 <div class="grid">
 <section class="card"><header class="card-head"><h2>{}This machine</h2></header>{machine}</section>
 <section class="card"><header class="card-head"><h2>{}Ways in</h2></header>{doors}</section>
-{pangolin}
+{drivetek_connect}
 <section class="card wide"><header class="card-head"><h2>{}Recent activity</h2><a class="link" href="/activity">All activity</a></header>{recent}</section>
 </div>"#,
         icon("server"),
@@ -773,20 +773,20 @@ pub fn overview(
     )
 }
 
-/// The Pangolin door from the Overview (plan 289): a form to open it while it
+/// The Drivetek Connect door from the Overview (plan 289): a form to open it while it
 /// is closed, and while it is open its address, its connector, a code for a
 /// passkey there and a way to close it. Nothing for a viewer who may not
 /// write, or when the helper cannot say.
-fn pangolin_card(f: &Frame, st: Option<&Value>) -> String {
+fn drivetek_connect_card(f: &Frame, st: Option<&Value>) -> String {
     let Some(st) = st else {
         return String::new();
     };
     if f.read_only {
         return String::new();
     }
-    let p = &st["pangolin"];
+    let p = &st["drivetek_connect"];
     let head = format!(
-        r#"<header class="card-head"><h2>{}The Pangolin door</h2></header>"#,
+        r#"<header class="card-head"><h2>{}The Drivetek Connect door</h2></header>"#,
         icon("door")
     );
     let result = r#"<div class="door-result" data-door-result hidden></div>"#;
@@ -808,7 +808,7 @@ fn pangolin_card(f: &Frame, st: Option<&Value>) -> String {
             )
         } else {
             format!(
-                r#"<li class="door">{}<div><strong>Your own connector</strong><span>a Pangolin site of yours sends the resource to {}</span></div></li>"#,
+                r#"<li class="door">{}<div><strong>Your own connector</strong><span>a Drivetek Connect site of yours sends the resource to {}</span></div></li>"#,
                 icon("server"),
                 escape(st["listen"].as_str().unwrap_or("127.0.0.1:8744")),
             )
@@ -825,16 +825,16 @@ fn pangolin_card(f: &Frame, st: Option<&Value>) -> String {
         } else {
             String::new()
         };
-        let here = f.site.door == crate::proto::Door::Pangolin;
+        let here = f.site.door == crate::proto::Door::DrivetekConnect;
         let close_note = match (ours, here) {
             (_, true) => "You came in through this door: closing it ends this visit.",
-            (true, false) => "Closing stops newt and removes its credentials; then delete the site in Pangolin.",
-            (false, false) => "Remove the console's resource in Pangolin before closing: the port it frees could be taken by another user here.",
+            (true, false) => "Closing stops newt and removes its credentials; then delete the site in Drivetek Connect.",
+            (false, false) => "Remove the console's resource in Drivetek Connect before closing: the port it frees could be taken by another user here.",
         };
         return format!(
-            r#"<section class="card wide" id="pangolin-door">{head}
+            r#"<section class="card wide" id="drivetek-connect-door">{head}
 {stale}<ul class="doors"><li class="door">{}<div><strong><a href="https://{h}">https://{h}</a></strong><span>a private resource; every visit asks for a passkey made there</span></div><span class="pill ok">Open</span></li>{connector}</ul>
-<div class="form-foot"><button class="btn primary" type="button" data-action="door-code" data-door="pangolin">{}<span>Add a passkey there</span></button><button class="btn danger-outline door-close" type="button" data-action="door-close" data-ours="{ours}">{}<span>Close the door</span></button></div>
+<div class="form-foot"><button class="btn primary" type="button" data-action="door-code" data-door="drivetek-connect">{}<span>Add a passkey there</span></button><button class="btn danger-outline door-close" type="button" data-action="door-close" data-ours="{ours}">{}<span>Close the door</span></button></div>
 <p class="hint">{close_note}</p>
 {result}
 <p class="form-error" data-error role="alert" hidden></p>
@@ -847,35 +847,35 @@ fn pangolin_card(f: &Frame, st: Option<&Value>) -> String {
     }
     if st["ready"] != true {
         return format!(
-            r#"<section class="card wide" id="pangolin-door">{head}<p class="empty">This machine's console was installed before the door could open from here. This makes what it needs:</p>{}</section>"#,
+            r#"<section class="card wide" id="drivetek-connect-door">{head}<p class="empty">This machine's console was installed before the door could open from here. This makes what it needs:</p>{}</section>"#,
             command("haseen layer apply console")
         );
     }
     format!(
-        r#"<section class="card wide" id="pangolin-door">{head}
-<p class="muted">The console at a name of your own through Pangolin, for your Pangolin user alone. This machine runs newt, Pangolin's connector, which keeps the private resource in Pangolin.</p>
+        r#"<section class="card wide" id="drivetek-connect-door">{head}
+<p class="muted">The console at a name of your own through Drivetek Connect, for your Drivetek Connect user alone. This machine runs newt, the site connector, which keeps the private resource in Drivetek Connect.</p>
 <details class="disclosure">
-<summary>Open the Pangolin door</summary>
+<summary>Open the Drivetek Connect door</summary>
 <div class="disclosure-body">
 <ol class="door-steps">
-<li>In Pangolin, add a site of type <strong>Newt</strong> for this machine and keep its ID and secret.</li>
+<li>In Drivetek Connect, add a site of type <strong>Newt</strong> for this machine and keep its ID and secret.</li>
 <li>Fill in the form; the console downloads newt {v}, checks it against the SHA-256 haseen pins, and starts it.</li>
-<li>Open the new address on a device with the Pangolin client connected and add a passkey there with the code the console shows.</li>
+<li>Open the new address on a device with the Drivetek Connect app connected and add a passkey there with the code the console shows.</li>
 </ol>
 <form class="settings" data-form="door" autocomplete="off" novalidate>
 <div class="field-row">
 <label class="field"><span>Address</span><input name="name" autocomplete="off" spellcheck="false" placeholder="console-{host}.example.org" required></label>
-<label class="field"><span>Pangolin server</span><input name="endpoint" type="url" autocomplete="off" spellcheck="false" placeholder="https://pangolin.example.org" required></label>
+<label class="field"><span>Drivetek Connect server</span><input name="endpoint" type="url" autocomplete="off" spellcheck="false" placeholder="https://connect.example.org" required></label>
 </div>
 <div class="field-row">
 <label class="field"><span>Site ID</span><input name="site_id" autocomplete="off" spellcheck="false" required></label>
 <label class="field"><span>Site secret</span><input name="secret" type="password" autocomplete="new-password" spellcheck="false" required></label>
 </div>
 <div class="field-row">
-<label class="field"><span>Your Pangolin email</span><input name="grant" type="email" autocomplete="off" spellcheck="false" required></label>
-<label class="field"><span>Your Pangolin user ID</span><input name="user_id" autocomplete="off" spellcheck="false" required></label>
+<label class="field"><span>Your Drivetek Connect email</span><input name="grant" type="email" autocomplete="off" spellcheck="false" required></label>
+<label class="field"><span>Your Drivetek Connect user ID</span><input name="user_id" autocomplete="off" spellcheck="false" required></label>
 </div>
-<p class="hint">The address becomes a private resource granted to that email only. The user ID is on your user's page in Pangolin; the console checks it on every visit. The secret is kept in a file only root can read and is never shown again.</p>
+<p class="hint">The address becomes a private resource granted to that email only. The user ID is on your user's page in Drivetek Connect; the console checks it on every visit. The secret is kept in a file only root can read and is never shown again.</p>
 <div class="form-foot"><button class="btn primary" type="submit">{}<span>Open the door</span></button><span class="hint">The console restarts afterward and signs you out here.</span></div>
 <p class="hint" data-door-status role="status" hidden></p>
 <p class="form-error" data-error role="alert" hidden></p>
@@ -885,7 +885,11 @@ fn pangolin_card(f: &Frame, st: Option<&Value>) -> String {
 {result}
 </section>"#,
         icon("check"),
-        v = escape(st["pangolin"]["newt"]["version"].as_str().unwrap_or("")),
+        v = escape(
+            st["drivetek_connect"]["newt"]["version"]
+                .as_str()
+                .unwrap_or("")
+        ),
         host = escape(f.host),
     )
 }
@@ -1190,8 +1194,12 @@ pub fn ssh(f: &Frame, st: Result<&Value, &str>) -> String {
         if let Some(h) = &d.tailscale {
             items.push(("globe", "The console over Tailscale".into(), h.clone()));
         }
-        if let Some(h) = &d.pangolin {
-            items.push(("door", "The console over Pangolin".into(), h.clone()));
+        if let Some(h) = &d.drivetek_connect {
+            items.push((
+                "door",
+                "The console over Drivetek Connect".into(),
+                h.clone(),
+            ));
         }
         if st["tailscale_ssh"] == true {
             items.push((
@@ -1212,7 +1220,7 @@ pub fn ssh(f: &Frame, st: Result<&Value, &str>) -> String {
             })
             .collect();
         format!(
-            r#"<ul class="doors">{rows}</ul><p class="hint">Not on this list: SSH through Pangolin. Pangolin only passes connections on to sshd, so it stops when SSH is off.</p>"#
+            r#"<ul class="doors">{rows}</ul><p class="hint">Not on this list: SSH through Drivetek Connect. Drivetek Connect only passes connections on to sshd, so it stops when SSH is off.</p>"#
         )
     };
     let keys = {
@@ -2041,7 +2049,7 @@ mod tests {
     }
 
     #[test]
-    fn the_pangolin_door_opens_and_closes_from_the_overview() {
+    fn the_drivetek_connect_door_opens_and_closes_from_the_overview() {
         let s = site();
         let mut f = Frame {
             host: "luna",
@@ -2053,7 +2061,7 @@ mod tests {
         let closed = json!({
             "ready": true,
             "listen": "127.0.0.1:8744",
-            "pangolin": { "open": false, "newt": { "version": "1.22.2" } },
+            "drivetek_connect": { "open": false, "newt": { "version": "1.22.2" } },
         });
         let page = overview(
             &f,
@@ -2071,7 +2079,7 @@ mod tests {
             "the placeholder names this machine"
         );
         // Before the layer made its folders: the command that makes them.
-        let unready = json!({ "ready": false, "pangolin": { "open": false } });
+        let unready = json!({ "ready": false, "drivetek_connect": { "open": false } });
         let page = overview(
             &f,
             Err("x"),
@@ -2085,7 +2093,7 @@ mod tests {
         let open = json!({
             "ready": true,
             "listen": "127.0.0.1:8744",
-            "pangolin": {
+            "drivetek_connect": {
                 "open": true, "host": "<h>.example.org", "connector": true,
                 "site_id": "abc", "endpoint": "https://p.example.org",
                 "newt": { "version": "1.22.2", "active": true },
@@ -2101,7 +2109,7 @@ mod tests {
             "not the pinned newt"
         );
         let mut current = open.clone();
-        current["pangolin"]["newt"]["current"] = true.into();
+        current["drivetek_connect"]["newt"]["current"] = true.into();
         let page = overview(
             &f,
             Err("x"),
@@ -2114,7 +2122,7 @@ mod tests {
         // A viewer who may not write sees none of it.
         f.read_only = true;
         let page = overview(&f, Err("x"), &json!({}), &json!({}), Err("x"), Some(&open));
-        assert!(!page.contains("door-close") && !page.contains("The Pangolin door"));
+        assert!(!page.contains("door-close") && !page.contains("The Drivetek Connect door"));
     }
 
     #[test]
@@ -2218,7 +2226,7 @@ mod tests {
             read_only: true,
             doors: Doors {
                 tailscale: Some("box.tail0.ts.net:8743".into()),
-                pangolin: None,
+                drivetek_connect: None,
             },
             pending: None,
         };
@@ -2281,7 +2289,7 @@ mod tests {
             read_only: true,
             doors: Doors {
                 tailscale: Some("box.tail0.ts.net:8743".into()),
-                pangolin: Some("console-box.example.org".into()),
+                drivetek_connect: Some("console-box.example.org".into()),
             },
             pending: None,
         };

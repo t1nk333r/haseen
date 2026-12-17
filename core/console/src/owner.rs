@@ -644,7 +644,7 @@ mod tests {
         s.enroll(&code, Door::Tailscale, &passkey(1), "One", None, 2)
             .unwrap();
         assert!(s
-            .begin(true, Door::Pangolin, 3)
+            .begin(true, Door::DrivetekConnect, 3)
             .unwrap_err()
             .contains("this machine only"));
         assert!(s.begin(true, Door::Tailscale, 3).is_err());

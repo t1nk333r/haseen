@@ -1,5 +1,5 @@
-//! The Pangolin door, opened and closed by the helper (plan 289): the same
-//! door `haseen console door pangolin` opened from a terminal (plan 275,
+//! The Drivetek Connect door, opened and closed by the helper (plan 289): the same
+//! door `haseen console door drivetek-connect` opened from a terminal (plan 275,
 //! part 4; its connector, plan 280), now one implementation that the
 //! Overview and the command both ask for.
 //!
@@ -24,8 +24,8 @@ use sha2::{Digest, Sha256};
 use std::path::Path;
 
 pub const DROPIN_DIR: &str = "/etc/systemd/system/haseen-console.service.d";
-pub const DROPIN: &str = "/etc/systemd/system/haseen-console.service.d/door-pangolin.conf";
-pub const SOCKET: &str = "haseen-console-pangolin.socket";
+pub const DROPIN: &str = "/etc/systemd/system/haseen-console.service.d/door-drivetek-connect.conf";
+pub const SOCKET: &str = "haseen-console-drivetek-connect.socket";
 pub const WEB: &str = "haseen-console.service";
 pub const NEWT_UNIT: &str = "haseen-console-newt.service";
 /// newt's folder: root's, readable by all, so the dynamic user newt runs as
@@ -42,7 +42,7 @@ pub const FETCH_UNIT: &str = "haseen-console-newt-fetch";
 pub const LISTEN: &str = "127.0.0.1:8744";
 /// Files in the helper's configuration folder (/etc/haseen/console, 0700).
 pub const NEWT_ENV: &str = "newt.env";
-pub const BLUEPRINT: &str = "pangolin-blueprint.yaml";
+pub const BLUEPRINT: &str = "drivetek-connect-blueprint.yaml";
 
 const RELEASE: &str = include_str!("../newt-release.txt");
 /// curl's limits: newt is about 90 MB.
@@ -61,7 +61,7 @@ pub struct Open {
     pub connector: Option<Connector>,
 }
 
-/// The site Pangolin made for this machine, and who the resource is for.
+/// The site Drivetek Connect made for this machine, and who the resource is for.
 #[derive(Clone, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Connector {
@@ -165,12 +165,13 @@ fn check_user_id(v: &str) -> Result<(), String> {
     if ok {
         Ok(())
     } else {
-        Err("the Pangolin user id is plain letters, digits and signs, as Pangolin shows it on your user's page".into())
+        Err("the Drivetek Connect user id is plain letters, digits and signs, as Drivetek Connect shows it on your user's page".into())
     }
 }
 
 fn check_endpoint(v: &str) -> Result<String, String> {
-    let bad = || "the Pangolin server is its address, as https://pangolin.example.org".to_string();
+    let bad =
+        || "the Drivetek Connect server is its address, as https://connect.example.org".to_string();
     let rest = v.strip_prefix("https://").ok_or_else(bad)?;
     let rest = rest.strip_suffix('/').unwrap_or(rest);
     crate::doors::check_host(rest).map_err(|_| bad())?;
@@ -181,7 +182,7 @@ fn check_site_id(v: &str) -> Result<(), String> {
     if (1..=64).contains(&v.len()) && v.bytes().all(|b| b.is_ascii_alphanumeric()) {
         Ok(())
     } else {
-        Err("the site id is the one Pangolin showed when the site was made".into())
+        Err("the site id is the one Drivetek Connect showed when the site was made".into())
     }
 }
 
@@ -189,12 +190,12 @@ fn check_secret(v: &str) -> Result<(), String> {
     if (8..=128).contains(&v.len()) && v.bytes().all(|b| b.is_ascii_alphanumeric()) {
         Ok(())
     } else {
-        Err("that is not a site secret: give the one Pangolin showed when the site was made".into())
+        Err("that is not a site secret: give the one Drivetek Connect showed when the site was made".into())
     }
 }
 
 fn check_email(v: &str) -> Result<(), String> {
-    let bad = || "the email is your Pangolin user's".to_string();
+    let bad = || "the email is your Drivetek Connect user's".to_string();
     let (local, domain) = v.split_once('@').ok_or_else(bad)?;
     let local_ok = !local.is_empty()
         && local
@@ -247,43 +248,45 @@ fn short_host() -> String {
 // --- the files ------------------------------------------------------------------------
 
 /// The web half's drop-in: the door's socket and its settings. The same
-/// bytes `haseen console door pangolin` wrote before plan 289.
+/// bytes `haseen console door drivetek-connect` wrote before plan 289.
 pub fn render_dropin(o: &Open) -> String {
     let mut s = String::from(
         "# Written by the haseen console's helper (plans 275 and 289): the Overview\n\
-         # or `haseen console door pangolin` closes the door and removes it.\n",
+         # or `haseen console door drivetek-connect` closes the door and removes it.\n",
     );
     s.push_str(&format!(
         "[Unit]\nWants={SOCKET}\nAfter={SOCKET}\n\n[Service]\nSockets={SOCKET}\n"
     ));
     s.push_str(&format!(
-        "Environment=\"HASEEN_CONSOLE_PANGOLIN_HOST={}\"\n",
+        "Environment=\"HASEEN_CONSOLE_DRIVETEK_CONNECT_HOST={}\"\n",
         o.name
     ));
     s.push_str(&format!(
-        "Environment=\"HASEEN_CONSOLE_PANGOLIN_USER_ID={}\"\n",
+        "Environment=\"HASEEN_CONSOLE_DRIVETEK_CONNECT_USER_ID={}\"\n",
         o.user_id
     ));
     if let Some(c) = &o.overlay {
         s.push_str(&format!(
-            "Environment=\"HASEEN_CONSOLE_PANGOLIN_OVERLAY={c}\"\n"
+            "Environment=\"HASEEN_CONSOLE_DRIVETEK_CONNECT_OVERLAY={c}\"\n"
         ));
     }
     s
 }
 
-/// The private resource newt keeps in Pangolin: the console's name,
+/// The private resource newt keeps in Drivetek Connect: the console's name,
 /// granted to the owner alone, its target the door's socket.
 pub fn render_blueprint(name: &str, grant: &str, host: &str) -> String {
     let (addr, port) = LISTEN.split_once(':').unwrap_or((LISTEN, ""));
     format!(
         "# Written by the haseen console (plans 280 and 289). newt applies it to\n\
-         # Pangolin each time it connects; edits here are overwritten.\n\
+         # Drivetek Connect each time it connects; edits here are overwritten.\n\
          private-resources:\n  haseen-console-{host}:\n    name: \"haseen console ({host})\"\n    mode: http\n    destination: \"{addr}\"\n    destination-port: {port}\n    full-domain: \"{name}\"\n    ssl: true\n    scheme: http\n    users:\n      - \"{grant}\"\n"
     )
 }
 
 fn render_env(c: &Connector) -> String {
+    // newt's own variable names (upstream fosrl/newt reads them), not ours
+    // to rename (plan 303).
     format!(
         "NEWT_ID={}\nNEWT_SECRET={}\nPANGOLIN_ENDPOINT={}\n",
         c.site_id, c.secret, c.endpoint
@@ -481,7 +484,7 @@ pub fn install_download(sys: &Sys, pin: &Pin) -> Result<bool, String> {
 /// credentials unchanged (review finding 5).
 pub fn newt_update(sys: &Sys, config_dir: &Path, pin: &Pin) -> Result<Value, String> {
     if !config_dir.join(NEWT_ENV).exists() {
-        return Err("the Pangolin door has no connector of haseen's to update".into());
+        return Err("the Drivetek Connect door has no connector of haseen's to update".into());
     }
     if !install_download(sys, pin)? {
         return Ok(json!({ "changed": false }));
@@ -535,16 +538,16 @@ fn restart_web_soon(sys: &Sys) -> Result<(), String> {
 
 // --- the verbs ------------------------------------------------------------------------
 
-/// `door.status`: the Pangolin door and its connector, never the secret.
+/// `door.status`: the Drivetek Connect door and its connector, never the secret.
 pub fn status(sys: &Sys, config_dir: &Path, pin: &Result<Pin, String>) -> Value {
     let dropin = std::fs::read_to_string(sys.path(DROPIN)).ok();
     let env = std::fs::read_to_string(config_dir.join(NEWT_ENV)).ok();
     let present = pin.as_ref().ok().map(|p| newt_is(sys, p));
     json!({
-        "pangolin": {
+        "drivetek_connect": {
             "open": dropin.is_some(),
-            "host": dropin.as_deref().and_then(|t| dropin_value(t, "HASEEN_CONSOLE_PANGOLIN_HOST")),
-            "user_id": dropin.as_deref().and_then(|t| dropin_value(t, "HASEEN_CONSOLE_PANGOLIN_USER_ID")),
+            "host": dropin.as_deref().and_then(|t| dropin_value(t, "HASEEN_CONSOLE_DRIVETEK_CONNECT_HOST")),
+            "user_id": dropin.as_deref().and_then(|t| dropin_value(t, "HASEEN_CONSOLE_DRIVETEK_CONNECT_USER_ID")),
             "socket": unit_state(sys, "is-active", SOCKET),
             "connector": env.is_some(),
             "site_id": env.as_deref().and_then(|t| env_value(t, "NEWT_ID")),
@@ -611,7 +614,7 @@ impl Before {
     }
 }
 
-/// `door.pangolin.open`. `pin` is this build's, or a test's. With a
+/// `door.drivetek-connect.open`. `pin` is this build's, or a test's. With a
 /// connector, newt must be downloaded first (`door.newt.fetch`).
 pub fn open(sys: &Sys, config_dir: &Path, o: &Open, pin: &Pin) -> Result<Value, String> {
     let o = check(o)?;
@@ -659,7 +662,7 @@ pub fn open(sys: &Sys, config_dir: &Path, o: &Open, pin: &Pin) -> Result<Value, 
         return Err(before.put_back(sys, e));
     }
     restart_web_soon(sys)?;
-    let mut summary = format!("Pangolin door opened for https://{}", o.name);
+    let mut summary = format!("Drivetek Connect door opened for https://{}", o.name);
     if let Some(c) = &o.connector {
         summary.push_str(&format!(
             ", newt {} connecting as site {} to {}",
@@ -678,7 +681,7 @@ pub fn open(sys: &Sys, config_dir: &Path, o: &Open, pin: &Pin) -> Result<Value, 
     }))
 }
 
-/// `door.pangolin.close`. haseen's connector goes first, so no tunnel
+/// `door.drivetek-connect.close`. haseen's connector goes first, so no tunnel
 /// reaches the port while it is freed. Without it, someone else's connector
 /// may still point at the port, and another local user could listen there
 /// once it is free and stand in for the console at its name: the owner says
@@ -692,7 +695,7 @@ pub fn close(sys: &Sys, config_dir: &Path, resource_removed: bool) -> Result<Val
     }
     if open && !ours && !resource_removed {
         return Err(format!(
-            "remove the console's resource in Pangolin first: closing frees {LISTEN}, which another user here could then take"
+            "remove the console's resource in Drivetek Connect first: closing frees {LISTEN}, which another user here could then take"
         ));
     }
     if ours {
@@ -707,9 +710,9 @@ pub fn close(sys: &Sys, config_dir: &Path, resource_removed: bool) -> Result<Val
         restart_web_soon(sys)?;
     }
     let summary = if ours {
-        "Pangolin door closed and its connector removed; delete its site in Pangolin too"
+        "Drivetek Connect door closed and its connector removed; delete its site in Drivetek Connect too"
     } else {
-        "Pangolin door closed"
+        "Drivetek Connect door closed"
     };
     Ok(json!({ "changed": true, "summary": summary, "restart": open }))
 }
@@ -724,7 +727,7 @@ mod tests {
             user_id: "u_123".into(),
             overlay: None,
             connector: Some(Connector {
-                endpoint: "https://pangolin.example.org/".into(),
+                endpoint: "https://connect.example.org/".into(),
                 site_id: "abc123".into(),
                 secret: "s3cr3tvalue".into(),
                 grant: "owner@example.org".into(),
@@ -752,7 +755,7 @@ mod tests {
         assert_eq!(o.name, "console-luna.example.org");
         assert_eq!(
             o.connector.as_ref().unwrap().endpoint,
-            "https://pangolin.example.org"
+            "https://connect.example.org"
         );
         let bad = |f: &dyn Fn(&mut Open)| {
             let mut o = open();
@@ -765,8 +768,8 @@ mod tests {
         assert!(bad(&|o| o.user_id = "u%n".into()), "a systemd specifier");
         assert!(bad(&|o| o.overlay = Some("10.0.0.0/99".into())));
         let c = |f: &dyn Fn(&mut Connector)| bad(&|o: &mut Open| f(o.connector.as_mut().unwrap()));
-        assert!(c(&|c| c.endpoint = "http://pangolin.example.org".into()));
-        assert!(c(&|c| c.endpoint = "https://pangolin.example.org/x".into()));
+        assert!(c(&|c| c.endpoint = "http://connect.example.org".into()));
+        assert!(c(&|c| c.endpoint = "https://connect.example.org/x".into()));
         assert!(c(&|c| c.site_id = "a-b".into()));
         assert!(c(&|c| c.secret = "short".into()));
         assert!(c(&|c| c.secret = "has\nnewline0".into()));
@@ -785,13 +788,29 @@ mod tests {
     fn the_files_say_what_the_command_wrote() {
         let o = check(&open()).unwrap();
         let d = render_dropin(&o);
-        assert!(d.contains("Sockets=haseen-console-pangolin.socket\n"));
-        assert!(
-            d.contains("Environment=\"HASEEN_CONSOLE_PANGOLIN_HOST=console-luna.example.org\"\n")
-        );
+        assert!(d.contains("Sockets=haseen-console-drivetek-connect.socket\n"));
+        assert!(d.contains(
+            "Environment=\"HASEEN_CONSOLE_DRIVETEK_CONNECT_HOST=console-luna.example.org\"\n"
+        ));
         assert_eq!(
-            dropin_value(&d, "HASEEN_CONSOLE_PANGOLIN_USER_ID").as_deref(),
+            dropin_value(&d, "HASEEN_CONSOLE_DRIVETEK_CONNECT_USER_ID").as_deref(),
             Some("u_123")
+        );
+        // The layer moves a drop-in written before plan 303 by renaming
+        // its lines (console_renamed_dropin in lib/console.sh, and
+        // tests/test-console.sh holds the same text): it must stay what
+        // this writes.
+        let mut with_overlay = o.clone();
+        with_overlay.overlay = Some("10.90.128.0/24".into());
+        assert_eq!(
+            render_dropin(&with_overlay),
+            "# Written by the haseen console's helper (plans 275 and 289): the Overview\n\
+             # or `haseen console door drivetek-connect` closes the door and removes it.\n\
+             [Unit]\nWants=haseen-console-drivetek-connect.socket\nAfter=haseen-console-drivetek-connect.socket\n\n\
+             [Service]\nSockets=haseen-console-drivetek-connect.socket\n\
+             Environment=\"HASEEN_CONSOLE_DRIVETEK_CONNECT_HOST=console-luna.example.org\"\n\
+             Environment=\"HASEEN_CONSOLE_DRIVETEK_CONNECT_USER_ID=u_123\"\n\
+             Environment=\"HASEEN_CONSOLE_DRIVETEK_CONNECT_OVERLAY=10.90.128.0/24\"\n"
         );
         let b = render_blueprint(&o.name, "owner@example.org", "luna");
         assert!(b.contains("  haseen-console-luna:\n"));
@@ -800,7 +819,7 @@ mod tests {
         let e = render_env(o.connector.as_ref().unwrap());
         assert_eq!(
             env_value(&e, "PANGOLIN_ENDPOINT").as_deref(),
-            Some("https://pangolin.example.org")
+            Some("https://connect.example.org")
         );
     }
 }

@@ -58,6 +58,8 @@ layer_apply() {
     run_root install -d -m 2750 -o root -g ai "$CONSOLE_CPA_DIR"
     run_root install -d -m 0755 "$CONSOLE_NEWT_DIR"
     install_root_file "$CONSOLE_ENV_DROPIN_SRC" "$CONSOLE_ENV_DROPIN" 0644
+    # The door was called pangolin until plan 303: its files move first.
+    console_rename_door
     local u
     for u in "${CONSOLE_UNITS[@]}"; do
         console_render_unit "$u" | write_root_file "$CONSOLE_UNIT_DIR/$u" 0644
@@ -69,11 +71,12 @@ layer_apply() {
     run_root systemctl enable "$CONSOLE_RECOVER_UNIT"
     # A re-apply after an update runs the new binaries.
     run_root systemctl try-restart "${CONSOLE_SERVICES[@]}"
+    console_rename_door_finish
     # A connector set up before plan 289 ran newt-bin's /usr/bin/newt; its
     # unit now runs the release the console downloads, which is not there
     # yet.
     if console_newt_installed && [[ ! -x $(sysroot_path "$CONSOLE_NEWT_DIR/newt") ]]; then
-        warn "the Pangolin connector needs newt's release now: open the Pangolin door again from the console's Overview (newt-bin from the AUR is no longer used)"
+        warn "the Drivetek Connect connector needs newt's release now: open the Drivetek Connect door again from the console's Overview (newt-bin from the AUR is no longer used)"
     fi
     info "haseen console: $CONSOLE_URL (this machine only); claim it with: sudo haseen console claim"
 }
@@ -82,6 +85,8 @@ layer_apply() {
 # the system user stay: they are the record of what the console did, and a
 # re-apply picks them up again.
 layer_remove() {
+    # A door still under its pre-plan-303 name goes too.
+    console_old_door_remove
     # Open doors close first: no tailscale serve pointing at a socket that
     # is gone, no drop-in naming a unit that is gone.
     # Claude Code's CPA drop-in goes: managed settings would keep every user
@@ -91,7 +96,7 @@ layer_remove() {
     # about to be free (plan 280's review, finding 1).
     if console_newt_installed; then
         console_newt_remove
-        info "the Pangolin connector is removed; delete its site in Pangolin too"
+        info "the Drivetek Connect connector is removed; delete its site in Drivetek Connect too"
     fi
     local d
     for d in "${CONSOLE_DOORS[@]}"; do

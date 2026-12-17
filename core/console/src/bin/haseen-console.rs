@@ -9,12 +9,12 @@
 //! - **tailscale**: a unix socket only root may connect to, behind
 //!   `tailscale serve` (`src/doors.rs`). `--tailscale-socket` binds one
 //!   (tests).
-//! - **pangolin**: 127.0.0.1:8744, behind newt (`src/doors.rs`).
-//!   `--pangolin-listen` binds one (tests).
+//! - **drivetek-connect**: 127.0.0.1:8744, behind newt (`src/doors.rs`).
+//!   `--drivetek-connect-listen` binds one (tests).
 //!
 //! systemd passes each with its FileDescriptorName (loopback, tailscale,
-//! pangolin); a network door's settings come from the same unit, as
-//! HASEEN_CONSOLE_TAILSCALE_* and HASEEN_CONSOLE_PANGOLIN_*. A door's socket
+//! drivetek-connect); a network door's settings come from the same unit, as
+//! HASEEN_CONSOLE_TAILSCALE_* and HASEEN_CONSOLE_DRIVETEK_CONNECT_*. A door's socket
 //! without its settings stops the start. On start it prints `listening
 //! ADDRESS` (the loopback address; tests read the port).
 //!
@@ -28,7 +28,7 @@
 //! a passkey check from the last five minutes.
 
 use bytes::Bytes;
-use console::doors::{self, Pangolin, Tailscale};
+use console::doors::{self, DrivetekConnect, Tailscale};
 use console::proto::{Door, Event};
 use console::session::{Auth, Open, Purpose, Session};
 use console::ui::{self, Frame, SessionView};
@@ -53,7 +53,7 @@ use std::time::{Duration, Instant};
 use tokio::net::{TcpListener, UnixListener};
 use tokio::sync::Semaphore;
 
-const USAGE: &str = "usage: haseen-console [--listen 127.0.0.1:PORT] [--tailscale-socket PATH] [--pangolin-listen 127.0.0.1:PORT] [--tailscale-peer-uid UID] [--helper SOCKET] | call VERB [JSON | -] [--helper SOCKET] [--wait SECONDS] | --version";
+const USAGE: &str = "usage: haseen-console [--listen 127.0.0.1:PORT] [--tailscale-socket PATH] [--drivetek-connect-listen 127.0.0.1:PORT] [--tailscale-peer-uid UID] [--helper SOCKET] | call VERB [JSON | -] [--helper SOCKET] [--wait SECONDS] | --version";
 /// Open connections at once, all doors together; more wait for a slot.
 const MAX_CONNECTIONS: usize = 64;
 /// The longest a connection stays open, keep-alive included, so idle ones
@@ -69,7 +69,7 @@ struct State {
     helper: PathBuf,
     loopback: DoorSite,
     tailscale: Option<Tailscale>,
-    pangolin: Option<Pangolin>,
+    drivetek_connect: Option<DrivetekConnect>,
     /// Who may connect to the Tailscale socket: root (tailscaled). Tests
     /// pass their own uid.
     tailscale_peer_uid: u32,
@@ -83,7 +83,7 @@ impl State {
         let i = match door {
             Door::Loopback => 0,
             Door::Tailscale => 1,
-            Door::Pangolin => 2,
+            Door::DrivetekConnect => 2,
         };
         self.auth[i].lock().unwrap_or_else(|e| e.into_inner())
     }
@@ -92,7 +92,7 @@ impl State {
         match door {
             Door::Loopback => Some(self.loopback.clone()),
             Door::Tailscale => self.tailscale.as_ref().map(Tailscale::site),
-            Door::Pangolin => self.pangolin.as_ref().map(Pangolin::site),
+            Door::DrivetekConnect => self.drivetek_connect.as_ref().map(DrivetekConnect::site),
         }
     }
 }
@@ -121,7 +121,7 @@ fn main() -> ExitCode {
     let passed = console::sys::systemd_fds();
     let mut listen: Option<SocketAddr> = None;
     let mut ts_socket: Option<PathBuf> = None;
-    let mut pg_listen: Option<SocketAddr> = None;
+    let mut dc_listen: Option<SocketAddr> = None;
     let mut peer_uid = 0u32;
     let mut helper = PathBuf::from(DEFAULT_HELPER);
     let mut args = std::env::args().skip(1).peekable();
@@ -142,10 +142,10 @@ fn main() -> ExitCode {
                     .map_err(|_| format!("--listen {v}: not ADDRESS:PORT"))
             }),
             "--tailscale-socket" => value("--tailscale-socket").map(|v| ts_socket = Some(v.into())),
-            "--pangolin-listen" => value("--pangolin-listen").and_then(|v| {
+            "--drivetek-connect-listen" => value("--drivetek-connect-listen").and_then(|v| {
                 v.parse()
-                    .map(|a| pg_listen = Some(a))
-                    .map_err(|_| format!("--pangolin-listen {v}: not ADDRESS:PORT"))
+                    .map(|a| dc_listen = Some(a))
+                    .map_err(|_| format!("--drivetek-connect-listen {v}: not ADDRESS:PORT"))
             }),
             // Tests only: the unit never passes it, so only root
             // (tailscaled) may connect to the Tailscale socket.
@@ -162,7 +162,7 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     }
-    match start(passed, listen, ts_socket, pg_listen, peer_uid, helper) {
+    match start(passed, listen, ts_socket, dc_listen, peer_uid, helper) {
         Ok(()) => ExitCode::SUCCESS,
         Err((code, e)) => {
             eprintln!("haseen-console: {e}");
@@ -175,7 +175,7 @@ fn start(
     passed: Vec<(OwnedFd, String)>,
     listen: Option<SocketAddr>,
     ts_socket: Option<PathBuf>,
-    pg_listen: Option<SocketAddr>,
+    dc_listen: Option<SocketAddr>,
     peer_uid: u32,
     helper: PathBuf,
 ) -> Result<(), (u8, String)> {
@@ -187,13 +187,13 @@ fn start(
         eprintln!("haseen-console: the Tailscale door stays closed: {e}");
         None
     });
-    let pangolin = Pangolin::from_env(env).unwrap_or_else(|e| {
-        eprintln!("haseen-console: the Pangolin door stays closed: {e}");
+    let drivetek_connect = DrivetekConnect::from_env(env).unwrap_or_else(|e| {
+        eprintln!("haseen-console: the Drivetek Connect door stays closed: {e}");
         None
     });
     let mut listeners = Vec::new();
     if !passed.is_empty() {
-        if listen.is_some() || ts_socket.is_some() || pg_listen.is_some() {
+        if listen.is_some() || ts_socket.is_some() || dc_listen.is_some() {
             return Err(usage("--listen and sockets from systemd; give one".into()));
         }
         for (fd, name) in passed {
@@ -207,9 +207,9 @@ fn start(
                 "tailscale" if tailscale.is_some() => {
                     listeners.push(Listener::Unix(std::os::unix::net::UnixListener::from(fd)))
                 }
-                "pangolin" if pangolin.is_some() => listeners.push(Listener::Tcp(
+                "drivetek-connect" if drivetek_connect.is_some() => listeners.push(Listener::Tcp(
                     std::net::TcpListener::from(fd),
-                    Door::Pangolin,
+                    Door::DrivetekConnect,
                 )),
                 other => eprintln!("haseen-console: ignoring the socket named {other:?}"),
             }
@@ -233,8 +233,8 @@ fn start(
                 .map_err(|e| (1u8, format!("bind {}: {e}", path.display())))?;
             listeners.push(Listener::Unix(l));
         }
-        if let Some(a) = pg_listen {
-            listeners.push(Listener::Tcp(bind(a)?, Door::Pangolin));
+        if let Some(a) = dc_listen {
+            listeners.push(Listener::Tcp(bind(a)?, Door::DrivetekConnect));
         }
     }
     // Every TCP listener is loopback, the loopback door's on one port; a
@@ -256,9 +256,9 @@ fn start(
                         return Err(usage("the loopback sockets are on different ports".into()))
                     }
                     Door::Loopback => port = Some(a.port()),
-                    Door::Pangolin if pangolin.is_none() => {
+                    Door::DrivetekConnect if drivetek_connect.is_none() => {
                         return Err(usage(
-                            "a Pangolin socket without HASEEN_CONSOLE_PANGOLIN_* settings".into(),
+                            "a Drivetek Connect socket without HASEEN_CONSOLE_DRIVETEK_CONNECT_* settings".into(),
                         ))
                     }
                     _ => {}
@@ -281,7 +281,7 @@ fn start(
         helper,
         loopback: web::loopback_site(bound),
         tailscale,
-        pangolin,
+        drivetek_connect,
         tailscale_peer_uid: peer_uid,
         auth: Default::default(),
     });
@@ -382,7 +382,7 @@ async fn serve(
     // (doors review, finding 6).
     let slots_for = |door: Door| match door {
         Door::Loopback => Arc::new(Semaphore::new(MAX_CONNECTIONS)),
-        Door::Tailscale | Door::Pangolin => Arc::new(Semaphore::new(MAX_CONNECTIONS / 2)),
+        Door::Tailscale | Door::DrivetekConnect => Arc::new(Semaphore::new(MAX_CONNECTIONS / 2)),
     };
     let mut tasks = Vec::new();
     let mut loopback_slots: Option<Arc<Semaphore>> = None;
@@ -528,7 +528,7 @@ async fn helper(state: &State, verb: &'static str, args: Value) -> Result<Value,
     // download runs in a unit of its own and is only started here.
     let wait = if verb == "ssh.set"
         || verb.starts_with("change.")
-        || verb.starts_with("door.pangolin.")
+        || verb.starts_with("door.drivetek-connect.")
         || verb.starts_with("door.newt.")
     {
         Duration::from_secs(120)
@@ -639,7 +639,7 @@ async fn answer(
                 None => Err(Refusal::NotOwner),
             }
         }
-        (Door::Pangolin, Peer::Tcp(addr)) if addr.ip().is_loopback() => {
+        (Door::DrivetekConnect, Peer::Tcp(addr)) if addr.ip().is_loopback() => {
             let h = doors::Headers {
                 host: hosts.clone(),
                 forwarded_host: all(&req, "x-forwarded-host"),
@@ -649,7 +649,7 @@ async fn answer(
                 funnel: false,
                 remote_user_id: all(&req, "remote-user-id"),
             };
-            match &state.pangolin {
+            match &state.drivetek_connect {
                 Some(p) => p.admit(&h).and_then(|()| method_ok(&method)),
                 None => Err(Refusal::NotOwner),
             }
@@ -724,7 +724,7 @@ fn method_ok(m: &str) -> Result<(), Refusal> {
 fn open_doors(state: &State) -> ui::Doors {
     ui::Doors {
         tailscale: state.tailscale.as_ref().map(|t| t.host.clone()),
-        pangolin: state.pangolin.as_ref().map(|p| p.host.clone()),
+        drivetek_connect: state.drivetek_connect.as_ref().map(|p| p.host.clone()),
     }
 }
 
@@ -822,7 +822,7 @@ async fn page(req: &Request<Incoming>, path: &str, cx: &Ctx<'_>) -> Res {
                 write_for: session
                     .may_write(now)
                     .then(|| session.stepped_up_until - now),
-                sessions: [Door::Loopback, Door::Tailscale, Door::Pangolin]
+                sessions: [Door::Loopback, Door::Tailscale, Door::DrivetekConnect]
                     .iter()
                     .map(|d| cx.state.auth(*d).session_count())
                     .sum(),
@@ -975,8 +975,8 @@ async fn api_route(req: Request<Incoming>, path: &str, cx: &Ctx<'_>) -> Res {
         "/api/cpa/test" => cpa_write(cx, &call, "cpa.test", json!({})).await,
         "/api/env/set" => env_change(cx, call, true).await,
         "/api/env/remove" => env_change(cx, call, false).await,
-        "/api/door/pangolin/open" => door_open(cx, call).await,
-        "/api/door/pangolin/close" => door_close(cx, call).await,
+        "/api/door/drivetek-connect/open" => door_open(cx, call).await,
+        "/api/door/drivetek-connect/close" => door_close(cx, call).await,
         "/api/door/code" => door_code(cx, call).await,
         "/api/door/newt/fetch" => door_newt(cx, call, "door.newt.fetch").await,
         "/api/door/newt/update" => door_newt(cx, call, "door.newt.update").await,
@@ -1330,7 +1330,7 @@ fn writer(call: &Call) -> Result<(String, Session), Res> {
 /// A writer whose passkey check is a minute old at most: what opens a
 /// network door or makes a passkey code for one (plan 289 review, finding
 /// 7). A session taken over would otherwise have five minutes to point the
-/// door at someone else's Pangolin and take a code for it.
+/// door at someone else's Drivetek Connect and take a code for it.
 fn fresh_writer(call: &Call) -> Result<(String, Session), Res> {
     let (t, s) = writer(call)?;
     let left = s.stepped_up_until.saturating_duration_since(Instant::now());
@@ -1429,7 +1429,7 @@ async fn logout_all(cx: &Ctx<'_>, call: Call) -> Res {
     }
     // Every door's sessions: a lost phone signed in over Tailscale goes
     // too (doors review, finding 4).
-    for door in [Door::Loopback, Door::Tailscale, Door::Pangolin] {
+    for door in [Door::Loopback, Door::Tailscale, Door::DrivetekConnect] {
         cx.state.auth(door).end_all();
     }
     record(cx, Event::Logout).await;
@@ -1572,7 +1572,7 @@ async fn env_change(cx: &Ctx<'_>, call: Call, set: bool) -> Res {
     }
 }
 
-/// The Pangolin door from the Overview (plan 289): the site Pangolin made
+/// The Drivetek Connect door from the Overview (plan 289): the site Drivetek Connect made
 /// for this machine, and the console's name there. The helper checks every
 /// value again; the secret goes no further than its 0600 file.
 async fn door_open(cx: &Ctx<'_>, call: Call) -> Res {
@@ -1593,7 +1593,7 @@ async fn door_open(cx: &Ctx<'_>, call: Call) -> Res {
     if let Some(o) = b["overlay"].as_str().filter(|o| !o.is_empty()) {
         args["overlay"] = o.into();
     }
-    match helper(cx.state, "door.pangolin.open", args).await {
+    match helper(cx.state, "door.drivetek-connect.open", args).await {
         Ok(mut v) => {
             if let Some(h) = v["host"].as_str() {
                 v["url"] = format!("https://{h}").into();
@@ -1610,7 +1610,7 @@ async fn door_close(cx: &Ctx<'_>, call: Call) -> Res {
     }
     let args =
         json!({ "resource_removed": call.body["resource_removed"].as_bool().unwrap_or(false) });
-    match helper(cx.state, "door.pangolin.close", args).await {
+    match helper(cx.state, "door.drivetek-connect.close", args).await {
         Ok(v) => api(200, v),
         Err(why) => api_error(400, &why),
     }
@@ -1625,9 +1625,9 @@ async fn door_code(cx: &Ctx<'_>, call: Call) -> Res {
     }
     let doors = open_doors(cx.state);
     let (door, host) = match text(&call.body, "door") {
-        "pangolin" => ("pangolin", doors.pangolin),
+        "drivetek-connect" => ("drivetek-connect", doors.drivetek_connect),
         "tailscale" => ("tailscale", doors.tailscale),
-        _ => return api_error(400, "door is pangolin or tailscale"),
+        _ => return api_error(400, "door is drivetek-connect or tailscale"),
     };
     let Some(host) = host else {
         return api_error(400, "that door is not open");

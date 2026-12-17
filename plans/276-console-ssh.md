@@ -30,7 +30,7 @@
   The extra settings are the port, password logins and root login, plus a
   read-only view of `authorized_keys`.
 - **Lockout guard.** "Off" is refused unless another way in exists: Tailscale
-  SSH, the local console, or the console itself. Pangolin SSH resources point
+  SSH, the local console, or the console itself. Drivetek Connect SSH resources point
   at port 22 and go down with sshd, so they don't count, and the page says so.
 - Every change arms a `systemd-run --on-active=120` rollback that the owner
   cancels with **Confirm**.
@@ -68,7 +68,7 @@ and `tests/` checks the helper's drop-in against the bash one byte for byte.
   sshd_config.d` and `ProtectHome=read-only` (fingerprints). The helper still
   installs nothing: without openssh the page says `haseen setup sshd`.
 - **The lockout guard** is the page's "If SSH goes off" card: this machine,
-  each open console door and Tailscale SSH stay; Pangolin SSH resources go
+  each open console door and Tailscale SSH stay; Drivetek Connect SSH resources go
   down with sshd. Turning SSH off asks first, and the rollback is the guard
   that does not depend on reading the page.
 
@@ -153,8 +153,8 @@ tools do (sshd needs nothing from outside the sandbox but this one call).
 The page's warning now also points at `journalctl -u haseen-console-helper`,
 since `sudo sshd -T` succeeds when the sandbox is what stopped it.
 
-The "If SSH goes off" card's last line, "Pangolin SSH resources reach port
+The "If SSH goes off" card's last line, "Drivetek Connect SSH resources reach port
 22 through sshd, so they go down with it", read as a riddle to the owner
-(2026-12-12, "??"). It now says "Not on this list: SSH through Pangolin.
-Pangolin only passes connections on to sshd, so it stops when SSH is off."
+(2026-12-12, "??"). It now says "Not on this list: SSH through Drivetek Connect.
+Drivetek Connect only passes connections on to sshd, so it stops when SSH is off."
 (owner, 2026-12-12, "yes, reword it").

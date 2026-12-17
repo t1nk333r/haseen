@@ -381,7 +381,7 @@
         toast(explain(e), "no");
       }
     },
-    // --- The Pangolin door (plan 289) ---------------------------------------------
+    // --- The Drivetek Connect door (plan 289) ---------------------------------------------
     async "door-code"(btn) {
       try {
         const r = await busy(btn, () => write("/api/door/code", { door: btn.dataset.door }));
@@ -406,13 +406,13 @@
       const ours = btn.dataset.ours === "true";
       let resource_removed = false;
       if (ours) {
-        if (!confirm("Close the Pangolin door? newt stops and its credentials are removed, and the console restarts, which signs you out here.")) return;
+        if (!confirm("Close the Drivetek Connect door? newt stops and its credentials are removed, and the console restarts, which signs you out here.")) return;
       } else {
-        if (!confirm("Is the console's resource removed in Pangolin? Closing frees its port, which another user here could then take.")) return;
+        if (!confirm("Is the console's resource removed in Drivetek Connect? Closing frees its port, which another user here could then take.")) return;
         resource_removed = true;
       }
       try {
-        const r = await busy(btn, () => write("/api/door/pangolin/close", { resource_removed }));
+        const r = await busy(btn, () => write("/api/door/drivetek-connect/close", { resource_removed }));
         toast(r.summary || "The door is closed.");
         // The console restarts onto its doors two seconds after answering.
         setTimeout(() => location.reload(), 4000);
@@ -542,7 +542,7 @@
       note?.("Downloading newt…");
       await new Promise((r) => setTimeout(r, 2000));
       const st = await post("/api/door/status", {});
-      const n = st.pangolin?.newt || {};
+      const n = st.drivetek_connect?.newt || {};
       if (n.current || !n.fetching) return;
     }
     throw new Error("newt took longer than six minutes to download: try again.");
@@ -561,13 +561,13 @@
       return p;
     };
     if (opened) {
-      line(r.summary || "The Pangolin door is open.");
+      line(r.summary || "The Drivetek Connect door is open.");
       line("The console restarts in a moment and signs you out here: sign in again with your passkey.");
     }
     if (r.code) {
       const minutes = r.expires ? Math.max(1, Math.round((r.expires * 1000 - Date.now()) / 60000)) : 10;
       const p = line("");
-      p.append("On a device with the Pangolin client connected, open ");
+      p.append("On a device with the Drivetek Connect app connected, open ");
       const a = document.createElement("a");
       a.href = r.url;
       a.textContent = r.url;
@@ -603,13 +603,13 @@
         return showError(form, "The address is a full name, as console-luna.example.org.");
       }
       if (!/^https:\/\/[a-z0-9.-]+(:[0-9]+)?$/i.test(body.endpoint)) {
-        return showError(form, "The Pangolin server is its address, as https://pangolin.example.org.");
+        return showError(form, "The Drivetek Connect server is its address, as https://connect.example.org.");
       }
       if (!/^[A-Za-z0-9]{1,64}$/.test(body.site_id) || !/^[A-Za-z0-9]{8,128}$/.test(body.secret)) {
-        return showError(form, "Copy the site's ID and secret exactly as Pangolin showed them.");
+        return showError(form, "Copy the site's ID and secret exactly as Drivetek Connect showed them.");
       }
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(body.grant) || !body.user_id) {
-        return showError(form, "Give your Pangolin user's email and ID.");
+        return showError(form, "Give your Drivetek Connect user's email and ID.");
       }
       showError(form, "");
       const button = form.querySelector("button[type=submit]");
@@ -624,7 +624,7 @@
         const r = await busy(button, async () => {
           await newtReady(note);
           note("Opening the door. Confirm with your passkey if it asks.");
-          return write("/api/door/pangolin/open", body);
+          return write("/api/door/drivetek-connect/open", body);
         });
         note("");
         el.secret.value = "";

@@ -1,5 +1,5 @@
 //! The network doors (plan 275, parts 3 and 4): the Tailscale door and the
-//! Pangolin door, their settings, and what a request must show at each.
+//! Drivetek Connect door, their settings, and what a request must show at each.
 //!
 //! Which door a request came through is decided by the listener it arrived
 //! on, never by a header (part 2 review). systemd passes each door's socket
@@ -28,7 +28,7 @@
 //! A request that passes reads the console without a passkey (owner's
 //! decision 3); every change needs a passkey made for this door's name.
 //!
-//! **Pangolin.** newt, the site connector, ends TLS and forwards the owner's
+//! **Drivetek Connect.** newt, the site connector, ends TLS and forwards the owner's
 //! private resource to a loopback port of its own (127.0.0.1:8744), apart
 //! from the loopback door's. Any local user can reach that port too and
 //! send any header, so this door always asks for a passkey; the headers are
@@ -51,10 +51,10 @@ pub struct Tailscale {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Pangolin {
+pub struct DrivetekConnect {
     /// The private resource's name, as the browser uses it.
     pub host: String,
-    /// The owner's Pangolin user id.
+    /// The owner's Drivetek Connect user id.
     pub user_id: String,
     /// The organization's overlay range, if set (ADDRESS/BITS).
     pub overlay: Option<(IpAddr, u8)>,
@@ -201,22 +201,24 @@ impl Tailscale {
     }
 }
 
-impl Pangolin {
-    /// From the unit's environment: HASEEN_CONSOLE_PANGOLIN_HOST, _USER_ID
+impl DrivetekConnect {
+    /// From the unit's environment: HASEEN_CONSOLE_DRIVETEK_CONNECT_HOST, _USER_ID
     /// and, optionally, _OVERLAY. None when the door is closed.
-    pub fn from_env(get: impl Fn(&str) -> Option<String>) -> Result<Option<Pangolin>, String> {
-        let Some(host) = get("HASEEN_CONSOLE_PANGOLIN_HOST") else {
+    pub fn from_env(
+        get: impl Fn(&str) -> Option<String>,
+    ) -> Result<Option<DrivetekConnect>, String> {
+        let Some(host) = get("HASEEN_CONSOLE_DRIVETEK_CONNECT_HOST") else {
             return Ok(None);
         };
         check_host(&host)?;
-        let user_id = get("HASEEN_CONSOLE_PANGOLIN_USER_ID")
-            .ok_or("the Pangolin door has no owner user id")?;
-        check_token("the Pangolin user id", &user_id)?;
-        let overlay = get("HASEEN_CONSOLE_PANGOLIN_OVERLAY")
+        let user_id = get("HASEEN_CONSOLE_DRIVETEK_CONNECT_USER_ID")
+            .ok_or("the Drivetek Connect door has no owner user id")?;
+        check_token("the Drivetek Connect user id", &user_id)?;
+        let overlay = get("HASEEN_CONSOLE_DRIVETEK_CONNECT_OVERLAY")
             .filter(|s| !s.is_empty())
             .map(|s| parse_cidr(&s))
             .transpose()?;
-        Ok(Some(Pangolin {
+        Ok(Some(DrivetekConnect {
             host,
             user_id,
             overlay,
@@ -225,7 +227,7 @@ impl Pangolin {
 
     pub fn site(&self) -> DoorSite {
         DoorSite {
-            door: crate::proto::Door::Pangolin,
+            door: crate::proto::Door::DrivetekConnect,
             origin: format!("https://{}", self.host),
             rp_id: strip_port(&self.host).to_string(),
             host: self.host.clone(),
@@ -460,13 +462,13 @@ mod tests {
     }
 
     #[test]
-    fn the_pangolin_door_checks_its_headers() {
-        let d = Pangolin::from_env(|k| {
+    fn the_drivetek_connect_door_checks_its_headers() {
+        let d = DrivetekConnect::from_env(|k| {
             Some(
                 match k {
-                    "HASEEN_CONSOLE_PANGOLIN_HOST" => "console-box.example.org",
-                    "HASEEN_CONSOLE_PANGOLIN_USER_ID" => "u_123",
-                    "HASEEN_CONSOLE_PANGOLIN_OVERLAY" => "10.90.128.0/24",
+                    "HASEEN_CONSOLE_DRIVETEK_CONNECT_HOST" => "console-box.example.org",
+                    "HASEEN_CONSOLE_DRIVETEK_CONNECT_USER_ID" => "u_123",
+                    "HASEEN_CONSOLE_DRIVETEK_CONNECT_OVERLAY" => "10.90.128.0/24",
                     _ => return None,
                 }
                 .to_string(),
@@ -535,10 +537,10 @@ mod tests {
         ] {
             assert!(Tailscale::from_env(env(bad)).is_err(), "{bad:?}");
         }
-        assert!(Pangolin::from_env(env(&[
-            ("HASEEN_CONSOLE_PANGOLIN_HOST", "c.example.org"),
-            ("HASEEN_CONSOLE_PANGOLIN_USER_ID", "u"),
-            ("HASEEN_CONSOLE_PANGOLIN_OVERLAY", "10.90.0.0/33")
+        assert!(DrivetekConnect::from_env(env(&[
+            ("HASEEN_CONSOLE_DRIVETEK_CONNECT_HOST", "c.example.org"),
+            ("HASEEN_CONSOLE_DRIVETEK_CONNECT_USER_ID", "u"),
+            ("HASEEN_CONSOLE_DRIVETEK_CONNECT_OVERLAY", "10.90.0.0/33")
         ]))
         .is_err());
     }

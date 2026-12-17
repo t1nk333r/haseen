@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # haseen:summary Make a one-time code that claims haseen console or adds a passkey (--reset replaces them all)
-# haseen:args [--reset] [--door loopback|tailscale|pangolin] [--dry-run]
+# haseen:args [--reset] [--door loopback|tailscale|drivetek-connect] [--dry-run]
 #
 # Plan 275, part 2. Asks the console's root helper for a code, as root: only
 # someone who can run commands as root on this machine may own its console.
@@ -19,12 +19,12 @@ Usage: haseen console claim [--reset] [--door DOOR] [--dry-run]
 
 Prints a one-time code. It needs root (sudo asks for your password) and works
 once, for ten minutes, at one door: this machine (http://localhost:${CONSOLE_LISTEN##*:})
-unless --door names tailscale or pangolin.
+unless --door names tailscale or drivetek-connect.
 
   (no flag)  claims an unclaimed machine, or adds one passkey to a claimed one
   --reset    replaces every passkey and signs everyone out (a lost phone);
              on this machine only
-  --door     the door the code works at: loopback, tailscale or pangolin
+  --door     the door the code works at: loopback, tailscale or drivetek-connect
 USAGE
 }
 
@@ -50,7 +50,7 @@ while (($#)); do
     shift
 done
 case "$door" in
-loopback | tailscale | pangolin) ;;
+loopback | tailscale | drivetek-connect) ;;
 *)
     usage >&2
     exit 2
@@ -78,6 +78,6 @@ out="$(run_root "$CONSOLE_BIN" call claim.begin "$args")" ||
 url="$CONSOLE_URL"
 case "$door" in
 tailscale) url="https://$(console_door_setting tailscale HASEEN_CONSOLE_TAILSCALE_HOST 2>/dev/null || echo "this machine's tailnet name")" ;;
-pangolin) url="https://$(console_door_setting pangolin HASEEN_CONSOLE_PANGOLIN_HOST 2>/dev/null || echo "its Pangolin name")" ;;
+drivetek-connect) url="https://$(console_door_setting drivetek-connect HASEEN_CONSOLE_DRIVETEK_CONNECT_HOST 2>/dev/null || echo "its Drivetek Connect name")" ;;
 esac
 console_claim_report "$out" "$url" || die "the helper's answer has no code"
