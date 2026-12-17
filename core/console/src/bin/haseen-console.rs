@@ -795,7 +795,12 @@ async fn page(req: &Request<Incoming>, path: &str, cx: &Ctx<'_>) -> Res {
             html(ui::ssh(&frame, st.as_ref().map_err(String::as_str)))
         }
         "/samba" => {
-            let st = helper(cx.state, "samba.status", json!({})).await;
+            let mut st = helper(cx.state, "samba.status", json!({})).await;
+            // The helper sees no interface or address (PrivateNetwork):
+            // the firewall warning needs this half's (plan 277).
+            if let Ok(v) = st.as_mut() {
+                v["net"] = console::firewall::net();
+            }
             html(ui::samba(&frame, st.as_ref().map_err(String::as_str)))
         }
         "/env" => {

@@ -11,6 +11,7 @@ pub mod client;
 pub mod cpa;
 pub mod doors;
 pub mod env;
+pub mod firewall;
 pub mod helper;
 pub mod owner;
 pub mod pangolin;

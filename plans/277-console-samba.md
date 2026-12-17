@@ -143,3 +143,53 @@ system groups refused, whoever connects keeps their own rights there, as
 anywhere else on the machine. The picker lists folders in other users'
 homes (the helper has `CAP_DAC_READ_SEARCH`); the console's owner is the
 machine's.
+
+## The firewall warning (2026-12-17)
+
+The owner shared a folder from the Sharing page on luna, and no other
+machine could open it (the owner, 2026-12-17, "Tried to create an smb share
+but it did not take"). The share was written and loaded (`testparm -s`
+listed it; the audit log has `samba.share.set` at 02:50 and
+`samba.user.add` at 02:51). ufw dropped the port: its default input policy
+is DROP, haseen's `samba` profile was off (`haseen setup firewall status`),
+and the only rules for 445/tcp named an old LAN, an address luna no longer
+had and the tunnel's interface under a name it had dropped. The page's
+footnote about `haseen setup firewall on samba` was the only clue.
+
+What the page does now (`firewall.rs`):
+
+- The helper adds `firewall` to `samba.status`: whether ufw runs
+  (`ufw.service` active and `ENABLED=yes`), its default input policy, and
+  the saved rules for 445/tcp from `/etc/ufw/user.rules` and `user6.rules`,
+  read from ufw's `### tuple ###` lines (the format
+  `ufw/backend_iptables.py` writes). For firewalld it says only whether a
+  zone names the `samba` service or the port.
+- The helper runs with `PrivateNetwork=yes` and sees no interface or
+  address, so the web half adds `net`: interface names from
+  `/sys/class/net` and the machine's addresses. A rule naming a missing
+  interface, or a destination that is not this machine's, matches nothing.
+- The page warns "The firewall blocks Samba" when no live rule allows the
+  port, says "Samba is open to some networks only" with each scope when
+  only scoped rules do, lists the rules that match nothing now, and offers
+  `haseen setup firewall on samba` (without sudo: it refuses root and asks
+  for sudo itself). An open port, a DROP-less ufw, or a firewall it does
+  not read shows nothing.
+- `sys::local_addrs` fell back to nothing in the web half: getifaddrs talks
+  netlink, and the unit allows only AF_UNIX, AF_INET and AF_INET6
+  (EAFNOSUPPORT under `systemd-run` with the same
+  `RestrictAddressFamilies`). It now falls back to SIOCGIFCONF and
+  `/proc/net/if_inet6`. The Tailscale door used it for its self-address
+  check and refused every request while it failed.
+
+Rejected: running `ufw status` (needs root, netfilter and the network the
+helper does not have); judging a rule's source network (whether a remote
+network can reach this machine is a routing question the page cannot
+answer, so a source is shown, not judged); listing a missing interface's
+rule for every port (often a USB link that comes and goes, not about
+Samba).
+
+Checked: the crate's 102 unit and 21 binary tests (`firewall::tests`, the
+Sharing page test), clippy and fmt; luna's real rules judged by the built
+code, also under `systemd-run` with the web half's
+`RestrictAddressFamilies`: three live scopes, the stale address and
+interface rules listed, the USB links' rules not.

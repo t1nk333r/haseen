@@ -154,7 +154,89 @@ pub fn systemd_unix_listener() -> Option<UnixListener> {
 /// when they cannot be read. The Tailscale door refuses a request from any
 /// of them: tailscaled's WhoIs of this machine's own address names its
 /// owner, and recorded addresses go stale (doors review, finding 1).
+///
+/// getifaddrs asks the kernel over a netlink socket, and the web half's
+/// unit allows only AF_UNIX, AF_INET and AF_INET6 (getifaddrs fails there
+/// with EAFNOSUPPORT, checked under systemd-run with the same
+/// RestrictAddressFamilies), so where it fails the addresses come from an
+/// AF_INET socket's SIOCGIFCONF and from /proc/net/if_inet6 instead.
 pub fn local_addrs() -> Option<Vec<std::net::IpAddr>> {
+    getifaddrs().or_else(|| {
+        let mut out = ifconf_v4()?;
+        out.extend(if_inet6(
+            &std::fs::read_to_string("/proc/net/if_inet6").ok()?,
+        ));
+        Some(out)
+    })
+}
+
+/// This machine's network interfaces by name (/sys/class/net), or None
+/// when they cannot be listed. The helper's network namespace has only
+/// lo: this is for the web half.
+pub fn interfaces() -> Option<Vec<String>> {
+    let mut out: Vec<String> = std::fs::read_dir("/sys/class/net")
+        .ok()?
+        .filter_map(|e| e.ok()?.file_name().into_string().ok())
+        .collect();
+    out.sort();
+    Some(out)
+}
+
+/// Every up IPv4 address, from SIOCGIFCONF on an AF_INET socket.
+fn ifconf_v4() -> Option<Vec<std::net::IpAddr>> {
+    use std::net::{IpAddr, Ipv4Addr};
+    // SAFETY: a plain socket call; the descriptor is owned below.
+    let fd = unsafe { libc::socket(libc::AF_INET, libc::SOCK_DGRAM | libc::SOCK_CLOEXEC, 0) };
+    if fd < 0 {
+        return None;
+    }
+    // SAFETY: fd is a socket this function just opened.
+    let fd = unsafe { OwnedFd::from_raw_fd(fd) };
+    // SAFETY: ifreq is plain data; all zeros is a valid value.
+    let mut reqs: Vec<libc::ifreq> = vec![unsafe { std::mem::zeroed() }; 256];
+    let mut conf = libc::ifconf {
+        ifc_len: (reqs.len() * std::mem::size_of::<libc::ifreq>()) as libc::c_int,
+        ifc_ifcu: libc::__c_anonymous_ifc_ifcu {
+            ifcu_req: reqs.as_mut_ptr(),
+        },
+    };
+    // SAFETY: conf points at reqs, whose length ifc_len gives in bytes.
+    if unsafe { libc::ioctl(fd.as_raw_fd(), libc::SIOCGIFCONF as _, &mut conf) } != 0 {
+        return None;
+    }
+    let n = (conf.ifc_len as usize / std::mem::size_of::<libc::ifreq>()).min(reqs.len());
+    let mut out = Vec::new();
+    for r in &reqs[..n] {
+        // SAFETY: SIOCGIFCONF fills ifru_addr; its family says what it is.
+        let sa = unsafe { r.ifr_ifru.ifru_addr };
+        if i32::from(sa.sa_family) == libc::AF_INET {
+            // SAFETY: an AF_INET sockaddr is a sockaddr_in of the same
+            // size; sockaddr is aligned to 2 only, so it is read unaligned.
+            let sin = unsafe {
+                std::ptr::read_unaligned(&sa as *const libc::sockaddr as *const libc::sockaddr_in)
+            };
+            out.push(IpAddr::V4(Ipv4Addr::from(u32::from_be(
+                sin.sin_addr.s_addr,
+            ))));
+        }
+    }
+    Some(out)
+}
+
+/// The addresses in /proc/net/if_inet6: each line starts with the address
+/// as 32 hex digits.
+pub fn if_inet6(text: &str) -> Vec<std::net::IpAddr> {
+    text.lines()
+        .filter_map(|l| {
+            let hex = l.split_whitespace().next()?;
+            (hex.len() == 32).then_some(())?;
+            u128::from_str_radix(hex, 16).ok()
+        })
+        .map(|v| std::net::IpAddr::V6(std::net::Ipv6Addr::from(v)))
+        .collect()
+}
+
+fn getifaddrs() -> Option<Vec<std::net::IpAddr>> {
     use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
     let mut head: *mut libc::ifaddrs = std::ptr::null_mut();
     // SAFETY: head is valid for writes; on success it is freed below.
@@ -318,6 +400,22 @@ mod tests {
     fn this_machine_has_loopback() {
         let addrs = local_addrs().unwrap();
         assert!(addrs.contains(&"127.0.0.1".parse().unwrap()), "{addrs:?}");
+    }
+
+    #[test]
+    fn addresses_come_without_netlink_too() {
+        let v4 = ifconf_v4().unwrap();
+        assert!(v4.contains(&"127.0.0.1".parse().unwrap()), "{v4:?}");
+        let v6 = if_inet6(
+            "00000000000000000000000000000001 01 80 10 80       lo\nfe800000000000000000000000000abc 02 40 20 80     eth0\nshort 01\n",
+        );
+        assert_eq!(
+            v6,
+            vec![
+                "::1".parse::<std::net::IpAddr>().unwrap(),
+                "fe80::abc".parse().unwrap()
+            ]
+        );
     }
 
     #[test]
