@@ -39,7 +39,7 @@ all at 23:32:06, all from `polkit-1`, and the journal said why:
 All six were `org.freedesktop.resolve1.flush-caches` for a process already
 gone (`unix-process:unknown`). Who asked: other agent sessions on luna ran
 `resolvectl flush-caches` without sudo, several of them under `timeout 10`
-or `timeout 30`, while debugging Pangolin DNS. The commands are in the Claude
+or `timeout 30`, while debugging Drivetek Connect DNS. The commands are in the Claude
 transcripts for `~/Projects/homelab` (849dcf24…), the DriveTek Connect
 desktop (15e70ef9…) and an earlier haseen session (abfbba42…). Each run asked
 polkit for the owner's password; `timeout` killed `resolvectl`, and resolved

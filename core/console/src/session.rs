@@ -420,7 +420,7 @@ mod tests {
         );
         let (tok, _) = a.open(Open::Login, Door::Loopback, 1000);
         assert!(
-            a.spend_open(&tok, Door::Pangolin, 1001).is_none(),
+            a.spend_open(&tok, Door::DrivetekConnect, 1001).is_none(),
             "another door"
         );
         assert!(

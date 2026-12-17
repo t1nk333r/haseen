@@ -241,8 +241,8 @@ impl Helper {
                     | Verb::EnvChange(_)
                     | Verb::CpaSet { .. }
                     | Verb::CpaRepair { .. }
-                    | Verb::DoorPangolinOpen(_)
-                    | Verb::DoorPangolinClose { .. }
+                    | Verb::DoorDrivetekConnectOpen(_)
+                    | Verb::DoorDrivetekConnectClose { .. }
                     | Verb::DoorNewtUpdate => {
                         let detail = result.as_ref().ok().and_then(|v| v["summary"].as_str());
                         let nothing = result.as_ref().is_ok_and(|v| v["changed"] == false);
@@ -287,7 +287,7 @@ impl Helper {
                 "claimed": self.store.owner_path().is_file(),
                 // The doors arrive later in Phase 0; until then the console
                 // listens on loopback only (plan 275).
-                "doors": { "tailscale": false, "pangolin": false },
+                "doors": { "tailscale": false, "drivetek_connect": false },
                 "verbs": proto::VERBS,
                 "pending": change::pending(&self.sys).map(|p| json!({
                     "id": p.id,
@@ -364,21 +364,23 @@ impl Helper {
                 telemetry_off,
             } => crate::cpa::repair(&self.sys, harness, *on, *telemetry_off),
             Verb::CpaTest => crate::cpa::test(&self.sys),
-            Verb::DoorStatus => Ok(crate::pangolin::status(
+            Verb::DoorStatus => Ok(crate::drivetek_connect::status(
                 &self.sys,
                 &self.config_dir,
                 &self.newt_pin(),
             )),
-            Verb::DoorPangolinOpen(o) => {
+            Verb::DoorDrivetekConnectOpen(o) => {
                 let pin = self.newt_pin()?;
-                let mut r = crate::pangolin::open(&self.sys, &self.config_dir, o, &pin)?;
+                let mut r = crate::drivetek_connect::open(&self.sys, &self.config_dir, o, &pin)?;
                 // The new address needs a passkey of its own, and the web
                 // half restarts and signs everyone out: the code to add one
                 // comes with the answer (plan 289).
                 // A reset code waiting is kept: it is root's, made at the
                 // machine (review finding 3).
                 if self.store.owner_path().is_file() && !self.store.reset_waiting(now) {
-                    if let Ok((code, _, expires)) = self.store.begin(false, Door::Pangolin, now) {
+                    if let Ok((code, _, expires)) =
+                        self.store.begin(false, Door::DrivetekConnect, now)
+                    {
                         r["code"] = code.into();
                         r["mode"] = "add".into();
                         r["expires"] = expires.into();
@@ -386,18 +388,20 @@ impl Helper {
                 }
                 Ok(r)
             }
-            Verb::DoorNewtFetch => crate::pangolin::fetch_start(&self.sys, &self.newt_pin()?),
-            Verb::DoorNewtUpdate => {
-                crate::pangolin::newt_update(&self.sys, &self.config_dir, &self.newt_pin()?)
+            Verb::DoorNewtFetch => {
+                crate::drivetek_connect::fetch_start(&self.sys, &self.newt_pin()?)
             }
-            Verb::DoorPangolinClose { resource_removed } => {
-                crate::pangolin::close(&self.sys, &self.config_dir, *resource_removed)
+            Verb::DoorNewtUpdate => {
+                crate::drivetek_connect::newt_update(&self.sys, &self.config_dir, &self.newt_pin()?)
+            }
+            Verb::DoorDrivetekConnectClose { resource_removed } => {
+                crate::drivetek_connect::close(&self.sys, &self.config_dir, *resource_removed)
             }
             Verb::ClaimDoor { door } => {
                 // Only a door that is open (review finding 7).
                 let dropin = format!(
                     "{}/door-{}.conf",
-                    crate::pangolin::DROPIN_DIR,
+                    crate::drivetek_connect::DROPIN_DIR,
                     door.as_str()
                 );
                 if !self.sys.path(&dropin).exists() {
@@ -429,8 +433,8 @@ impl Helper {
 
 impl Helper {
     /// This build's newt pin, or a test's SHA-256 in its place.
-    fn newt_pin(&self) -> Result<crate::pangolin::Pin, String> {
-        let mut pin = crate::pangolin::pin()?;
+    fn newt_pin(&self) -> Result<crate::drivetek_connect::Pin, String> {
+        let mut pin = crate::drivetek_connect::pin()?;
         if let Some(sha) = &self.newt_pin {
             pin.sha256 = sha.clone();
         }

@@ -1,23 +1,24 @@
 [Unit]
-Description=haseen console: the Pangolin door's connector (newt)
+Description=haseen console: the Drivetek Connect door's connector (newt)
 # Installed by the console layer and enabled by the helper while the
-# Pangolin door has a connector (plans 280 and 289): one newt site connector
+# Drivetek Connect door has a connector (plans 280 and 289): one newt site connector
 # for this machine (owner, 2026-12-11, decision 6). It keeps the console's
-# private resource in Pangolin as its blueprint says and carries the owner's
-# tunnel to 127.0.0.1:8744, the Pangolin door. newt runs in its userspace
+# private resource in Drivetek Connect as its blueprint says and carries the owner's
+# tunnel to 127.0.0.1:8744, the Drivetek Connect door. newt runs in its userspace
 # network stack, so it needs no capability.
 Wants=network-online.target
-After=network-online.target haseen-console-pangolin.socket
+After=network-online.target haseen-console-drivetek-connect.socket
 # newt's release, downloaded by the helper and kept only if its SHA-256 is
 # the one haseen pins (core/console/newt-release.txt).
 ConditionPathIsExecutable=/var/lib/haseen-console-connector/newt
 
 [Service]
 ExecStart=/var/lib/haseen-console-connector/newt
-# NEWT_ID, NEWT_SECRET and PANGOLIN_ENDPOINT: root's alone, read by systemd.
+# NEWT_ID, NEWT_SECRET and PANGOLIN_ENDPOINT, newt's own names for them
+# (upstream fosrl/newt): root's alone, read by systemd.
 EnvironmentFile=/etc/haseen/console/newt.env
 # The private resource, handed to the service as a credential.
-LoadCredential=blueprint.yaml:/etc/haseen/console/pangolin-blueprint.yaml
+LoadCredential=blueprint.yaml:/etc/haseen/console/drivetek-connect-blueprint.yaml
 Environment=BLUEPRINT_FILE=%d/blueprint.yaml
 DynamicUser=yes
 StateDirectory=haseen-console-newt

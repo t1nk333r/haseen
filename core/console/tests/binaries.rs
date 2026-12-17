@@ -84,7 +84,7 @@ fn helper_answers_known_verbs_and_refuses_the_rest() {
     assert_eq!(status["verbs"][0], "status");
     assert_eq!(
         status["doors"],
-        json!({ "tailscale": false, "pangolin": false })
+        json!({ "tailscale": false, "drivetek_connect": false })
     );
 
     std::fs::create_dir_all(dir.join("etc")).unwrap();
@@ -870,7 +870,7 @@ fn call_prints_the_helpers_answer() {
 // --- parts 3 and 4: the network doors ---------------------------------------
 
 const TS_HOST: &str = "box.tail0.ts.net:8743";
-const PG_HOST: &str = "console-box.example.org";
+const DC_HOST: &str = "console-box.example.org";
 
 /// A tailnet address, built from octets: the repository's privacy scan
 /// refuses dotted tailnet addresses (tools/secrets.sh).
@@ -894,13 +894,13 @@ fn web_with_doors(
     peer_uid: u32,
 ) -> (Kill, String, PathBuf, String) {
     let ts_sock = dir.join("tailscale.sock");
-    let pg = format!("127.0.0.1:{}", free_port());
+    let dc = format!("127.0.0.1:{}", free_port());
     let mut child = Command::new(env!("CARGO_BIN_EXE_haseen-console"))
         .args([
             "--listen",
             "127.0.0.1:0",
-            "--pangolin-listen",
-            &pg,
+            "--drivetek-connect-listen",
+            &dc,
             "--tailscale-peer-uid",
             &peer_uid.to_string(),
             "--tailscale-socket",
@@ -914,9 +914,9 @@ fn web_with_doors(
             "HASEEN_CONSOLE_TAILSCALE_SELF",
             format!("{},fd7a:115c:a1e0::1", tip(1, 1)),
         )
-        .env("HASEEN_CONSOLE_PANGOLIN_HOST", PG_HOST)
-        .env("HASEEN_CONSOLE_PANGOLIN_USER_ID", "u_owner")
-        .env("HASEEN_CONSOLE_PANGOLIN_OVERLAY", "10.90.128.0/24")
+        .env("HASEEN_CONSOLE_DRIVETEK_CONNECT_HOST", DC_HOST)
+        .env("HASEEN_CONSOLE_DRIVETEK_CONNECT_USER_ID", "u_owner")
+        .env("HASEEN_CONSOLE_DRIVETEK_CONNECT_OVERLAY", "10.90.128.0/24")
         .stdout(Stdio::piped())
         .spawn()
         .unwrap();
@@ -929,7 +929,7 @@ fn web_with_doors(
         .strip_prefix("listening ")
         .expect("listening line")
         .to_string();
-    (Kill(child), addr, ts_sock, pg)
+    (Kill(child), addr, ts_sock, dc)
 }
 
 /// One raw request on any stream; the answer's status, head and body.
@@ -1240,16 +1240,17 @@ fn the_tailscale_socket_answers_tailscaled_only() {
 }
 
 #[test]
-fn the_pangolin_door_always_asks_for_a_passkey() {
+fn the_drivetek_connect_door_always_asks_for_a_passkey() {
     let dir = scratch("pgdoor");
     let (_h, sock) = helper_with(&dir, Some(uid()), true);
-    let (_w, _addr, _ts, pg) = web_with_doors(&dir, &sock, uid());
-    let code = console::client::call(&sock, "claim.begin", json!({ "door": "pangolin" })).unwrap();
+    let (_w, _addr, _ts, dc) = web_with_doors(&dir, &sock, uid());
+    let code =
+        console::client::call(&sock, "claim.begin", json!({ "door": "drivetek-connect" })).unwrap();
     assert_eq!(code["mode"], "claim");
     let req = |extra: &str| {
-        let s = TcpStream::connect(&pg).unwrap();
+        let s = TcpStream::connect(&dc).unwrap();
         s.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
-        exchange(s, &format!("GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Forwarded-Host: {PG_HOST}\r\nX-Forwarded-Proto: https\r\nConnection: close\r\n{extra}\r\n"))
+        exchange(s, &format!("GET / HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Forwarded-Host: {DC_HOST}\r\nX-Forwarded-Proto: https\r\nConnection: close\r\n{extra}\r\n"))
     };
     let (c, _, page) = req("Remote-User-Id: u_owner\r\nX-Forwarded-For: 10.90.128.7\r\n");
     assert_eq!(c, 200);
@@ -1269,36 +1270,36 @@ fn the_pangolin_door_always_asks_for_a_passkey() {
     }
     // The claim works through this door too, with a passkey for its name
     // and a __Host- cookie.
-    let key = passkey::Key::new(5, &format!("https://{PG_HOST}"));
+    let key = passkey::Key::new(5, &format!("https://{DC_HOST}"));
     let code = code["code"].as_str().unwrap().to_string();
-    let pg_post = |path: &str, body: &Value| {
+    let dc_post = |path: &str, body: &Value| {
         let body = body.to_string();
-        let s = TcpStream::connect(&pg).unwrap();
+        let s = TcpStream::connect(&dc).unwrap();
         s.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
-        let (c, head, b) = exchange(s, &format!("POST {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Forwarded-Host: {PG_HOST}\r\nX-Forwarded-Proto: https\r\nRemote-User-Id: u_owner\r\nX-Forwarded-For: 10.90.128.7\r\nOrigin: https://{PG_HOST}\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()));
+        let (c, head, b) = exchange(s, &format!("POST {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nX-Forwarded-Host: {DC_HOST}\r\nX-Forwarded-Proto: https\r\nRemote-User-Id: u_owner\r\nX-Forwarded-For: 10.90.128.7\r\nOrigin: https://{DC_HOST}\r\nSec-Fetch-Site: same-origin\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()));
         (
             c,
             head,
             serde_json::from_str::<Value>(&b).unwrap_or(Value::Null),
         )
     };
-    let (c, _, begin) = pg_post(
+    let (c, _, begin) = dc_post(
         "/api/enroll/begin",
         &json!({ "code": code, "label": "Phone" }),
     );
     assert_eq!(c, 200, "{begin}");
-    assert_eq!(begin["publicKey"]["rp"]["id"], PG_HOST);
+    assert_eq!(begin["publicKey"]["rp"]["id"], DC_HOST);
     let ch = begin["publicKey"]["challenge"]
         .as_str()
         .unwrap()
         .to_string();
-    let (c, head, r) = pg_post(
+    let (c, head, r) = dc_post(
         "/api/enroll/finish",
         &json!({ "ceremony": begin["ceremony"], "credential": key.create(&ch), "code": code, "label": "Phone" }),
     );
     assert_eq!(c, 200, "{r}");
     assert!(head.contains("__Host-haseen-console=") && head.contains("Secure"));
-    // Signed out, a Pangolin visit is the sign-in page: no read-only view.
+    // Signed out, a Drivetek Connect visit is the sign-in page: no read-only view.
     let (c, _, page) = req("Remote-User-Id: u_owner\r\nX-Forwarded-For: 10.90.128.7\r\n");
     assert_eq!(c, 200);
     assert!(
@@ -1306,7 +1307,7 @@ fn the_pangolin_door_always_asks_for_a_passkey() {
         "{page}"
     );
     let log = std::fs::read_to_string(dir.join("state/audit.jsonl")).unwrap();
-    assert!(log.contains("\"detail\":\"pangolin\""), "{log}");
+    assert!(log.contains("\"detail\":\"drivetek-connect\""), "{log}");
     std::fs::remove_dir_all(&dir).unwrap();
 }
 
@@ -2063,22 +2064,23 @@ fn helper_with_newt(dir: &Path, root: &Path, bin: &Path) -> (Kill, PathBuf) {
 }
 
 #[test]
-fn the_pangolin_door_opens_and_closes_from_the_helper() {
-    let dir = scratch("pangolin");
+fn the_drivetek_connect_door_opens_and_closes_from_the_helper() {
+    let dir = scratch("drivetek-connect");
     let root = dir.join("root");
     let bin = fake_tools(&root);
     let conf = dir.join("etc");
     let (_h, sock) = helper_with_newt(&dir, &root, &bin);
     let call = |verb: &str, args: Value| console::client::call(&sock, verb, args);
     let calls = || std::fs::read_to_string(root.join("calls.log")).unwrap_or_default();
-    let dropin = root.join("etc/systemd/system/haseen-console.service.d/door-pangolin.conf");
+    let dropin =
+        root.join("etc/systemd/system/haseen-console.service.d/door-drivetek-connect.conf");
     let newt = root.join("var/lib/haseen-console-connector/newt");
     let want = |secret: &str| {
         json!({
             "name": "Console-Luna.Example.org",
             "user_id": "u_123",
             "connector": {
-                "endpoint": "https://pangolin.example.org/",
+                "endpoint": "https://connect.example.org/",
                 "site_id": "abc123",
                 "secret": secret,
                 "grant": "owner@example.org",
@@ -2089,19 +2091,19 @@ fn the_pangolin_door_opens_and_closes_from_the_helper() {
     // Before the layer made its folders, nothing opens.
     let st = call("door.status", json!({})).unwrap();
     assert_eq!(st["ready"], false);
-    assert_eq!(st["pangolin"]["open"], false);
-    let e = call("door.pangolin.open", want("s3cr3tvalue")).unwrap_err();
+    assert_eq!(st["drivetek_connect"]["open"], false);
+    let e = call("door.drivetek-connect.open", want("s3cr3tvalue")).unwrap_err();
     assert!(e.contains("haseen layer apply console"), "{e}");
     std::fs::create_dir_all(dropin.parent().unwrap()).unwrap();
     std::fs::create_dir_all(newt.parent().unwrap()).unwrap();
     assert_eq!(call("door.status", json!({})).unwrap()["ready"], true);
 
     // A bad value is refused before anything is written.
-    let e = call("door.pangolin.open", want("short")).unwrap_err();
+    let e = call("door.drivetek-connect.open", want("short")).unwrap_err();
     assert!(e.contains("site secret"), "{e}");
     // With a connector, newt is downloaded first, on its own (review
     // finding 1): the open does not wait for it.
-    let e = call("door.pangolin.open", want("s3cr3tvalue")).unwrap_err();
+    let e = call("door.drivetek-connect.open", want("s3cr3tvalue")).unwrap_err();
     assert!(e.contains("not downloaded yet"), "{e}");
     assert!(!dropin.exists());
     // A download that is not the pinned newt is thrown away, and the door
@@ -2113,7 +2115,7 @@ fn the_pangolin_door_opens_and_closes_from_the_helper() {
         !calls().contains("--wait --collect"),
         "the helper does not wait for curl"
     );
-    let e = call("door.pangolin.open", want("s3cr3tvalue")).unwrap_err();
+    let e = call("door.drivetek-connect.open", want("s3cr3tvalue")).unwrap_err();
     assert!(e.contains("SHA-256"), "{e}");
     assert!(!newt.exists() && !dropin.exists());
     assert!(!root
@@ -2128,20 +2130,20 @@ fn the_pangolin_door_opens_and_closes_from_the_helper() {
     )
     .unwrap();
     assert_eq!(
-        call("door.status", json!({})).unwrap()["pangolin"]["newt"]["fetching"],
+        call("door.status", json!({})).unwrap()["drivetek_connect"]["newt"]["fetching"],
         true
     );
     assert_eq!(
         call("door.newt.fetch", json!({})).unwrap()["fetching"],
         true
     );
-    let e = call("door.pangolin.open", want("s3cr3tvalue")).unwrap_err();
+    let e = call("door.drivetek-connect.open", want("s3cr3tvalue")).unwrap_err();
     assert!(e.contains("still downloading"), "{e}");
     std::fs::remove_file(root.join("units/haseen-console-newt-fetch.service.active")).unwrap();
 
     let r = console::client::call_within(
         &sock,
-        "door.pangolin.open",
+        "door.drivetek-connect.open",
         want("s3cr3tvalue"),
         Duration::from_secs(30),
     )
@@ -2171,8 +2173,10 @@ fn the_pangolin_door_opens_and_closes_from_the_helper() {
         0o755
     );
     let d = std::fs::read_to_string(&dropin).unwrap();
-    assert!(d.contains("Environment=\"HASEEN_CONSOLE_PANGOLIN_HOST=console-luna.example.org\"\n"));
-    assert!(d.contains("Sockets=haseen-console-pangolin.socket\n"));
+    assert!(d.contains(
+        "Environment=\"HASEEN_CONSOLE_DRIVETEK_CONNECT_HOST=console-luna.example.org\"\n"
+    ));
+    assert!(d.contains("Sockets=haseen-console-drivetek-connect.socket\n"));
     let env = conf.join("newt.env");
     assert!(std::fs::read_to_string(&env)
         .unwrap()
@@ -2182,12 +2186,12 @@ fn the_pangolin_door_opens_and_closes_from_the_helper() {
         0o600
     );
     assert!(
-        std::fs::read_to_string(conf.join("pangolin-blueprint.yaml"))
+        std::fs::read_to_string(conf.join("drivetek-connect-blueprint.yaml"))
             .unwrap()
             .contains("full-domain: \"console-luna.example.org\"")
     );
     let log = calls();
-    assert!(log.contains("systemctl enable --now haseen-console-pangolin.socket"));
+    assert!(log.contains("systemctl enable --now haseen-console-drivetek-connect.socket"));
     assert!(log.contains("systemctl enable haseen-console-newt.service"));
     assert!(log.contains("systemctl restart haseen-console-newt.service"));
     assert!(
@@ -2197,22 +2201,22 @@ fn the_pangolin_door_opens_and_closes_from_the_helper() {
     assert!(log.contains("try-restart haseen-console.service"));
     let audit = std::fs::read_to_string(dir.join("state/audit.jsonl")).unwrap_or_default();
     assert!(
-        audit.contains("door.pangolin.open") && !audit.contains("s3cr3tvalue"),
+        audit.contains("door.drivetek-connect.open") && !audit.contains("s3cr3tvalue"),
         "{audit}"
     );
 
     let st = call("door.status", json!({})).unwrap();
-    assert_eq!(st["pangolin"]["open"], true);
-    assert_eq!(st["pangolin"]["host"], "console-luna.example.org");
-    assert_eq!(st["pangolin"]["connector"], true);
-    assert_eq!(st["pangolin"]["site_id"], "abc123");
-    assert_eq!(st["pangolin"]["newt"]["current"], true);
+    assert_eq!(st["drivetek_connect"]["open"], true);
+    assert_eq!(st["drivetek_connect"]["host"], "console-luna.example.org");
+    assert_eq!(st["drivetek_connect"]["connector"], true);
+    assert_eq!(st["drivetek_connect"]["site_id"], "abc123");
+    assert_eq!(st["drivetek_connect"]["newt"]["current"], true);
     assert!(!st.to_string().contains("s3cr3tvalue"));
     // Opened again, newt is already the pinned one: no second download.
     let fetches = calls().matches("StandardOutput").count();
     console::client::call_within(
         &sock,
-        "door.pangolin.open",
+        "door.drivetek-connect.open",
         want("n3wsecretvalue"),
         Duration::from_secs(30),
     )
@@ -2220,33 +2224,38 @@ fn the_pangolin_door_opens_and_closes_from_the_helper() {
     assert_eq!(calls().matches("StandardOutput").count(), fetches);
 
     // A code for a passkey there needs an owner.
-    let e = call("claim.door", json!({ "door": "pangolin" })).unwrap_err();
+    let e = call("claim.door", json!({ "door": "drivetek-connect" })).unwrap_err();
     assert!(e.contains("no owner"), "{e}");
     assert!(call("claim.door", json!({ "door": "loopback" })).is_err());
 
     // Closing stops haseen's connector first and removes its credentials.
-    let r = call("door.pangolin.close", json!({})).unwrap();
+    let r = call("door.drivetek-connect.close", json!({})).unwrap();
     assert_eq!(r["changed"], true);
-    assert!(!dropin.exists() && !env.exists() && !conf.join("pangolin-blueprint.yaml").exists());
+    assert!(
+        !dropin.exists() && !env.exists() && !conf.join("drivetek-connect-blueprint.yaml").exists()
+    );
     assert!(calls().contains("systemctl disable --now haseen-console-newt.service"));
-    assert!(calls().contains("systemctl disable --now haseen-console-pangolin.socket"));
+    assert!(calls().contains("systemctl disable --now haseen-console-drivetek-connect.socket"));
     assert_eq!(
-        call("door.pangolin.close", json!({})).unwrap()["changed"],
+        call("door.drivetek-connect.close", json!({})).unwrap()["changed"],
         false
     );
-    let e = call("claim.door", json!({ "door": "pangolin" })).unwrap_err();
+    let e = call("claim.door", json!({ "door": "drivetek-connect" })).unwrap_err();
     assert!(e.contains("not open"), "{e}");
 
     // A step that fails puts everything back (review finding 4).
     std::fs::write(
-        root.join("units/haseen-console-pangolin.socket.enable-fails"),
+        root.join("units/haseen-console-drivetek-connect.socket.enable-fails"),
         "",
     )
     .unwrap();
-    let e = call("door.pangolin.open", want("s3cr3tvalue")).unwrap_err();
+    let e = call("door.drivetek-connect.open", want("s3cr3tvalue")).unwrap_err();
     assert!(e.contains("nothing was changed"), "{e}");
-    assert!(!dropin.exists() && !env.exists() && !conf.join("pangolin-blueprint.yaml").exists());
-    std::fs::remove_file(root.join("units/haseen-console-pangolin.socket.enable-fails")).unwrap();
+    assert!(
+        !dropin.exists() && !env.exists() && !conf.join("drivetek-connect-blueprint.yaml").exists()
+    );
+    std::fs::remove_file(root.join("units/haseen-console-drivetek-connect.socket.enable-fails"))
+        .unwrap();
     assert_eq!(
         call("door.newt.fetch", json!({})).unwrap()["ready"],
         true,
@@ -2256,11 +2265,15 @@ fn the_pangolin_door_opens_and_closes_from_the_helper() {
     // Without haseen's connector, the owner says the resource is gone first.
     let mut own = want("x");
     own.as_object_mut().unwrap().remove("connector");
-    call("door.pangolin.open", own).unwrap();
-    let e = call("door.pangolin.close", json!({})).unwrap_err();
+    call("door.drivetek-connect.open", own).unwrap();
+    let e = call("door.drivetek-connect.close", json!({})).unwrap_err();
     assert!(e.contains("remove the console's resource"), "{e}");
     assert!(dropin.exists());
-    call("door.pangolin.close", json!({ "resource_removed": true })).unwrap();
+    call(
+        "door.drivetek-connect.close",
+        json!({ "resource_removed": true }),
+    )
+    .unwrap();
     assert!(!dropin.exists());
     let _ = std::fs::remove_dir_all(&dir);
 }

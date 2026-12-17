@@ -6,9 +6,9 @@
 //! is no generic "run" verb, nothing is ever passed to a shell, and anything
 //! the table does not name is refused before it reaches any code that acts.
 
+use crate::drivetek_connect;
 use crate::env;
 use crate::owner::NewPasskey;
-use crate::pangolin;
 use crate::samba;
 use crate::ssh;
 use serde::Deserialize;
@@ -54,8 +54,8 @@ pub const VERBS: &[&str] = &[
     "cpa.repair",
     "cpa.test",
     "door.status",
-    "door.pangolin.open",
-    "door.pangolin.close",
+    "door.drivetek-connect.open",
+    "door.drivetek-connect.close",
     "claim.door",
     "door.newt.fetch",
     "door.newt.update",
@@ -73,14 +73,17 @@ pub enum Event {
     Logout,
 }
 
-/// The ways in: this machine, the tailnet, a Pangolin tunnel.
+/// The ways in: this machine, the tailnet, a Drivetek Connect tunnel.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize, serde::Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Door {
     #[default]
     Loopback,
     Tailscale,
-    Pangolin,
+    /// Spelled `pangolin` until plan 303 renamed the door: a claim code
+    /// waiting in claim.json from before the update still reads.
+    #[serde(rename = "drivetek-connect", alias = "pangolin")]
+    DrivetekConnect,
 }
 
 impl Door {
@@ -88,7 +91,7 @@ impl Door {
         match self {
             Door::Loopback => "loopback",
             Door::Tailscale => "tailscale",
-            Door::Pangolin => "pangolin",
+            Door::DrivetekConnect => "drivetek-connect",
         }
     }
 }
@@ -202,8 +205,8 @@ pub enum Verb {
     /// CPA's models, asked with the key.
     CpaTest,
     DoorStatus,
-    DoorPangolinOpen(pangolin::Open),
-    DoorPangolinClose {
+    DoorDrivetekConnectOpen(drivetek_connect::Open),
+    DoorDrivetekConnectClose {
         resource_removed: bool,
     },
     /// A code for adding a passkey at a network door, asked by a signed-in
@@ -247,8 +250,8 @@ impl Verb {
             Verb::CpaRepair { .. } => "cpa.repair",
             Verb::CpaTest => "cpa.test",
             Verb::DoorStatus => "door.status",
-            Verb::DoorPangolinOpen(_) => "door.pangolin.open",
-            Verb::DoorPangolinClose { .. } => "door.pangolin.close",
+            Verb::DoorDrivetekConnectOpen(_) => "door.drivetek-connect.open",
+            Verb::DoorDrivetekConnectClose { .. } => "door.drivetek-connect.close",
             Verb::ClaimDoor { .. } => "claim.door",
             Verb::DoorNewtFetch => "door.newt.fetch",
             Verb::DoorNewtUpdate => "door.newt.update",
@@ -302,8 +305,8 @@ impl Verb {
             | Verb::EnvChange(_)
             | Verb::CpaSet { .. }
             | Verb::CpaRepair { .. }
-            | Verb::DoorPangolinOpen(_)
-            | Verb::DoorPangolinClose { .. }
+            | Verb::DoorDrivetekConnectOpen(_)
+            | Verb::DoorDrivetekConnectClose { .. }
             | Verb::ClaimDoor { .. }
             | Verb::DoorNewtFetch
             | Verb::DoorNewtUpdate => true,
@@ -699,9 +702,9 @@ pub fn parse_request(line: &[u8]) -> Result<Verb, ProtoError> {
             no_args("door.status", &args)?;
             Ok(Verb::DoorStatus)
         }
-        "door.pangolin.open" => {
-            const VERB: &str = "door.pangolin.open";
-            let a: pangolin::Open = typed(VERB, args)?;
+        "door.drivetek-connect.open" => {
+            const VERB: &str = "door.drivetek-connect.open";
+            let a: drivetek_connect::Open = typed(VERB, args)?;
             let long = |v: &str, n: usize| v.len() > n;
             let c = a.connector.as_ref();
             if long(&a.name, 253)
@@ -719,7 +722,7 @@ pub fn parse_request(line: &[u8]) -> Result<Verb, ProtoError> {
                     why: "a value is too long",
                 });
             }
-            Ok(Verb::DoorPangolinOpen(a))
+            Ok(Verb::DoorDrivetekConnectOpen(a))
         }
         "door.newt.fetch" => {
             no_args("door.newt.fetch", &args)?;
@@ -729,15 +732,15 @@ pub fn parse_request(line: &[u8]) -> Result<Verb, ProtoError> {
             no_args("door.newt.update", &args)?;
             Ok(Verb::DoorNewtUpdate)
         }
-        "door.pangolin.close" => {
+        "door.drivetek-connect.close" => {
             #[derive(Deserialize)]
             #[serde(deny_unknown_fields)]
             struct A {
                 #[serde(default)]
                 resource_removed: bool,
             }
-            let a: A = typed("door.pangolin.close", args)?;
-            Ok(Verb::DoorPangolinClose {
+            let a: A = typed("door.drivetek-connect.close", args)?;
+            Ok(Verb::DoorDrivetekConnectClose {
                 resource_removed: a.resource_removed,
             })
         }
@@ -1004,6 +1007,21 @@ mod tests {
             "A".repeat(65)
         );
         assert!(parse_request(long.as_bytes()).is_err());
+    }
+
+    #[test]
+    fn the_door_keeps_reading_its_old_name() {
+        let d: Door = serde_json::from_str("\"pangolin\"").unwrap();
+        assert_eq!(d, Door::DrivetekConnect);
+        assert_eq!(
+            serde_json::to_string(&Door::DrivetekConnect).unwrap(),
+            "\"drivetek-connect\""
+        );
+        assert_eq!(
+            serde_json::from_str::<Door>("\"drivetek-connect\"").unwrap(),
+            Door::DrivetekConnect
+        );
+        assert_eq!(Door::DrivetekConnect.as_str(), "drivetek-connect");
     }
 
     #[test]

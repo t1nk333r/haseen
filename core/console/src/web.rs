@@ -20,7 +20,7 @@ pub enum Refusal {
     /// Anything but GET, HEAD or POST.
     Method,
     /// A network door's check of who is asking failed: another tailnet
-    /// user, this machine itself, a Funnel request, another Pangolin user.
+    /// user, this machine itself, a Funnel request, another Drivetek Connect user.
     NotOwner,
 }
 
