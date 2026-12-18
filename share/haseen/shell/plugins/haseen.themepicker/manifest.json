@@ -14,6 +14,7 @@
     "placement": {
       "type": "string",
       "default": "overlay",
+      "choices": ["overlay", "center", "bar"],
       "description": "Where the picker opens: overlay (Omarchy's carousel over the whole screen, with no dim), center (a narrower carousel in a panel in the middle of the screen) or bar (the same in a panel under the bar). In a panel, Escape closes the picker at once, as it closes a menu placed in a panel"
     },
     "debugIpc": {

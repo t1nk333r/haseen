@@ -33,6 +33,7 @@
     "criticalAction": {
       "type": "string",
       "default": "none",
+      "choices": ["none", "suspend", "hibernate", "poweroff"],
       "description": "At criticalAt: none, suspend, hibernate or poweroff, run through haseen system 60 s after the critical notification unless its Cancel is pressed or a charger is plugged in"
     },
     "debugIpc": {

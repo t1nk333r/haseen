@@ -43,16 +43,19 @@
     "placement": {
       "type": "string",
       "default": "center",
+      "choices": ["center", "bar"],
       "description": "Where the panel opens: center (the middle of the screen) or bar (a panel under the bar)"
     },
     "scheme": {
       "type": "string",
       "default": "tonal-spot",
+      "choices": ["tonal-spot", "content", "expressive", "fidelity", "fruit-salad", "monochrome", "neutral", "rainbow", "vibrant"],
       "description": "Scheme selected when the panel opens (tonal-spot, content, expressive, fidelity, fruit-salad, monochrome, neutral, rainbow, vibrant)"
     },
     "source": {
       "type": "string",
       "default": "local",
+      "choices": ["local", "wallhaven"],
       "description": "Image source when the panel opens: local (your wallpaper directories) or wallhaven (wallhaven.cc search, SFW unless you keep an API key in ~/.config/haseen/wallhaven.key)"
     },
     "debugIpc": {

@@ -52,7 +52,23 @@
         "properties": {
           "type": { "enum": ["string", "number", "integer", "boolean", "array", "object"] },
           "default": {},
-          "description": { "type": "string" }
+          "description": { "type": "string" },
+          "choices": {
+            "type": "array",
+            "description": "The only values the setting takes, for a string, number or integer: the Settings panel shows a list to pick from (plan 305). An item is a value of the setting's type, or {value, label} to show a label instead. The default must be one of them.",
+            "minItems": 1,
+            "items": {
+              "oneOf": [
+                { "type": ["string", "number"] },
+                {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["value"],
+                  "properties": { "value": { "type": ["string", "number"] }, "label": { "type": "string" } }
+                }
+              ]
+            }
+          }
         }
       }
     },

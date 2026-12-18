@@ -4,7 +4,7 @@
 // 1.1.0 of AyushKr2003/shell-settings (MIT, Copyright (c) AyushKr2003); see
 // LICENSE and UPSTREAM.md beside this file.
 // haseen: rows from the shell's plugin registry (Haseen/Plugins.qml) and the
-// haseen manifest settings schema ({type, default, description}); pure
+// haseen manifest settings schema ({type, default, description, choices}); pure
 // functions, so tests/test-adopted-tools.sh runs them in the Qt JS engine.
 
 // Interface strings stay English here and are translated where QML shows
@@ -132,7 +132,8 @@ var EXPECTS = {
   "a whole number": N_("expects a whole number"),
   "a number": N_("expects a number"),
   "a JSON array": N_("expects a JSON array"),
-  "a JSON object": N_("expects a JSON object")
+  "a JSON object": N_("expects a JSON object"),
+  "one of its choices": N_("expects one of the listed choices")
 }
 
 function expects(error) {
@@ -168,8 +169,40 @@ function parseValue(type, text) {
   }
 }
 
+// A declared choice list as {value, label} rows, the label the value's own
+// text where the manifest gives none (plan 305); empty when there is none.
+function choiceRows(choices) {
+  if (!Array.isArray(choices)) return []
+  var out = []
+  for (var i = 0; i < choices.length; i++) {
+    var c = choices[i]
+    if (c !== null && typeof c === "object") {
+      if (c.value === undefined || c.value === null) continue
+      out.push({ value: c.value, label: typeof c.label === "string" && c.label !== "" ? c.label : String(c.value) })
+    } else if (c !== undefined && c !== null) {
+      out.push({ value: c, label: String(c) })
+    }
+  }
+  return out
+}
+
+// The row of a choice list whose value is this one, or null.
+function choiceFor(rows, value) {
+  for (var i = 0; i < (rows || []).length; i++)
+    if (rows[i].value === value) return rows[i]
+  return null
+}
+
+// parseValue for a field: a setting with choices takes only one of them.
+function parseField(field, text) {
+  var parsed = parseValue(field.type, text)
+  if (parsed.ok && field.choices && field.choices.length > 0 && !choiceFor(field.choices, parsed.value))
+    return { ok: false, error: "one of its choices" }
+  return parsed
+}
+
 // One field per declared setting: the effective value (shell.json over the
-// default) and whether shell.json sets it.
+// default), whether shell.json sets it, and its choices.
 function fields(schema, current) {
   var out = []
   var keys = Object.keys(schema || {}).filter(function (k) { return k !== "debugIpc" }).sort()
@@ -183,7 +216,8 @@ function fields(schema, current) {
       description: str(def.description),
       defaultValue: def["default"],
       value: set ? cur[keys[i]] : def["default"],
-      set: set
+      set: set,
+      choices: choiceRows(def.choices)
     })
   }
   return out

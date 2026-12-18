@@ -14,6 +14,7 @@
     "placement": {
       "type": "string",
       "default": "overlay",
+      "choices": ["overlay", "center", "bar"],
       "description": "Where the panel opens: overlay (a card centered over the desktop, which Escape or a click outside it closes), center (a panel in the middle of the screen) or bar (a panel under the bar)"
     },
     "limit": {

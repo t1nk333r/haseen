@@ -1736,6 +1736,7 @@
   "expects a JSON object": "expects a JSON object",
   "expects a number": "expects a number",
   "expects a whole number": "expects a whole number",
+  "expects one of the listed choices": "expects one of the listed choices",
   "expects true or false": "expects true or false",
   "expression ends early": "expression ends early",
   "factorial needs a whole number": "factorial needs a whole number",

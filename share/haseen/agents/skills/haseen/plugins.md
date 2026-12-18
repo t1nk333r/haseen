@@ -131,7 +131,7 @@ After editing the QML of an existing plugin, run step 6 again. Edits to
 | `name`, `version`, `description` | strings |
 | `kinds` | from `bar-widget panel service launcher-provider overlay` |
 | `entry` | one `.qml` file per kind, relative to the plugin directory |
-| `settings` | `{ name: { type, default, description } }`; type is `string number integer boolean array object` |
+| `settings` | `{ name: { type, default, description, choices } }`; type is `string number integer boolean array object`; optional `choices` lists the only values a string, number or integer takes (each a value, or `{ "value": …, "label": "…" }`), the default among them, and the Settings panel shows them as a list to pick from |
 | `permissions` | any of `exec network network:local files:read files:write notifications` |
 | `provides` | optional roles the plugin answers: `launcher`, `lock`, `notifications` |
 | `requires` | optional `{ bins: [commands], tools: [command or package names], layers: [haseen layers], haseen: "0.2.0" }` |

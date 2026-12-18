@@ -16,11 +16,13 @@
     "placement": {
       "type": "string",
       "default": "overlay",
+      "choices": ["overlay", "center", "bar"],
       "description": "Where the picker opens: overlay (Omarchy's carousel over the whole screen, with no dim), center (a narrower carousel in a panel in the middle of the screen) or bar (the same in a panel under the bar). In a panel, Escape closes the picker at once, as it closes a menu placed in a panel"
     },
     "transition": {
       "type": "string",
       "default": "auto",
+      "choices": ["auto", "omarchy", "contagion", "outline", "fade", "none"],
       "description": "How a new background arrives: auto (contagion and outline in turn on the GPU scene graph, Omarchy's wipe on the software renderer), omarchy (Omarchy's slanted wipe from the middle of the screen outward), contagion (colonies eat through the old image in small square cells, their edge lit in the theme's accent), outline (a thin line traces the new image's edges, then it fills in from them), fade (a crossfade) or none (a cut). omarchy draws on either renderer; contagion and outline need the GPU scene graph, and on the software renderer, haseen's default, they are the crossfade. Skipped while Hyprland's animations are off and in the game context"
     },
     "transitionDuration": {

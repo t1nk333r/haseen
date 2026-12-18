@@ -19,6 +19,7 @@
     "corner": {
       "type": "string",
       "default": "bottom-left",
+      "choices": ["bottom-left", "bottom-right", "top-left", "top-right", "off"],
       "description": "The screen corner that shows the desktop: bottom-left, bottom-right, top-left, top-right, or off for none (the bar mark and `haseen shell ipc show-desktop toggle` still work)"
     },
     "dwell": {

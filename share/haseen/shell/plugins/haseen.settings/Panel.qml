@@ -195,7 +195,7 @@ Column {
     }
 
     function stage(field: var, text: string): void {
-        const parsed = Model.parseValue(field.type, text);
+        const parsed = Model.parseField(field, text);
         const errs = Object.assign({}, fieldErrors);
         const next = Object.assign({}, edits);
         if (!parsed.ok) {
