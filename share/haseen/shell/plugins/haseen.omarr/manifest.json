@@ -33,6 +33,7 @@
     "density": {
       "type": "string",
       "default": "comfortable",
+      "choices": ["comfortable", "compact"],
       "description": "Panel row spacing: comfortable or compact"
     },
     "showProgressToast": {

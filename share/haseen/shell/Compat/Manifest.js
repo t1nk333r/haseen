@@ -92,6 +92,48 @@ function settingType(type, value) {
     return "string";
 }
 
+// An Omarchy enum option list as native choices (plan 305): only when every
+// item is a value of the setting's type ({value, label} keeps its label), no
+// value repeats and the default is among them; otherwise null, and the
+// setting stays typed, so a loose upstream list never makes a plugin invalid.
+// plugin.sh omchoices is the same in jq.
+function choiceOk(type, v) {
+    if (type === "string")
+        return typeof v === "string";
+    if (type === "number")
+        return typeof v === "number";
+    if (type === "integer")
+        return typeof v === "number" && Math.floor(v) === v;
+    return false;
+}
+
+function omarchyChoices(options, type, hasValue, value) {
+    if (!Array.isArray(options) || options.length === 0)
+        return null;
+    var out = [], values = [];
+    for (var i = 0; i < options.length; i++) {
+        var o = options[i];
+        var v;
+        if (isObject(o)) {
+            if (!Object.prototype.hasOwnProperty.call(o, "value") || !choiceOk(type, o.value))
+                return null;
+            v = o.value;
+            out.push(typeof o.label === "string" ? {value: v, label: o.label} : v);
+        } else if (choiceOk(type, o)) {
+            v = o;
+            out.push(o);
+        } else {
+            return null;
+        }
+        if (values.indexOf(v) >= 0)
+            return null;
+        values.push(v);
+    }
+    if (hasValue && values.indexOf(value) < 0)
+        return null;
+    return out;
+}
+
 // Omarchy section defaults/schema -> native setting descriptors.
 function omarchySectionSettings(bw) {
     var out = {};
@@ -113,6 +155,9 @@ function omarchySectionSettings(bw) {
             entry.description = s.description;
         else if (typeof s.label === "string")
             entry.description = s.label;
+        var choices = omarchyChoices(s.options, entry.type, value !== undefined, value);
+        if (choices)
+            entry.choices = choices;
         out[s.key] = entry;
     }
     for (var k in defaults)
@@ -144,6 +189,9 @@ function omarchySettings(m) {
                 entry["default"] = value;
             if (isObject(descriptor) && typeof descriptor.description === "string")
                 entry.description = descriptor.description;
+            var topChoices = isObject(descriptor) ? omarchyChoices(descriptor.options, entry.type, value !== undefined, value) : null;
+            if (topChoices)
+                entry.choices = topChoices;
             out[key] = entry;
         }
     }

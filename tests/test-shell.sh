@@ -188,6 +188,9 @@ mkplugin "$P/me.dirname" '{"schemaVersion":1,"id":"me.other","name":"x","version
 mkplugin "$P/me.extra" '{"schemaVersion":1,"id":"me.extra","name":"x","version":"1.0.0","kinds":["panel"],"entry":{"panel":"P.qml"},"permission":["exec"]}' P.qml
 mkplugin "$P/me.json" '{"schemaVersion":1,' P.qml
 mkplugin "$P/me.settings" '{"schemaVersion":1,"id":"me.settings","name":"x","version":"1.0.0","kinds":["panel"],"entry":{"panel":"P.qml"},"settings":{"n":{"type":"integer","default":"ten"}}}' P.qml
+mkplugin "$P/me.choice" '{"schemaVersion":1,"id":"me.choice","name":"x","version":"1.0.0","kinds":["panel"],"entry":{"panel":"P.qml"},"settings":{"c":{"type":"string","default":"z","choices":["a","b"]}}}' P.qml
+mkplugin "$P/me.choicetype" '{"schemaVersion":1,"id":"me.choicetype","name":"x","version":"1.0.0","kinds":["panel"],"entry":{"panel":"P.qml"},"settings":{"c":{"type":"integer","choices":[1,{"value":2.5,"label":"x"}]}}}' P.qml
+mkplugin "$P/me.choiceok" '{"schemaVersion":1,"id":"me.choiceok","name":"x","version":"1.0.0","kinds":["panel"],"entry":{"panel":"P.qml"},"settings":{"c":{"type":"integer","default":2,"choices":[1,{"value":2,"label":"Two"}]}}}' P.qml
 mkplugin "$P/me.net" '{"schemaVersion":1,"id":"me.net","name":"x","version":"1.0.0","kinds":["service"],"entry":{"service":"S.qml"},"permissions":["exec","network"]}' S.qml
 
 check_invalid() { # LABEL ARG EXPECTED_ERROR
@@ -204,6 +207,10 @@ check_invalid "id/dir mismatch" me.dirname "error: id 'me.other' does not match 
 check_invalid "unknown field (typo)" me.extra "error: unknown field 'permission'"
 check_invalid "invalid JSON" me.json "error: manifest.json is not valid JSON"
 check_invalid "setting default type" me.settings "error: setting 'n' default is not of type integer"
+check_invalid "a default outside its choices (plan 305)" me.choice "error: setting 'c' default is not one of its choices"
+check_invalid "a choice not of the setting's type" me.choicetype "error: setting 'c' has a choice that is neither of type integer nor {value, label}"
+capture haseen plugin validate me.choiceok
+assert_status "choices of the setting's type, one labeled, validate" 0 "$STATUS"
 capture haseen plugin validate haseen.clock me.kind
 assert_status "one bad plugin fails the batch" 1 "$STATUS"
 assert_contains "the good one still reported" "$OUTPUT" "ok: haseen.clock"

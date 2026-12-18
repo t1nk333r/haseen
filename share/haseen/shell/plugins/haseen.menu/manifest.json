@@ -19,6 +19,7 @@
     "placement": {
       "type": "string",
       "default": "overlay",
+      "choices": ["overlay", "center", "bar"],
       "description": "Where the menu opens: overlay (Omarchy's: a card centered over the desktop, which a click outside it closes; no dim behind it), center (a panel in the middle of the screen) or bar (a panel under the bar)"
     },
     "debugIpc": {

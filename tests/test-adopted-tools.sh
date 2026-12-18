@@ -347,6 +347,12 @@ Item {
         out("parse", [S.parseValue("integer", " 42 "), S.parseValue("integer", "4.2"), S.parseValue("number", "4.5"), S.parseValue("array", "[1]"), S.parseValue("array", "{}"), S.parseValue("boolean", "true")]);
         out("fields", S.fields({ b: { type: "boolean", default: true }, a: { type: "integer", default: 3 }, debugIpc: { type: "boolean" } }, { a: 5 }));
         out("request", S.request("me.demo", { a: 1 }, ["b", "a"]));
+        // Plan 305: choices as {value, label} rows, and a field with them
+        // takes only one of them.
+        const pick = S.fields({ c: { type: "integer", default: 2, choices: [1, { value: 2, label: "Two" }, { value: 3 }, null] } }, {})[0];
+        out("choiceRows", pick.choices);
+        out("choiceFor", [S.choiceFor(pick.choices, 2), S.choiceFor(pick.choices, "2"), S.choiceFor(pick.choices, 9)]);
+        out("parseField", [S.parseField(pick, "3"), S.parseField(pick, "9"), S.parseField(pick, "x"), S.parseField({ type: "string", choices: [] }, "any"), S.expects("one of its choices")]);
         out("summary", S.deleteSummary("ok me.a\nfail me.b me.b is not installed\nnoise\n"));
         // Plan 236: a file with text that does not parse, or whose snippets is
         // not an array, is unreadable; a missing or blank one is empty.
@@ -377,7 +383,12 @@ EOF
     assert_eq "Settings: typed values parsed per type" \
         '[{"ok":true,"value":42},{"ok":false,"error":"a whole number"},{"ok":true,"value":4.5},{"ok":true,"value":[1]},{"ok":false,"error":"a JSON array"},{"ok":true,"value":true}]' "$(result parse)"
     assert_eq "Settings: fields, effective values, debugIpc hidden" \
-        '[{"key":"a","type":"integer","description":"","defaultValue":3,"value":5,"set":true},{"key":"b","type":"boolean","description":"","defaultValue":true,"value":true,"set":false}]' "$(result fields)"
+        '[{"key":"a","type":"integer","description":"","defaultValue":3,"value":5,"set":true,"choices":[]},{"key":"b","type":"boolean","description":"","defaultValue":true,"value":true,"set":false,"choices":[]}]' "$(result fields)"
+    assert_eq "Settings: choices as rows, a bare value its own label, a broken item dropped (plan 305)" \
+        '[{"value":1,"label":"1"},{"value":2,"label":"Two"},{"value":3,"label":"3"}]' "$(result choiceRows)"
+    assert_eq "Settings: a choice is found by its exact value" '[{"value":2,"label":"Two"},null,null]' "$(result choiceFor)"
+    assert_eq "Settings: a field with choices takes only one of them" \
+        '[{"ok":true,"value":3},{"ok":false,"error":"one of its choices"},{"ok":false,"error":"a whole number"},{"ok":true,"value":"any"},"expects one of the listed choices"]' "$(result parseField)"
     assert_eq "Settings: one request, an edit beats a reset of the same key" \
         '{"changes":[{"path":["plugins","me.demo","settings","a"],"value":1},{"path":["plugins","me.demo","settings","b"],"remove":true}]}' "$(result request)"
     assert_eq "Settings: the delete summary" '{"ok":["me.a"],"failed":[{"name":"me.b","reason":"me.b is not installed"}]}' "$(result summary)"
@@ -912,6 +923,90 @@ QML
             '{"keys":false,"field":-1}' "$(result idleEnter)"
         assert_eq "settings: a save that lands takes the question down" \
             '{"form":"me.demo","asked":"","shown":false,"edits":{},"shortcut":1,"closes":1}' "$(result saved)"
+
+        # settings: a setting with choices is a button that opens its list in
+        # place (plan 305). Real keys and clicks into the harness window.
+        sandbox adopted-engine-settings-choices
+        h="$SANDBOX/shell"
+        harness "$h"
+        mkdir -p "$XDG_CONFIG_HOME/haseen/plugins/me.demo"
+        printf '{"schemaVersion":1,"id":"me.demo","name":"Demo","version":"1.0.0","kinds":["panel"],"entry":{"panel":"P.qml"},"settings":{"corner":{"type":"string","default":"left","choices":["left","right","off"]},"size":{"type":"integer","default":2,"choices":[{"value":1,"label":"Small"},{"value":2,"label":"Medium"}]}}}\n' >"$XDG_CONFIG_HOME/haseen/plugins/me.demo/manifest.json"
+        echo 'import QtQuick; Item {}' >"$XDG_CONFIG_HOME/haseen/plugins/me.demo/P.qml"
+        cat >"$h/shell.qml" <<'QML'
+import QtQuick
+import QtTest
+import Quickshell
+import "plugins/haseen.settings" as S
+ShellRoot {
+    FloatingWindow {
+        id: win
+        visible: true; implicitWidth: 600; implicitHeight: 900
+        property int shortcutCloses: 0
+        S.Panel { id: p; pluginId: "haseen.settings"; settings: ({}) }
+        Shortcut { sequence: "Escape"; context: Qt.WindowShortcut; onActivated: win.shortcutCloses++ }
+        Item { TestEvent { id: events } }
+    }
+    function key(k) { events.keyClick(k, 0, -1); }
+    function find(item, name) {
+        if (item.objectName === name) return item;
+        for (const c of item.children) { const f = find(c, name); if (f) return f; }
+        if (item.contentItem) { const f = find(item.contentItem, name); if (f) return f; }
+        return null;
+    }
+    function label(item) {
+        for (const c of item.children) if (c.text !== undefined && c.text !== "\u25be" && c.text !== "\u25b4") return c.text;
+        return null;
+    }
+    function snap(k) {
+        const b = find(p, "choice-" + k), l = find(p, "choices-" + k), t = find(p, "setting-" + k);
+        return { button: b.visible, label: label(b), open: l.visible, rows: l.count, text: t.parent.visible, edits: p.edits, errors: p.fieldErrors, shortcut: win.shortcutCloses, asked: p.leaveAsked };
+    }
+    function click(item) { events.mouseClick(item, item.width / 2, item.height / 2, Qt.LeftButton, 0, -1); }
+    // One step a tick, so the form and the list are laid out before a click.
+    property int step: 0
+    property var steps: [
+        () => p.openForm("me.demo"),
+        () => console.warn("RESULT closed " + JSON.stringify(snap("corner"))),
+        () => click(find(p, "choice-corner")),
+        () => console.warn("RESULT clicked " + JSON.stringify(snap("corner"))),
+        () => key(Qt.Key_Escape),
+        () => console.warn("RESULT escaped " + JSON.stringify(snap("corner"))),
+        () => key(Qt.Key_Space),
+        () => { key(Qt.Key_Down); key(Qt.Key_Down); },
+        () => key(Qt.Key_Return),
+        () => console.warn("RESULT picked " + JSON.stringify(snap("corner"))),
+        () => click(find(p, "choice-size")),
+        () => click(find(p, "choices-size").itemAtIndex(0)),
+        () => console.warn("RESULT labeled " + JSON.stringify(snap("size"))),
+        () => p.stage(p.formFields.find(f => f.key === "corner"), "middle"),
+        () => console.warn("RESULT refused " + JSON.stringify(snap("corner"))),
+        () => Qt.quit()
+    ]
+    Timer {
+        interval: 3000; running: true
+        onTriggered: ticker.running = true
+    }
+    Timer {
+        id: ticker
+        interval: 150; repeat: true
+        onTriggered: steps[step++]()
+    }
+}
+QML
+        engine "$h"
+        if [[ $STATUS == 0 ]]; then _pass; else _fail "settings: choices harness completes in the real engine (exit $STATUS)" "$(tail -n 20 <<<"$OUTPUT")"; fi
+        assert_eq "settings: a setting with choices shows a button with its value, no text field" \
+            '{"button":true,"label":"left","open":false,"rows":0,"text":false,"edits":{},"errors":{},"shortcut":0,"asked":""}' "$(result closed)"
+        assert_eq "settings: a click opens the list of choices in place" \
+            '{"button":true,"label":"left","open":true,"rows":3,"text":false,"edits":{},"errors":{},"shortcut":0,"asked":""}' "$(result clicked)"
+        assert_eq "settings: Escape closes the list, not the panel" \
+            '{"button":true,"label":"left","open":false,"rows":0,"text":false,"edits":{},"errors":{},"shortcut":0,"asked":""}' "$(result escaped)"
+        assert_eq "settings: Space opens it, Down and Enter pick a choice and stage it" \
+            '{"button":true,"label":"off","open":false,"rows":0,"text":false,"edits":{"corner":"off"},"errors":{},"shortcut":0,"asked":""}' "$(result picked)"
+        assert_eq "settings: a labeled choice shows its label and stages its value" \
+            '{"button":true,"label":"Small","open":false,"rows":0,"text":false,"edits":{"corner":"off","size":1},"errors":{},"shortcut":0,"asked":""}' "$(result labeled)"
+        assert_eq "settings: a value that is not a choice is refused" \
+            '{"button":true,"label":"left","open":false,"rows":0,"text":false,"edits":{"size":1},"errors":{"corner":"expects one of the listed choices"},"shortcut":0,"asked":""}' "$(result refused)"
     else
         engine_skip "QtTest missing; the settings Escape keys"
     fi

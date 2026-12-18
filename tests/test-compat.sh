@@ -50,6 +50,8 @@ put "$O/me.panelonly" manifest.json '{"schemaVersion":1,"id":"me.panelonly","nam
 put "$O/me.baronly" manifest.json '{"schemaVersion":1,"id":"me.baronly","name":"Bar","version":"1.0.0","kinds":["bar"],"entryPoints":{"bar":"Bar.qml"}}' Bar.qml
 put "$O/me.flat" manifest.json '{"schemaVersion":1,"id":"me.flat","name":"Flat","version":"1.0.0","kinds":["service"],"entryPoints":{"service":"Service.qml"},"settings":{"showBattery":{"type":"boolean","default":false},"mode":{"type":"string","default":"flat"}},"barWidget":{"defaults":{"mode":"bar"}}}' Service.qml
 put "$O/me.nested" manifest.json '{"schemaVersion":1,"id":"me.nested","name":"Nested","version":"1.0.0","kinds":["service"],"entryPoints":{"service":"Service.qml"},"settings":{"defaults":{"scale":75,"enabled":false},"schema":[{"key":"scale","type":"integer","defaultValue":100}]}}' Service.qml
+# Plan 305: an Omarchy enum option list becomes choices only when it is clean.
+put "$O/me.enum" manifest.json '{"schemaVersion":1,"id":"me.enum","name":"Enum","version":"1.0.0","kinds":["bar-widget"],"entryPoints":{"barWidget":"B.qml"},"settings":{"flat":{"type":"enum","default":"b","options":["a","b"]}},"barWidget":{"defaults":{"loose":"zz"},"schema":[{"key":"scene","type":"enum","options":["chase","pond"],"defaultValue":"pond"},{"key":"style","type":"enum","options":[{"label":"Glass","value":0},{"value":1}],"defaultValue":0},{"key":"loose","type":"enum","options":["a","b"]},{"key":"mixed","type":"enum","options":["a",1],"defaultValue":"a"},{"key":"twice","type":"select","options":["a","a"],"defaultValue":"a"},{"key":"many","type":"multiselect","options":["a","b"],"defaultValue":["a"]}]}}' B.qml
 put "$O/me.escape" manifest.json '{"schemaVersion":1,"id":"me.escape","name":"x","version":"1.0.0","kinds":["bar-widget"],"entryPoints":{"barWidget":"../me.traffic/BarWidget.qml"}}'
 put "$O/me.dirname" manifest.json '{"schemaVersion":1,"id":"me.other","name":"x","version":"1.0.0","kinds":["bar-widget"],"entryPoints":{"barWidget":"B.qml"}}' B.qml
 put "$O/me.noentry" manifest.json '{"schemaVersion":1,"id":"me.noentry","name":"x","version":"1.0.0","kinds":["bar-widget"],"entryPoints":{"barWidget":"Missing.qml"}}'
@@ -84,6 +86,13 @@ assert_eq "omarchy: barWidget.defaults win over schema defaultValue" '{"type":"i
 assert_eq "omarchy: false default kept, description preferred over label" '{"type":"boolean","default":false,"description":"Compact"}' "$(jq -c .manifest.settings.compact <<<"$out")"
 assert_eq "omarchy: unknown setting type falls back to the value type" '{"type":"string","default":"auto"}' "$(jq -c .manifest.settings.mode <<<"$out")"
 assert_eq "omarchy: defaults without schema entry become settings" '{"type":"string","default":"x"}' "$(jq -c .manifest.settings.extra <<<"$out")"
+out="$(adapt "$O/me.enum")"
+assert_eq "omarchy: enum options become choices" '{"type":"string","default":"pond","choices":["chase","pond"]}' "$(jq -c .manifest.settings.scene <<<"$out")"
+assert_eq "omarchy: a labeled option keeps its label" '{"type":"number","default":0,"choices":[{"value":0,"label":"Glass"},1]}' "$(jq -c .manifest.settings.style <<<"$out")"
+assert_eq "omarchy: a flat setting's options too" '{"type":"string","default":"b","choices":["a","b"]}' "$(jq -c .manifest.settings.flat <<<"$out")"
+assert_eq "omarchy: no choices when the default is not among them, of the wrong type, repeated or for a list" \
+    '[null,null,null,null]' "$(jq -c '[.manifest.settings | .loose.choices, .mixed.choices, .twice.choices, .many.choices]' <<<"$out")"
+assert_eq "omarchy: the adapted enum plugin is valid" '[]' "$(jq -c .problems <<<"$out")"
 out="$(adapt "$O/me.flat")"
 assert_eq "flat top-level false defaults survive adaptation" false "$(jq -r .manifest.settings.showBattery.default <<<"$out")"
 assert_eq "bar settings override top-level defaults" bar "$(jq -r .manifest.settings.mode.default <<<"$out")"

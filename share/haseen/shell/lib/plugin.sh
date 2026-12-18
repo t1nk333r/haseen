@@ -69,15 +69,42 @@ def withrequires($r): if $r == null then . else . + {requires: $r} end;
 def settype($t; $v): if (["string", "number", "integer", "boolean", "array", "object"] | index([$t])) then $t
     elif ($v | type) == "array" or ($v | type) == "boolean" or ($v | type) == "number" or ($v | type) == "object" then ($v | type)
     else "string" end;
+# choiceok/omchoices: Manifest.js choiceOk/omarchyChoices (plan 305). An
+# Omarchy enum option list becomes choices only when every item is a value of the
+# setting type (an {value, label} object keeps its label), no value repeats
+# and the default is among them; anything else leaves the setting typed, so a
+# loose upstream list never makes a plugin invalid.
+def choiceok($t): if $t == "string" then type == "string"
+    elif $t == "number" then type == "number"
+    elif $t == "integer" then (type == "number" and . == floor)
+    else false end;
+def omchoice($t): if isobj then
+        (if has("value") and (.value | choiceok($t)) then
+            (if (.label | type) == "string" then {value, label} else .value end)
+         else null end)
+    elif choiceok($t) then . else null end;
+def omchoices($opts; $t; $val):
+    if ($opts | type) != "array" or ($opts | length) == 0 then null
+    else [$opts[] | omchoice($t)] as $c
+        | if any($c[]; . == null) then null
+          else ($c | map(if type == "object" then .value else . end)) as $vals
+            | if ($vals | unique | length) != ($vals | length) then null
+              elif ($val | has("v")) and ($vals | index([$val.v]) | not) then null
+              else $c end
+          end
+    end;
+def withchoices($c): if $c == null then {} else {choices: $c} end;
 def omsection: (if isobj then . else {} end) as $bw
     | (if ($bw.defaults | isobj) then $bw.defaults else {} end) as $d
     | (if ($bw.schema | type) == "array" then $bw.schema else [] end) as $s
     | reduce ($s[] | select(isobj and (.key | type) == "string" and .key != "")) as $e ({};
         (if ($d | has($e.key)) then {v: $d[$e.key]} elif ($e | has("defaultValue")) then {v: $e.defaultValue} else {} end) as $val
-        | . + {($e.key): ({type: settype($e.type; $val.v)}
+        | settype($e.type; $val.v) as $t
+        | . + {($e.key): ({type: $t}
             + (if ($val | has("v")) then {default: $val.v} else {} end)
             + (if ($e.description | type) == "string" then {description: $e.description}
-               elif ($e.label | type) == "string" then {description: $e.label} else {} end))})
+               elif ($e.label | type) == "string" then {description: $e.label} else {} end)
+            + withchoices(omchoices($e.options; $t; $val)))})
     | reduce ($d | keys_unsorted[]) as $k (.; if has($k) then . else . + {($k): {type: settype(""; $d[$k]), default: $d[$k]}} end);
 def omsettings:
     . as $m | (if (.settings | isobj) then .settings else {} end) as $top
@@ -86,9 +113,11 @@ def omsettings:
          $top[$key] as $d
          | (if ($d | isobj) and ($d | has("default")) then {v: $d.default}
             elif ($d | isobj | not) then {v: $d} else {} end) as $val
-         | . + {($key): ({type: settype((if $d | isobj then $d.type else "" end); $val.v)}
+         | settype((if $d | isobj then $d.type else "" end); $val.v) as $t
+         | . + {($key): ({type: $t}
              + (if $val | has("v") then {default: $val.v} else {} end)
-             + (if ($d | isobj) and ($d.description | type) == "string" then {description: $d.description} else {} end))}) end) as $settings
+             + (if ($d | isobj) and ($d.description | type) == "string" then {description: $d.description} else {} end)
+             + withchoices(if $d | isobj then omchoices($d.options; $t; $val) else null end))}) end) as $settings
     | ($m | omsection) + ($m.service | omsection) + ($m.panel | omsection)
       + ($m.overlay | omsection) + $settings + ($m.barWidget | omsection);
 def omarchy($dirname):
@@ -296,6 +325,13 @@ plugin_check() {
             elif $t == "boolean" then type == "boolean"
             elif $t == "array" then type == "array"
             else type == "object" end;
+        # A choice: a value of the setting type, or {value, label?}; null when
+        # it is neither (plan 305).
+        def choicevalue($t): if type == "object" then
+                (if has("value") and (keys - ["value", "label"] | length) == 0
+                    and (.label == null or (.label | type) == "string") and (.value | typeok($t))
+                 then .value else null end)
+            elif typeok($t) then . else null end;
         if type != "object" then "manifest is not a JSON object" else
         (keys - fields | .[] | "unknown field \u0027\(.)\u0027"),
         (if .schemaVersion != 1 then "schemaVersion must be 1" else empty end),
@@ -327,8 +363,14 @@ plugin_check() {
             else .settings | to_entries[] |
                 if (.value | type) != "object" then "setting \u0027\(.key)\u0027 must be an object"
                 elif (.value.type as $t | settypes | index([$t]) | not) then "setting \u0027\(.key)\u0027 has an unknown type"
-                elif (.value | keys - ["type", "default", "description"] | length) > 0 then "setting \u0027\(.key)\u0027 has unknown fields"
+                elif (.value | keys - ["type", "default", "description", "choices"] | length) > 0 then "setting \u0027\(.key)\u0027 has unknown fields"
                 elif (.value | has("default")) and (.value.type as $t | .value.default | typeok($t) | not) then "setting \u0027\(.key)\u0027 default is not of type \(.value.type)"
+                elif (.value | has("choices") | not) then empty
+                elif (.value.type as $t | ["string", "number", "integer"] | index([$t]) | not) then "setting \u0027\(.key)\u0027 has choices but is not a string, number or integer"
+                elif (.value.choices | type) != "array" or (.value.choices | length) == 0 then "setting \u0027\(.key)\u0027 choices must be a non-empty array"
+                elif (.value.type as $t | any(.value.choices[]; choicevalue($t) == null)) then "setting \u0027\(.key)\u0027 has a choice that is neither of type \(.value.type) nor {value, label}"
+                elif (.value.type as $t | [.value.choices[] | choicevalue($t)] | (unique | length) != length) then "setting \u0027\(.key)\u0027 has a repeated choice"
+                elif (.value | has("default")) and (.value.type as $t | .value.default as $d | [.value.choices[] | choicevalue($t)] | index([$d]) | not) then "setting \u0027\(.key)\u0027 default is not one of its choices"
                 else empty end
             end
          else empty end),

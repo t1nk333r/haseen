@@ -1907,6 +1907,7 @@
   "expects a JSON array": "يتوقع مصفوفة JSON",
   "expects a JSON object": "يتوقع كائن JSON",
   "expects a number": "يتوقع رقمًا",
+  "expects one of the listed choices": "يتوقع أحد الخيارات المدرجة",
   "expects a whole number": "يتوقع عددًا صحيحًا",
   "expects true or false": "يتوقع true أو false",
   "expression ends early": "التعبير ينتهي قبل أوانه",

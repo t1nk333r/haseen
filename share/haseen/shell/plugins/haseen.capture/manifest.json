@@ -16,11 +16,13 @@
     "mode": {
       "type": "string",
       "default": "screenshot",
+      "choices": ["screenshot", "video", "audio"],
       "description": "The mode the toolbar opens in the first time: screenshot, video or audio"
     },
     "target": {
       "type": "string",
       "default": "region",
+      "choices": ["region", "window", "output", "screen"],
       "description": "What that mode captures first: region, window, output (the focused screen) or screen (every screen, screenshots only)"
     },
     "delay": {
@@ -41,6 +43,7 @@
     "audioFormat": {
       "type": "string",
       "default": "mp3",
+      "choices": ["mp3", "opus", "flac", "wav", "m4a", "ogg"],
       "description": "A sound recording's format: mp3, opus, flac, wav, m4a or ogg"
     },
     "edit": {
@@ -61,11 +64,13 @@
     "placement": {
       "type": "string",
       "default": "overlay",
+      "choices": ["overlay", "center", "bar"],
       "description": "Where the toolbar opens: overlay (a floating bar near the bottom of the screen, the default), center (a panel in the middle of the screen) or bar (a panel under the bar)"
     },
     "shape": {
       "type": "string",
       "default": "pill",
+      "choices": ["pill", "theme"],
       "description": "The bar, its buttons and the options card: pill (fully rounded, the default) or theme (the theme's corners)"
     },
     "debugIpc": {

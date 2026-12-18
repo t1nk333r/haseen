@@ -14,6 +14,7 @@
     "edge": {
       "type": "string",
       "default": "left",
+      "choices": ["left", "right"],
       "description": "The screen edge that opens the stage: left or right. With the bar on that edge the hot strip sits along the bar's inner side"
     },
     "dwell": {

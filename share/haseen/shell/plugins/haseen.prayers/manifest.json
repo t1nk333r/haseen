@@ -53,16 +53,19 @@
     "highLatitudeRule": {
       "type": "string",
       "default": "Angle based",
+      "choices": ["Middle of the night", "One seventh", "Angle based"],
       "description": "High-latitude rule (one of: Middle of the night, One seventh, Angle based)"
     },
     "midnightMode": {
       "type": "string",
       "default": "Standard",
+      "choices": ["Standard", "Jafari"],
       "description": "Midnight calculation (one of: Standard, Jafari). Kept but not applied under Nojumi (1000), which uses midnight between sunset and Fajr."
     },
     "shafaq": {
       "type": "string",
       "default": "General",
+      "choices": ["General", "Red", "White"],
       "description": "Shafaq (one of: General, Red, White). Used by the Moonsighting Committee method."
     },
     "hijriAdjustment": {
@@ -83,16 +86,19 @@
     "panelStyle": {
       "type": "string",
       "default": "Horizon",
+      "choices": ["Horizon", "Compact"],
       "description": "Panel layout (one of: Horizon, Compact). Horizon draws the day to scale with window lengths. Compact is the ruled timetable card."
     },
     "timeFormat": {
       "type": "string",
       "default": "24-hour",
+      "choices": ["24-hour", "12-hour"],
       "description": "Time format (one of: 24-hour, 12-hour)"
     },
     "language": {
       "type": "string",
       "default": "Interface",
+      "choices": ["Interface", "English", "Arabic"],
       "description": "Prayer names (one of: Interface, English, Arabic). Interface follows the interface language (haseen language): Arabic when it is Arabic, English otherwise."
     },
     "arabicFont": {
@@ -103,6 +109,7 @@
     "barDisplay": {
       "type": "string",
       "default": "Strip + countdown",
+      "choices": ["Strip + countdown", "Icon only", "Name + countdown", "Name + time", "Countdown only"],
       "description": "Bar display (one of: Strip + countdown, Icon only, Name + countdown, Name + time, Countdown only)"
     },
     "showSunrise": {

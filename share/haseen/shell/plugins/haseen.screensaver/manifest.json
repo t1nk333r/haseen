@@ -14,6 +14,7 @@
     "style": {
       "type": "string",
       "default": "ttfx",
+      "choices": ["ttfx", "omarchy", "native"],
       "description": "ttfx (text effects over the branding text in a fullscreen terminal per monitor; needs the AUR package ttfx), omarchy (the same effects in Omarchy's native screensaver, one overlay on every screen at once; needs omarchy-screensaver from [omarchy]) or native (clock and branding on the theme background)"
     },
     "clockFormat": {
