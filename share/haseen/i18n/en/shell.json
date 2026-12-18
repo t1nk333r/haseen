@@ -61,6 +61,10 @@
     "one": "%1 held",
     "other": "%1 held"
   },
+  "%1 hidden windows · click to bring them back": {
+    "one": "%1 hidden window · click to bring it back",
+    "other": "%1 hidden windows · click to bring them back"
+  },
   "%1 idle": "%1 idle",
   "%1 imported": "%1 imported",
   "%1 in %2": "%1 in %2",
