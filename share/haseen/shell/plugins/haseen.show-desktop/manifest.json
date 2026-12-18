@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "id": "haseen.show-desktop",
+  "name": "Show Desktop",
+  "version": "1.0.0",
+  "description": "Push the pointer into a screen corner (bottom left by default) to show the desktop: that monitor moves to an empty workspace, so every window stays exactly where it was. Push again, or click the bar's hidden-windows mark, to bring them back",
+  "kinds": [
+    "service",
+    "bar-widget"
+  ],
+  "entry": {
+    "service": "Service.qml",
+    "bar-widget": "Widget.qml"
+  },
+  "provides": [
+    "show-desktop"
+  ],
+  "settings": {
+    "corner": {
+      "type": "string",
+      "default": "bottom-left",
+      "description": "The screen corner that shows the desktop: bottom-left, bottom-right, top-left, top-right, or off for none (the bar mark and `haseen shell ipc show-desktop toggle` still work)"
+    },
+    "dwell": {
+      "type": "integer",
+      "default": 150,
+      "description": "How long the pointer must rest in the corner before it fires, in ms (0-1000), so passing by does nothing"
+    },
+    "size": {
+      "type": "integer",
+      "default": 4,
+      "description": "The corner's hot square, in pixels (1-32)"
+    },
+    "indicator": {
+      "type": "boolean",
+      "default": true,
+      "description": "Show a mark on the bar, with the number of hidden windows, while they are hidden; a click brings them back"
+    }
+  },
+  "permissions": []
+}
