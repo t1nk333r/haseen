@@ -291,6 +291,9 @@ for c in sudo paru flatpak; do
     printf '#!/bin/sh\necho "RAN: %s $*"\n' "$c" >"$tty_bin/$c"
     chmod +x "$tty_bin/$c"
 done
+# No Flatpak updates pending: haseen would ask about them on this terminal,
+# and the test types nothing (plan 306).
+printf '#!/bin/sh\n[ "$1" = remote-ls ] && exit 0\necho "RAN: flatpak $*"\n' >"$tty_bin/flatpak"
 capture env PATH="$tty_bin:$PATH" script -qec "haseen update system" /dev/null
 assert_status "update on a TTY: completes" 0 "$STATUS"
 assert_not_contains "update on a TTY: no missing banner file" "$OUTPUT" "No such file"
