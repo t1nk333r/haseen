@@ -34,9 +34,10 @@ Usage: haseen update [all|system|firmware] [--dry-run] [--yes]
              terminal it does not ask), asks for sudo once, then installs
              the latest haseen (haseen update haseen), upgrades the
              repositories' packages, runs haseen's pending migrations,
-             updates Flatpak apps, runs the post-update hooks, builds AUR
-             upgrades, and reloads Hyprland and the shell when haseen
-             changed. The steps after haseen's install run from the new tree.
+             updates Flatpak apps (on a terminal it lists them and asks
+             first; a no leaves them and the update goes on), runs the
+             post-update hooks, builds AUR upgrades, and reloads Hyprland
+             and the shell when haseen changed. The steps after haseen's install run from the new tree.
   system     pacman -Syu as root, then AUR packages with paru/yay
              (-Sua), then 'flatpak update' for the user and, when it holds
              apps, the system installation. Runs the post-update hooks.
@@ -134,13 +135,49 @@ update_aur() {
 
 update_flatpak() {
     if have flatpak || $DRY_RUN; then
-        local fyes=()
-        $ASSUME_YES && fyes=(-y)
         info "Flatpak"
-        run flatpak update --user "${fyes[@]}"
+        flatpak_update user
         if compgen -G "$(sysroot_path /var/lib/flatpak/app)/*" >/dev/null; then
-            run flatpak update --system "${fyes[@]}"
+            flatpak_update system
         fi
+    fi
+}
+
+# flatpak_update SCOPE — flatpak answers its own question "n" when its stdout
+# is not a terminal, and a logged run's stdout is the log's tee, so every
+# update without --yes declined the Flatpaks by itself and failed there,
+# before the hooks, the AUR and the reload (owner, 2026-12-18, "it choses by
+# it self", plan 306). haseen asks instead, on its own terminal, and hands
+# flatpak the answer; a no, or nobody to ask, leaves the Flatpaks waiting and
+# the rest of the update goes on.
+flatpak_update() {
+    local where="$1" pending reply
+    if $ASSUME_YES || $DRY_RUN; then
+        run flatpak update "--$where" -y
+        return
+    fi
+    if ! pending="$(flatpak remote-ls --updates "--$where" --columns=application,branch 2>/dev/null)"; then
+        warn "Flatpak ($where): could not list the updates; run 'flatpak update --$where' to see why"
+        return 0
+    fi
+    pending="$(grep -v '^[[:space:]]*$' <<<"$pending" || true)"
+    if [[ -z $pending ]]; then
+        info "Flatpak ($where): up to date"
+        return 0
+    fi
+    # remote-ls is the preview; flatpak update decides, and adds the
+    # locales and extensions that go with them.
+    info "Flatpak ($where): updates for"
+    printf '%s\n' "$pending" | sed 's/^/  /'
+    if [[ ! -t 0 ]]; then
+        info "Flatpak ($where): nobody to ask here, so they wait; 'haseen update --yes' or 'flatpak update --$where' takes them"
+        return 0
+    fi
+    read -r -p "Update the Flatpaks ($where)? [Y/n] " reply || reply=n
+    if [[ -z $reply || $reply =~ ^[Yy] ]]; then
+        run flatpak update "--$where" -y
+    else
+        info "Flatpak ($where): left as they are"
     fi
 }
 

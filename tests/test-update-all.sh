@@ -29,7 +29,8 @@ mk sudo "[ \"\$1\" = -h ] && echo 'usage: sudo [-ABbEHkNnPS] [-C num]'; [ \"\$1\
 # The AUR build and Flatpak take a moment, so a sudo kept warm every second
 # would show up in the log while they run.
 mk paru 'case "$*" in *-Qua*) [ -n "${PARU_QUA:-}" ] || exit 1; printf "%s\n" "$PARU_QUA" ;; *-Sua*) sleep "${PARU_SLEEP:-0}" ;; esac; exit 0'
-mk flatpak 'sleep "${FLATPAK_SLEEP:-0}"'
+# remote-ls --updates prints what FLATPAK_PENDING holds (plan 306).
+mk flatpak 'case "$1" in remote-ls) [ -z "${FLATPAK_LS_FAIL:-}" ] || exit 1; printf "%s" "${FLATPAK_PENDING:-}"; exit 0 ;; esac; sleep "${FLATPAK_SLEEP:-0}"'
 mk hyprctl
 mk systemctl '[ "$2" = show-environment ] && [ -n "${SYSTEMCTL_NO_MANAGER:-}" ] && exit 1; exit 0'
 # A transient unit: run what follows --.
@@ -356,3 +357,38 @@ capture runmig
 assert_eq "an enabled timer is left as it is" "" "$(calls)"
 assert_eq "and remembered, so turning it off later is a choice" "yes" \
     "$([[ -e $HOME/.local/state/haseen/update-notify-enabled ]] && echo yes || echo no)"
+
+# --- Flatpak asks through haseen (plan 306) ---------------------------------------
+# flatpak answers its own question "n" when its stdout is not a terminal, and
+# a logged run's stdout is the log's tee: every update without --yes declined
+# the Flatpaks by itself and failed. haseen lists them and asks instead.
+fp() { env PATH="$REAL_PATH" HASEEN_INLINE=1 XDG_DATA_HOME="$data" FLATPAK_PENDING="${FLATPAK_PENDING-$(printf 'org.example.App\tstable\n')}" "$@"; }
+: >"$LOG"
+capture fp script -qec "haseen update system" /dev/null <<<"n"
+assert_status "a no to the Flatpaks is not a failed update" 0 "$STATUS"
+assert_contains "the pending Flatpaks are listed" "$OUTPUT" "  org.example.App"
+assert_contains "haseen asks, on the terminal" "$OUTPUT" "Update the Flatpaks (user)? [Y/n]"
+assert_contains "a no leaves them" "$OUTPUT" "Flatpak (user): left as they are"
+assert_not_contains "and flatpak is not asked to update" "$(calls)" "flatpak update"
+assert_contains "the AUR still runs" "$(calls)" "-Sua"
+: >"$LOG"
+capture fp script -qec "haseen update system" /dev/null <<<""
+assert_status "Enter takes the Flatpaks" 0 "$STATUS"
+assert_contains "flatpak gets the answer, so it does not ask itself" "$(calls)" "flatpak update --user -y"
+: >"$LOG"
+capture fp haseen update system
+assert_status "with nobody to ask, the update still ends well" 0 "$STATUS"
+assert_contains "and says the Flatpaks wait" "$OUTPUT" "Flatpak (user): nobody to ask here, so they wait"
+assert_not_contains "no flatpak update runs then" "$(calls)" "flatpak update"
+: >"$LOG"
+FLATPAK_PENDING="" capture fp script -qec "haseen update system" /dev/null <<<"n"
+assert_contains "nothing pending: no question" "$OUTPUT" "Flatpak (user): up to date"
+assert_not_contains "none asked" "$OUTPUT" "Update the Flatpaks"
+: >"$LOG"
+capture fp env FLATPAK_LS_FAIL=1 haseen update system
+assert_status "a list that fails does not fail the update" 0 "$STATUS"
+assert_contains "it says so" "$OUTPUT" "Flatpak (user): could not list the updates"
+: >"$LOG"
+capture fp haseen update system --yes
+assert_contains "--yes answers for the user" "$(calls)" "flatpak update --user -y"
+assert_not_contains "without listing first" "$(calls)" "flatpak remote-ls"
